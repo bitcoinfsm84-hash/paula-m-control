@@ -36,6 +36,7 @@ export default function NuevaVentaPage() {
   const [frecuencia, setFrecuencia] = useState<FrecuenciaCuota>("semanal");
   const [cantidadCuotas, setCantidadCuotas] = useState<number>(4);
   const [saltarDomingos, setSaltarDomingos] = useState<boolean>(true);
+  const [recargoPorcentaje, setRecargoPorcentaje] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isClienteModalOpen, setIsClienteModalOpen] = useState(false);
 
@@ -57,10 +58,16 @@ export default function NuevaVentaPage() {
     [productos, productoId]
   );
 
-  const totalCalculado = useMemo(() => {
+  const precioBase = useMemo(() => {
     if (!selectedProduct) return 0;
     return selectedProduct.precio_venta * cantidad;
   }, [selectedProduct, cantidad]);
+
+  const totalCalculado = useMemo(() => {
+    if (precioBase <= 0) return 0;
+    if (recargoPorcentaje <= 0) return precioBase;
+    return Math.round(precioBase * (1 + recargoPorcentaje / 100));
+  }, [precioBase, recargoPorcentaje]);
 
   // Cálculo algorítmico reactivo del plan de cuotas
   const cuotasCalculadas = useMemo(() => {
@@ -234,6 +241,34 @@ export default function NuevaVentaPage() {
             <Calendar className="w-4 h-4 text-primary" />
             3. Plan de Cuotas
           </label>
+
+          {/* Selector de Recargo por Cuotas */}
+          <div className="space-y-1.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-border">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-foreground">Recargo por Crédito:</span>
+              <span className="font-bold text-primary">
+                {recargoPorcentaje === 0
+                  ? "0% (Precio Contado)"
+                  : `+${recargoPorcentaje}% (+$ ${Math.round(totalCalculado - precioBase).toLocaleString("es-AR")})`}
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5 pt-1">
+              {[0, 10, 15, 20].map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() => setRecargoPorcentaje(pct)}
+                  className={`py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    recargoPorcentaje === pct
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "bg-background border border-border text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {pct === 0 ? "Contado" : `+${pct}%`}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {/* Selector de frecuencia */}
           <div className="grid grid-cols-4 gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">

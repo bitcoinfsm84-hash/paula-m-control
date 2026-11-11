@@ -404,3 +404,145 @@ export async function registrarPagoCuotaLocal({
 
   return { pago: nuevoPago, cuota: { ...cuota, ...updatedCuota } };
 }
+
+/**
+ * Hook para el Panel de Administración: Métricas globales de rentabilidad, caja y previsión
+ */
+export function useAdminMetrics() {
+  const metrics = useLiveQuery(async () => {
+    const ahora = new Date();
+    const hoyStr = ahora.toISOString().split("T")[0];
+    const anioActual = ahora.getFullYear();
+    const mesActual = ahora.getMonth() + 1;
+    const mesActualPrefix = `${anioActual}-${String(mesActual).padStart(2, "0")}`;
+
+    const mesAnteriorDate = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1);
+    const mesAnteriorPrefix = `${mesAnteriorDate.getFullYear()}-${String(mesAnteriorDate.getMonth() + 1).padStart(2, "0")}`;
+
+    const todosPagos = await db.pagos.toArray();
+    const todasCuotas = await db.cuotas.toArray();
+    const todosClientes = await db.clientes.toArray();
+    const todosProductos = await db.productos.toArray();
+    const todasVentas = await db.ventas.toArray();
+
+    // 1. Cobrado este mes y mes anterior
+    let cobradoMesActual = 0;
+    let cobradoMesAnterior = 0;
+    for (const p of todosPagos) {
+      if (p.fecha_pago.startsWith(mesActualPrefix)) {
+        cobradoMesActual += p.monto;
+      } else if (p.fecha_pago.startsWith(mesAnteriorPrefix)) {
+        cobradoMesAnterior += p.monto;
+      }
+    }
+
+    // 2. Capital en la calle y atrasado
+    let capitalEnLaCalle = 0;
+    let capitalAtrasado = 0;
+    for (const c of todasCuotas) {
+      if (c.estado !== "pagada") {
+        const saldo = c.monto - (c.monto_pagado || 0);
+        capitalEnLaCalle += saldo;
+        if (c.fecha_vencimiento < hoyStr) {
+          capitalAtrasado += saldo;
+        }
+      }
+    }
+
+    // 3. Inventario en stock
+    let valorCostoInventario = 0;
+    let valorVentaInventario = 0;
+    let unidadesEnStock = 0;
+    for (const prod of todosProductos) {
+      valorCostoInventario += prod.precio_costo * prod.stock_actual;
+      valorVentaInventario += prod.precio_venta * prod.stock_actual;
+      unidadesEnStock += prod.stock_actual;
+    }
+
+    // 4. Morosidad
+    const ventaToCliente = new Map(todasVentas.map((v) => [v.id, v.cliente_id]));
+    const clientesAtrasadosSet = new Set<string>();
+
+    for (const c of todasCuotas) {
+      if (c.estado !== "pagada" && c.fecha_vencimiento < hoyStr) {
+        const cId = ventaToCliente.get(c.venta_id);
+        if (cId) clientesAtrasadosSet.add(cId);
+      }
+    }
+
+    const totalClientes = todosClientes.length;
+    const clientesConAtraso = clientesAtrasadosSet.size;
+    const tasaMorosidad = totalClientes > 0 
+      ? Math.round((clientesConAtraso / totalClientes) * 100) 
+      : 0;
+
+    // 5. Previsión semanal (Próximos 7 días a partir de hoy)
+    const DIAS_SEMANA = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+    const previsionSemanal: Array<{
+      fecha: string;
+      diaNombre: string;
+      diaNumero: number;
+      montoEsperado: number;
+      cuotasCount: number;
+      esHoy: boolean;
+    }> = [];
+
+    for (let i = 0; i < 7; i++) {
+      const fechaDia = new Date();
+      fechaDia.setDate(ahora.getDate() + i);
+      const fechaStr = fechaDia.toISOString().split("T")[0];
+
+      let montoDia = 0;
+      let countDia = 0;
+
+      for (const c of todasCuotas) {
+        if (c.fecha_vencimiento === fechaStr && c.estado !== "pagada") {
+          montoDia += (c.monto - (c.monto_pagado || 0));
+          countDia++;
+        }
+      }
+
+      previsionSemanal.push({
+        fecha: fechaStr,
+        diaNombre: DIAS_SEMANA[fechaDia.getDay()],
+        diaNumero: fechaDia.getDate(),
+        montoEsperado: montoDia,
+        cuotasCount: countDia,
+        esHoy: i === 0,
+      });
+    }
+
+    return {
+      cobradoMesActual,
+      cobradoMesAnterior,
+      capitalEnLaCalle,
+      capitalAtrasado,
+      valorCostoInventario,
+      valorVentaInventario,
+      gananciaProyectadaInventario: valorVentaInventario - valorCostoInventario,
+      unidadesEnStock,
+      totalClientes,
+      clientesConAtraso,
+      tasaMorosidad,
+      previsionSemanal,
+    };
+  }, []);
+
+  return {
+    metrics: metrics || {
+      cobradoMesActual: 0,
+      cobradoMesAnterior: 0,
+      capitalEnLaCalle: 0,
+      capitalAtrasado: 0,
+      valorCostoInventario: 0,
+      valorVentaInventario: 0,
+      gananciaProyectadaInventario: 0,
+      unidadesEnStock: 0,
+      totalClientes: 0,
+      clientesConAtraso: 0,
+      tasaMorosidad: 0,
+      previsionSemanal: [],
+    },
+    isLoading: metrics === undefined,
+  };
+}

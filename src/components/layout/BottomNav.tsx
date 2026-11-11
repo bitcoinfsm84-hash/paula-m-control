@@ -8,7 +8,7 @@ import {
   Users, 
   ShoppingBag, 
   Package, 
-  UserCircle
+  BarChart3
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +24,7 @@ const navItems: NavItem[] = [
   { label: "Clientes", href: "/clientes", icon: Users },
   { label: "Ventas", href: "/ventas", icon: ShoppingBag },
   { label: "Productos", href: "/productos", icon: Package },
-  { label: "Cuenta", href: "/login", icon: UserCircle },
+  { label: "Admin", href: "/admin", icon: BarChart3 },
 ];
 
 export function BottomNav() {
