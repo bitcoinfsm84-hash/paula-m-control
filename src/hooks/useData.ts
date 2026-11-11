@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { db } from "@/db/dexie";
+import { db, type LocalUserProfile } from "@/db/dexie";
 import { queueSyncOperation } from "@/db/syncEngine";
 import type { 
   Cliente, 
@@ -15,6 +15,41 @@ import type {
   CuotaConRelaciones
 } from "@/types/models";
 import type { CuotaCalculada } from "@/lib/cuotasCalculator";
+
+/**
+ * Hook reactivo para el perfil y datos del negocio (nombre de la tienda, teléfono)
+ */
+export function useBusinessProfile() {
+  const profile = useLiveQuery(async () => {
+    return await db.user_profile.get("local-profile");
+  }, []);
+
+  const updateProfile = async (data: Partial<LocalUserProfile>) => {
+    const current = await db.user_profile.get("local-profile");
+    const updated: LocalUserProfile = {
+      id: "local-profile",
+      email: current?.email || "",
+      nombre: data.nombre ?? current?.nombre ?? "Dueña",
+      negocio_nombre: data.negocio_nombre ?? current?.negocio_nombre ?? "Mi Negocio",
+      telefono: data.telefono ?? current?.telefono ?? "",
+      ...data,
+    };
+    await db.user_profile.put(updated);
+    return updated;
+  };
+
+  return {
+    profile: profile || {
+      id: "local-profile",
+      email: "",
+      nombre: "Dueña",
+      negocio_nombre: "Mi Negocio",
+      telefono: "",
+    },
+    updateProfile,
+    isLoading: profile === undefined,
+  };
+}
 
 /**
  * Hook para obtener la lista reactiva de clientas con sus deudas calculadas

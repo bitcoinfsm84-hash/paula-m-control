@@ -1,7 +1,8 @@
 "use client";
 
-import React, { use, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/db/dexie";
 import { 
@@ -23,13 +24,9 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { RegistrarPagoModal } from "@/components/cobros/RegistrarPagoModal";
 import type { Cuota } from "@/types/models";
 
-export default function ClienteDetallePage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const unwrappedParams = use(params);
-  const clienteId = unwrappedParams.id;
+export default function ClienteDetallePage() {
+  const params = useParams();
+  const clienteId = params.id as string;
   const [selectedCuota, setSelectedCuota] = useState<(Cuota & { clienteNombre?: string; clienteTelefono?: string; totalCuotas?: number }) | null>(null);
 
   // Consulta reactiva del cliente, sus compras y sus cuotas

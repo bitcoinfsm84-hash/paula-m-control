@@ -51,11 +51,13 @@ export async function seedInitialDataIfNeeded(userId: string = "local-user") {
 
   await db.clientes.bulkPut(clientesDemo);
 
-  // 2. Productos iniciales
+  // 2. Productos iniciales representativos de los 5 rubros
   const p1Id = crypto.randomUUID();
   const p2Id = crypto.randomUUID();
   const p3Id = crypto.randomUUID();
   const p4Id = crypto.randomUUID();
+  const p5Id = crypto.randomUUID();
+  const p6Id = crypto.randomUUID();
 
   const productosDemo: Producto[] = [
     {
@@ -85,11 +87,11 @@ export async function seedInitialDataIfNeeded(userId: string = "local-user") {
     {
       id: p3Id,
       user_id: userId,
-      nombre: "Jean Mom Rígido Talle 38",
-      categoria: "Ropa",
+      nombre: "Perfume Floral 100ml",
+      categoria: "Perfumería & Cosméticos",
       precio_costo: 18000,
-      precio_venta: 35000,
-      stock_actual: 8,
+      precio_venta: 32000,
+      stock_actual: 5,
       imagen_url: null,
       activo: true,
       created_at: new Date().toISOString(),
@@ -97,11 +99,35 @@ export async function seedInitialDataIfNeeded(userId: string = "local-user") {
     {
       id: p4Id,
       user_id: userId,
-      nombre: "Perfume Floral 100ml",
-      categoria: "Perfumería",
-      precio_costo: 15000,
-      precio_venta: 28000,
-      stock_actual: 5,
+      nombre: "Conjunto de Encaje & Satén",
+      categoria: "Lencería",
+      precio_costo: 12000,
+      precio_venta: 22000,
+      stock_actual: 6,
+      imagen_url: null,
+      activo: true,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: p5Id,
+      user_id: userId,
+      nombre: "Cartera Bandolera Cuero Suave",
+      categoria: "Accesorios & Carteras",
+      precio_costo: 22000,
+      precio_venta: 39000,
+      stock_actual: 3,
+      imagen_url: null,
+      activo: true,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: p6Id,
+      user_id: userId,
+      nombre: "Set Té y Café Cerámica x 4",
+      categoria: "Bazar & Hogar",
+      precio_costo: 14000,
+      precio_venta: 25000,
+      stock_actual: 4,
       imagen_url: null,
       activo: true,
       created_at: new Date().toISOString(),

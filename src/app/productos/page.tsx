@@ -19,7 +19,15 @@ import { formatCurrency } from "@/lib/utils";
 import { useProductos } from "@/hooks/useData";
 import { NuevoProductoModal } from "@/components/productos/NuevoProductoModal";
 
-const CATEGORIAS = ["Todos", "Ropa", "Calzado", "Perfumería", "Accesorios", "Bazar", "General"];
+const CATEGORIAS = [
+  "Todos",
+  "Ropa",
+  "Calzado",
+  "Perfumería & Cosméticos",
+  "Lencería",
+  "Accesorios & Carteras",
+  "Bazar & Hogar",
+];
 
 export default function ProductosPage() {
   const { productos, isLoading } = useProductos();

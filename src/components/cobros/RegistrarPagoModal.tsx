@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/utils";
-import { registrarPagoCuotaLocal } from "@/hooks/useData";
+import { registrarPagoCuotaLocal, useBusinessProfile } from "@/hooks/useData";
 import { generarImagenRecibo, compartirReciboWhatsApp, type ReciboData } from "@/lib/receiptGenerator";
 import type { Cuota, MetodoPago } from "@/types/models";
 
@@ -31,6 +31,7 @@ export function RegistrarPagoModal({
   onClose,
   onSuccess,
 }: RegistrarPagoModalProps) {
+  const { profile } = useBusinessProfile();
   const [metodoPago, setMetodoPago] = useState<MetodoPago>("efectivo");
   const [monto, setMonto] = useState<number>(cuota?.monto || 0);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -58,7 +59,7 @@ export function RegistrarPagoModal({
 
       // Preparar datos del recibo
       const reciboData: ReciboData = {
-        nombreNegocio: "CrediControl",
+        nombreNegocio: profile.negocio_nombre || "CrediControl",
         clienteNombre: cuota.clienteNombre || "Clienta",
         clienteTelefono: cuota.clienteTelefono,
         numeroCuota: cuota.numero_cuota,

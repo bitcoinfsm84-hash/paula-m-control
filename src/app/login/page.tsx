@@ -21,9 +21,16 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { pullDataFromSupabase, syncPendingQueue } from "@/db/syncEngine";
+import { useBusinessProfile } from "@/hooks/useData";
+import { Store, Check } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { profile, updateProfile } = useBusinessProfile();
+  const [negocioNombre, setNegocioNombre] = useState(profile.negocio_nombre || "Mi Negocio");
+  const [telefonoNegocio, setTelefonoNegocio] = useState(profile.telefono || "");
+  const [perfilGuardado, setPerfilGuardado] = useState(false);
+
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -31,6 +38,15 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [syncStatus, setSyncStatus] = useState<string>("");
+
+  useEffect(() => {
+    if (profile.negocio_nombre) {
+      setNegocioNombre(profile.negocio_nombre);
+    }
+    if (profile.telefono) {
+      setTelefonoNegocio(profile.telefono);
+    }
+  }, [profile]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -152,6 +168,55 @@ export default function LoginPage() {
             El control total de tus cobros, clientas e inventario desde el teléfono.
           </p>
         </div>
+
+        {/* Configuración de tu Negocio para Recibos */}
+        <Card className="border-border shadow-md">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-center gap-2 pb-1 border-b border-border">
+              <Store className="w-4 h-4 text-primary" />
+              <h3 className="font-bold text-sm text-foreground">
+                Identidad de tu Negocio (Para Recibos)
+              </h3>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-foreground">
+                Nombre de tu Negocio o Showroom
+              </label>
+              <Input
+                placeholder="Ej. Showroom & Modas Paula"
+                value={negocioNombre}
+                onChange={(e) => setNegocioNombre(e.target.value)}
+                className="h-10"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-foreground">
+                Teléfono de Contacto (WhatsApp)
+              </label>
+              <Input
+                placeholder="Ej. 11 2345 6789"
+                value={telefonoNegocio}
+                onChange={(e) => setTelefonoNegocio(e.target.value)}
+                className="h-10"
+              />
+            </div>
+
+            <Button
+              type="button"
+              onClick={async () => {
+                await updateProfile({ negocio_nombre: negocioNombre, telefono: telefonoNegocio });
+                setPerfilGuardado(true);
+                setTimeout(() => setPerfilGuardado(false), 2500);
+              }}
+              className="w-full h-10 text-xs font-bold gap-1.5"
+            >
+              <Check className="w-4 h-4" />
+              {perfilGuardado ? "✓ ¡Datos guardados correctamente!" : "Guardar Datos del Negocio"}
+            </Button>
+          </CardContent>
+        </Card>
 
         {/* Si ya hay sesión activa */}
         {currentUser ? (

@@ -12,7 +12,14 @@ interface NuevoProductoModalProps {
   onSuccess?: () => void;
 }
 
-const CATEGORIAS_DEFAULT = ["Ropa", "Calzado", "Perfumería", "Accesorios", "Bazar", "General"];
+const CATEGORIAS_DEFAULT = [
+  "Ropa",
+  "Calzado",
+  "Perfumería & Cosméticos",
+  "Lencería",
+  "Accesorios & Carteras",
+  "Bazar & Hogar",
+];
 
 export function NuevoProductoModal({
   isOpen,
