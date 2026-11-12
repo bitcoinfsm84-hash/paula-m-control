@@ -318,7 +318,7 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
   ctx.stroke();
 
   // Detalles en grid compacto
-  let y = 180;
+  let yPos = 180;
   const anchoDisponible = 440;
   const labelX = 60;
   const valorX = 540;
@@ -327,14 +327,14 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
     ctx.fillStyle = "#64748B";
     ctx.font = "500 11px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(label.toUpperCase(), 60, y);
+    ctx.fillText(label.toUpperCase(), 60, yPos);
     
     const tamano = destacada ? 20 : 15;
     ctx.textAlign = "right";
     ctx.fillStyle = "#0F172A";
     ctx.font = destacada ? "600 17px Georgia, serif" : "600 15px Georgia, serif";
-    ctx.fillText(valor, 540, y + (destacada ? 22 : 18));
-    y += destacada ? 42 : 34;
+    ctx.fillText(valor, 540, yPos + (destacada ? 22 : 18));
+    yPos += destacada ? 42 : 34;
   };
 
   // Detalles
@@ -373,9 +373,10 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
     ctx.font = "400 13px system-ui, -apple-system, sans-serif";
     const lineas = envolver(ctx, data.notas.trim(), 440).slice(0, 2);
     ctx.textAlign = "center";
+    let yNotas = 480;
     for (const linea of lineas) {
-      ctx.fillText(linea, 300, 480);
-      y += 18;
+      ctx.fillText(linea, 300, yNotas);
+      yNotas += 18;
     }
   }
 
