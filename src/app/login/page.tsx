@@ -1,358 +1,646 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { 
-  Lock, 
-  Mail, 
-  Sparkles, 
-  ShieldCheck, 
-  Smartphone,
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Cloud,
   Eye,
   EyeOff,
+  HardDrive,
+  Lock,
   LogOut,
-  CheckCircle2,
-  RefreshCw
+  Mail,
+  RefreshCw,
+  ShieldCheck,
 } from "lucide-react";
-import { MobileContainer } from "@/components/layout/MobileContainer";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { createClient } from "@/lib/supabase/client";
-import { pullDataFromSupabase, syncPendingQueue } from "@/db/syncEngine";
-import { useBusinessProfile } from "@/hooks/useData";
-import { Store, Check } from "lucide-react";
+
+import { PageHeader } from "@/components/ui/page-header";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Field, Input } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
+import { useToast } from "@/components/ui/toast";
+import { useSyncStatus } from "@/hooks/useData";
+import {
+  getSupabaseClient,
+  getSupabaseSession,
+  isSupabaseConfigured,
+} from "@/lib/supabase/client";
+import { sincronizarAhora } from "@/db/syncEngine";
+import { formatDateTime } from "@/lib/format";
+
+type Modo = "ingresar" | "registrar";
+
+const MODOS: Array<{ value: Modo; label: string }> = [
+  { value: "ingresar", label: "Ingresar" },
+  { value: "registrar", label: "Crear cuenta" },
+];
+
+/**
+ * Traduce los errores de Supabase a algo que se entienda sin saber qué es Supabase.
+ * Nunca mostramos "Failed to fetch" crudo.
+ */
+function mensajeHumano(mensaje: string): string {
+  const texto = (mensaje ?? "").toLowerCase();
+
+  if (
+    texto.includes("failed to fetch") ||
+    texto.includes("networkerror") ||
+    texto.includes("network request failed") ||
+    texto.includes("fetch")
+  ) {
+    return "No pudimos conectar con Supabase. Revisá tu conexión a internet y volvé a probar.";
+  }
+  if (texto.includes("invalid login credentials")) {
+    return "El correo o la contraseña no coinciden. Revisalos y volvé a intentar.";
+  }
+  if (texto.includes("email not confirmed")) {
+    return "Falta confirmar el correo. Buscá el mensaje que te enviamos y tocá el enlace de confirmación.";
+  }
+  if (texto.includes("already registered") || texto.includes("user already")) {
+    return "Ese correo ya tiene una cuenta. Probá ingresar en lugar de crear una nueva.";
+  }
+  if (texto.includes("password should be") || texto.includes("password is too short")) {
+    return "La contraseña es demasiado corta: usá al menos 6 caracteres.";
+  }
+  if (texto.includes("rate limit") || texto.includes("too many")) {
+    return "Hubo demasiados intentos seguidos. Esperá un minuto y probá otra vez.";
+  }
+  if (texto.includes("invalid email") || texto.includes("email address is invalid")) {
+    return "Ese correo no parece válido. Revisá que esté bien escrito.";
+  }
+  if (texto.includes("service unavailable") || texto.includes("database error")) {
+    return "Supabase está respondiendo con problemas. Probá de nuevo en unos minutos.";
+  }
+  return "No pudimos completar la operación. Probá otra vez en unos segundos.";
+}
+
+function textoFecha(valor: unknown): string {
+  if (!valor) return "Todavía no sincronizaste";
+  const fecha =
+    valor instanceof Date
+      ? valor
+      : typeof valor === "string"
+        ? new Date(valor)
+        : null;
+  if (!fecha || Number.isNaN(fecha.getTime())) return "Todavía no sincronizaste";
+  return formatDateTime(fecha.toISOString());
+}
 
 export default function LoginPage() {
   const router = useRouter();
-  const { profile, updateProfile } = useBusinessProfile();
-  const [negocioNombre, setNegocioNombre] = useState(profile.negocio_nombre || "Mi Negocio");
-  const [telefonoNegocio, setTelefonoNegocio] = useState(profile.telefono || "");
-  const [perfilGuardado, setPerfilGuardado] = useState(false);
+  const { toast } = useToast();
+  const sync = useSyncStatus();
 
-  const [showPassword, setShowPassword] = useState(false);
+  const configurado = isSupabaseConfigured();
+
+  const [modo, setModo] = useState<Modo>("ingresar");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [currentUser, setCurrentUser] = useState<any>(null);
-  const [syncStatus, setSyncStatus] = useState<string>("");
+  const [nombre, setNombre] = useState("");
+  const [verPassword, setVerPassword] = useState(false);
+  const [procesando, setProcesando] = useState(false);
+  const [error, setError] = useState("");
+  const [aviso, setAviso] = useState("");
+  const [usuario, setUsuario] = useState<string | null>(null);
+  const [cargandoSesion, setCargandoSesion] = useState(configurado);
 
   useEffect(() => {
-    if (profile.negocio_nombre) {
-      setNegocioNombre(profile.negocio_nombre);
-    }
-    if (profile.telefono) {
-      setTelefonoNegocio(profile.telefono);
-    }
-  }, [profile]);
+    if (!configurado) return;
 
-  useEffect(() => {
-    const supabase = createClient();
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) {
-        setCurrentUser(session.user);
-      }
-    });
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        setCurrentUser(session?.user || null);
-      }
-    );
+    let activo = true;
 
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, []);
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email || !password) return;
-
-    try {
-      setIsLoading(true);
-      setErrorMessage("");
-      const supabase = createClient();
-
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
+    getSupabaseSession()
+      .then((sesion) => {
+        if (!activo) return;
+        setUsuario(sesion?.user?.email ?? null);
+        setCargandoSesion(false);
+      })
+      .catch(() => {
+        if (activo) setCargandoSesion(false);
       });
 
-      if (error) {
-        // Si no existe, permitir registrar a la dueña
-        if (error.message.includes("Invalid login credentials")) {
-          setErrorMessage("Credenciales incorrectas o usuaria no registrada.");
-        } else {
-          setErrorMessage(error.message);
-        }
-        return;
-      }
+    const { data } = supabase.auth.onAuthStateChange((_evento, sesion) => {
+      if (activo) setUsuario(sesion?.user?.email ?? null);
+    });
 
-      if (data?.user) {
-        setCurrentUser(data.user);
-        // Sincronizar datos de la nube hacia el teléfono
-        await pullDataFromSupabase();
-        router.push("/");
-      }
-    } catch (err: any) {
-      setErrorMessage(err.message || "Error al iniciar sesión.");
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    return () => {
+      activo = false;
+      data.subscription.unsubscribe();
+    };
+  }, [configurado]);
 
-  const handleRegisterOwner = async () => {
-    if (!email || !password) {
-      setErrorMessage("Ingresa correo y contraseña para crear la cuenta.");
+  const ingresar = async (evento: FormEvent<HTMLFormElement>) => {
+    evento.preventDefault();
+    if (!configurado) return;
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setError(
+        "No pudimos inicializar la conexión con Supabase. Revisá la configuración.",
+      );
       return;
     }
 
-    try {
-      setIsLoading(true);
-      setErrorMessage("");
-      const supabase = createClient();
+    if (!email.trim() || !password) {
+      setError("Completá el correo y la contraseña.");
+      return;
+    }
 
-      const { data, error } = await supabase.auth.signUp({
-        email,
+    setProcesando(true);
+    setError("");
+    setAviso("");
+
+    try {
+      const { data, error: fallo } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
         password,
       });
 
-      if (error) {
-        setErrorMessage(error.message);
+      if (fallo) {
+        setError(mensajeHumano(fallo.message));
         return;
       }
 
-      if (data.user) {
-        alert("¡Cuenta creada exitosamente! Ya puedes iniciar sesión.");
-      }
-    } catch (err: any) {
-      setErrorMessage(err.message || "Error al registrar cuenta.");
+      setUsuario(data.user?.email ?? null);
+      toast({
+        title: "Sesión iniciada",
+        description: "Tus datos se van a sincronizar con la nube.",
+        tone: "success",
+      });
+
+      void sincronizarAhora().catch(() => undefined);
+      router.push("/");
+    } catch (excepcion) {
+      setError(
+        mensajeHumano(excepcion instanceof Error ? excepcion.message : ""),
+      );
     } finally {
-      setIsLoading(false);
+      setProcesando(false);
     }
   };
 
-  const handleLogout = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    setCurrentUser(null);
-  };
+  const registrar = async (evento: FormEvent<HTMLFormElement>) => {
+    evento.preventDefault();
+    if (!configurado) return;
 
-  const handleManualSync = async () => {
-    setSyncStatus("Sincronizando...");
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setError(
+        "No pudimos inicializar la conexión con Supabase. Revisá la configuración.",
+      );
+      return;
+    }
+
+    if (!email.trim() || password.length < 6) {
+      setError("Usá un correo válido y una contraseña de al menos 6 caracteres.");
+      return;
+    }
+
+    setProcesando(true);
+    setError("");
+    setAviso("");
+
     try {
-      const res = await syncPendingQueue();
-      await pullDataFromSupabase();
-      setSyncStatus(`✓ Sincronizado (${res.successCount} subidos)`);
-      setTimeout(() => setSyncStatus(""), 3000);
-    } catch (err) {
-      setSyncStatus("Error al sincronizar");
+      const { data, error: fallo } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: nombre.trim() ? { data: { nombre: nombre.trim() } } : undefined,
+      });
+
+      if (fallo) {
+        setError(mensajeHumano(fallo.message));
+        return;
+      }
+
+      if (data.session) {
+        setUsuario(data.user?.email ?? null);
+        toast({
+          title: "Cuenta creada",
+          description: "Ya podés usar la nube de Paula M control.",
+          tone: "success",
+        });
+        router.push("/");
+        return;
+      }
+
+      setAviso(
+        "Cuenta creada. Te enviamos un correo para confirmarla: abrí ese mensaje y tocá el enlace. Después volvé acá para ingresar.",
+      );
+    } catch (excepcion) {
+      setError(
+        mensajeHumano(excepcion instanceof Error ? excepcion.message : ""),
+      );
+    } finally {
+      setProcesando(false);
     }
   };
+
+  const salir = async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    setProcesando(true);
+    try {
+      await supabase.auth.signOut();
+      setUsuario(null);
+      setPassword("");
+      toast({
+        title: "Sesión cerrada",
+        description: "Los datos siguen disponibles en este dispositivo.",
+        tone: "success",
+      });
+    } catch (excepcion) {
+      toast({
+        title: "No pudimos cerrar la sesión",
+        description: mensajeHumano(
+          excepcion instanceof Error ? excepcion.message : "",
+        ),
+        tone: "error",
+      });
+    } finally {
+      setProcesando(false);
+    }
+  };
+
+  const sincronizar = async () => {
+    setProcesando(true);
+    try {
+      await sincronizarAhora();
+      toast({
+        title: "Sincronización terminada",
+        description: "Los datos del dispositivo quedaron al día.",
+        tone: "success",
+      });
+    } catch (excepcion) {
+      toast({
+        title: "No pudimos sincronizar",
+        description: mensajeHumano(
+          excepcion instanceof Error ? excepcion.message : "",
+        ),
+        tone: "error",
+      });
+    } finally {
+      setProcesando(false);
+    }
+  };
+
+  const formularioDeshabilitado = !configurado;
+  const sesionActiva = Boolean(usuario);
 
   return (
-    <MobileContainer withBottomNav={true}>
-      <div className="flex-1 flex flex-col justify-center p-6 space-y-6">
-        {/* Encabezado e Icono de Marca */}
-        <div className="text-center space-y-2">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/20">
-            <Smartphone className="w-8 h-8" />
-          </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
-            CrediControl
-          </h1>
-          <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-            El control total de tus cobros, clientas e inventario desde el teléfono.
+    <div className="space-y-6 pb-8">
+      <PageHeader
+        backHref="/"
+        eyebrow="Cuenta"
+        title="Tu cuenta"
+        subtitle="La cuenta es opcional: sin ella, todo funciona y se guarda en este dispositivo."
+      />
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:items-start">
+        <div className="order-2 space-y-4 lg:order-1">
+          <Card>
+            <div className="p-4 md:p-5 space-y-4">
+              <h2 className="text-h2 text-ink">Cómo funciona</h2>
+
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-line bg-surface-2 text-ink-2">
+                  <HardDrive
+                    className="h-4 w-4"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </span>
+                <div>
+                  <p className="font-semibold text-ink">Modo local (siempre activo)</p>
+                  <p className="text-sm text-ink-2">
+                    Clientas, créditos, cobros e inventario se guardan en este
+                    dispositivo. Funciona sin internet y sin cuenta. Hacé respaldos
+                    desde Administración.
+                  </p>
+                </div>
+              </div>
+
+              <hr className="rule" />
+
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-line bg-surface-2 text-ink-2">
+                  <Cloud className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="font-semibold text-ink">Con cuenta (nube)</p>
+                  <p className="text-sm text-ink-2">
+                    Con Supabase configurado podés iniciar sesión para respaldar en la
+                    nube y abrir la libreta desde otro teléfono.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          <Card>
+            <div className="p-4 md:p-5 space-y-3">
+              <h2 className="text-h2 text-ink">Estado de la conexión</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={configurado ? "accent" : "neutral"}>
+                  {configurado ? "Supabase configurado" : "Sin Supabase"}
+                </Badge>
+                <Badge tone={sync.authenticated ? "accent" : "neutral"}>
+                  {sync.authenticated ? "Sesión activa" : "Sin sesión"}
+                </Badge>
+                <Badge tone={sync.online ? "accent" : "neutral"}>
+                  {sync.online ? "Con conexión" : "Sin conexión"}
+                </Badge>
+              </div>
+              <p className="text-sm text-ink-2 tabular">
+                {sync.configured
+                  ? `Operaciones pendientes de subir: ${sync.pendingCount}${
+                      sync.failedCount > 0 ? ` · ${sync.failedCount} con error` : ""
+                    }`
+                  : "Modo local: los cambios se guardan sólo en este dispositivo."}
+              </p>
+              <p className="text-sm text-ink-3">
+                Última sincronización: {textoFecha(sync.lastSyncedAt)}
+              </p>
+              <Link
+                href="/admin"
+                className="inline-flex text-sm font-semibold text-accent underline-offset-4 hover:underline focus-ring"
+              >
+                Ir a Administración para respaldar los datos
+              </Link>
+            </div>
+          </Card>
+        </div>
+
+        <div className="order-1 space-y-4 lg:order-2">
+          {!configurado ? (
+            <Card>
+              <div className="p-4 md:p-5 space-y-4">
+                <div className="flex items-center gap-2">
+                  <HardDrive
+                    className="h-5 w-5 text-accent"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <h2 className="text-h2 text-ink">Modo local</h2>
+                </div>
+
+                <p className="text-sm text-ink-2">
+                  Esta copia de Paula M control no tiene Supabase configurado, así que no
+                  hay cuentas ni inicio de sesión. La app funciona completa: podés
+                  cargar clientas, vender en cuotas, cobrar y descargar respaldos.
+                </p>
+
+                <form className="space-y-3" aria-describedby="modo-local-ayuda">
+                  <fieldset disabled className="space-y-3 opacity-60">
+                    <Field label="Correo electrónico" htmlFor="login-email">
+                      <Input
+                        id="login-email"
+                        type="email"
+                        placeholder="duena@negocio.com"
+                        autoComplete="email"
+                      />
+                    </Field>
+                    <Field label="Contraseña" htmlFor="login-password">
+                      <Input
+                        id="login-password"
+                        type="password"
+                        placeholder="••••••••"
+                        autoComplete="current-password"
+                      />
+                    </Field>
+                    <Button type="submit" fullWidth disabled>
+                      Ingresar
+                    </Button>
+                  </fieldset>
+                </form>
+
+                <p
+                  id="modo-local-ayuda"
+                  className="flex items-start gap-2 rounded-md border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink-2"
+                >
+                  <AlertTriangle
+                    className="mt-0.5 h-4 w-4 shrink-0 text-amber"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  El acceso está deshabilitado porque faltan las claves de Supabase.
+                  Si querés activarlo, configurá el proyecto en el archivo de
+                  entorno.
+                </p>
+
+                <Link
+                  href="/admin"
+                  className={`${buttonVariants({ variant: "outline" })} w-full`}
+                >
+                  Descargar un respaldo
+                </Link>
+              </div>
+            </Card>
+          ) : sesionActiva ? (
+            <Card>
+              <div className="p-4 md:p-5 space-y-4">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2
+                    className="h-5 w-5 text-accent"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <h2 className="text-h2 text-ink">Sesión activa</h2>
+                </div>
+
+                <p className="break-words text-sm text-ink-2">{usuario}</p>
+
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    onClick={sincronizar}
+                    loading={procesando}
+                    className="gap-2"
+                  >
+                    <RefreshCw
+                      className="h-4 w-4"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                    Sincronizar ahora
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={salir}
+                    disabled={procesando}
+                    className="gap-2 text-danger"
+                  >
+                    <LogOut className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                    Cerrar sesión
+                  </Button>
+                </div>
+
+                <p className="text-sm text-ink-3">
+                  Los datos de este dispositivo se asocian a tu cuenta cuando
+                  sincronizás.
+                </p>
+              </div>
+            </Card>
+          ) : (
+            <Card>
+              <div className="p-4 md:p-5 space-y-4">
+                <Segmented
+                  value={modo}
+                  onChange={(valor) => {
+                    setModo(valor as Modo);
+                    setError("");
+                    setAviso("");
+                  }}
+                  options={MODOS}
+                />
+
+                {cargandoSesion ? (
+                  <p className="text-sm text-ink-3">Revisando la sesión…</p>
+                ) : (
+                  <form
+                    onSubmit={modo === "ingresar" ? ingresar : registrar}
+                    className="space-y-3"
+                  >
+                    {modo === "registrar" ? (
+                      <Field
+                        label="Tu nombre"
+                        htmlFor="registro-nombre"
+                        hint="Opcional, para los recibos."
+                      >
+                        <Input
+                          id="registro-nombre"
+                          value={nombre}
+                          onChange={(evento) => setNombre(evento.target.value)}
+                          placeholder="Paula"
+                          autoComplete="name"
+                          disabled={procesando}
+                        />
+                      </Field>
+                    ) : null}
+
+                    <Field label="Correo electrónico" htmlFor="auth-email" required>
+                      <Input
+                        id="auth-email"
+                        type="email"
+                        value={email}
+                        onChange={(evento) => setEmail(evento.target.value)}
+                        placeholder="duena@negocio.com"
+                        autoComplete="email"
+                        required
+                        disabled={procesando}
+                      />
+                    </Field>
+
+                    <Field
+                      label="Contraseña"
+                      htmlFor="auth-password"
+                      hint={
+                        modo === "registrar" ? "Al menos 6 caracteres." : undefined
+                      }
+                      required
+                    >
+                      <div className="relative">
+                        <Input
+                          id="auth-password"
+                          type={verPassword ? "text" : "password"}
+                          value={password}
+                          onChange={(evento) => setPassword(evento.target.value)}
+                          placeholder="••••••••"
+                          autoComplete={
+                            modo === "registrar" ? "new-password" : "current-password"
+                          }
+                          required
+                          disabled={procesando}
+                          className="pr-11"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setVerPassword((valor) => !valor)}
+                          aria-label={
+                            verPassword
+                              ? "Ocultar la contraseña"
+                              : "Mostrar la contraseña"
+                          }
+                          className="focus-ring absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-sm text-ink-3 transition-colors hover:text-ink"
+                        >
+                          {verPassword ? (
+                            <EyeOff className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                    </Field>
+
+                    {error ? (
+                      <p
+                        role="alert"
+                        className="flex items-start gap-2 rounded-md border border-danger/40 bg-danger-soft/50 px-3 py-2 text-sm text-danger"
+                      >
+                        <AlertTriangle
+                          className="mt-0.5 h-4 w-4 shrink-0"
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
+                        {error}
+                      </p>
+                    ) : null}
+
+                    {aviso ? (
+                      <p
+                        role="status"
+                        className="flex items-start gap-2 rounded-md border border-accent/40 bg-accent-soft/60 px-3 py-2 text-sm text-accent-ink"
+                      >
+                        <Mail
+                          className="mt-0.5 h-4 w-4 shrink-0"
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
+                        {aviso}
+                      </p>
+                    ) : null}
+
+                    <Button
+                      type="submit"
+                      fullWidth
+                      loading={procesando}
+                      disabled={procesando || !email.trim() || !password}
+                    >
+                      {modo === "ingresar" ? "Ingresar" : "Crear cuenta"}
+                    </Button>
+                  </form>
+                )}
+
+                <p className="flex items-start gap-2 text-sm text-ink-3">
+                  <Lock
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  La cuenta se usa solo para respaldar en la nube. Nada de lo que
+                  cargás se comparte con terceros.
+                </p>
+              </div>
+            </Card>
+          )}
+
+          <p className="flex items-center justify-center gap-2 text-sm text-ink-3">
+            <ShieldCheck
+              className="h-4 w-4 text-accent"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            Sin cuenta también podés cobrar: la libreta vive en el dispositivo.
           </p>
         </div>
-
-        {/* Configuración de tu Negocio para Recibos */}
-        <Card className="border-border shadow-md">
-          <CardContent className="p-4 space-y-3">
-            <div className="flex items-center gap-2 pb-1 border-b border-border">
-              <Store className="w-4 h-4 text-primary" />
-              <h3 className="font-bold text-sm text-foreground">
-                Identidad de tu Negocio (Para Recibos)
-              </h3>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-foreground">
-                Nombre de tu Negocio o Showroom
-              </label>
-              <Input
-                placeholder="Ej. Showroom & Modas Paula"
-                value={negocioNombre}
-                onChange={(e) => setNegocioNombre(e.target.value)}
-                className="h-10"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-foreground">
-                Teléfono de Contacto (WhatsApp)
-              </label>
-              <Input
-                placeholder="Ej. 11 2345 6789"
-                value={telefonoNegocio}
-                onChange={(e) => setTelefonoNegocio(e.target.value)}
-                className="h-10"
-              />
-            </div>
-
-            <Button
-              type="button"
-              onClick={async () => {
-                await updateProfile({ negocio_nombre: negocioNombre, telefono: telefonoNegocio });
-                setPerfilGuardado(true);
-                setTimeout(() => setPerfilGuardado(false), 2500);
-              }}
-              className="w-full h-10 text-xs font-bold gap-1.5"
-            >
-              <Check className="w-4 h-4" />
-              {perfilGuardado ? "✓ ¡Datos guardados correctamente!" : "Guardar Datos del Negocio"}
-            </Button>
-          </CardContent>
-        </Card>
-
-        {/* Si ya hay sesión activa */}
-        {currentUser ? (
-          <Card className="border-border shadow-md">
-            <CardContent className="p-5 space-y-4 text-center">
-              <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-bold text-base text-foreground">
-                  Sesión Iniciada
-                </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {currentUser.email}
-                </p>
-              </div>
-
-              {/* Botón sincronizar ahora */}
-              <div className="space-y-2 pt-2">
-                <Button
-                  variant="outline"
-                  onClick={handleManualSync}
-                  className="w-full text-xs font-semibold gap-1.5 h-11"
-                >
-                  <RefreshCw className="w-4 h-4" />
-                  {syncStatus || "Forzar Sincronización con Nube"}
-                </Button>
-
-                <Button
-                  variant="destructive"
-                  onClick={handleLogout}
-                  className="w-full text-xs font-semibold gap-1.5 h-11"
-                >
-                  <LogOut className="w-4 h-4" />
-                  Cerrar Sesión
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ) : (
-          /* Formulario de Login */
-          <Card className="border-border shadow-md">
-            <CardContent className="p-5 space-y-4">
-              <div className="space-y-1">
-                <h2 className="text-sm font-bold text-foreground">
-                  Acceso de la Dueña
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Ingresa tus credenciales de Supabase.
-                </p>
-              </div>
-
-              {errorMessage && (
-                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 text-xs text-red-600 font-medium">
-                  {errorMessage}
-                </div>
-              )}
-
-              <form onSubmit={handleLogin} className="space-y-3">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-muted-foreground" />
-                    Correo Electrónico
-                  </label>
-                  <Input
-                    type="email"
-                    required
-                    placeholder="dueña@negocio.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="h-11"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5 text-muted-foreground" />
-                    Contraseña
-                  </label>
-                  <div className="relative">
-                    <Input
-                      type={showPassword ? "text" : "password"}
-                      required
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="h-11 pr-10"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    >
-                      {showPassword ? (
-                        <EyeOff className="w-4 h-4" />
-                      ) : (
-                        <Eye className="w-4 h-4" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                <Button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full h-11 text-sm font-bold bg-emerald-600 hover:bg-emerald-700 shadow-sm mt-2"
-                >
-                  {isLoading ? "Ingresando..." : "Ingresar"}
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleRegisterOwner}
-                  disabled={isLoading}
-                  className="w-full h-10 text-xs font-semibold mt-1"
-                >
-                  Crear Cuenta de Dueña
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Badges de Seguridad y Offline */}
-        <div className="space-y-2 pt-2">
-          <div className="flex items-center justify-center gap-2 text-[11px] text-muted-foreground">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Autenticación segura con Supabase RLS</span>
-          </div>
-          <div className="flex items-center justify-center gap-2 text-[11px] text-muted-foreground">
-            <Sparkles className="w-3.5 h-3.5 text-teal-600" />
-            <span>Persistencia local en IndexedDB (100% offline-first)</span>
-          </div>
-        </div>
       </div>
-    </MobileContainer>
+    </div>
   );
 }

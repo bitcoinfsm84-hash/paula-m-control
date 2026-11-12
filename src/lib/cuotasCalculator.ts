@@ -1,42 +1,152 @@
-import { addDays, addWeeks, addMonths, isSunday } from "date-fns";
-import type { FrecuenciaCuota } from "@/types/models";
+import type { FrecuenciaCuota } from "../types/models";
+
+/**
+ * Cálculo del cronograma de cuotas de una venta a crédito.
+ *
+ * - El reparto es exacto: la suma de las cuotas siempre es igual al total.
+ *   Cuando sobra, se reparte de a una unidad monetaria por cuota (método del
+ *   residuo mayor), nunca todo el sobrante en la primera cuota.
+ * - Las fechas se construyen y formatean en hora local; nunca se usa
+ *   `toISOString()` para fechas de calendario.
+ * - `saltarDomingos` mueve el vencimiento al lunes siguiente, encadenando desde
+ *   la fecha ajustada para no repetir ni saltear días en los planes diarios.
+ *
+ * Autocontenido a propósito (solo `import type`): los tests lo ejecutan con
+ * Node directo y no hay dependencias de fechas que puedan desfasar por UTC.
+ */
 
 export interface PlanCuotasConfig {
+  /** Monto total del crédito (con recargo incluido). */
   total: number;
   cantidadCuotas: number;
   frecuencia: FrecuenciaCuota;
+  /** Fecha de la venta; la primera cuota cae un período después. */
   fechaInicio?: Date | string;
+  /** Fuerza la fecha de la primera cuota (opción "primera fecha"). */
+  primeraFecha?: Date | string;
+  /** Mueve los vencimientos que caen en domingo al lunes. */
   saltarDomingos?: boolean;
 }
 
 export interface CuotaCalculada {
   numeroCuota: number;
   monto: number;
-  fechaVencimiento: string; // formato YYYY-MM-DD
+  /** `YYYY-MM-DD` en hora local. */
+  fechaVencimiento: string;
 }
 
-/**
- * Ajusta una fecha si cae en domingo y está activada la opción de saltar domingos
- */
-function ajustarSiEsDomingo(fecha: Date, saltarDomingos: boolean): Date {
-  if (saltarDomingos && isSunday(fecha)) {
-    return addDays(fecha, 1); // Pasa al lunes siguiente
+/** Normaliza a una fecha local a las 00:00 (sin pasar por UTC). */
+function aFechaLocal(valor: Date | string): Date {
+  if (valor instanceof Date) {
+    return new Date(valor.getFullYear(), valor.getMonth(), valor.getDate());
   }
-  return fecha;
+  const soloFecha = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor.trim());
+  if (soloFecha) {
+    return new Date(
+      Number(soloFecha[1]),
+      Number(soloFecha[2]) - 1,
+      Number(soloFecha[3]),
+    );
+  }
+  const fecha = new Date(valor);
+  if (Number.isNaN(fecha.getTime())) return new Date(Number.NaN);
+  return new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
+}
+
+function toISODateLocal(fecha: Date): string {
+  if (Number.isNaN(fecha.getTime())) return "";
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+  const dia = String(fecha.getDate()).padStart(2, "0");
+  return `${anio}-${mes}-${dia}`;
+}
+
+function sumarDias(fecha: Date, dias: number): Date {
+  const resultado = new Date(fecha);
+  resultado.setDate(resultado.getDate() + dias);
+  return resultado;
+}
+
+/** Suma meses clampeando el día al último del mes destino (31 ene + 1 mes = 28 feb). */
+function sumarMeses(fecha: Date, meses: number): Date {
+  const primero = new Date(fecha.getFullYear(), fecha.getMonth() + meses, 1);
+  const ultimoDia = new Date(
+    primero.getFullYear(),
+    primero.getMonth() + 1,
+    0,
+  ).getDate();
+  return new Date(
+    primero.getFullYear(),
+    primero.getMonth(),
+    Math.min(fecha.getDate(), ultimoDia),
+  );
+}
+
+function ajustarDomingo(fecha: Date, saltarDomingos: boolean): Date {
+  return saltarDomingos && fecha.getDay() === 0 ? sumarDias(fecha, 1) : fecha;
+}
+
+function fechaDeCuota(
+  numeroCuota: number,
+  frecuencia: FrecuenciaCuota,
+  base: Date,
+  primera: Date | null,
+  anteriorDiario: Date | null,
+  saltarDomingos: boolean,
+): Date {
+  if (numeroCuota === 1 && primera) return new Date(primera);
+
+  if (frecuencia === "diario") {
+    const referencia = anteriorDiario ?? base;
+    return ajustarDomingo(sumarDias(referencia, 1), saltarDomingos);
+  }
+
+  const referencia = primera ?? base;
+  const saltos = primera ? numeroCuota - 1 : numeroCuota;
+
+  let fecha: Date;
+  if (frecuencia === "quincenal") {
+    fecha = sumarDias(referencia, 15 * saltos);
+  } else if (frecuencia === "mensual") {
+    fecha = sumarMeses(referencia, saltos);
+  } else {
+    // semanal y personalizado (por defecto, semanal)
+    fecha = sumarDias(referencia, 7 * saltos);
+  }
+
+  return ajustarDomingo(fecha, saltarDomingos);
 }
 
 /**
- * Formatea un objeto Date a string YYYY-MM-DD
+ * Reparte `total` en `cantidad` cuotas de forma exacta.
+ *
+ * Trabaja en la unidad mínima que usa el total: centavos si el monto tiene
+ * centavos, pesos si es entero. La diferencia (siempre menor que la cantidad de
+ * cuotas) se asigna una unidad a cada una de las primeras cuotas.
  */
-function toDateString(fecha: Date): string {
-  const y = fecha.getFullYear();
-  const m = String(fecha.getMonth() + 1).padStart(2, "0");
-  const d = String(fecha.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+function repartirMontos(total: number, cantidad: number): number[] {
+  const totalCentavos = Math.round(total * 100);
+  const usaCentavos = totalCentavos % 100 !== 0;
+  const unidadEnCentavos = usaCentavos ? 1 : 100;
+  const totalUnidades = Math.round(totalCentavos / unidadEnCentavos);
+  const base = Math.floor(totalUnidades / cantidad);
+  const residuo = totalUnidades - base * cantidad;
+
+  return Array.from({ length: cantidad }, (_, indice) => {
+    const unidades = base + (indice < residuo ? 1 : 0);
+    return usaCentavos
+      ? Number((unidades / 100).toFixed(2))
+      : unidades;
+  });
 }
 
 /**
- * Calcula el cronograma exacto de cuotas con montos balanceados y fechas de vencimiento
+ * Calcula el plan completo de cuotas.
+ *
+ * ```ts
+ * calcularPlanCuotas({ total: 100000, cantidadCuotas: 3, frecuencia: "semanal" })
+ * // montos [33334, 33333, 33333] y fechas semanales desde fechaInicio
+ * ```
  */
 export function calcularPlanCuotas(config: PlanCuotasConfig): CuotaCalculada[] {
   const {
@@ -44,55 +154,48 @@ export function calcularPlanCuotas(config: PlanCuotasConfig): CuotaCalculada[] {
     cantidadCuotas,
     frecuencia,
     fechaInicio = new Date(),
+    primeraFecha,
     saltarDomingos = true,
   } = config;
 
-  if (cantidadCuotas <= 0 || total <= 0) {
+  const cantidad = Math.floor(cantidadCuotas);
+  if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(cantidad)) {
     return [];
   }
+  if (cantidad <= 0) return [];
 
-  const baseDate = typeof fechaInicio === "string" ? new Date(fechaInicio) : new Date(fechaInicio);
+  const base = aFechaLocal(fechaInicio);
+  if (Number.isNaN(base.getTime())) return [];
 
-  // Redondeo base por cuota
-  const montoBase = Math.floor(total / cantidadCuotas);
-  const diferencia = total - montoBase * cantidadCuotas;
+  let primera: Date | null = null;
+  if (primeraFecha !== undefined) {
+    const fechaPrimera = aFechaLocal(primeraFecha);
+    if (Number.isNaN(fechaPrimera.getTime())) return [];
+    primera = ajustarDomingo(fechaPrimera, saltarDomingos);
+  }
 
+  const montos = repartirMontos(total, cantidad);
   const cuotas: CuotaCalculada[] = [];
-  let currentDate = new Date(baseDate);
+  let anteriorDiario: Date | null = null;
 
-  for (let i = 1; i <= cantidadCuotas; i++) {
-    let fechaVencimiento: Date;
+  for (let numero = 1; numero <= cantidad; numero += 1) {
+    const fecha = fechaDeCuota(
+      numero,
+      frecuencia,
+      base,
+      primera,
+      anteriorDiario,
+      saltarDomingos,
+    );
 
-    if (frecuencia === "diario") {
-      // Avanza un día
-      currentDate = addDays(currentDate, 1);
-      currentDate = ajustarSiEsDomingo(currentDate, saltarDomingos);
-      fechaVencimiento = new Date(currentDate);
-    } else if (frecuencia === "semanal") {
-      // Avanza semanas desde la fecha base
-      fechaVencimiento = addWeeks(baseDate, i);
-      fechaVencimiento = ajustarSiEsDomingo(fechaVencimiento, saltarDomingos);
-    } else if (frecuencia === "quincenal") {
-      // Cada 15 días
-      fechaVencimiento = addDays(baseDate, i * 15);
-      fechaVencimiento = ajustarSiEsDomingo(fechaVencimiento, saltarDomingos);
-    } else if (frecuencia === "mensual") {
-      // Avanza meses desde la fecha base
-      fechaVencimiento = addMonths(baseDate, i);
-      fechaVencimiento = ajustarSiEsDomingo(fechaVencimiento, saltarDomingos);
-    } else {
-      // Personalizado: por defecto semanal
-      fechaVencimiento = addWeeks(baseDate, i);
-      fechaVencimiento = ajustarSiEsDomingo(fechaVencimiento, saltarDomingos);
+    if (frecuencia === "diario" || (numero === 1 && primera)) {
+      anteriorDiario = fecha;
     }
 
-    // La primera cuota absorbe el remanente del redondeo si lo hubiera
-    const montoCuota = i === 1 ? montoBase + diferencia : montoBase;
-
     cuotas.push({
-      numeroCuota: i,
-      monto: montoCuota,
-      fechaVencimiento: toDateString(fechaVencimiento),
+      numeroCuota: numero,
+      monto: montos[numero - 1],
+      fechaVencimiento: toISODateLocal(fecha),
     });
   }
 

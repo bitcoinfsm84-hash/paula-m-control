@@ -1,39 +1,61 @@
 import * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-const badgeVariants = cva(
-  "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
-  {
-    variants: {
-      variant: {
-        default:
-          "border-transparent bg-primary/10 text-primary hover:bg-primary/20",
-        secondary:
-          "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        destructive:
-          "border-transparent bg-destructive/10 text-destructive font-bold",
-        warning:
-          "border-transparent bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold",
-        success:
-          "border-transparent bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold",
-        outline: "text-foreground border border-input",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-    },
-  }
-);
+export type BadgeTone = "neutral" | "accent" | "amber" | "danger" | "outline";
 
-export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof badgeVariants> {}
+const badgeTones: Record<BadgeTone, string> = {
+  neutral: "bg-surface-2 text-ink-2",
+  accent: "bg-accent-soft text-accent",
+  amber: "bg-amber-soft text-amber",
+  danger: "bg-danger-soft text-danger",
+  outline: "border border-line-strong bg-transparent text-ink-2",
+};
 
-function Badge({ className, variant, ...props }: BadgeProps) {
-  return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props} />
-  );
+const stampTones: Record<BadgeTone, string> = {
+  neutral: "stamp-muted",
+  accent: "stamp-accent",
+  amber: "stamp-amber",
+  danger: "stamp-danger",
+  outline: "text-ink-2",
+};
+
+export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
+  tone?: BadgeTone;
+  /** Convierte el badge en el sello de estado de la libreta (borde 1.5px, micro mayúsculas). */
+  stamp?: boolean;
+  /** Rotación de −1.5°, como un sello de goma sobre el renglón. */
+  tilt?: boolean;
 }
 
-export { Badge, badgeVariants };
+export function Badge({
+  className,
+  tone = "neutral",
+  stamp = false,
+  tilt = false,
+  ...props
+}: BadgeProps) {
+  if (stamp) {
+    return (
+      <span
+        className={cn(
+          "stamp font-sans",
+          stampTones[tone],
+          tilt && "stamp-tilt",
+          className,
+        )}
+        {...props}
+      />
+    );
+  }
+
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-xs px-1.5 py-0.5 text-micro font-semibold uppercase leading-none tracking-[0.1em]",
+        badgeTones[tone],
+        className,
+      )}
+      {...props}
+    />
+  );
+}

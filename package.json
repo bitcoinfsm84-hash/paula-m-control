@@ -1,15 +1,17 @@
 {
-  "name": "credicontrol-pwa",
-  "version": "0.1.0",
+  "name": "paula-m-control",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "dev": "node --max-old-space-size=4096 ./node_modules/next/dist/bin/next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"tests/*.test.ts\"",
+    "icons": "node scripts/generate-icons.js",
+    "check": "npm run typecheck && npm run test"
   },
   "dependencies": {
-    "@serwist/next": "^9.5.13",
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.49.1",
     "@types/canvas-confetti": "^1.9.0",
@@ -23,7 +25,6 @@
     "next": "^15.2.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "serwist": "^9.5.13",
     "tailwind-merge": "^3.0.2"
   },
   "devDependencies": {

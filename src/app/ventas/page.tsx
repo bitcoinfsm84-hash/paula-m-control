@@ -1,147 +1,329 @@
 "use client";
 
-import React from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useLiveQuery } from "dexie-react-hooks";
-import { db } from "@/db/dexie";
-import { 
-  ShoppingBag, 
-  Plus, 
-  ChevronRight,
-  PackageOpen
-} from "lucide-react";
-import { MobileContainer } from "@/components/layout/MobileContainer";
-import { AppHeader } from "@/components/layout/AppHeader";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ArrowRight, CreditCard, Plus, ReceiptText } from "lucide-react";
+
+import { PageHeader } from "@/components/ui/page-header";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { Segmented } from "@/components/ui/segmented";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { ProgressBar } from "@/components/ui/progress";
+import { Avatar } from "@/components/ui/avatar";
+import { useClientes, useVentas } from "@/hooks/useData";
+import { estadoEfectivoCuota, resumenVenta } from "@/lib/domain";
+import { formatDateShort, formatMoney, todayISO } from "@/lib/format";
+import type { Cliente, Cuota, Venta } from "@/types/models";
+
+type Filtro = "todas" | "activa" | "completada" | "cancelada";
+
+/** Lo mínimo que necesita la lista; se completa según lo que entregue la capa local. */
+type VentaLista = Venta & {
+  cliente?: Cliente | null;
+  cuotas?: Cuota[] | null;
+};
+
+const SEGMENTOS: Array<{ value: Filtro; label: string }> = [
+  { value: "todas", label: "Todas" },
+  { value: "activa", label: "En cobro" },
+  { value: "completada", label: "Completadas" },
+  { value: "cancelada", label: "Canceladas" },
+];
+
+function estadoDeVenta(estado: Venta["estado"]): {
+  texto: string;
+  tono: "accent" | "neutral" | "danger";
+} {
+  if (estado === "completada") return { texto: "Completada", tono: "accent" };
+  if (estado === "cancelada") return { texto: "Cancelada", tono: "danger" };
+  return { texto: "En cobro", tono: "neutral" };
+}
 
 export default function VentasPage() {
-  const ventasConProgreso = useLiveQuery(async () => {
-    const ventas = await db.ventas.reverse().sortBy("created_at");
-    const clientes = await db.clientes.toArray();
-    const clienteMap = new Map(clientes.map((c) => [c.id, c]));
+  const { ventas: ventasCrudas, isLoading } = useVentas();
+  const { clientes } = useClientes();
+  const [filtro, setFiltro] = useState<Filtro>("todas");
 
-    const result = [];
-    for (const v of ventas) {
-      const cuotas = await db.cuotas.where("venta_id").equals(v.id).toArray();
-      const cuotasPagadas = cuotas.filter((c) => c.estado === "pagada").length;
-      const cliente = clienteMap.get(v.cliente_id);
+  const ventas = useMemo(
+    () => ([...(ventasCrudas ?? [])] as VentaLista[]).sort((a, b) => (a.fecha < b.fecha ? 1 : -1)),
+    [ventasCrudas],
+  );
 
-      result.push({
-        ...v,
-        clienteNombre: cliente?.nombre || "Clienta no especificada",
-        cuotasTotales: cuotas.length,
-        cuotasPagadas,
-      });
-    }
+  const clientePorId = useMemo(
+    () => new Map(clientes.map((cliente) => [cliente.id, cliente])),
+    [clientes],
+  );
 
-    return result;
-  }, []);
+  const hoy = todayISO();
+
+  const filas = useMemo(() => {
+    return ventas.map((venta) => {
+      const cuotas = venta.cuotas ?? [];
+      const resumen = resumenVenta(cuotas);
+      const totalCuotas = cuotas.length || venta.cantidad_cuotas || 0;
+      const pagadas =
+        cuotas.length > 0
+          ? resumen.pagadas
+          : venta.estado === "completada"
+            ? totalCuotas
+            : 0;
+      const vencidas =
+        cuotas.length > 0
+          ? cuotas.filter(
+              (cuota) =>
+                estadoEfectivoCuota(cuota, hoy) === "vencida" && resumen.saldo > 0,
+            ).length
+          : 0;
+      const nombreCliente =
+        venta.cliente?.nombre ??
+        clientePorId.get(venta.cliente_id)?.nombre ??
+        "Clienta sin nombre";
+
+      // El estado guardado puede quedar viejo (p. ej. una cuota reabierta o una
+      // migración que reparó un pago parcial). Mandan las cuotas.
+      const estadoEfectivo: Venta["estado"] =
+        venta.estado === "cancelada"
+          ? "cancelada"
+          : cuotas.length > 0 && resumen.saldo <= 0.01
+            ? "completada"
+            : "activa";
+
+      return {
+        venta,
+        nombreCliente,
+        totalCuotas,
+        pagadas,
+        vencidas,
+        estadoEfectivo,
+        saldo:
+          cuotas.length > 0
+            ? resumen.saldo
+            : estadoEfectivo === "completada"
+              ? 0
+              : venta.total,
+        progreso: totalCuotas > 0 ? Math.min(1, pagadas / totalCuotas) : 0,
+        estado: estadoDeVenta(estadoEfectivo),
+      };
+    });
+  }, [ventas, clientePorId, hoy]);
+
+  const conteos = useMemo(() => {
+    return {
+      todas: filas.length,
+      activa: filas.filter((f) => f.estadoEfectivo === "activa").length,
+      completada: filas.filter((f) => f.estadoEfectivo === "completada").length,
+      cancelada: filas.filter((f) => f.estadoEfectivo === "cancelada").length,
+    };
+  }, [filas]);
+
+  const filtradas = useMemo(
+    () => (filtro === "todas" ? filas : filas.filter((f) => f.estadoEfectivo === filtro)),
+    [filas, filtro],
+  );
+
+  const acciones = (
+    <Link href="/ventas/nueva" className={buttonVariants({ variant: "primary" })}>
+      <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+      Nueva venta
+    </Link>
+  );
 
   return (
-    <MobileContainer>
-      <AppHeader
-        title="Ventas a Crédito"
-        subtitle={`${ventasConProgreso?.length || 0} créditos registrados`}
-        action={
-          <Link href="/ventas/nueva">
-            <Button size="sm" className="h-9 gap-1 font-semibold">
-              <Plus className="w-4 h-4" />
-              Nueva
-            </Button>
-          </Link>
-        }
+    <div className="space-y-6 pb-8">
+      <PageHeader
+        eyebrow="Créditos"
+        title="Ventas a crédito"
+        subtitle="Cada venta con su plan de cuotas y el saldo que queda por cobrar."
+        action={acciones}
       />
 
-      <div className="p-4 space-y-3">
-        {!ventasConProgreso || ventasConProgreso.length === 0 ? (
-          <Card className="p-8 text-center border-dashed">
-            <ShoppingBag className="w-10 h-10 text-muted-foreground mx-auto mb-2 opacity-40" />
-            <h4 className="font-bold text-sm text-foreground">
-              Aún no tienes ventas a crédito
-            </h4>
-            <p className="text-xs text-muted-foreground mt-1 mb-4">
-              Registra una venta, selecciona la clienta, el producto y el plan de cuotas.
-            </p>
-            <Link href="/ventas/nueva">
-              <Button size="sm" className="gap-1.5">
-                <Plus className="w-4 h-4" />
-                Crear Primera Venta
-              </Button>
-            </Link>
-          </Card>
-        ) : (
-          ventasConProgreso.map((venta) => {
-            const progresoPct = venta.cuotasTotales > 0
-              ? Math.round((venta.cuotasPagadas / venta.cuotasTotales) * 100)
-              : 0;
-            const isCompletada = venta.estado === "completada" || (venta.cuotasTotales > 0 && venta.cuotasPagadas === venta.cuotasTotales);
-
-            return (
-              <Card
-                key={venta.id}
-                className="border-border hover:border-primary/50 transition-all duration-150"
-              >
-                <div className="p-3.5 space-y-2.5">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <Link 
-                        href={`/clientes/${venta.cliente_id}`}
-                        className="font-bold text-sm text-foreground hover:text-primary transition-colors"
-                      >
-                        {venta.clienteNombre}
-                      </Link>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {venta.notas || "Venta a crédito"}
-                      </p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        Inició el {formatDate(venta.fecha)} • Plan {venta.frecuencia_cuotas}
-                      </p>
-                    </div>
-
-                    <div className="text-right">
-                      <span className="text-base font-extrabold text-foreground">
-                        {formatCurrency(venta.total)}
-                      </span>
-                      <div className="mt-1">
-                        {isCompletada ? (
-                          <Badge variant="success" className="text-[10px] py-0 px-1.5 h-4">
-                            Completada
-                          </Badge>
-                        ) : (
-                          <Badge variant="warning" className="text-[10px] py-0 px-1.5 h-4">
-                            En Cobro
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Barra de progreso de cuotas */}
-                  <div className="space-y-1 pt-1">
-                    <div className="flex justify-between text-[11px] font-medium">
-                      <span className="text-muted-foreground">Progreso de pagos</span>
-                      <span className="text-foreground font-semibold">
-                        {venta.cuotasPagadas} de {venta.cuotasTotales} cuotas ({progresoPct}%)
-                      </span>
-                    </div>
-                    <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          isCompletada ? "bg-emerald-500" : "bg-primary"
-                        }`}
-                        style={{ width: `${progresoPct}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </Card>
-            );
-          })
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Segmented
+          value={filtro}
+          onChange={(valor) => setFiltro(valor as Filtro)}
+          options={SEGMENTOS.map((segmento) => ({
+            ...segmento,
+            count: conteos[segmento.value],
+          }))}
+        />
+        {isLoading ? null : (
+          <p className="text-sm text-ink-3 tabular">
+            {conteos.todas} {conteos.todas === 1 ? "crédito" : "créditos"} registrados
+          </p>
         )}
       </div>
-    </MobileContainer>
+
+      {isLoading ? (
+        <ListSkeleton rows={5} />
+      ) : filtradas.length === 0 ? (
+        conteos.todas === 0 ? (
+          <EmptyState
+            icon={CreditCard}
+            title="Todavía no registraste ventas a crédito"
+            description="Cuando vendas en cuotas, acá vas a ver el plan, lo cobrado y lo que falta."
+            action={
+              <Link
+                href="/ventas/nueva"
+                className={buttonVariants({ variant: "primary" })}
+              >
+                <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                Registrar primera venta
+              </Link>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={ReceiptText}
+            title="No hay créditos en este estado"
+            description="Probá con otro filtro para ver el resto de las ventas."
+            action={
+              <Button variant="outline" onClick={() => setFiltro("todas")}>
+                Ver todas
+              </Button>
+            }
+          />
+        )
+      ) : (
+        <>
+          {/* Móvil: renglones de libreta */}
+          <ul className="surface overflow-hidden lg:hidden">
+            {filtradas.map((fila) => (
+              <li key={fila.venta.id} className="ledger-row">
+                <Link
+                  href={`/clientes/${fila.venta.cliente_id}`}
+                  className="flex items-center gap-3 px-4 py-4 focus-ring"
+                >
+                  <Avatar name={fila.nombreCliente} size={40} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="truncate text-body font-semibold text-ink">
+                        {fila.nombreCliente}
+                      </p>
+                      <span className="amount shrink-0 text-[1.05rem] text-ink">
+                        {formatMoney(fila.venta.total)}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex items-center justify-between gap-2">
+                      <p className="truncate text-sm text-ink-3 tabular">
+                        {fila.pagadas} de {fila.totalCuotas} cuotas ·{" "}
+                        {formatDateShort(fila.venta.fecha)}
+                      </p>
+                      <Badge tone={fila.estado.tono} stamp className="shrink-0">
+                        {fila.estado.texto}
+                      </Badge>
+                    </div>
+                    <div className="mt-2 flex items-center gap-2">
+                      <ProgressBar value={fila.progreso} />
+                      <span className="shrink-0 text-micro text-ink-3 tabular">
+                        {Math.round(fila.progreso * 100)}%
+                      </span>
+                    </div>
+                    {fila.vencidas > 0 ? (
+                      <p className="mt-1.5 text-sm font-medium text-danger tabular">
+                        {fila.vencidas === 1
+                          ? "1 cuota vencida"
+                          : `${fila.vencidas} cuotas vencidas`}
+                      </p>
+                    ) : null}
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          {/* Escritorio: tabla */}
+          <div className="surface hidden overflow-hidden lg:block">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="border-b border-line">
+                  <th className="eyebrow px-5 py-3 font-semibold" scope="col">
+                    Clienta
+                  </th>
+                  <th className="eyebrow px-5 py-3 font-semibold" scope="col">
+                    Venta
+                  </th>
+                  <th className="eyebrow px-5 py-3 text-right font-semibold" scope="col">
+                    Total
+                  </th>
+                  <th className="eyebrow px-5 py-3 font-semibold" scope="col">
+                    Progreso
+                  </th>
+                  <th className="eyebrow px-5 py-3 font-semibold" scope="col">
+                    Estado
+                  </th>
+                  <th className="px-5 py-3" scope="col">
+                    <span className="sr-only">Abrir ficha</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtradas.map((fila) => (
+                  <tr
+                    key={fila.venta.id}
+                    className="ledger-row transition-colors hover:bg-surface-2/60"
+                  >
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-3">
+                        <Avatar name={fila.nombreCliente} size={34} />
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-ink">
+                            {fila.nombreCliente}
+                          </p>
+                          <p className="text-sm text-ink-3 tabular">
+                            {fila.saldo > 0
+                              ? `Saldo ${formatMoney(fila.saldo)}`
+                              : "Sin saldo pendiente"}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-5 py-4 text-sm text-ink-2 tabular">
+                      {formatDateShort(fila.venta.fecha)}
+                      <span className="block text-ink-3">
+                        {fila.totalCuotas} cuotas · {fila.venta.frecuencia_cuotas}
+                      </span>
+                    </td>
+                    <td className="amount px-5 py-4 text-right text-[1.05rem] text-ink">
+                      {formatMoney(fila.venta.total)}
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex w-40 items-center gap-2">
+                        <ProgressBar value={fila.progreso} />
+                        <span className="shrink-0 text-sm text-ink-3 tabular">
+                          {fila.pagadas} de {fila.totalCuotas}
+                        </span>
+                      </div>
+                      {fila.vencidas > 0 ? (
+                        <p className="mt-1 text-sm text-danger tabular">
+                          {fila.vencidas}{" "}
+                          {fila.vencidas === 1 ? "vencida" : "vencidas"}
+                        </p>
+                      ) : null}
+                    </td>
+                    <td className="px-5 py-4">
+                      <Badge tone={fila.estado.tono} stamp>
+                        {fila.estado.texto}
+                      </Badge>
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      <Link
+                        href={`/clientes/${fila.venta.cliente_id}`}
+                        className="inline-flex items-center gap-1 text-sm font-semibold text-accent hover:text-accent-ink focus-ring"
+                      >
+                        Ver ficha
+                        <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
+

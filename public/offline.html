@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Sin conexión · Paula M control</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #f4f1e9;
+        --surface: #fcfaf5;
+        --ink: #191712;
+        --ink-2: #57534a;
+        --ink-3: #857f72;
+        --line: #ddd6c7;
+        --accent: #0c5c46;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 420px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 32px 28px;
+        box-shadow: 0 1px 0 rgba(25, 23, 18, 0.03), 0 10px 30px -24px rgba(25, 23, 18, 0.4);
+      }
+      .eyebrow {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--ink-3);
+      }
+      h1 {
+        margin: 12px 0 8px;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 32px;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        font-weight: 600;
+      }
+      p { margin: 0 0 20px; color: var(--ink-2); font-size: 15px; line-height: 1.55; }
+      .rule { height: 1px; background: var(--line); margin: 20px 0; }
+      button {
+        width: 100%;
+        min-height: 46px;
+        border: 0;
+        border-radius: 10px;
+        background: var(--accent);
+        color: #fcfaf5;
+        font-size: 15px;
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+      }
+      .mark {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: var(--accent);
+        display: grid;
+        place-items: center;
+        margin-bottom: 18px;
+      }
+      .mark span {
+        display: block;
+        width: 20px;
+        height: 12px;
+        border-top: 2px solid #f4f1e9;
+        border-bottom: 2px solid #f4f1e9;
+        position: relative;
+      }
+      .mark span::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 6px;
+        top: 4px;
+        border-top: 2px solid #f4f1e9;
+      }
+      small { display: block; color: var(--ink-3); font-size: 12px; margin-top: 14px; }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="mark"><span></span></div>
+      <p class="eyebrow">Paula M control</p>
+      <h1>Estás sin conexión</h1>
+      <p>
+        Tus datos siguen guardados en este teléfono. Para abrir la aplicación
+        necesitás conexión la primera vez después de una actualización.
+      </p>
+      <div class="rule"></div>
+      <button onclick="location.reload()">Reintentar</button>
+      <small>Los cobros que registres se sincronizan cuando vuelva la señal.</small>
+    </main>
+  </body>
+</html>

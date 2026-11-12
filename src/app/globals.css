@@ -2,97 +2,549 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================================
+   CrediControl — "Libreta" design tokens
+   Papel cálido, tinta profunda, un solo acento verde tinta.
+   ========================================================================== */
+
 @layer base {
   :root {
-    --background: 210 20% 98%;
-    --foreground: 220 20% 12%;
+    color-scheme: light;
 
-    --card: 0 0% 100%;
-    --card-foreground: 220 20% 12%;
+    /* Superficies */
+    --paper: 244 241 233;
+    --surface: 252 250 245;
+    --surface-2: 240 236 225;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 220 20% 12%;
+    /* Texto */
+    --ink: 25 23 18;
+    --ink-2: 87 83 74;
+    --ink-3: 133 127 114;
 
-    /* Emerald green brand for money & trust */
-    --primary: 158 64% 38%;
-    --primary-foreground: 0 0% 100%;
+    /* Líneas */
+    --line: 221 214 199;
+    --line-strong: 199 190 169;
 
-    --secondary: 214 32% 91%;
-    --secondary-foreground: 222 47% 11%;
+    /* Acento (verde tinta) */
+    --accent: 12 92 70;
+    --accent-ink: 8 64 47;
+    --accent-soft: 228 238 231;
 
-    --muted: 210 20% 95%;
-    --muted-foreground: 215 16% 47%;
+    /* Señales */
+    --amber: 154 91 6;
+    --amber-soft: 246 233 206;
+    --danger: 156 43 32;
+    --danger-soft: 246 227 223;
+    --success: 12 92 70;
+    --success-soft: 228 238 231;
 
-    --accent: 158 45% 94%;
-    --accent-foreground: 158 64% 30%;
+    /* Forma */
+    --r-xs: 4px;
+    --r-sm: 6px;
+    --r-md: 10px;
+    --r-lg: 16px;
+    --r-xl: 24px;
 
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
+    /* Profundidad */
+    --shadow-paper: 0 1px 0 rgb(25 23 18 / 0.03), 0 10px 30px -24px rgb(25 23 18 / 0.4);
+    --shadow-sheet: 0 32px 80px -32px rgb(25 23 18 / 0.45);
 
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 158 64% 38%;
-
-    --radius: 0.85rem;
+    /* Movimiento */
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --dur: 180ms;
   }
 
   .dark {
-    --background: 224 71% 4%;
-    --foreground: 213 31% 91%;
+    color-scheme: dark;
 
-    --card: 224 71% 7%;
-    --card-foreground: 213 31% 91%;
+    --paper: 18 17 13;
+    --surface: 25 24 18;
+    --surface-2: 32 30 23;
 
-    --popover: 224 71% 7%;
-    --popover-foreground: 213 31% 91%;
+    --ink: 243 239 227;
+    --ink-2: 180 173 156;
+    --ink-3: 138 132 117;
 
-    --primary: 158 64% 45%;
-    --primary-foreground: 222 47% 11%;
+    --line: 44 42 33;
+    --line-strong: 59 56 44;
 
-    --secondary: 215 28% 17%;
-    --secondary-foreground: 210 40% 98%;
+    --accent: 111 195 160;
+    --accent-ink: 168 224 198;
+    --accent-soft: 28 51 42;
 
-    --muted: 215 28% 17%;
-    --muted-foreground: 218 11% 65%;
+    --amber: 224 166 75;
+    --amber-soft: 51 40 15;
+    --danger: 228 133 122;
+    --danger-soft: 51 26 23;
+    --success: 111 195 160;
+    --success-soft: 28 51 42;
 
-    --accent: 158 35% 18%;
-    --accent-foreground: 158 64% 65%;
-
-    --destructive: 0 63% 31%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 215 28% 17%;
-    --input: 215 28% 17%;
-    --ring: 158 64% 45%;
+    --shadow-paper: 0 1px 0 rgb(0 0 0 / 0.3), 0 10px 30px -24px rgb(0 0 0 / 0.8);
+    --shadow-sheet: 0 32px 80px -32px rgb(0 0 0 / 0.9);
   }
-}
 
-@layer base {
+  /* --------------------------------------------------------------------------
+     Paletas de color de la libreta.
+     El modo (claro/oscuro) sigue en .dark; estas reglas solo cambian papel,
+     tinta y acento. Los colores de señal (ámbar, peligro, éxito) no cambian
+     para conservar su significado en todas las paletas.
+     ------------------------------------------------------------------------ */
+
+  :root[data-tema="cielo"] {
+    --paper: 234 240 247;
+    --surface: 249 251 254;
+    --surface-2: 226 234 244;
+    --ink: 18 28 45;
+    --ink-2: 63 78 99;
+    --ink-3: 111 126 146;
+    --line: 205 217 233;
+    --line-strong: 174 192 214;
+    --accent: 29 78 216;
+    --accent-ink: 21 58 165;
+    --accent-soft: 223 234 255;
+  }
+
+  :root.dark[data-tema="cielo"] {
+    --paper: 12 17 27;
+    --surface: 17 23 36;
+    --surface-2: 25 33 49;
+    --ink: 235 241 252;
+    --ink-2: 176 190 212;
+    --ink-3: 132 148 172;
+    --line: 38 50 70;
+    --line-strong: 53 68 94;
+    --accent: 96 165 250;
+    --accent-ink: 191 219 254;
+    --accent-soft: 22 42 72;
+  }
+
+  :root[data-tema="rose"] {
+    --paper: 249 239 237;
+    --surface: 255 251 250;
+    --surface-2: 245 232 229;
+    --ink: 40 23 25;
+    --ink-2: 92 66 69;
+    --ink-3: 139 110 113;
+    --line: 232 211 208;
+    --line-strong: 213 184 181;
+    --accent: 159 18 57;
+    --accent-ink: 120 12 42;
+    --accent-soft: 252 227 232;
+  }
+
+  :root.dark[data-tema="rose"] {
+    --paper: 24 14 18;
+    --surface: 32 20 25;
+    --surface-2: 43 27 33;
+    --ink: 252 236 239;
+    --ink-2: 214 176 184;
+    --ink-3: 165 126 135;
+    --line: 57 37 44;
+    --line-strong: 77 50 60;
+    --accent: 251 113 133;
+    --accent-ink: 254 205 211;
+    --accent-soft: 66 24 34;
+  }
+
+  :root[data-tema="bosque"] {
+    --paper: 237 241 231;
+    --surface: 249 251 245;
+    --surface-2: 228 235 218;
+    --ink: 25 33 20;
+    --ink-2: 71 83 60;
+    --ink-3: 118 129 103;
+    --line: 210 220 196;
+    --line-strong: 184 197 166;
+    --accent: 63 98 18;
+    --accent-ink: 44 70 10;
+    --accent-soft: 230 240 213;
+  }
+
+  :root.dark[data-tema="bosque"] {
+    --paper: 15 20 13;
+    --surface: 21 28 18;
+    --surface-2: 29 38 25;
+    --ink: 238 244 228;
+    --ink-2: 185 198 166;
+    --ink-3: 140 153 121;
+    --line: 44 55 36;
+    --line-strong: 62 77 50;
+    --accent: 163 230 53;
+    --accent-ink: 217 249 157;
+    --accent-soft: 35 51 17;
+  }
+
+  :root[data-tema="ambar"] {
+    --paper: 246 238 225;
+    --surface: 253 249 241;
+    --surface-2: 242 231 211;
+    --ink: 38 28 16;
+    --ink-2: 92 74 51;
+    --ink-3: 139 119 91;
+    --line: 228 212 187;
+    --line-strong: 206 185 152;
+    --accent: 146 64 14;
+    --accent-ink: 112 46 8;
+    --accent-soft: 250 232 204;
+  }
+
+  :root.dark[data-tema="ambar"] {
+    --paper: 24 19 12;
+    --surface: 32 26 17;
+    --surface-2: 43 35 23;
+    --ink: 250 241 226;
+    --ink-2: 214 195 166;
+    --ink-3: 165 146 117;
+    --line: 57 48 33;
+    --line-strong: 78 66 46;
+    --accent: 251 191 36;
+    --accent-ink: 254 240 138;
+    --accent-soft: 64 48 10;
+  }
+
+  :root[data-tema="grafito"] {
+    --paper: 241 241 238;
+    --surface: 250 250 248;
+    --surface-2: 232 232 228;
+    --ink: 24 24 22;
+    --ink-2: 78 78 73;
+    --ink-3: 122 122 114;
+    --line: 214 214 208;
+    --line-strong: 187 187 179;
+    --accent: 31 41 55;
+    --accent-ink: 15 23 42;
+    --accent-soft: 230 232 235;
+  }
+
+  :root.dark[data-tema="grafito"] {
+    --paper: 16 16 15;
+    --surface: 23 23 21;
+    --surface-2: 32 32 29;
+    --ink: 244 244 240;
+    --ink-2: 184 184 176;
+    --ink-3: 136 136 128;
+    --line: 44 44 40;
+    --line-strong: 60 60 55;
+    --accent: 203 213 225;
+    --accent-ink: 241 245 249;
+    --accent-soft: 35 41 48;
+  }
+
   * {
-    @apply border-border;
+    border-color: rgb(var(--line));
   }
+
+  html {
+    height: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
-    @apply bg-background text-foreground antialiased selection:bg-primary/20;
-    font-feature-settings: "rlig" 1, "calt" 1;
+    min-height: 100%;
+    background-color: rgb(var(--paper));
+    color: rgb(var(--ink));
+    font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system,
+      "Segoe UI", sans-serif;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
+    font-feature-settings: "cv11" 1, "ss01" 1;
+  }
+
+  h1,
+  h2 {
+    font-family: var(--font-display), Georgia, "Times New Roman", serif;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / 0.22);
+    color: rgb(var(--ink));
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 2px;
+  }
+
+  button,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
   }
 }
 
-/* Mobile viewport and PWA safe area utilities */
-.safe-pb {
-  padding-bottom: env(safe-area-inset-bottom, 1rem);
+/* ============================================================================
+   Componentes utilitarios
+   ========================================================================== */
+@layer components {
+  .surface {
+    @apply rounded-lg border border-line bg-surface;
+    box-shadow: var(--shadow-paper);
+  }
+
+  .surface-flat {
+    @apply rounded-lg border border-line bg-surface;
+  }
+
+  .surface-pad,
+  .card-pad {
+    padding: 1rem;
+  }
+
+  @media (min-width: 768px) {
+    .surface-pad,
+    .card-pad {
+      padding: 1.25rem;
+    }
+  }
+
+  .eyebrow {
+    font-size: 0.6875rem;
+    line-height: 1.2;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: rgb(var(--ink-3));
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  /* Renglón de libreta: separador hairline, denso, clickeable */
+  .ledger-row {
+    position: relative;
+    border-bottom: 1px solid rgb(var(--line));
+    transition: background-color var(--dur) var(--ease);
+  }
+
+  .ledger-row:last-child {
+    border-bottom: 0;
+  }
+
+  .ledger-row:hover {
+    background-color: rgb(var(--surface-2) / 0.55);
+  }
+
+  /* El sello de estado — firma visual de la app */
+  .stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.28rem 0.5rem;
+    border: 1.5px solid currentColor;
+    border-radius: var(--r-sm);
+    font-size: 0.625rem;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    background: transparent;
+  }
+
+  .stamp-accent {
+    color: rgb(var(--accent));
+    background-color: rgb(var(--accent-soft) / 0.7);
+  }
+
+  .stamp-amber {
+    color: rgb(var(--amber));
+    background-color: rgb(var(--amber-soft) / 0.7);
+  }
+
+  .stamp-danger {
+    color: rgb(var(--danger));
+    background-color: rgb(var(--danger-soft) / 0.7);
+  }
+
+  .stamp-muted {
+    color: rgb(var(--ink-3));
+    background-color: rgb(var(--surface-2) / 0.6);
+  }
+
+  .stamp-tilt {
+    transform: rotate(-1.5deg);
+  }
+
+  .rule {
+    border: 0;
+    border-top: 1px solid rgb(var(--line));
+  }
+
+  /* Cifra serif para importes */
+  .amount {
+    font-family: var(--font-display), Georgia, "Times New Roman", serif;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  .focus-ring {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-paper;
+  }
+
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* Textura de libreta muy sutil para paneles editoriales */
+  .paper-lines {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      rgb(var(--line) / 0.35) 0px,
+      rgb(var(--line) / 0.35) 1px,
+      transparent 1px,
+      transparent 44px
+    );
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
+/* Safe areas (PWA standalone) */
 .safe-pt {
-  padding-top: env(safe-area-inset-top, 0.5rem);
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
-/* Smooth hide scrollbars for horizontal filter pills */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
+.safe-pb {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+
+.safe-px {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* ============================================================================
+   Movimiento
+   ========================================================================== */
+@keyframes cc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cc-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cc-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes cc-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.animate-rise {
+  animation: cc-rise 260ms var(--ease) both;
+}
+
+.animate-fade {
+  animation: cc-fade 200ms var(--ease) both;
+}
+
+.animate-sheet {
+  animation: cc-sheet-up 240ms var(--ease) both;
+}
+
+@media (min-width: 640px) {
+  .animate-sheet {
+    animation: cc-rise 220ms var(--ease) both;
+  }
+}
+
+.skeleton {
+  border-radius: var(--r-md);
+  background-image: linear-gradient(
+    90deg,
+    rgb(var(--surface-2)) 0%,
+    rgb(var(--surface-2) / 0.45) 50%,
+    rgb(var(--surface-2)) 100%
+  );
+  background-size: 200% 100%;
+  animation: cc-shimmer 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Barra de desplazamiento discreta en desktop */
+@media (min-width: 1024px) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--line-strong)) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgb(var(--line-strong));
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
 }

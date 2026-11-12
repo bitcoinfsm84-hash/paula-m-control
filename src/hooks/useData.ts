@@ -1,548 +1,1279 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, type LocalUserProfile } from "@/db/dexie";
-import { queueSyncOperation } from "@/db/syncEngine";
-import type { 
-  Cliente, 
-  Producto, 
-  Venta, 
-  VentaItem, 
-  Cuota, 
-  Pago,
-  MetodoPago,
-  ClienteConDeuda,
-  CuotaConRelaciones
-} from "@/types/models";
+
+import { db, openDatabase, type LocalUserProfile } from "@/db/dexie";
+import { seedDemoDataIfEmpty } from "@/db/seedLocalData";
+import {
+  encolarOperacion,
+  intentarSincronizarEnSegundoPlano,
+} from "@/db/syncEngine";
+import { useDbStatus } from "@/hooks/useDbStatus";
+import { useDexieLiveQueryWithTimeout } from "@/hooks/useLiveQueryWithTimeout";
+import {
+  DEFAULT_SETTINGS,
+  DIAS_PREVISION,
+  LAST_SYNC_KEY,
+  SETTINGS_KEY,
+  STOCK_BAJO_UMBRAL,
+  USER_ID_LOCAL,
+  type Settings,
+} from "@/lib/constants";
+import {
+  TOLERANCIA_MONTO,
+  aplicarPago,
+  calcularRadar,
+  redondear2,
+  saldoCuota,
+  type RadarDelDia,
+} from "@/lib/domain";
+import {
+  DIAS_SEMANA_CORTOS,
+  toISODate,
+  todayISO,
+} from "@/lib/format";
+import {
+  getSupabaseSession,
+  isSupabaseConfigured,
+} from "@/lib/supabase/client";
 import type { CuotaCalculada } from "@/lib/cuotasCalculator";
+import type {
+  Cliente,
+  ClienteConDeuda,
+  Cuota,
+  FrecuenciaCuota,
+  MetodoPago,
+  Pago,
+  Producto,
+  Venta,
+  VentaConRelaciones,
+  VentaItem,
+} from "@/types/models";
 
 /**
- * Hook reactivo para el perfil y datos del negocio (nombre de la tienda, teléfono)
+ * Capa de datos de CrediControl.
+ *
+ * - Lecturas: hooks reactivos sobre Dexie (`useLiveQuery`), con `isLoading`
+ *   real y `error` expuesto. Si IndexedDB queda bloqueada por otra pestaña, el
+ *   loading se corta y `error` trae el mensaje en español; nunca skeleton eterno.
+ * - Escrituras: operaciones atómicas en una transacción de Dexie que además
+ *   encolan la sincronización. Nada escribe por fuera de acá.
+ * - Dinero: los pagos parciales se acumulan y la cuota solo pasa a `pagada`
+ *   cuando el saldo llega a cero (tolerancia de un centavo).
+ * - Timeout y reintento: todas las queries tienen timeout de 10s con 2 reintentos.
  */
-export function useBusinessProfile() {
-  const profile = useLiveQuery(async () => {
-    return await db.user_profile.get("local-profile");
-  }, []);
 
-  const updateProfile = async (data: Partial<LocalUserProfile>) => {
-    const current = await db.user_profile.get("local-profile");
-    const updated: LocalUserProfile = {
-      id: "local-profile",
-      email: current?.email || "",
-      nombre: data.nombre ?? current?.nombre ?? "Dueña",
-      negocio_nombre: data.negocio_nombre ?? current?.negocio_nombre ?? "Mi Negocio",
-      telefono: data.telefono ?? current?.telefono ?? "",
-      ...data,
-    };
-    await db.user_profile.put(updated);
-    return updated;
-  };
+export { useDbStatus };
+export type { DbStatusHook } from "@/hooks/useDbStatus";
+
+/* -------------------------------------------------------------------------- */
+/* Tipos derivados para la UI                                                  */
+/* -------------------------------------------------------------------------- */
+
+export interface VentaConRelacionesDetallada extends VentaConRelaciones {
+  cliente?: Cliente;
+  cuotas: Cuota[];
+  items: VentaItem[];
+}
+
+export interface PagoConRelaciones extends Pago {
+  cuotaNumero?: number;
+  productoNombre?: string;
+}
+
+export interface ClienteConDeudaDetallado extends ClienteConDeuda {
+  proxima_cuota: Cuota | null;
+  fecha_proxima_cuota: string | null;
+}
+
+export interface ProductoInput {
+  nombre: string;
+  categoria: string;
+  precio_costo: number;
+  precio_venta: number;
+  stock_actual: number;
+  imagen_url?: string | null;
+}
+
+export interface ClienteInput {
+  nombre: string;
+  telefono?: string | null;
+  direccion?: string | null;
+  notas?: string | null;
+}
+
+export type FiltroClientes = "todas" | "con-deuda" | "vencidas";
+
+export interface PrevisionDia {
+  fecha: string;
+  label: string;
+  monto: number;
+  cuotas: number;
+  esHoy: boolean;
+}
+
+export interface AdminMetrics {
+  cobradoHoy: number;
+  cobradoMes: number;
+  cobradoMesAnterior: number;
+  carteraTotal: number;
+  vencidoTotal: number;
+  morosidadPct: number;
+  clientesConAtraso: number;
+  totalClientes: number;
+  valorCostoInventario: number;
+  valorVentaInventario: number;
+  gananciaProyectada: number;
+  unidadesStock: number;
+  prevision: PrevisionDia[];
+}
+
+export interface SyncStatus {
+  configured: boolean;
+  authenticated: boolean;
+  online: boolean;
+  pendingCount: number;
+  failedCount: number;
+  lastSyncedAt: string | null;
+  isLoading: boolean;
+  error: string | null;
+}
+
+const ahoraISO = () => new Date().toISOString();
+
+function decodificarSettings(valor: string | undefined): Settings {
+  if (!valor) return { ...DEFAULT_SETTINGS };
+  try {
+    const parseado = JSON.parse(valor) as Partial<Settings>;
+    return { ...DEFAULT_SETTINGS, ...parseado };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Lecturas                                                                    */
+/* -------------------------------------------------------------------------- */
+
+const radarVacio: RadarDelDia = {
+  aCobrarHoy: 0,
+  cobradoHoy: 0,
+  cobradoSemana: 0,
+  carteraTotal: 0,
+  vencidoTotal: 0,
+  vencidasCount: 0,
+  clientesConAtraso: 0,
+  progresoHoy: 0,
+  hoy: [],
+  vencidas: [],
+  proximas: [],
+};
+
+function fechaLocalDeRegistro(fechaISO: string): string | null {
+  try {
+    const fecha = new Date(fechaISO);
+    if (isNaN(fecha.getTime())) return null;
+    return toISODate(fecha);
+  } catch {
+    return null;
+  }
+}
+
+const metricsVacias: AdminMetrics = {
+  cobradoHoy: 0,
+  cobradoMes: 0,
+  cobradoMesAnterior: 0,
+  carteraTotal: 0,
+  vencidoTotal: 0,
+  morosidadPct: 0,
+  clientesConAtraso: 0,
+  totalClientes: 0,
+  valorCostoInventario: 0,
+  valorVentaInventario: 0,
+  gananciaProyectada: 0,
+  unidadesStock: 0,
+  prevision: [],
+};
+
+/** Radar del Día: cobros de hoy, vencidas, próximas y progreso. */
+export function useRadarDelDia(): {
+  radar: RadarDelDia;
+  isLoading: boolean;
+  error: string | null;
+} {
+  const dbStatus = useDbStatus();
+  const { data: radar, isLoading, error } = useDexieLiveQueryWithTimeout<RadarDelDia>(
+    async () => {
+      const [cuotas, ventas, clientes, pagos, items] = await Promise.all([
+        db.cuotas.toArray(),
+        db.ventas.toArray(),
+        db.clientes.toArray(),
+        db.pagos.toArray(),
+        db.venta_items.toArray(),
+      ]);
+
+      return calcularRadar({
+        cuotas,
+        ventas,
+        clientes,
+        pagos,
+        items,
+        hoy: todayISO(),
+      });
+    },
+    [],
+    {
+      timeoutMs: 10_000,
+      maxRetries: 2,
+      retryDelayMs: 1_000,
+    }
+  );
 
   return {
-    profile: profile || {
-      id: "local-profile",
-      email: "",
-      nombre: "Dueña",
-      negocio_nombre: "Mi Negocio",
-      telefono: "",
-    },
-    updateProfile,
-    isLoading: profile === undefined,
+    radar: radar ?? radarVacio,
+    isLoading: isLoading,
+    error: error?.message ?? dbStatus.error,
   };
 }
 
-/**
- * Hook para obtener la lista reactiva de clientas con sus deudas calculadas
- */
-export function useClientes() {
-  const clientes = useLiveQuery(async () => {
-    const allClientes = await db.clientes.filter((c) => c.activo === true).toArray();
-    const cuotasPendientes = await db.cuotas
-      .filter((c) => c.estado === "pendiente" || c.estado === "atrasada")
-      .toArray();
-    const todasVentas = await db.ventas.toArray();
-    const ventaToCliente = new Map(todasVentas.map((v) => [v.id, v.cliente_id]));
+/** Lista de clientas con su deuda y próxima cuota, filtrá por estado. */
+export function useClientes(filtro: FiltroClientes = "todas"): {
+  clientes: ClienteConDeudaDetallado[];
+  isLoading: boolean;
+  error: string | null;
+} {
+  const dbStatus = useDbStatus();
+  const { data: datos, isLoading, error } = useDexieLiveQueryWithTimeout<
+    ClienteConDeudaDetallado[]
+  >(
+    async () => {
+      const [clientes, ventas, cuotas] = await Promise.all([
+        db.clientes.filter((cliente) => cliente.activo !== false).toArray(),
+        db.ventas.toArray(),
+        db.cuotas.toArray(),
+      ]);
 
-    const hoyStr = new Date().toISOString().split("T")[0];
+      const hoy = todayISO();
+      const ventaPorId = new Map(ventas.map((venta) => [venta.id, venta]));
+      const acumulados = new Map<
+        string,
+        { total: number; atrasadas: number; proxima: Cuota | null }
+      >();
 
-    const result: ClienteConDeuda[] = allClientes.map((cliente) => {
-      let totalDeuda = 0;
-      let atrasadas = 0;
+      for (const cuota of cuotas) {
+        const venta = ventaPorId.get(cuota.venta_id);
+        if (!venta || venta.estado === "cancelada") continue;
 
-      for (const c of cuotasPendientes) {
-        const clienteIdDeVenta = ventaToCliente.get(c.venta_id);
-        if (clienteIdDeVenta === cliente.id) {
-          totalDeuda += (c.monto - (c.monto_pagado || 0));
-          if (c.fecha_vencimiento < hoyStr) {
-            atrasadas++;
+        const saldo = saldoCuota(cuota);
+        if (saldo <= TOLERANCIA_MONTO) continue;
+
+        const acumulado = acumulados.get(venta.cliente_id) ?? {
+          total: 0,
+          atrasadas: 0,
+          proxima: null,
+        };
+        acumulado.total += saldo;
+        if (cuota.fecha_vencimiento < hoy) acumulado.atrasadas += 1;
+        if (
+          !acumulado.proxima ||
+          cuota.fecha_vencimiento < acumulado.proxima.fecha_vencimiento
+        ) {
+          acumulado.proxima = cuota;
+        }
+        acumulados.set(venta.cliente_id, acumulado);
+      }
+
+      let lista: ClienteConDeudaDetallado[] = clientes.map((cliente) => {
+        const acumulado = acumulados.get(cliente.id);
+        return {
+          ...cliente,
+          total_deuda: redondear2(acumulado?.total ?? 0),
+          cuotas_atrasadas: acumulado?.atrasadas ?? 0,
+          proxima_cuota: acumulado?.proxima ?? null,
+          fecha_proxima_cuota: acumulado?.proxima?.fecha_vencimiento ?? null,
+        };
+      });
+
+      if (filtro === "con-deuda") {
+        lista = lista.filter((cliente) => (cliente.total_deuda ?? 0) > TOLERANCIA_MONTO);
+      } else if (filtro === "vencidas") {
+        lista = lista.filter((cliente) => (cliente.cuotas_atrasadas ?? 0) > 0);
+      }
+
+      return lista.sort(
+        (a, b) =>
+          (b.cuotas_atrasadas ?? 0) - (a.cuotas_atrasadas ?? 0) ||
+          (b.total_deuda ?? 0) - (a.total_deuda ?? 0) ||
+          a.nombre.localeCompare(b.nombre, "es"),
+      );
+    },
+    [filtro],
+    {
+      timeoutMs: 10_000,
+      maxRetries: 2,
+      retryDelayMs: 1_000,
+    }
+  );
+
+  return {
+    clientes: datos ?? [],
+    isLoading: isLoading,
+    error: error?.message ?? dbStatus.error,
+  };
+}
+
+/** Ficha completa de una clienta: ventas, cuotas, pagos y deuda. */
+export function useClienteDetalle(id: string | null | undefined): {
+  cliente: Cliente | null;
+  ventas: VentaConRelacionesDetallada[];
+  pagos: PagoConRelaciones[];
+  deudaTotal: number;
+  totalComprado: number;
+  cuotasVencidas: number;
+  isLoading: boolean;
+  notFound: boolean;
+  error: string | null;
+} {
+  const dbStatus = useDbStatus();
+  const { data: datos, isLoading, error } = useDexieLiveQueryWithTimeout<{
+    cliente: Cliente | null;
+    ventas: VentaConRelacionesDetallada[];
+    pagos: PagoConRelaciones[];
+    deudaTotal: number;
+    totalComprado: number;
+    cuotasVencidas: number;
+    notFound: boolean;
+  }>(
+    async () => {
+      if (!id) {
+        return {
+          cliente: null,
+          ventas: [] as VentaConRelacionesDetallada[],
+          pagos: [] as PagoConRelaciones[],
+          deudaTotal: 0,
+          totalComprado: 0,
+          cuotasVencidas: 0,
+          notFound: true,
+        };
+      }
+
+      const cliente = await db.clientes.get(id);
+      if (!cliente) {
+        return {
+          cliente: null,
+          ventas: [] as VentaConRelacionesDetallada[],
+          pagos: [] as PagoConRelaciones[],
+          deudaTotal: 0,
+          totalComprado: 0,
+          cuotasVencidas: 0,
+          notFound: true,
+        };
+      }
+
+      const ventasCrudas = await db.ventas
+        .where("cliente_id")
+        .equals(id)
+        .toArray();
+      const ventaIds = ventasCrudas.map((venta) => venta.id);
+
+      const [cuotas, items, pagosCrudos]: [Cuota[], VentaItem[], Pago[]] =
+        ventaIds.length > 0
+          ? await Promise.all([
+              db.cuotas.where("venta_id").anyOf(ventaIds).toArray(),
+              db.venta_items.where("venta_id").anyOf(ventaIds).toArray(),
+              db.pagos.where("venta_id").anyOf(ventaIds).toArray(),
+            ])
+          : [[], [], []];
+
+      const ventaPorId = new Map(ventasCrudas.map((venta) => [venta.id, venta]));
+      const cuotasPorVenta = new Map<string, Cuota[]>();
+      for (const cuota of cuotas) {
+        const lista = cuotasPorVenta.get(cuota.venta_id) ?? [];
+        lista.push(cuota);
+        cuotasPorVenta.set(cuota.venta_id, lista);
+      }
+      const itemsPorVenta = new Map<string, VentaItem[]>();
+      for (const item of items) {
+        const lista = itemsPorVenta.get(item.venta_id) ?? [];
+        lista.push(item);
+        itemsPorVenta.set(item.venta_id, lista);
+      }
+
+      const hoy = todayISO();
+      let deudaTotal = 0;
+      let totalComprado = 0;
+      let cuotasVencidas = 0;
+
+      const ventas: VentaConRelacionesDetallada[] = ventasCrudas
+        .map((venta) => ({
+          ...venta,
+          cliente,
+          cuotas: (cuotasPorVenta.get(venta.id) ?? []).sort(
+            (a, b) => a.numero_cuota - b.numero_cuota,
+          ),
+          items: itemsPorVenta.get(venta.id) ?? [],
+        }))
+        .sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+
+      for (const venta of ventas) {
+        if (venta.estado === "cancelada") continue;
+        totalComprado += venta.total;
+        for (const cuota of venta.cuotas) {
+          const saldo = saldoCuota(cuota);
+          if (saldo <= TOLERANCIA_MONTO) continue;
+          deudaTotal += saldo;
+          if (cuota.fecha_vencimiento < hoy) cuotasVencidas += 1;
+        }
+      }
+
+      const cuotaPorId = new Map(cuotas.map((cuota) => [cuota.id, cuota]));
+      const pagos: PagoConRelaciones[] = pagosCrudos
+        .map((pago) => {
+          const cuota = cuotaPorId.get(pago.cuota_id);
+          const venta = ventaPorId.get(pago.venta_id);
+          const itemsVenta = itemsPorVenta.get(pago.venta_id) ?? [];
+          return {
+            ...pago,
+            cuotaNumero: cuota?.numero_cuota,
+            productoNombre:
+              itemsVenta[0]?.nombre_producto ?? venta?.notas ?? undefined,
+          };
+        })
+        .sort((a, b) => (a.fecha_pago < b.fecha_pago ? 1 : -1));
+
+      return {
+        cliente,
+        ventas,
+        pagos,
+        deudaTotal: redondear2(deudaTotal),
+        totalComprado: redondear2(totalComprado),
+        cuotasVencidas,
+        notFound: false,
+      };
+    },
+    [id],
+    {
+      timeoutMs: 10_000,
+      maxRetries: 2,
+      retryDelayMs: 1_000,
+    }
+  );
+
+  return {
+    cliente: datos?.cliente ?? null,
+    ventas: datos?.ventas ?? [],
+    pagos: datos?.pagos ?? [],
+    deudaTotal: datos?.deudaTotal ?? 0,
+    totalComprado: datos?.totalComprado ?? 0,
+    cuotasVencidas: datos?.cuotasVencidas ?? 0,
+    isLoading: isLoading,
+    notFound: datos?.notFound ?? false,
+    error: error?.message ?? dbStatus.error,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Catálogo y ventas                                                          */
+/* -------------------------------------------------------------------------- */
+
+/** Catálogo activo, con alertas de stock y valorización. */
+export function useProductos(): {
+  productos: Producto[];
+  isLoading: boolean;
+  lowStockCount: number;
+  valorInventario: number;
+  valorVentaInventario: number;
+  error: string | null;
+} {
+  const dbStatus = useDbStatus();
+  const { data: datos, isLoading, error } = useDexieLiveQueryWithTimeout<{
+    productos: Producto[];
+    lowStockCount: number;
+    valorInventario: number;
+    valorVentaInventario: number;
+  }>(
+    async () => {
+      const productos = await db.productos
+        .filter((producto) => producto.activo !== false)
+        .toArray();
+
+      productos.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+
+      const lowStockCount = productos.filter(
+        (producto) => producto.stock_actual <= STOCK_BAJO_UMBRAL,
+      ).length;
+      const valorInventario = productos.reduce(
+        (total, producto) => total + producto.precio_costo * producto.stock_actual,
+        0,
+      );
+      const valorVentaInventario = productos.reduce(
+        (total, producto) => total + producto.precio_venta * producto.stock_actual,
+        0,
+      );
+
+      return {
+        productos,
+        lowStockCount,
+        valorInventario: redondear2(valorInventario),
+        valorVentaInventario: redondear2(valorVentaInventario),
+      };
+    },
+    [],
+    {
+      timeoutMs: 10_000,
+      maxRetries: 2,
+      retryDelayMs: 1_000,
+    }
+  );
+
+  return {
+    productos: datos?.productos ?? [],
+    isLoading: isLoading,
+    lowStockCount: datos?.lowStockCount ?? 0,
+    valorInventario: datos?.valorInventario ?? 0,
+    valorVentaInventario: datos?.valorVentaInventario ?? 0,
+    error: error?.message ?? dbStatus.error,
+  };
+}
+
+/** Historial completo de ventas con clienta, cuotas e ítems resueltos. */
+export function useVentas(): {
+  ventas: VentaConRelacionesDetallada[];
+  isLoading: boolean;
+  error: string | null;
+} {
+  const dbStatus = useDbStatus();
+  const { data: datos, isLoading, error } = useDexieLiveQueryWithTimeout<
+    VentaConRelacionesDetallada[]
+  >(
+    async () => {
+      const [ventas, clientes, cuotas, items] = await Promise.all([
+        db.ventas.toArray(),
+        db.clientes.toArray(),
+        db.cuotas.toArray(),
+        db.venta_items.toArray(),
+      ]);
+
+      const clientePorId = new Map(clientes.map((cliente) => [cliente.id, cliente]));
+      const cuotasPorVenta = new Map<string, Cuota[]>();
+      for (const cuota of cuotas) {
+        const lista = cuotasPorVenta.get(cuota.venta_id) ?? [];
+        lista.push(cuota);
+        cuotasPorVenta.set(cuota.venta_id, lista);
+      }
+      const itemsPorVenta = new Map<string, VentaItem[]>();
+      for (const item of items) {
+        const lista = itemsPorVenta.get(item.venta_id) ?? [];
+        lista.push(item);
+        itemsPorVenta.set(item.venta_id, lista);
+      }
+
+      return ventas
+        .map((venta) => ({
+          ...venta,
+          cliente: clientePorId.get(venta.cliente_id),
+          cuotas: (cuotasPorVenta.get(venta.id) ?? []).sort(
+            (a, b) => a.numero_cuota - b.numero_cuota,
+          ),
+          items: itemsPorVenta.get(venta.id) ?? [],
+        }))
+        .sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+    },
+    [],
+    {
+      timeoutMs: 10_000,
+      maxRetries: 2,
+      retryDelayMs: 1_000,
+    }
+  );
+
+  return {
+    ventas: datos ?? [],
+    isLoading: isLoading,
+    error: error?.message ?? dbStatus.error,
+  };
+}
+
+/** Métricas del Balance: caja, cartera, mora, inventario y previsión 7 días. */
+export function useAdminMetrics(): {
+  metrics: AdminMetrics;
+  isLoading: boolean;
+  error: string | null;
+} {
+  const dbStatus = useDbStatus();
+  const { data: metrics, isLoading, error } = useDexieLiveQueryWithTimeout<AdminMetrics>(
+    async () => {
+      const ahora = new Date();
+      const hoy = todayISO();
+      const prefijoMes = hoy.slice(0, 7);
+      const mesAnterior = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1);
+      const prefijoMesAnterior = `${mesAnterior.getFullYear()}-${String(
+        mesAnterior.getMonth() + 1,
+      ).padStart(2, "0")}`;
+
+      const [pagos, cuotas, ventas, clientes, productos] = await Promise.all([
+        db.pagos.toArray(),
+        db.cuotas.toArray(),
+        db.ventas.toArray(),
+        db.clientes.filter((cliente) => cliente.activo !== false).toArray(),
+        db.productos.filter((producto) => producto.activo !== false).toArray(),
+      ]);
+
+      let cobradoHoy = 0;
+      let cobradoMes = 0;
+      let cobradoMesAnterior = 0;
+
+      for (const pago of pagos) {
+        const fecha = fechaLocalDeRegistro(pago.fecha_pago);
+        if (!fecha) continue;
+        if (fecha === hoy) cobradoHoy += pago.monto;
+        const prefijo = fecha.slice(0, 7);
+        if (prefijo === prefijoMes) cobradoMes += pago.monto;
+        else if (prefijo === prefijoMesAnterior) cobradoMesAnterior += pago.monto;
+      }
+
+      const ventaPorId = new Map(ventas.map((venta) => [venta.id, venta]));
+      const clientesActivos = new Set(clientes.map((cliente) => cliente.id));
+      let carteraTotal = 0;
+      let vencidoTotal = 0;
+      const clientesAtrasados = new Set<string>();
+
+      for (const cuota of cuotas) {
+        const venta = ventaPorId.get(cuota.venta_id);
+        if (!venta || venta.estado === "cancelada") continue;
+        const saldo = saldoCuota(cuota);
+        if (saldo <= TOLERANCIA_MONTO) continue;
+        carteraTotal += saldo;
+        if (cuota.fecha_vencimiento < hoy) {
+          vencidoTotal += saldo;
+          if (clientesActivos.has(venta.cliente_id)) {
+            clientesAtrasados.add(venta.cliente_id);
           }
         }
       }
 
-      return {
-        ...cliente,
-        total_deuda: totalDeuda,
-        cuotas_atrasadas: atrasadas,
-      };
-    });
-
-    return result;
-  }, []);
-
-  return {
-    clientes: clientes || [],
-    isLoading: clientes === undefined,
-  };
-}
-
-/**
- * Hook para obtener el catálogo reactivo de productos
- */
-export function useProductos() {
-  const productos = useLiveQuery(async () => {
-    return await db.productos.filter((p) => p.activo === true).toArray();
-  }, []);
-
-  return {
-    productos: productos || [],
-    isLoading: productos === undefined,
-  };
-}
-
-/**
- * Hook para obtener los datos del "Radar del Día"
- */
-export function useRadarDelDia() {
-  const radarData = useLiveQuery(async () => {
-    const hoyStr = new Date().toISOString().split("T")[0];
-
-    const todasCuotas = await db.cuotas.toArray();
-    const todosPagos = await db.pagos.toArray();
-    const todosClientes = await db.clientes.toArray();
-    const todasVentas = await db.ventas.toArray();
-
-    // Mapas para joins rápidos en memoria
-    const clienteMap = new Map(todosClientes.map((c) => [c.id, c]));
-    const ventaMap = new Map(todasVentas.map((v) => [v.id, v]));
-
-    let aCobrarHoy = 0;
-    let carteraTotal = 0;
-    let cuotasAtrasadasMonto = 0;
-    let atrasadasCount = 0;
-
-    const cuotasHoyList: CuotaConRelaciones[] = [];
-
-    for (const c of todasCuotas) {
-      const venta = ventaMap.get(c.venta_id);
-      const cliente = venta ? clienteMap.get(venta.cliente_id) : undefined;
-      const pendiente = c.monto - (c.monto_pagado || 0);
-
-      // Cartera total
-      if (c.estado !== "pagada") {
-        carteraTotal += pendiente;
+      let valorCostoInventario = 0;
+      let valorVentaInventario = 0;
+      let unidadesStock = 0;
+      for (const producto of productos) {
+        valorCostoInventario += producto.precio_costo * producto.stock_actual;
+        valorVentaInventario += producto.precio_venta * producto.stock_actual;
+        unidadesStock += producto.stock_actual;
       }
 
-      // Cuotas que vencen hoy
-      if (c.fecha_vencimiento === hoyStr) {
-        if (c.estado !== "pagada") {
-          aCobrarHoy += pendiente;
+      const totalClientes = clientes.length;
+      const clientesConAtraso = clientesAtrasados.size;
+      const morosidadPct =
+        totalClientes > 0
+          ? Math.round((clientesConAtraso / totalClientes) * 100)
+          : 0;
+
+      const prevision: PrevisionDia[] = [];
+      for (let indice = 0; indice < DIAS_PREVISION; indice += 1) {
+        const fechaDia = new Date(
+          ahora.getFullYear(),
+          ahora.getMonth(),
+          ahora.getDate() + indice,
+        );
+        const fecha = toISODate(fechaDia);
+        let monto = 0;
+        let cantidad = 0;
+
+        for (const cuota of cuotas) {
+          const venta = ventaPorId.get(cuota.venta_id);
+          if (venta?.estado === "cancelada") continue;
+          if (cuota.fecha_vencimiento !== fecha) continue;
+          const saldo = saldoCuota(cuota);
+          if (saldo <= TOLERANCIA_MONTO) continue;
+          monto += saldo;
+          cantidad += 1;
         }
 
-        cuotasHoyList.push({
-          ...c,
-          clienteNombre: cliente?.nombre || "Clienta no especificada",
-          clienteTelefono: cliente?.telefono || "",
-          productoNombre: venta?.notas || "Venta a crédito",
+        prevision.push({
+          fecha,
+          label:
+            indice === 0
+              ? "Hoy"
+              : indice === 1
+              ? "Mañana"
+              : `${DIAS_SEMANA_CORTOS[fechaDia.getDay()]} ${fechaDia.getDate()}`,
+          monto: redondear2(monto),
+          cuotas: cantidad,
+          esHoy: indice === 0,
         });
       }
 
-      // Cuotas atrasadas (vencidas antes de hoy y no pagadas)
-      if (c.fecha_vencimiento < hoyStr && c.estado !== "pagada") {
-        cuotasAtrasadasMonto += pendiente;
-        atrasadasCount++;
-      }
+      return {
+        cobradoHoy: redondear2(cobradoHoy),
+        cobradoMes: redondear2(cobradoMes),
+        cobradoMesAnterior: redondear2(cobradoMesAnterior),
+        carteraTotal: redondear2(carteraTotal),
+        vencidoTotal: redondear2(vencidoTotal),
+        morosidadPct,
+        clientesConAtraso,
+        totalClientes,
+        valorCostoInventario: redondear2(valorCostoInventario),
+        valorVentaInventario: redondear2(valorVentaInventario),
+        gananciaProyectada: redondear2(
+          valorVentaInventario - valorCostoInventario,
+        ),
+        unidadesStock,
+        prevision,
+      } satisfies AdminMetrics;
+    },
+    [],
+    {
+      timeoutMs: 15_000,
+      maxRetries: 2,
+      retryDelayMs: 1_000,
     }
+  );
 
-    // Pagos registrados hoy
-    let cobradoHoy = 0;
-    for (const p of todosPagos) {
-      if (p.fecha_pago.startsWith(hoyStr)) {
-        cobradoHoy += p.monto;
-      }
-    }
+  return {
+    metrics: metrics ?? metricsVacias,
+    isLoading: isLoading,
+    error: error?.message ?? dbStatus.error,
+  };
+}
 
+/** Ajustes persistidos (negocio, plantillas de WhatsApp y tema). */
+export function useSettings(): {
+  settings: Settings;
+  updateSettings: (parcial: Partial<Settings>) => Promise<Settings>;
+  isLoading: boolean;
+  error: string | null;
+} {
+  const dbStatus = useDbStatus();
+  const fila = useLiveQuery(
+    async () => (await db.settings.get(SETTINGS_KEY)) ?? null,
+    [],
+  );
+
+  const settings = decodificarSettings(fila?.value);
+
+  const updateSettings = async (
+    parcial: Partial<Settings>,
+  ): Promise<Settings> => {
+    await openDatabase();
+    const actual = decodificarSettings(
+      (await db.settings.get(SETTINGS_KEY))?.value,
+    );
+    const siguiente: Settings = { ...actual, ...parcial };
+    await db.settings.put({
+      key: SETTINGS_KEY,
+      value: JSON.stringify(siguiente),
+      updated_at: ahoraISO(),
+    });
+    return siguiente;
+  };
+
+  return {
+    settings,
+    updateSettings,
+    isLoading: fila === undefined && !dbStatus.error,
+    error: dbStatus.error,
+  };
+}
+
+/** Estado del sincronizado para Admin (cola real, conexión y sesión). */
+export function useSyncStatus(): SyncStatus {
+  const dbStatus = useDbStatus();
+  const cola = useLiveQuery(async () => {
+    const items = await db.sync_queue.toArray();
     return {
-      aCobrarHoy,
-      cobradoHoy,
-      carteraTotal,
-      cuotasAtrasadasMonto,
-      atrasadasCount,
-      cuotasHoyList,
+      pendingCount: items.filter(
+        (item) => item.status === "pending" || item.status === "syncing",
+      ).length,
+      failedCount: items.filter((item) => item.status === "failed").length,
+    };
+  }, []);
+
+  const ultima = useLiveQuery(
+    async () => (await db.settings.get(LAST_SYNC_KEY))?.value ?? null,
+    [],
+  );
+
+  const [online, setOnline] = useState(
+    typeof navigator === "undefined" ? true : navigator.onLine,
+  );
+  const [sesion, setSesion] = useState<{
+    cargando: boolean;
+    autenticado: boolean;
+  }>({ cargando: true, autenticado: false });
+
+  useEffect(() => {
+    const actualizarConexion = () => setOnline(navigator.onLine);
+    window.addEventListener("online", actualizarConexion);
+    window.addEventListener("offline", actualizarConexion);
+
+    let activo = true;
+    getSupabaseSession()
+      .then((session) => {
+        if (activo) {
+          setSesion({ cargando: false, autenticado: Boolean(session?.user) });
+        }
+      })
+      .catch(() => {
+        if (activo) setSesion({ cargando: false, autenticado: false });
+      });
+
+    return () => {
+      activo = false;
+      window.removeEventListener("online", actualizarConexion);
+      window.removeEventListener("offline", actualizarConexion);
     };
   }, []);
 
   return {
-    radar: radarData || {
-      aCobrarHoy: 0,
-      cobradoHoy: 0,
-      carteraTotal: 0,
-      cuotasAtrasadasMonto: 0,
-      atrasadasCount: 0,
-      cuotasHoyList: [],
-    },
-    isLoading: radarData === undefined,
+    configured: isSupabaseConfigured(),
+    authenticated: sesion.autenticado,
+    online,
+    pendingCount: cola?.pendingCount ?? 0,
+    failedCount: cola?.failedCount ?? 0,
+    lastSyncedAt: ultima ?? null,
+    isLoading: (cola === undefined || sesion.cargando) && !dbStatus.error,
+    error: dbStatus.error,
   };
 }
 
 /**
- * Operación atómica: Crear nueva clienta
+ * @deprecated Usá `useSettings`. Se mantiene para no romper pantallas viejas.
  */
-export async function crearClienteLocal(
-  clienteData: Omit<Cliente, "id" | "user_id" | "activo" | "created_at">, 
-  userId: string = "local-user"
+export function useBusinessProfile(): {
+  profile: LocalUserProfile;
+  updateProfile: (datos: Partial<LocalUserProfile>) => Promise<LocalUserProfile>;
+  isLoading: boolean;
+  error: string | null;
+} {
+  const { settings, updateSettings, isLoading, error } = useSettings();
+
+  const profile: LocalUserProfile = {
+    id: "local-profile",
+    email: "",
+    nombre: settings.negocioNombre,
+    negocio_nombre: settings.negocioNombre,
+    telefono: settings.negocioTelefono,
+  };
+
+  const updateProfile = async (
+    datos: Partial<LocalUserProfile>,
+  ): Promise<LocalUserProfile> => {
+    const siguiente = await updateSettings({
+      negocioNombre:
+        datos.negocio_nombre ?? datos.nombre ?? settings.negocioNombre,
+      negocioTelefono: datos.telefono ?? settings.negocioTelefono,
+    });
+    return {
+      ...profile,
+      nombre: siguiente.negocioNombre,
+      negocio_nombre: siguiente.negocioNombre,
+      telefono: siguiente.negocioTelefono,
+    };
+  };
+
+  return { profile, updateProfile, isLoading, error };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Mutaciones atómicas                                                         */
+/* -------------------------------------------------------------------------- */
+
+export function crearClienteLocal(clienteData: ClienteInput, userId: string = USER_ID_LOCAL) {
+  return db.transaction("rw", [db.clientes, db.sync_queue], async () => {
+    const nuevoCliente: Cliente = {
+      id: crypto.randomUUID(),
+      user_id: userId,
+      nombre: clienteData.nombre.trim(),
+      telefono: clienteData.telefono?.trim() || null,
+      direccion: clienteData.direccion?.trim() || null,
+      notas: clienteData.notas?.trim() || null,
+      activo: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    await db.clientes.put(nuevoCliente);
+    await encolarOperacion("clientes", "INSERT", nuevoCliente.id, nuevoCliente);
+    return nuevoCliente;
+  });
+}
+
+export function crearProductoLocal(
+  productoData: ProductoInput,
+  userId: string = USER_ID_LOCAL
 ) {
-  const id = crypto.randomUUID();
-  const nuevoCliente: Cliente = {
-    ...clienteData,
-    id,
-    user_id: userId,
-    activo: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  };
-
-  await db.clientes.put(nuevoCliente);
-  await queueSyncOperation("clientes", "INSERT", id, nuevoCliente);
-  return nuevoCliente;
+  return db.transaction("rw", [db.productos, db.sync_queue], async () => {
+    const nuevoProducto: Producto = {
+      id: crypto.randomUUID(),
+      user_id: userId,
+      nombre: productoData.nombre.trim(),
+      categoria: productoData.categoria,
+      precio_costo: productoData.precio_costo,
+      precio_venta: productoData.precio_venta,
+      stock_actual: productoData.stock_actual,
+      imagen_url: productoData.imagen_url ?? null,
+      activo: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    await db.productos.put(nuevoProducto);
+    await encolarOperacion("productos", "INSERT", nuevoProducto.id, nuevoProducto);
+    return nuevoProducto;
+  });
 }
 
-/**
- * Operación atómica: Crear nuevo producto
- */
-export async function crearProductoLocal(
-  productoData: Omit<Producto, "id" | "user_id" | "activo" | "created_at">, 
-  userId: string = "local-user"
+export async function actualizarProductoLocal(
+  productoId: string,
+  datos: ProductoInput,
 ) {
-  const id = crypto.randomUUID();
-  const nuevoProducto: Producto = {
-    ...productoData,
-    id,
-    user_id: userId,
-    activo: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  };
-
-  await db.productos.put(nuevoProducto);
-  await queueSyncOperation("productos", "INSERT", id, nuevoProducto);
-  return nuevoProducto;
+  return db.transaction("rw", [db.productos, db.sync_queue], async () => {
+    const actual = await db.productos.get(productoId);
+    if (!actual) throw new Error("Producto no encontrado.");
+    const actualizado: Producto = {
+      ...actual,
+      nombre: datos.nombre.trim(),
+      categoria: datos.categoria,
+      precio_costo: datos.precio_costo,
+      precio_venta: datos.precio_venta,
+      stock_actual: datos.stock_actual,
+      imagen_url: datos.imagen_url ?? null,
+      updated_at: new Date().toISOString(),
+    };
+    await db.productos.put(actualizado);
+    await encolarOperacion("productos", "UPDATE", productoId, actualizado);
+    return actualizado;
+  });
 }
 
-/**
- * Operación atómica: Crear Venta a Crédito
- * - Registra la venta
- * - Descuenta stock del producto en el acto
- * - Genera todas las cuotas calendarizadas
- * - Encola las operaciones de sincronización
- */
-export async function crearVentaACreditoLocal({
-  clienteId,
-  productoId,
-  productoNombre,
-  cantidad = 1,
-  precioUnitario,
-  frecuencia,
-  cuotas,
-  notas,
-  userId = "local-user",
-}: {
+export async function crearVentaACreditoLocal(params: {
   clienteId: string;
-  productoId: string;
-  productoNombre: string;
-  cantidad?: number;
-  precioUnitario: number;
-  frecuencia: Venta["frecuencia_cuotas"];
+  items: Array<{
+    productoId: string;
+    nombreProducto: string;
+    cantidad: number;
+    precioUnitario: number;
+  }>;
+  frecuencia: FrecuenciaCuota;
   cuotas: CuotaCalculada[];
-  notas?: string;
+  recargoPct?: number;
+  notas?: string | null;
   userId?: string;
 }) {
-  const total = precioUnitario * cantidad;
-  const ventaId = crypto.randomUUID();
+  const userId = params.userId ?? USER_ID_LOCAL;
+  const total = params.cuotas.reduce((sum, c) => sum + c.monto, 0);
+  if (params.items.length === 0) {
+    throw new Error("La venta necesita al menos un producto.");
+  }
 
-  const nuevaVenta: Venta = {
-    id: ventaId,
-    user_id: userId,
-    cliente_id: clienteId,
-    fecha: new Date().toISOString(),
-    total,
-    tipo_pago: "credito",
-    frecuencia_cuotas: frecuencia,
-    cantidad_cuotas: cuotas.length,
-    estado: "activa",
-    notas: notas || productoNombre,
-    created_at: new Date().toISOString(),
-  };
+  return db.transaction(
+    "rw",
+    [db.ventas, db.venta_items, db.cuotas, db.productos, db.sync_queue],
+    async () => {
+      const ventaId = crypto.randomUUID();
+      const notas =
+        params.notas ??
+        params.items
+          .map((item) => `${item.nombreProducto} (${item.cantidad} unid)`)
+          .join(", ");
 
-  const ventaItem: VentaItem = {
-    id: crypto.randomUUID(),
-    user_id: userId,
-    venta_id: ventaId,
-    producto_id: productoId,
-    nombre_producto: productoNombre,
-    cantidad,
-    precio_unitario: precioUnitario,
-    subtotal: total,
-    created_at: new Date().toISOString(),
-  };
+      const venta: Venta = {
+        id: ventaId,
+        user_id: userId,
+        cliente_id: params.clienteId,
+        fecha: new Date().toISOString(),
+        total,
+        tipo_pago: "credito",
+        frecuencia_cuotas: params.frecuencia,
+        cantidad_cuotas: params.cuotas.length,
+        estado: "activa",
+        notas,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      await db.ventas.put(venta);
 
-  // Preparamos cuotas para la base de datos
-  const cuotasRows: Cuota[] = cuotas.map((c) => ({
-    id: crypto.randomUUID(),
-    user_id: userId,
-    venta_id: ventaId,
-    numero_cuota: c.numeroCuota,
-    monto: c.monto,
-    monto_pagado: 0,
-    fecha_vencimiento: c.fechaVencimiento,
-    estado: "pendiente",
-    fecha_pago: null,
-    created_at: new Date().toISOString(),
-  }));
+      const ventaItems: VentaItem[] = params.items.map((item) => ({
+        id: crypto.randomUUID(),
+        user_id: userId,
+        venta_id: ventaId,
+        producto_id: item.productoId,
+        nombre_producto: item.nombreProducto,
+        cantidad: item.cantidad,
+        precio_unitario: item.precioUnitario,
+        subtotal: item.precioUnitario * item.cantidad,
+        created_at: new Date().toISOString(),
+      }));
+      await db.venta_items.bulkPut(ventaItems);
+      for (const item of ventaItems) {
+        await encolarOperacion("venta_items", "INSERT", item.id, item);
+      }
 
-  // Transacción local en Dexie
-  await db.transaction("rw", [db.ventas, db.venta_items, db.cuotas, db.productos, db.sync_queue], async () => {
-    // 1. Guardar cabecera de venta
-    await db.ventas.put(nuevaVenta);
-    await queueSyncOperation("ventas", "INSERT", ventaId, nuevaVenta);
+      const cuotasParaGuardar: Cuota[] = params.cuotas.map((c, index) => ({
+        id: crypto.randomUUID(),
+        user_id: userId,
+        venta_id: ventaId,
+        numero_cuota: index + 1,
+        monto: c.monto,
+        monto_pagado: 0,
+        fecha_vencimiento: c.fechaVencimiento,
+        estado: "pendiente" as const,
+        fecha_pago: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }));
 
-    // 2. Guardar item de venta
-    await db.venta_items.put(ventaItem);
-    await queueSyncOperation("venta_items", "INSERT", ventaItem.id, ventaItem);
+      await db.cuotas.bulkPut(cuotasParaGuardar);
+      for (const cuota of cuotasParaGuardar) {
+        await encolarOperacion("cuotas", "INSERT", cuota.id, cuota);
+      }
 
-    // 3. Descontar stock del producto
-    const prod = await db.productos.get(productoId);
-    if (prod) {
-      const nuevoStock = Math.max(0, prod.stock_actual - cantidad);
-      await db.productos.update(productoId, { stock_actual: nuevoStock });
-      await queueSyncOperation("productos", "UPDATE", productoId, { ...prod, stock_actual: nuevoStock });
-    }
+      // Descontar stock de cada producto de la venta.
+      for (const item of params.items) {
+        const producto = await db.productos.get(item.productoId);
+        if (producto) {
+          await db.productos.update(item.productoId, {
+            stock_actual: Math.max(0, producto.stock_actual - item.cantidad),
+            updated_at: new Date().toISOString(),
+          });
+        }
+      }
 
-    // 4. Guardar todas las cuotas
-    for (const cuotaRow of cuotasRows) {
-      await db.cuotas.put(cuotaRow);
-      await queueSyncOperation("cuotas", "INSERT", cuotaRow.id, cuotaRow);
-    }
-  });
+      await encolarOperacion("ventas", "INSERT", ventaId, venta);
 
-  return { venta: nuevaVenta, cuotas: cuotasRows };
-}
+      return { venta, cuotas: cuotasParaGuardar };
+    });
+  }
 
-/**
- * Operación atómica: Registrar Pago de Cuota
- * - Marca cuota como pagada
- * - Crea fila en tabla pagos
- * - Si todas las cuotas de la venta están pagadas, marca la venta como "completada"
- * - Encola las operaciones de sincronización
- */
-export async function registrarPagoCuotaLocal({
-  cuotaId,
-  monto,
-  metodoPago = "efectivo",
-  userId = "local-user",
-}: {
+export async function registrarPagoCuotaLocal(params: {
   cuotaId: string;
   monto: number;
-  metodoPago?: MetodoPago;
-  userId?: string;
+  metodoPago: MetodoPago;
+  comprobanteNumero?: string;
+  notas?: string;
 }) {
-  const cuota = await db.cuotas.get(cuotaId);
-  if (!cuota) throw new Error("Cuota no encontrada");
+  const { cuotaId, monto, metodoPago, comprobanteNumero, notas } = params;
 
-  const pagoId = crypto.randomUUID();
-  const fechaPago = new Date().toISOString();
+  return db.transaction(
+    "rw",
+    [db.cuotas, db.pagos, db.ventas, db.sync_queue],
+    async () => {
+      const cuota = await db.cuotas.get(cuotaId);
+      if (!cuota) throw new Error("Cuota no encontrada");
 
-  const nuevoPago: Pago = {
-    id: pagoId,
-    user_id: userId,
-    cuota_id: cuotaId,
-    venta_id: cuota.venta_id,
-    monto,
-    fecha_pago: fechaPago,
-    metodo_pago: metodoPago,
-    comprobante_numero: `REC-${Date.now().toString().slice(-6)}`,
-    created_at: fechaPago,
-  };
+      const venta = await db.ventas.get(cuota.venta_id);
+      if (!venta) throw new Error("Venta no encontrada");
 
-  const updatedCuota: Partial<Cuota> = {
-    estado: "pagada",
-    monto_pagado: monto,
-    fecha_pago: fechaPago,
-    updated_at: fechaPago,
-  };
+      const nuevoMontoPagado = Math.min(
+        cuota.monto,
+        (cuota.monto_pagado ?? 0) + monto
+      );
+      const saldoRestante = cuota.monto - nuevoMontoPagado;
 
-  await db.transaction("rw", [db.cuotas, db.pagos, db.ventas, db.sync_queue], async () => {
-    // 1. Actualizar cuota
-    await db.cuotas.update(cuotaId, updatedCuota);
-    await queueSyncOperation("cuotas", "UPDATE", cuotaId, { ...cuota, ...updatedCuota });
+      const nuevaCuota: Partial<Cuota> = {
+        monto_pagado: nuevoMontoPagado,
+        estado: saldoRestante <= TOLERANCIA_MONTO ? "pagada" : "pendiente",
+        fecha_pago: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
 
-    // 2. Registrar pago
-    await db.pagos.put(nuevoPago);
-    await queueSyncOperation("pagos", "INSERT", pagoId, nuevoPago);
+      await db.cuotas.update(cuotaId, nuevaCuota);
+      await encolarOperacion("cuotas", "UPDATE", cuotaId, { ...cuota, ...nuevaCuota });
 
-    // 3. Verificar si se completó la venta
-    const cuotasDeLaVenta = await db.cuotas.where("venta_id").equals(cuota.venta_id).toArray();
-    const pendientes = cuotasDeLaVenta.filter((c) => c.id !== cuotaId && c.estado !== "pagada");
+      const pago: Pago = {
+        id: crypto.randomUUID(),
+        user_id: cuota.user_id,
+        cuota_id: cuotaId,
+        venta_id: cuota.venta_id,
+        monto,
+        fecha_pago: new Date().toISOString(),
+        metodo_pago: metodoPago,
+        comprobante_numero: comprobanteNumero,
+        notas,
+        created_at: new Date().toISOString(),
+      };
+      await db.pagos.put(pago);
+      await encolarOperacion("pagos", "INSERT", pago.id, pago);
 
-    if (pendientes.length === 0) {
-      await db.ventas.update(cuota.venta_id, { estado: "completada" });
-      const v = await db.ventas.get(cuota.venta_id);
-      if (v) {
-        await queueSyncOperation("ventas", "UPDATE", cuota.venta_id, { ...v, estado: "completada" });
+      // Verificar si la venta se completó
+      const cuotasDeLaVenta = await db.cuotas
+        .where("venta_id")
+        .equals(cuota.venta_id)
+        .toArray();
+      const todasPagadas = cuotasDeLaVenta.every(
+        (c) => c.id === cuotaId ? c.monto - nuevoMontoPagado <= TOLERANCIA_MONTO : c.estado === "pagada"
+      );
+
+      if (todasPagadas && venta.estado === "activa") {
+        await db.ventas.update(cuota.venta_id, {
+          estado: "completada",
+          updated_at: new Date().toISOString(),
+        });
+        await encolarOperacion("ventas", "UPDATE", cuota.venta_id, {
+          ...venta,
+          estado: "completada",
+        });
+      }
+
+      return {
+        cuota: { ...cuota, ...nuevaCuota },
+        pago,
+        saldoRestante,
+        ventaCompletada: todasPagadas,
+      };
+    });
+  }
+
+export async function eliminarClienteLocal(clienteId: string) {
+  return db.transaction("rw", [db.clientes, db.sync_queue], async () => {
+    await db.clientes.update(clienteId, { activo: false });
+    await encolarOperacion("clientes", "UPDATE", clienteId, { activo: false });
+  });
+}
+
+export async function eliminarProductoLocal(productoId: string) {
+  return db.transaction("rw", [db.productos, db.sync_queue], async () => {
+    await db.productos.update(productoId, { activo: false });
+    await encolarOperacion("productos", "UPDATE", productoId, { activo: false });
+  });
+}
+
+export async function anularPagoLocal({ pagoId }: { pagoId: string }) {
+  return db.transaction(
+    "rw",
+    [db.pagos, db.cuotas, db.ventas, db.sync_queue],
+    async () => {
+      const pago = await db.pagos.get(pagoId);
+      if (!pago) return { ok: false };
+      const cuota = await db.cuotas.get(pago.cuota_id);
+      if (!cuota) return { ok: false };
+
+      await db.pagos.delete(pagoId);
+      await encolarOperacion("pagos", "DELETE", pagoId, pago);
+
+      const pagosRestantes = await db.pagos
+        .where("cuota_id")
+        .equals(cuota.id)
+        .toArray();
+      const montoPagado = pagosRestantes.reduce(
+        (total, item) => total + Number(item.monto || 0),
+        0,
+      );
+      const estado =
+        montoPagado >= cuota.monto - TOLERANCIA_MONTO ? "pagada" : "pendiente";
+      const ultimoPago = [...pagosRestantes].sort((a, b) =>
+        a.fecha_pago < b.fecha_pago ? 1 : -1,
+      )[0];
+      const actualizada: Cuota = {
+        ...cuota,
+        monto_pagado: Math.min(cuota.monto, montoPagado),
+        estado,
+        fecha_pago: ultimoPago?.fecha_pago ?? null,
+        updated_at: ahoraISO(),
+      };
+      await db.cuotas.put(actualizada);
+      await encolarOperacion("cuotas", "UPDATE", cuota.id, actualizada);
+
+      const venta = await db.ventas.get(cuota.venta_id);
+      if (venta?.estado === "completada" && estado !== "pagada") {
+        const reabierta: Venta = {
+          ...venta,
+          estado: "activa",
+          updated_at: ahoraISO(),
+        };
+        await db.ventas.put(reabierta);
+        await encolarOperacion("ventas", "UPDATE", venta.id, reabierta);
+      }
+
+      return { ok: true };
+    },
+  );
+}
+
+export function seedInitialDataIfNeeded() {
+  return seedDemoDataIfEmpty();
+}
+
+export function clearLocalData(): Promise<void> {
+  return db.transaction("rw", db.tables, async () => {
+    for (const table of db.tables) {
+      if (table.name !== "settings" && table.name !== "user_profile") {
+        await table.clear();
       }
     }
   });
-
-  return { pago: nuevoPago, cuota: { ...cuota, ...updatedCuota } };
 }
 
-/**
- * Hook para el Panel de Administración: Métricas globales de rentabilidad, caja y previsión
- */
-export function useAdminMetrics() {
-  const metrics = useLiveQuery(async () => {
-    const ahora = new Date();
-    const hoyStr = ahora.toISOString().split("T")[0];
-    const anioActual = ahora.getFullYear();
-    const mesActual = ahora.getMonth() + 1;
-    const mesActualPrefix = `${anioActual}-${String(mesActual).padStart(2, "0")}`;
+/** Convierte errores a mensajes legibles. */
+function mensajeDeError(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  return "Ocurrió un error inesperado.";
+}
 
-    const mesAnteriorDate = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1);
-    const mesAnteriorPrefix = `${mesAnteriorDate.getFullYear()}-${String(mesAnteriorDate.getMonth() + 1).padStart(2, "0")}`;
+/* -------------------------------------------------------------------------- */
+/* Formateo                                                                   */
+/* -------------------------------------------------------------------------- */
 
-    const todosPagos = await db.pagos.toArray();
-    const todasCuotas = await db.cuotas.toArray();
-    const todosClientes = await db.clientes.toArray();
-    const todosProductos = await db.productos.toArray();
-    const todasVentas = await db.ventas.toArray();
+export function formatMoneyParts(valor: number): { integer: string; decimals: string } {
+  const [integer, decimals] = Math.abs(valor).toLocaleString("es-AR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).split(",");
+  return { integer, decimals };
+}
 
-    // 1. Cobrado este mes y mes anterior
-    let cobradoMesActual = 0;
-    let cobradoMesAnterior = 0;
-    for (const p of todosPagos) {
-      if (p.fecha_pago.startsWith(mesActualPrefix)) {
-        cobradoMesActual += p.monto;
-      } else if (p.fecha_pago.startsWith(mesAnteriorPrefix)) {
-        cobradoMesAnterior += p.monto;
-      }
-    }
+export function formatMoney(valor: number): string {
+  return valor.toLocaleString("es-AR", {
+    style: "currency",
+    currency: "ARS",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
 
-    // 2. Capital en la calle y atrasado
-    let capitalEnLaCalle = 0;
-    let capitalAtrasado = 0;
-    for (const c of todasCuotas) {
-      if (c.estado !== "pagada") {
-        const saldo = c.monto - (c.monto_pagado || 0);
-        capitalEnLaCalle += saldo;
-        if (c.fecha_vencimiento < hoyStr) {
-          capitalAtrasado += saldo;
-        }
-      }
-    }
+export function parseMoney(str: string): number {
+  return parseFloat(str.replace(/[^0-9.,-]/g, "").replace(",", ".")) || 0;
+}
 
-    // 3. Inventario en stock
-    let valorCostoInventario = 0;
-    let valorVentaInventario = 0;
-    let unidadesEnStock = 0;
-    for (const prod of todosProductos) {
-      valorCostoInventario += prod.precio_costo * prod.stock_actual;
-      valorVentaInventario += prod.precio_venta * prod.stock_actual;
-      unidadesEnStock += prod.stock_actual;
-    }
+export function daysFromToday(fechaISO: string): number {
+  const hoy = todayISO();
+  const fecha = new Date(fechaISO);
+  const hoyDate = new Date(hoy);
+  return Math.round((fecha.getTime() - hoyDate.getTime()) / 86400000);
+}
 
-    // 4. Morosidad
-    const ventaToCliente = new Map(todasVentas.map((v) => [v.id, v.cliente_id]));
-    const clientesAtrasadosSet = new Set<string>();
+export function formatDateShort(fechaISO: string): string {
+  try {
+    return new Date(fechaISO).toLocaleDateString("es-AR", {
+      day: "numeric",
+      month: "short",
+    });
+  } catch {
+    return fechaISO;
+  }
+}
 
-    for (const c of todasCuotas) {
-      if (c.estado !== "pagada" && c.fecha_vencimiento < hoyStr) {
-        const cId = ventaToCliente.get(c.venta_id);
-        if (cId) clientesAtrasadosSet.add(cId);
-      }
-    }
+export function formatDateTime(fechaISO: string): string {
+  try {
+    return new Date(fechaISO).toLocaleString("es-AR", {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return fechaISO;
+  }
+}
 
-    const totalClientes = todosClientes.length;
-    const clientesConAtraso = clientesAtrasadosSet.size;
-    const tasaMorosidad = totalClientes > 0 
-      ? Math.round((clientesConAtraso / totalClientes) * 100) 
-      : 0;
-
-    // 5. Previsión semanal (Próximos 7 días a partir de hoy)
-    const DIAS_SEMANA = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
-    const previsionSemanal: Array<{
-      fecha: string;
-      diaNombre: string;
-      diaNumero: number;
-      montoEsperado: number;
-      cuotasCount: number;
-      esHoy: boolean;
-    }> = [];
-
-    for (let i = 0; i < 7; i++) {
-      const fechaDia = new Date();
-      fechaDia.setDate(ahora.getDate() + i);
-      const fechaStr = fechaDia.toISOString().split("T")[0];
-
-      let montoDia = 0;
-      let countDia = 0;
-
-      for (const c of todasCuotas) {
-        if (c.fecha_vencimiento === fechaStr && c.estado !== "pagada") {
-          montoDia += (c.monto - (c.monto_pagado || 0));
-          countDia++;
-        }
-      }
-
-      previsionSemanal.push({
-        fecha: fechaStr,
-        diaNombre: DIAS_SEMANA[fechaDia.getDay()],
-        diaNumero: fechaDia.getDate(),
-        montoEsperado: montoDia,
-        cuotasCount: countDia,
-        esHoy: i === 0,
-      });
-    }
-
-    return {
-      cobradoMesActual,
-      cobradoMesAnterior,
-      capitalEnLaCalle,
-      capitalAtrasado,
-      valorCostoInventario,
-      valorVentaInventario,
-      gananciaProyectadaInventario: valorVentaInventario - valorCostoInventario,
-      unidadesEnStock,
-      totalClientes,
-      clientesConAtraso,
-      tasaMorosidad,
-      previsionSemanal,
-    };
-  }, []);
-
-  return {
-    metrics: metrics || {
-      cobradoMesActual: 0,
-      cobradoMesAnterior: 0,
-      capitalEnLaCalle: 0,
-      capitalAtrasado: 0,
-      valorCostoInventario: 0,
-      valorVentaInventario: 0,
-      gananciaProyectadaInventario: 0,
-      unidadesEnStock: 0,
-      totalClientes: 0,
-      clientesConAtraso: 0,
-      tasaMorosidad: 0,
-      previsionSemanal: [],
-    },
-    isLoading: metrics === undefined,
-  };
+export function formatDateLong(fechaISO: string): string {
+  try {
+    return new Date(fechaISO).toLocaleDateString("es-AR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  } catch {
+    return fechaISO;
+  }
 }

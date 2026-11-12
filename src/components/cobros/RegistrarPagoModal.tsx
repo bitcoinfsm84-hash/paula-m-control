@@ -1,248 +1,493 @@
 "use client";
 
 import React, { useState } from "react";
-import confetti from "canvas-confetti";
-import { 
-  CheckCircle2, 
-  X, 
-  MessageCircle, 
-  Download, 
-  DollarSign, 
-  CreditCard, 
+import {
   Banknote,
-  Sparkles
+  CheckCircle2,
+  Download,
+  MessageCircle,
+  Send,
+  Smartphone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { formatCurrency } from "@/lib/utils";
-import { registrarPagoCuotaLocal, useBusinessProfile } from "@/hooks/useData";
-import { generarImagenRecibo, compartirReciboWhatsApp, type ReciboData } from "@/lib/receiptGenerator";
+import { Field, Input } from "@/components/ui/input";
+import { Sheet } from "@/components/ui/sheet";
+import { useToast } from "@/components/ui/toast";
+import { formatMoney, dueLabel } from "@/lib/format";
+import { saldoCuota } from "@/lib/domain";
+import { registrarPagoCuotaLocal } from "@/hooks/useData";
+import {
+  compartirReciboWhatsApp,
+  descargarRecibo,
+  generarImagenRecibo,
+  type ReciboData,
+} from "@/lib/receiptGenerator";
 import type { Cuota, MetodoPago } from "@/types/models";
 
+type CuotaCobrable = Cuota & {
+  clienteNombre?: string;
+  clienteTelefono?: string | null;
+  totalCuotas?: number;
+  productoNombre?: string;
+  /** Saldo total de la venta antes de este cobro (lo aporta la ficha). */
+  saldoVenta?: number;
+  /** Total original del crédito (opcional, para el comprobante). */
+  totalVenta?: number;
+};
+
 interface RegistrarPagoModalProps {
-  cuota: (Cuota & { clienteNombre?: string; clienteTelefono?: string; totalCuotas?: number }) | null;
+  cuota: CuotaCobrable | null;
   onClose: () => void;
   onSuccess?: () => void;
 }
 
+const FORM_ID = "registrar-cobro-form";
+
+/** Envuelve el Sheet del cobro: se monta de cero por cuota para no arrastrar estado. */
 export function RegistrarPagoModal({
   cuota,
   onClose,
   onSuccess,
 }: RegistrarPagoModalProps) {
-  const { profile } = useBusinessProfile();
-  const [metodoPago, setMetodoPago] = useState<MetodoPago>("efectivo");
-  const [monto, setMonto] = useState<number>(cuota?.monto || 0);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [pagoExitoso, setPagoExitoso] = useState<ReciboData | null>(null);
-  const [receiptBlob, setReceiptBlob] = useState<Blob | null>(null);
-
   if (!cuota) return null;
+  return (
+    <CobroSheet key={cuota.id} cuota={cuota} onClose={onClose} onSuccess={onSuccess} />
+  );
+}
 
-  const handleConfirmarCobro = async () => {
+function CobroSheet({
+  cuota,
+  onClose,
+  onSuccess,
+}: {
+  cuota: CuotaCobrable;
+  onClose: () => void;
+  onSuccess?: () => void;
+}) {
+  const { toast } = useToast();
+  const saldo = Math.max(0, saldoCuota(cuota));
+  const [monto, setMonto] = useState<string>(() => String(saldo));
+  const [metodoPago, setMetodoPago] = useState<MetodoPago>("efectivo");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorRegistro, setErrorRegistro] = useState<string | null>(null);
+  const [recibo, setRecibo] = useState<ReciboData | null>(null);
+  const [receiptBlob, setReceiptBlob] = useState<Blob | null>(null);
+  const [generandoRecibo, setGenerandoRecibo] = useState(false);
+  const [descargando, setDescargando] = useState(false);
+
+  const vencimiento = dueLabel(cuota.fecha_vencimiento);
+  const totalCuotas =
+    cuota.totalCuotas && cuota.totalCuotas > 0
+      ? cuota.totalCuotas
+      : cuota.numero_cuota;
+  const clienteNombre = cuota.clienteNombre || "Clienta";
+
+  const valorIngresado = Number(monto.replace(",", "."));
+  const excedeSaldo = Number.isFinite(valorIngresado) && valorIngresado > saldo + 0.01;
+  const errorMonto =
+    monto.trim() === ""
+      ? "Ingresá el monto que recibís."
+      : !Number.isFinite(valorIngresado) || valorIngresado <= 0
+        ? "El monto tiene que ser mayor a cero."
+        : excedeSaldo
+          ? `El saldo de la cuota es ${formatMoney(saldo)}.`
+          : undefined;
+
+  const mitad = Math.round((saldo / 2) * 100) / 100;
+  const saldoPendienteTrasPago = Math.max(
+    0,
+    Math.round((saldo - (Number.isFinite(valorIngresado) ? valorIngresado : 0)) * 100) / 100,
+  );
+
+  const sugerencias = [
+    { label: "Saldo completo", valor: saldo },
+    ...(mitad > 0 && mitad < saldo ? [{ label: "Mitad", valor: mitad }] : []),
+  ];
+
+  const confirmar = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSubmitting || errorMonto) return;
+
+    setIsSubmitting(true);
+    setErrorRegistro(null);
     try {
-      setIsSubmitting(true);
-      const res = await registrarPagoCuotaLocal({
+      const resultado = await registrarPagoCuotaLocal({
         cuotaId: cuota.id,
-        monto: Number(monto),
+        monto: valorIngresado,
         metodoPago,
       });
 
-      // Disparar confetti de celebración
-      confetti({
-        particleCount: 80,
-        spread: 60,
-        origin: { y: 0.7 },
-        colors: ["#10b981", "#059669", "#34d399", "#fbbf24"],
-      });
+      const aplicado = Math.max(0, saldo - resultado.saldoRestante);
+      const saldoVentaTotal = resultado.ventaCompletada
+        ? 0
+        : typeof cuota.saldoVenta === "number"
+          ? Math.max(
+              0,
+              Math.round((cuota.saldoVenta - aplicado) * 100) / 100
+            )
+          : undefined;
 
-      // Preparar datos del recibo
-      const reciboData: ReciboData = {
-        nombreNegocio: profile.negocio_nombre || "CrediControl",
-        clienteNombre: cuota.clienteNombre || "Clienta",
+      const datosRecibo: ReciboData = {
+        nombreNegocio: "Paula M control",
+        clienteNombre,
         clienteTelefono: cuota.clienteTelefono,
         numeroCuota: cuota.numero_cuota,
-        totalCuotas: cuota.totalCuotas || cuota.numero_cuota,
-        montoPagado: Number(monto),
+        totalCuotas,
+        montoPagado: valorIngresado,
         fechaPago: new Date(),
-        metodoPago: metodoPago,
-        saldoRestante: 0,
-        comprobanteId: res.pago.id,
+        metodoPago,
+        saldoRestante: resultado.saldoRestante,
+        comprobanteId:
+          resultado.pago.comprobante_numero?.trim() || resultado.pago.id,
+        producto: cuota.productoNombre,
+        totalVenta: cuota.totalVenta,
+        saldoVentaTotal,
       };
 
-      // Generar imagen del recibo en segundo plano
-      const blob = await generarImagenRecibo(reciboData);
-      setReceiptBlob(blob);
-      setPagoExitoso(reciboData);
-
-      if (onSuccess) onSuccess();
-    } catch (err) {
-      console.error("Error al registrar pago:", err);
-      alert("Hubo un error al registrar el pago.");
+      setRecibo(datosRecibo);
+      setGenerandoRecibo(true);
+      generarImagenRecibo(datosRecibo)
+        .then((blob) => setReceiptBlob(blob))
+        .catch(() => setReceiptBlob(null))
+        .finally(() => setGenerandoRecibo(false));
+      toast({
+        title: "Cobro registrado",
+        description: `${formatMoney(valorIngresado)} de ${clienteNombre}.`,
+        tone: "success",
+      });
+      onSuccess?.();
+    } catch (error) {
+      setErrorRegistro(
+        error instanceof Error && error.message
+          ? error.message
+          : "No pudimos registrar el cobro. Revisá la conexión y probá otra vez."
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleDescargarRecibo = () => {
-    if (!receiptBlob) return;
-    const url = URL.createObjectURL(receiptBlob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `recibo-cuota-${cuota.numero_cuota}.png`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const compartir = async () => {
+    if (!recibo) return;
+    try {
+      await compartirReciboWhatsApp(recibo, receiptBlob ?? undefined);
+    } catch {
+      toast({
+        title: "No pudimos abrir WhatsApp",
+        description: "Probá de nuevo o descargá el comprobante.",
+        tone: "error",
+      });
+    }
   };
 
+  const descargar = async () => {
+    if (!recibo) return;
+    setDescargando(true);
+    try {
+      const blob = receiptBlob ?? (await generarImagenRecibo(recibo));
+      if (!receiptBlob) setReceiptBlob(blob);
+      await descargarRecibo(blob, recibo.comprobanteId);
+    } catch {
+      toast({
+        title: "No pudimos generar el comprobante",
+        description: "Intentá de nuevo en unos segundos.",
+        tone: "error",
+      });
+    } finally {
+      setDescargando(false);
+    }
+  };
+
+  const footer = recibo ? undefined : (
+    <Button
+      type="submit"
+      form={FORM_ID}
+      variant="primary"
+      fullWidth
+      loading={isSubmitting}
+      disabled={Boolean(errorMonto) || isSubmitting}
+      iconLeft={<CheckCircle2 className="h-5 w-5" aria-hidden="true" />}
+      className="min-h-12"
+    >
+      {isSubmitting
+        ? "Registrando"
+        : `Registrar cobro de ${formatMoney(
+            Number.isFinite(valorIngresado) ? valorIngresado : 0
+          )}`}
+    </Button>
+  );
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-md bg-background rounded-t-3xl sm:rounded-3xl border border-border shadow-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
-        {/* Cabecera del modal */}
-        <div className="flex items-center justify-between pb-2 border-b border-border">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
-              <DollarSign className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="font-bold text-sm text-foreground">
-                {pagoExitoso ? "¡Pago Confirmado!" : "Registrar Pago"}
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                {cuota.clienteNombre}
-              </p>
-            </div>
+    <Sheet
+      open
+      onClose={onClose}
+      title={recibo ? "Cobro registrado" : "Registrar cobro"}
+      description={
+        recibo
+          ? `${clienteNombre} · cuota ${cuota.numero_cuota} de ${totalCuotas}`
+          : `${clienteNombre} · cuota ${cuota.numero_cuota} de ${totalCuotas}`
+      }
+      size="md"
+      footer={footer}
+    >
+      {recibo ? (
+        <div className="space-y-5 text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-accent-soft text-accent">
+            <CheckCircle2 className="h-9 w-9" aria-hidden="true" />
           </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-muted-foreground"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
 
-        {/* Vista cuando el pago ya fue confirmado con éxito */}
-        {pagoExitoso ? (
-          <div className="space-y-4 py-2 text-center">
-            <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-md">
-              <CheckCircle2 className="w-10 h-10" />
-            </div>
-
-            <div className="space-y-1">
-              <h4 className="text-xl font-extrabold text-foreground">
-                {formatCurrency(pagoExitoso.montoPagado)}
-              </h4>
-              <p className="text-xs text-emerald-600 font-bold">
-                ✓ Cobro registrado correctamente
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Cuota {pagoExitoso.numeroCuota} de {pagoExitoso.totalCuotas} • {pagoExitoso.metodoPago.toUpperCase()}
-              </p>
-            </div>
-
-            {/* Acciones de comprobante */}
-            <div className="space-y-2 pt-2">
-              <Button
-                onClick={() => compartirReciboWhatsApp(pagoExitoso, receiptBlob || undefined)}
-                className="w-full h-12 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md gap-2"
-              >
-                <MessageCircle className="w-5 h-5" />
-                Enviar Recibo por WhatsApp
-              </Button>
-
-              <Button
-                variant="outline"
-                onClick={handleDescargarRecibo}
-                className="w-full h-10 text-xs font-semibold gap-1.5"
-              >
-                <Download className="w-4 h-4" />
-                Descargar Comprobante en Imagen
-              </Button>
-
-              <Button
-                variant="ghost"
-                onClick={onClose}
-                className="w-full text-xs text-muted-foreground"
-              >
-                Cerrar
-              </Button>
-            </div>
+          <div className="space-y-1">
+            <p className="amount text-display-sm tabular text-ink">
+              {formatMoney(recibo.montoPagado)}
+            </p>
+            <p className="text-sm font-semibold text-accent">Cobro registrado</p>
+            <p className="text-sm text-ink-3">
+              {recibo.metodoPago === "efectivo" ? "En efectivo" : "Por transferencia"}
+              {" · "}
+              {new Intl.DateTimeFormat("es-AR", {
+                day: "numeric",
+                month: "long",
+                hour: "2-digit",
+                minute: "2-digit",
+              }).format(
+                recibo.fechaPago instanceof Date
+                  ? recibo.fechaPago
+                  : new Date(recibo.fechaPago)
+              )}
+            </p>
           </div>
-        ) : (
-          /* Formulario de registro de pago */
-          <div className="space-y-4">
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-border flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">Cuota a cobrar</p>
-                <p className="text-sm font-bold text-foreground">
-                  Cuota {cuota.numero_cuota}
-                </p>
+
+          <div className="surface-flat surface-pad space-y-2 text-left">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm text-ink-2">Pagado ahora</span>
+              <span className="tabular font-semibold text-ink">
+                {formatMoney(recibo.montoPagado)}
+              </span>
+            </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm text-ink-2">Saldo de esta cuota</span>
+              <span
+                className={
+                  recibo.saldoRestante > 0
+                    ? "amount tabular text-h2 text-amber"
+                    : "amount tabular text-h2 text-accent"
+                }
+              >
+                {formatMoney(recibo.saldoRestante)}
+              </span>
+            </div>
+            {typeof recibo.saldoVentaTotal === "number" ? (
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-sm text-ink-2">Deuda del crédito</span>
+                <span
+                  className={
+                    recibo.saldoVentaTotal > 0
+                      ? "amount tabular text-h2 text-ink"
+                      : "amount tabular text-h2 text-accent"
+                  }
+                >
+                  {formatMoney(recibo.saldoVentaTotal)}
+                </span>
               </div>
-              <Badge variant="warning" className="text-xs">
-                Vence Hoy
-              </Badge>
-            </div>
+            ) : null}
+            <p className="text-sm text-ink-3">
+              {recibo.saldoVentaTotal === 0
+                ? "Crédito saldado por completo."
+                : recibo.saldoRestante > 0
+                  ? `Queda un saldo pendiente de ${formatMoney(
+                      recibo.saldoRestante
+                    )}. Podés cobrarlo cuando quieras.`
+                  : `Cuota ${cuota.numero_cuota} de ${totalCuotas} completa.`}
+            </p>
+          </div>
 
-            {/* Monto recibido */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">
-                Monto Abonado ($)
-              </label>
-              <Input
-                type="number"
-                value={monto}
-                onChange={(e) => setMonto(Number(e.target.value))}
-                className="text-lg font-bold text-foreground h-12"
+          {cuota.clienteTelefono ? (
+            <p className="flex items-center justify-center gap-1.5 text-sm text-ink-3">
+              <Send className="h-4 w-4" aria-hidden="true" />
+              Le podés mandar el comprobante a {clienteNombre}.
+            </p>
+          ) : null}
+
+          {generandoRecibo ? (
+            <p className="text-sm text-ink-3" role="status">
+              Preparando el comprobante…
+            </p>
+          ) : null}
+
+          <div className="space-y-2 pt-1">
+            <Button
+              variant="primary"
+              fullWidth
+              onClick={compartir}
+              iconLeft={<MessageCircle className="h-4 w-4" aria-hidden="true" />}
+              className="min-h-12"
+            >
+              Enviar por WhatsApp
+            </Button>
+            <Button
+              variant="outline"
+              fullWidth
+              onClick={descargar}
+              loading={descargando}
+              iconLeft={<Download className="h-4 w-4" aria-hidden="true" />}
+              className="min-h-11"
+            >
+              {descargando ? "Preparando" : "Descargar comprobante"}
+            </Button>
+            <Button
+              variant="ghost"
+              fullWidth
+              onClick={onClose}
+              className="min-h-11 text-ink-3"
+            >
+              Cerrar
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <form id={FORM_ID} onSubmit={confirmar} className="space-y-5" noValidate>
+          <div className="surface-flat surface-pad flex items-start justify-between gap-3">
+            <div>
+              <p className="eyebrow">Cuota {cuota.numero_cuota} de {totalCuotas}</p>
+              <p className="mt-1 text-sm text-ink-2">{cuota.productoNombre}</p>
+              <p className="mt-2 text-sm text-ink-3">{vencimiento.label}</p>
+            </div>
+            <Badge
+              tone={
+                vencimiento.tone === "overdue"
+                  ? "danger"
+                  : vencimiento.tone === "today"
+                    ? "amber"
+                    : "neutral"
+              }
+              stamp
+              tilt={vencimiento.tone === "overdue" || vencimiento.tone === "today"}
+            >
+              {vencimiento.tone === "overdue"
+                ? "Vencida"
+                : vencimiento.tone === "today"
+                  ? "Vence hoy"
+                  : "Próxima"}
+            </Badge>
+          </div>
+
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-sm text-ink-2">Saldo de la cuota</p>
+            <p className="amount tabular text-h2 text-ink">{formatMoney(saldo)}</p>
+          </div>
+
+          <div className="space-y-2">
+            <Field
+              label="Monto que recibís"
+              htmlFor="cobro-monto"
+              error={errorMonto}
+              hint={
+                !errorMonto && valorIngresado !== saldo && valorIngresado > 0
+                  ? `Quedarían ${formatMoney(saldoPendienteTrasPago)} pendientes.`
+                  : undefined
+              }
+            >
+              <div className="relative">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-ink-3"
+                >
+                  $
+                </span>
+                <Input
+                  id="cobro-monto"
+                  name="monto"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="0.01"
+                  value={monto}
+                  onChange={(event) => setMonto(event.target.value)}
+                  aria-invalid={Boolean(errorMonto)}
+                  data-sheet-autofocus
+                  className="min-h-12 pl-7 text-lg font-semibold tabular"
+                  autoFocus
+                />
+              </div>
+            </Field>
+
+            <div className="flex flex-wrap gap-2">
+              {sugerencias.map((sugerencia) => (
+                <Button
+                  key={sugerencia.label}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setMonto(String(sugerencia.valor))}
+                  className="min-h-11"
+                >
+                  {sugerencia.label} · {formatMoney(sugerencia.valor)}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p className="eyebrow" id="cobro-metodo-label">
+              Cómo pagó
+            </p>
+            <div
+              role="radiogroup"
+              aria-labelledby="cobro-metodo-label"
+              className="grid grid-cols-2 gap-2"
+            >
+              <MetodoBoton
+                activo={metodoPago === "efectivo"}
+                onClick={() => setMetodoPago("efectivo")}
+                icono={<Banknote className="h-4 w-4" aria-hidden="true" />}
+                label="Efectivo"
+              />
+              <MetodoBoton
+                activo={metodoPago === "transferencia"}
+                onClick={() => setMetodoPago("transferencia")}
+                icono={<Smartphone className="h-4 w-4" aria-hidden="true" />}
+                label="Transferencia"
               />
             </div>
-
-            {/* Método de pago */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">
-                Método de Cobro
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setMetodoPago("efectivo")}
-                  className={`p-3 rounded-xl border flex items-center gap-2 text-xs font-semibold transition-all ${
-                    metodoPago === "efectivo"
-                      ? "border-primary bg-primary/10 text-primary font-bold ring-1 ring-primary"
-                      : "border-border text-muted-foreground hover:bg-slate-50 dark:hover:bg-slate-900"
-                  }`}
-                >
-                  <Banknote className="w-4 h-4" />
-                  Efectivo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMetodoPago("transferencia")}
-                  className={`p-3 rounded-xl border flex items-center gap-2 text-xs font-semibold transition-all ${
-                    metodoPago === "transferencia"
-                      ? "border-primary bg-primary/10 text-primary font-bold ring-1 ring-primary"
-                      : "border-border text-muted-foreground hover:bg-slate-50 dark:hover:bg-slate-900"
-                  }`}
-                >
-                  <CreditCard className="w-4 h-4" />
-                  Transferencia
-                </button>
-              </div>
-            </div>
-
-            {/* Botón de confirmación */}
-            <div className="pt-2">
-              <Button
-                onClick={handleConfirmarCobro}
-                disabled={isSubmitting || monto <= 0}
-                className="w-full h-12 text-sm font-bold bg-emerald-600 hover:bg-emerald-700 shadow-md gap-2"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                {isSubmitting ? "Registrando..." : `Confirmar Cobro de ${formatCurrency(monto)}`}
-              </Button>
-            </div>
           </div>
-        )}
-      </div>
-    </div>
+
+          {errorRegistro ? (
+            <p role="alert" className="text-sm font-medium text-danger">
+              {errorRegistro}
+            </p>
+          ) : null}
+        </form>
+      )}
+    </Sheet>
+  );
+}
+
+function MetodoBoton({
+  activo,
+  onClick,
+  icono,
+  label,
+}: {
+  activo: boolean;
+  onClick: () => void;
+  icono: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={activo}
+      onClick={onClick}
+      className={`focus-ring flex min-h-12 items-center justify-center gap-2 rounded-md border px-3 text-sm font-semibold transition-colors duration-150 ${
+        activo
+          ? "border-accent bg-accent-soft text-accent-ink"
+          : "border-line bg-surface text-ink-2 hover:bg-surface-2"
+      }`}
+    >
+      {icono}
+      {label}
+    </button>
   );
 }

@@ -1,285 +1,627 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useLiveQuery } from "dexie-react-hooks";
-import { db } from "@/db/dexie";
-import { 
-  ArrowLeft, 
-  Phone, 
-  MessageCircle, 
-  MapPin, 
-  ShoppingBag, 
-  CheckCircle2, 
-  Clock, 
-  AlertCircle,
-  Plus
+import {
+  CheckCircle2,
+  MessageCircle,
+  Phone,
+  Plus,
+  ReceiptText,
+  ShoppingBag,
+  UserX,
 } from "lucide-react";
-import { MobileContainer } from "@/components/layout/MobileContainer";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionHeading } from "@/components/ui/section";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ProgressBar } from "@/components/ui/progress";
+import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
+import { formatDateTime, formatDateShort, formatMoney, formatPhone } from "@/lib/format";
+import {
+  estadoEfectivoCuota,
+  resumenVenta,
+  saldoCuota,
+} from "@/lib/domain";
+import { anularPagoLocal, useClienteDetalle } from "@/hooks/useData";
 import { RegistrarPagoModal } from "@/components/cobros/RegistrarPagoModal";
-import type { Cuota } from "@/types/models";
+import type { Cuota, Pago } from "@/types/models";
+
+type EstadoCuota = ReturnType<typeof estadoEfectivoCuota>;
+
+type CuotaCobrable = Cuota & {
+  clienteNombre?: string;
+  clienteTelefono?: string | null;
+  totalCuotas?: number;
+  productoNombre?: string;
+  saldoVenta?: number;
+  totalVenta?: number;
+};
+
+type PagoFila = Pago & {
+  cuotaNumero?: number;
+  productoNombre?: string;
+};
+
+const METODOS: Record<string, string> = {
+  efectivo: "Efectivo",
+  transferencia: "Transferencia",
+  otro: "Otro",
+};
+
+const FRECUENCIAS: Record<string, string> = {
+  diario: "Diario",
+  semanal: "Semanal",
+  quincenal: "Quincenal",
+  mensual: "Mensual",
+  personalizado: "Personalizado",
+};
+
+function SelloEstado({ estado }: { estado: EstadoCuota }) {
+  // Las cuotas futuras no llevan sello: la fecha ya lo dice y cuatro sellos
+  // iguales sólo hacen ruido en el historial.
+  if (estado === "futura") return null;
+
+  const info =
+    estado === "pagada"
+      ? { label: "Pagada", tone: "accent" as const, stamp: true, tilt: true }
+      : estado === "parcial"
+        ? { label: "Parcial", tone: "amber" as const, stamp: true, tilt: false }
+        : estado === "vencida"
+          ? { label: "Vencida", tone: "danger" as const, stamp: true, tilt: true }
+          : estado === "hoy"
+            ? { label: "Vence hoy", tone: "amber" as const, stamp: true, tilt: true }
+            : { label: "Pendiente", tone: "neutral" as const, stamp: false, tilt: false };
+
+  return (
+    <Badge tone={info.tone} stamp={info.stamp} tilt={info.tilt}>
+      {info.label}
+    </Badge>
+  );
+}
 
 export default function ClienteDetallePage() {
-  const params = useParams();
-  const clienteId = params.id as string;
-  const [selectedCuota, setSelectedCuota] = useState<(Cuota & { clienteNombre?: string; clienteTelefono?: string; totalCuotas?: number }) | null>(null);
+  const params = useParams<{ id: string }>();
+  const clienteId = typeof params?.id === "string" ? params.id : "";
+  const { toast } = useToast();
+  const {
+    cliente,
+    ventas,
+    pagos,
+    deudaTotal,
+    totalComprado,
+    cuotasVencidas,
+    isLoading,
+    notFound,
+  } = useClienteDetalle(clienteId);
 
-  // Consulta reactiva del cliente, sus compras y sus cuotas
-  const clienteData = useLiveQuery(async () => {
-    const cliente = await db.clientes.get(clienteId);
-    if (!cliente) return null;
+  const [cuotaSeleccionada, setCuotaSeleccionada] =
+    useState<CuotaCobrable | null>(null);
+  const [pagoAAnular, setPagoAAnular] = useState<PagoFila | null>(null);
+  const [anulando, setAnulando] = useState(false);
 
-    const ventas = await db.ventas.where("cliente_id").equals(clienteId).reverse().sortBy("created_at");
-    const ventaIds = ventas.map((v) => v.id);
+  const hoyISO = useMemo(() => {
+    const ahora = new Date();
+    return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(
+      2,
+      "0"
+    )}-${String(ahora.getDate()).padStart(2, "0")}`;
+  }, []);
 
-    const todasCuotas = await db.cuotas.where("venta_id").anyOf(ventaIds).toArray();
-    
-    // Agrupar cuotas por venta
-    const ventasConCuotas = ventas.map((v) => {
-      const cuotas = todasCuotas
-        .filter((c) => c.venta_id === v.id)
-        .sort((a, b) => a.numero_cuota - b.numero_cuota);
-      return { ...v, cuotas };
-    });
-
-    let deudaTotal = 0;
-    let totalComprado = 0;
-
-    for (const v of ventas) {
-      totalComprado += v.total;
-    }
-
-    for (const c of todasCuotas) {
-      if (c.estado !== "pagada") {
-        deudaTotal += (c.monto - (c.monto_pagado || 0));
-      }
-    }
-
-    return {
-      cliente,
-      ventas: ventasConCuotas,
-      deudaTotal,
-      totalComprado,
-    };
-  }, [clienteId]);
-
-  if (!clienteData) {
+  if (isLoading) {
     return (
-      <MobileContainer>
-        <div className="p-6 text-center text-muted-foreground">
-          Cargando ficha de clienta...
+      <div className="space-y-6">
+        <PageHeader eyebrow="Ficha de clienta" title="Clienta" backHref="/clientes" />
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="surface surface-pad space-y-4 lg:col-span-1">
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-14 w-14 rounded-full" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-3 w-32" />
+              </div>
+            </div>
+            <Skeleton className="h-10 w-40" />
+            <Skeleton className="h-11 w-full" />
+            <Skeleton className="h-11 w-full" />
+          </div>
+          <div className="space-y-4 lg:col-span-2">
+            <Skeleton className="h-32 w-full" />
+            <ListSkeleton rows={4} />
+          </div>
         </div>
-      </MobileContainer>
+      </div>
     );
   }
 
-  const { cliente, ventas, deudaTotal, totalComprado } = clienteData;
+  if (notFound || !cliente) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="Ficha de clienta"
+          title="No encontrada"
+          backHref="/clientes"
+        />
+        <EmptyState
+          icon={UserX}
+          title="No encontramos esa clienta"
+          description="Puede que se haya eliminado o que el enlace esté viejo. Volvé a la lista para buscarla."
+          action={
+            <Link
+              href="/clientes"
+              className="focus-ring inline-flex min-h-11 items-center rounded-md bg-accent px-4 text-sm font-semibold text-surface transition-colors duration-150 hover:bg-accent-ink"
+            >
+              Volver a clientas
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  const telefono = (cliente.telefono || "").replace(/[^0-9]/g, "");
+  const mensajeRecordatorio = `Hola ${cliente.nombre}, te recuerdo tu saldo pendiente de ${formatMoney(
+    deudaTotal
+  )}${
+    cuotasVencidas > 0
+      ? ` (${cuotasVencidas} ${
+          cuotasVencidas === 1 ? "cuota vencida" : "cuotas vencidas"
+        })`
+      : ""
+  }. Cuando puedas me avisás. ¡Gracias!`;
+  const urlRecordatorio = telefono
+    ? `https://wa.me/${telefono}?text=${encodeURIComponent(mensajeRecordatorio)}`
+    : "";
+  const urlWhatsApp = telefono
+    ? `https://wa.me/${telefono}?text=${encodeURIComponent(
+        `Hola ${cliente.nombre}, te escribo de Paula M control.`
+      )}`
+    : "";
+
+  const abrirWhatsApp = (url: string) => {
+    if (!url) return;
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
 
   return (
-    <MobileContainer>
-      {/* Cabecera */}
-      <div className="sticky top-0 z-30 bg-background/95 backdrop-blur-md border-b border-border px-4 py-3 safe-pt flex items-center justify-between">
-        <Link href="/clientes">
-          <Button variant="ghost" size="sm" className="h-9 px-2 gap-1 -ml-2 text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="w-4 h-4" />
-            <span>Clientas</span>
-          </Button>
-        </Link>
-        <span className="text-xs font-semibold text-muted-foreground">Ficha de Clienta</span>
-        <div className="w-9" />
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Ficha de clienta"
+        title={cliente.nombre}
+        subtitle={cliente.direccion || "Sin dirección registrada"}
+        backHref="/clientes"
+        action={
+          <Link
+            href="/ventas/nueva"
+            className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-md border border-line bg-surface px-3.5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-surface-2"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Nueva venta
+          </Link>
+        }
+      />
 
-      <div className="p-4 space-y-4">
-        {/* Tarjeta de perfil principal */}
-        <Card className="border-border shadow-sm">
-          <CardContent className="p-4">
-            <div className="flex items-start justify-between">
-              <div>
-                <h2 className="text-xl font-bold text-foreground">
-                  {cliente.nombre}
-                </h2>
-                {cliente.direccion && (
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
-                    <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{cliente.direccion}</span>
-                  </div>
+      <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
+        {/* Columna editorial: identidad y números */}
+        <section className="surface surface-pad animate-rise lg:sticky lg:top-6 lg:col-span-1">
+          <div className="flex items-start gap-3">
+            <Avatar name={cliente.nombre} size={56} />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                {cuotasVencidas > 0 ? (
+                  <Badge tone="danger" stamp tilt>
+                    {cuotasVencidas === 1
+                      ? "1 cuota vencida"
+                      : `${cuotasVencidas} cuotas vencidas`}
+                  </Badge>
+                ) : deudaTotal > 0 ? (
+                  <Badge tone="amber">Con deuda</Badge>
+                ) : (
+                  <Badge tone="accent" stamp>
+                    Al día
+                  </Badge>
                 )}
               </div>
-              <Badge variant={deudaTotal > 0 ? "warning" : "success"} className="text-xs">
-                {deudaTotal > 0 ? "Con Saldo" : "Al día"}
-              </Badge>
-            </div>
-
-            {cliente.notas && (
-              <div className="mt-3 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-border text-xs text-slate-600 dark:text-slate-300">
-                <span className="font-semibold text-foreground">Nota: </span>
-                {cliente.notas}
-              </div>
-            )}
-
-            {/* Accesos rápidos */}
-            <div className="grid grid-cols-2 gap-2 mt-4">
               {cliente.telefono ? (
-                <>
-                  <a
-                    href={`https://wa.me/${cliente.telefono.replace(/[^0-9]/g, "")}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-2 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-all active:scale-95 shadow-sm"
-                  >
-                    <MessageCircle className="w-4 h-4" />
-                    WhatsApp
-                  </a>
-                  <a
-                    href={`tel:${cliente.telefono}`}
-                    className="flex items-center justify-center gap-2 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-foreground font-semibold text-xs transition-all active:scale-95"
-                  >
-                    <Phone className="w-4 h-4" />
-                    Llamar
-                  </a>
-                </>
+                <p className="mt-2 flex items-center gap-1.5 text-sm text-ink-2">
+                  <Phone
+                    className="h-4 w-4 text-ink-3"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span className="tabular">{formatPhone(cliente.telefono)}</span>
+                </p>
               ) : (
-                <div className="col-span-2 text-center text-xs text-muted-foreground py-1">
-                  Sin teléfono registrado
-                </div>
+                <p className="mt-2 text-sm text-ink-3">Sin teléfono registrado</p>
               )}
+              <p className="text-sm text-ink-3">
+                Clienta desde {formatDateShort(cliente.created_at)}
+              </p>
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Resumen Financiero */}
-        <div className="grid grid-cols-2 gap-3">
-          <Card className="bg-red-50/40 border-red-200/70 dark:bg-red-950/20">
-            <CardContent className="p-3.5">
-              <p className="text-xs text-red-700 dark:text-red-400 font-medium">Deuda Pendiente</p>
-              <h3 className="text-xl font-extrabold text-red-900 dark:text-red-200 mt-0.5">
-                {formatCurrency(deudaTotal)}
-              </h3>
-              <p className="text-[10px] text-red-600 dark:text-red-400 mt-0.5">Saldo actual</p>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-slate-50 border-slate-200/80 dark:bg-slate-900">
-            <CardContent className="p-3.5">
-              <p className="text-xs text-muted-foreground font-medium">Histórico Comprado</p>
-              <h3 className="text-xl font-extrabold text-foreground mt-0.5">
-                {formatCurrency(totalComprado)}
-              </h3>
-              <p className="text-[10px] text-muted-foreground mt-0.5">{ventas.length} venta(s)</p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Historial de Compras y Plan de Cuotas */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="font-bold text-sm text-foreground flex items-center gap-1.5">
-              <ShoppingBag className="w-4 h-4 text-primary" />
-              Compras & Cuotas
-            </h3>
-            <Link href="/ventas/nueva">
-              <Button size="sm" variant="outline" className="h-8 text-xs font-semibold gap-1">
-                + Nueva Venta
-              </Button>
-            </Link>
           </div>
 
-          {ventas.length === 0 ? (
-            <Card className="p-6 text-center border-dashed">
-              <p className="text-xs text-muted-foreground">Esta clienta aún no tiene compras registradas.</p>
-            </Card>
-          ) : (
-            ventas.map((venta) => (
-              <Card key={venta.id} className="border-border overflow-hidden">
-                <div className="bg-slate-50 dark:bg-slate-900 px-3.5 py-2.5 border-b border-border flex items-center justify-between">
-                  <div>
-                    <span className="text-xs font-bold text-foreground">
-                      Compra del {formatDate(venta.fecha)}
-                    </span>
-                    <p className="text-[11px] text-muted-foreground">
-                      {venta.notas || "Venta a crédito"}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-xs font-extrabold text-foreground">
-                      {formatCurrency(venta.total)}
-                    </span>
-                    <p className="text-[10px] text-muted-foreground capitalize">
-                      {venta.frecuencia_cuotas}
-                    </p>
-                  </div>
-                </div>
+          <hr className="rule my-4" />
 
-                {/* Lista de cuotas de esta venta */}
-                <div className="divide-y divide-border/60">
-                  {venta.cuotas.map((cuota) => (
-                    <div
-                      key={cuota.id}
-                      className="p-3 flex items-center justify-between text-xs"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        {cuota.estado === "pagada" ? (
-                          <div className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center flex-shrink-0">
-                            <CheckCircle2 className="w-4 h-4" />
-                          </div>
-                        ) : (
-                          <div className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center flex-shrink-0">
-                            <Clock className="w-4 h-4" />
-                          </div>
-                        )}
-                        <div>
-                          <p className="font-semibold text-foreground">
-                            Cuota {cuota.numero_cuota} de {venta.cuotas.length}
+          <p className="eyebrow">Deuda pendiente</p>
+          <p className="amount mt-1 text-display-sm tabular text-ink">
+            {formatMoney(deudaTotal)}
+          </p>
+
+          <div className="mt-4 space-y-2">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm text-ink-2">Total comprado</span>
+              <span className="tabular text-sm font-semibold text-ink">
+                {formatMoney(totalComprado)}
+              </span>
+            </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm text-ink-2">Compras</span>
+              <span className="tabular text-sm font-semibold text-ink">
+                {ventas.length}
+              </span>
+            </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm text-ink-2">Cuotas vencidas</span>
+              <span
+                className={`tabular text-sm font-semibold ${
+                  cuotasVencidas > 0 ? "text-danger" : "text-ink"
+                }`}
+              >
+                {cuotasVencidas}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-2">
+            <Button
+              variant="primary"
+              fullWidth
+              disabled={!telefono}
+              onClick={() => abrirWhatsApp(urlRecordatorio)}
+              iconLeft={<MessageCircle className="h-4 w-4" aria-hidden="true" />}
+              className="min-h-11"
+            >
+              Recordar por WhatsApp
+            </Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="outline"
+                disabled={!telefono}
+                onClick={() => abrirWhatsApp(urlWhatsApp)}
+                iconLeft={<MessageCircle className="h-4 w-4" aria-hidden="true" />}
+                className="min-h-11"
+              >
+                WhatsApp
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!telefono}
+                onClick={() => {
+                  if (telefono) window.location.href = `tel:${telefono}`;
+                }}
+                iconLeft={<Phone className="h-4 w-4" aria-hidden="true" />}
+                className="min-h-11"
+              >
+                Llamar
+              </Button>
+            </div>
+            {!telefono ? (
+              <p className="text-sm text-ink-3">
+                Agregá un teléfono para poder recordarle el pago.
+              </p>
+            ) : null}
+          </div>
+
+          {cliente.notas ? (
+            <div className="mt-4 rounded-md border border-line bg-surface-2/50 p-3">
+              <p className="eyebrow">Notas</p>
+              <p className="mt-1 text-sm text-ink-2">{cliente.notas}</p>
+            </div>
+          ) : null}
+        </section>
+
+        {/* Panel de historial */}
+        <div className="space-y-6 lg:col-span-2">
+          <section className="space-y-3">
+            <SectionHeading
+              title="Compras y cuotas"
+              hint={
+                ventas.length === 1 ? "1 venta" : `${ventas.length} ventas`
+              }
+            />
+
+            {ventas.length === 0 ? (
+              <EmptyState
+                icon={ShoppingBag}
+                title="Sin compras registradas"
+                description="Cuando le vendas algo a crédito, acá vas a ver el plan de cuotas completo."
+                action={
+                  <Link
+                    href="/ventas/nueva"
+                    className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-md bg-accent px-4 text-sm font-semibold text-surface transition-colors duration-150 hover:bg-accent-ink"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    Registrar venta
+                  </Link>
+                }
+              />
+            ) : (
+              ventas.map((venta) => {
+                const resumen = resumenVenta(venta.cuotas);
+                const producto =
+                  venta.items[0]?.nombre_producto ||
+                  venta.notas ||
+                  "Venta a crédito";
+                // No confiamos en el estado guardado: una cuota reabierta puede
+                // dejar la venta como "completada" con saldo pendiente.
+                const estadoVenta: "activa" | "completada" | "cancelada" =
+                  venta.estado === "cancelada"
+                    ? "cancelada"
+                    : venta.cuotas.length > 0 && resumen.saldo <= 0.01
+                      ? "completada"
+                      : "activa";
+                return (
+                  <Card key={venta.id} className="overflow-hidden">
+                    <CardHeader className="gap-2 pb-3">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <CardTitle className="truncate">{producto}</CardTitle>
+                          <p className="mt-1 text-sm text-ink-3">
+                            {formatDateShort(venta.fecha)} ·{" "}
+                            {FRECUENCIAS[venta.frecuencia_cuotas] ??
+                              venta.frecuencia_cuotas}{" "}
+                            · {venta.cuotas.length}{" "}
+                            {venta.cuotas.length === 1 ? "cuota" : "cuotas"}
                           </p>
-                          <p className="text-[10px] text-muted-foreground">
-                            Vence: {formatDate(cuota.fecha_vencimiento)}
-                            {cuota.fecha_pago && ` • Pagó: ${formatDate(cuota.fecha_pago)}`}
+                        </div>
+                        <div className="text-right">
+                          <p className="amount tabular text-h2 text-ink">
+                            {formatMoney(venta.total)}
                           </p>
+                          <Badge
+                            tone={
+                              estadoVenta === "completada"
+                                ? "accent"
+                                : estadoVenta === "cancelada"
+                                  ? "danger"
+                                  : "outline"
+                            }
+                            stamp={estadoVenta === "completada"}
+                          >
+                            {estadoVenta === "completada"
+                              ? "Completada"
+                              : estadoVenta === "cancelada"
+                                ? "Cancelada"
+                                : "Activa"}
+                          </Badge>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-foreground">
-                          {formatCurrency(cuota.monto)}
-                        </span>
-                        {cuota.estado === "pagada" ? (
-                          <Badge variant="success" className="text-[10px] py-0 px-1.5 h-5">
-                            Pagada
-                          </Badge>
-                        ) : (
-                          <Button
-                            size="sm"
-                            className="h-7 px-2.5 text-[11px] bg-emerald-600 hover:bg-emerald-700"
-                            onClick={() => setSelectedCuota({
-                              ...cuota,
-                              clienteNombre: cliente.nombre,
-                              clienteTelefono: cliente.telefono || undefined,
-                              totalCuotas: venta.cuotas.length,
-                            })}
-                          >
-                            Cobrar
-                          </Button>
-                        )}
+                      <div className="mt-1">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <p className="text-sm text-ink-2">
+                            {resumen.pagadas} de {resumen.totalCuotas} cuotas
+                            pagadas
+                          </p>
+                          <p className="tabular text-sm text-ink-3">
+                            Saldo {formatMoney(resumen.saldo)}
+                          </p>
+                        </div>
+                        <ProgressBar
+                          value={resumen.pct}
+                          tone="accent"
+                          className="mt-2"
+                        />
                       </div>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            ))
-          )}
+                    </CardHeader>
+
+                    <CardContent className="px-0 pb-0">
+                      <ul className="border-t border-line">
+                        {venta.cuotas.map((cuota) => {
+                          const estado = estadoEfectivoCuota(cuota, hoyISO);
+                          const saldo = Math.max(0, saldoCuota(cuota));
+                          const pagada = estado === "pagada";
+                          return (
+                            <li key={cuota.id} className="ledger-row">
+                              <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <p className="text-sm font-semibold text-ink">
+                                      Cuota {cuota.numero_cuota}{" "}
+                                      <span className="font-normal text-ink-3">
+                                        de {venta.cuotas.length}
+                                      </span>
+                                    </p>
+                                    <SelloEstado estado={estado} />
+                                  </div>
+                                  <p className="mt-0.5 text-sm text-ink-3">
+                                    {pagada && cuota.fecha_pago
+                                      ? `Cobrada el ${formatDateShort(
+                                          cuota.fecha_pago
+                                        )}`
+                                      : `Vence ${formatDateShort(
+                                          cuota.fecha_vencimiento
+                                        )}`}
+                                  </p>
+                                </div>
+
+                                <div className="text-right">
+                                  <p className="amount tabular text-h2 text-ink">
+                                    {formatMoney(pagada ? cuota.monto : saldo)}
+                                  </p>
+                                  {!pagada && cuota.monto_pagado > 0 ? (
+                                    <p className="tabular text-micro text-amber">
+                                      Pagó {formatMoney(cuota.monto_pagado)}
+                                    </p>
+                                  ) : null}
+                                </div>
+
+                                {!pagada ? (
+                                  <Button
+                                    size="sm"
+                                    variant="primary"
+                                    onClick={() =>
+                                      setCuotaSeleccionada({
+                                        ...cuota,
+                                        clienteNombre: cliente.nombre,
+                                        clienteTelefono: cliente.telefono,
+                                        totalCuotas: venta.cuotas.length,
+                                        productoNombre: producto,
+                                        saldoVenta: resumen.saldo,
+                                        totalVenta: venta.total,
+                                      })
+                                    }
+                                    className="min-h-11"
+                                    aria-label={`Cobrar la cuota ${cuota.numero_cuota} de ${producto}`}
+                                  >
+                                    Cobrar
+                                  </Button>
+                                ) : (
+                                  <span
+                                    className="inline-flex min-h-11 items-center gap-1 pl-1 text-sm font-semibold text-accent"
+                                    aria-label="Cuota cobrada"
+                                  >
+                                    <CheckCircle2
+                                      className="h-[18px] w-[18px]"
+                                      strokeWidth={1.75}
+                                      aria-hidden="true"
+                                    />
+                                    Cobrada
+                                  </span>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </CardContent>
+                  </Card>
+                );
+              })
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <SectionHeading
+              title="Historial de pagos"
+              hint={pagos.length === 1 ? "1 pago" : `${pagos.length} pagos`}
+            />
+
+            {pagos.length === 0 ? (
+              <EmptyState
+                icon={ReceiptText}
+                title="Sin pagos registrados"
+                description="Los cobros que registres van a quedar acá, con la opción de anularlos."
+              />
+            ) : (
+              <ul className="surface overflow-hidden">
+                {pagos.map((pago) => {
+                  const fila = pago as PagoFila;
+                  return (
+                    <li key={pago.id} className="ledger-row">
+                      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold tabular text-ink">
+                            {formatMoney(pago.monto)}
+                          </p>
+                          <p className="text-sm text-ink-3">
+                            Cuota {fila.cuotaNumero ?? "—"} ·{" "}
+                            {fila.productoNombre || "Venta a crédito"}
+                          </p>
+                          <p className="text-sm text-ink-3">
+                            {formatDateTime(pago.fecha_pago)} ·{" "}
+                            {METODOS[pago.metodo_pago] ?? pago.metodo_pago}
+                            {pago.comprobante_numero
+                              ? ` · ${pago.comprobante_numero}`
+                              : ""}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge tone="accent">Registrado</Badge>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setPagoAAnular(fila)}
+                            className="min-h-11 text-danger"
+                            aria-label={`Anular pago de ${formatMoney(
+                              pago.monto
+                            )}`}
+                          >
+                            Anular
+                          </Button>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
         </div>
       </div>
 
-      {/* Modal de cobro instantáneo */}
       <RegistrarPagoModal
-        cuota={selectedCuota}
-        onClose={() => setSelectedCuota(null)}
+        cuota={cuotaSeleccionada}
+        onClose={() => setCuotaSeleccionada(null)}
       />
-    </MobileContainer>
+
+      <ConfirmDialog
+        open={Boolean(pagoAAnular)}
+        title="Anular pago"
+        description={
+          pagoAAnular
+            ? `Se va a revertir el pago de ${formatMoney(
+                pagoAAnular.monto
+              )}. La cuota vuelve a quedar pendiente y la venta se reabre si hacía falta.`
+            : ""
+        }
+        confirmLabel="Anular pago"
+        cancelLabel="Volver"
+        tone="danger"
+        loading={anulando}
+        onConfirm={async () => {
+          if (!pagoAAnular || anulando) return;
+          setAnulando(true);
+          try {
+            const resultado = await anularPagoLocal({ pagoId: pagoAAnular.id });
+            if (resultado.ok) {
+              toast({
+                title: "Pago anulado",
+                description:
+                  "La cuota volvió a quedar pendiente en la libreta.",
+                tone: "success",
+              });
+            } else {
+              toast({
+                title: "No pudimos anular el pago",
+                description: "Puede que ya se haya anulado.",
+                tone: "error",
+              });
+            }
+          } catch {
+            toast({
+              title: "No pudimos anular el pago",
+              description: "Probá de nuevo en unos segundos.",
+              tone: "error",
+            });
+          } finally {
+            setAnulando(false);
+            setPagoAAnular(null);
+          }
+        }}
+        onClose={() => setPagoAAnular(null)}
+      />
+    </div>
   );
 }

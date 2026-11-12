@@ -1,29 +1,45 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { BottomNav } from "@/components/layout/BottomNav";
+import { displayFont, sansFont } from "@/lib/fonts";
+import { AppShell } from "@/components/layout/app-shell";
+import { ToastProvider } from "@/components/ui/toast";
 import { PwaRegistration } from "@/components/common/PwaRegistration";
+import { DbBlockedNotice } from "@/components/common/DbBlockedNotice";
+
+/**
+ * Script anti-flash: se ejecuta antes de pintar. Lee la preferencia guardada
+ * ("cc-tema": light | dark | system), default claro, y aplica `.dark` en <html>.
+ * Debe mantenerse en sintonía con `useTheme` (components/ui/theme-toggle).
+ */
+const themeScript = `(function(){try{var t=localStorage.getItem("cc-tema");var c=localStorage.getItem("cc-tema-color");var valid=["libreta","cielo","rose","bosque","ambar","grafito"];var color=valid.indexOf(c)>=0?c:"libreta";document.documentElement.setAttribute("data-tema",color);var s=window.matchMedia("(prefers-color-scheme: dark)").matches;var dark=t==="dark"||(t==="system"&&s);if(dark){document.documentElement.classList.add("dark");}}catch(e){}})();`;
 
 export const metadata: Metadata = {
-  title: "CrediControl - Cobros y Ventas a Crédito",
-  description: "PWA Mobile-First para control de cobranzas, cartera e inventario.",
+  title: "Paula M control — Cobros y ventas a crédito",
+  description:
+    "Libreta de cobros para vender a crédito: cuotas del día, clientas, catálogo y balance. Funciona sin conexión.",
+  applicationName: "Paula M control",
   manifest: "/manifest.json",
+  icons: {
+    icon: "/favicon.ico",
+    apple: "/icons/apple-touch-icon.png",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "CrediControl",
+    title: "Paula M control",
   },
-  icons: {
-    icon: "/favicon.ico",
-    apple: "/icons/icon-192x192.png",
+  formatDetection: {
+    telephone: false,
+    email: false,
+    address: false,
+    date: false,
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#059669",
+  themeColor: "#0C5C46",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
 };
 
@@ -33,11 +49,21 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className="h-full">
-      <body className="h-full bg-slate-100/60 dark:bg-slate-950 antialiased">
+    <html
+      lang="es-AR"
+      suppressHydrationWarning
+      data-tema="libreta"
+      className={`${displayFont.variable} ${sansFont.variable}`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body className="min-h-dvh bg-paper text-ink antialiased">
+        <ToastProvider>
+          <AppShell>{children}</AppShell>
+        </ToastProvider>
         <PwaRegistration />
-        {children}
-        <BottomNav />
+        <DbBlockedNotice />
       </body>
     </html>
   );

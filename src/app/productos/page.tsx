@@ -1,183 +1,354 @@
 "use client";
 
-import React, { useState } from "react";
-import { 
-  Package, 
-  Search, 
-  Plus, 
+import { useMemo, useState } from "react";
+import {
   AlertTriangle,
-  ImageIcon,
-  PackagePlus
+  Package,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
 } from "lucide-react";
-import { MobileContainer } from "@/components/layout/MobileContainer";
-import { AppHeader } from "@/components/layout/AppHeader";
-import { Input } from "@/components/ui/input";
+
+import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { formatCurrency } from "@/lib/utils";
-import { useProductos } from "@/hooks/useData";
+import { Field, Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useToast } from "@/components/ui/toast";
+import { Monograma } from "@/components/productos/Monograma";
 import { NuevoProductoModal } from "@/components/productos/NuevoProductoModal";
+import {
+  eliminarProductoLocal,
+  useProductos,
+} from "@/hooks/useData";
+import { CATEGORIAS_PRODUCTO } from "@/lib/constants";
+import { formatMoney } from "@/lib/format";
+import type { Producto } from "@/types/models";
 
-const CATEGORIAS = [
-  "Todos",
-  "Ropa",
-  "Calzado",
-  "Perfumería & Cosméticos",
-  "Lencería",
-  "Accesorios & Carteras",
-  "Bazar & Hogar",
-];
+const TODAS = "Todas";
+
+function margenPorcentual(producto: Producto): number {
+  if (producto.precio_venta <= 0) return 0;
+  return Math.round(
+    ((producto.precio_venta - producto.precio_costo) / producto.precio_venta) * 100,
+  );
+}
+
+function tonoStock(producto: Producto): "danger" | "amber" | "neutral" {
+  if (producto.stock_actual <= 0) return "danger";
+  if (producto.stock_actual <= 3) return "amber";
+  return "neutral";
+}
+
+function textoStock(producto: Producto): string {
+  if (producto.stock_actual <= 0) return "Sin stock";
+  if (producto.stock_actual <= 3) return `Quedan ${producto.stock_actual}`;
+  return `${producto.stock_actual} en stock`;
+}
 
 export default function ProductosPage() {
-  const { productos, isLoading } = useProductos();
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedCategoria, setSelectedCategoria] = useState("Todos");
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const { productos, isLoading, lowStockCount, valorVentaInventario } = useProductos();
+  const { toast } = useToast();
 
-  const filteredProductos = productos.filter((p) => {
-    const matchesSearch = p.nombre
-      .toLowerCase()
-      .includes(searchTerm.toLowerCase());
-    const matchesCategory =
-      selectedCategoria === "Todos" || p.categoria === selectedCategoria;
-    return matchesSearch && matchesCategory;
-  });
+  const [busqueda, setBusqueda] = useState("");
+  const [categoria, setCategoria] = useState(TODAS);
+  const [soloStockBajo, setSoloStockBajo] = useState(false);
+  const [modalAbierto, setModalAbierto] = useState(false);
+  const [aperturas, setAperturas] = useState(0);
+  const [enEdicion, setEnEdicion] = useState<Producto | null>(null);
+  const [aEliminar, setAEliminar] = useState<Producto | null>(null);
+  const [eliminando, setEliminando] = useState(false);
+
+  const categorias = useMemo(() => {
+    const propias = productos
+      .map((producto) => producto.categoria)
+      .filter((valor): valor is string => Boolean(valor));
+    return Array.from(new Set([...CATEGORIAS_PRODUCTO, ...propias])).sort((a, b) =>
+      a.localeCompare(b, "es"),
+    );
+  }, [productos]);
+
+  const filtrados = useMemo(() => {
+    const termino = busqueda.trim().toLowerCase();
+    return productos
+      .filter((producto) => {
+        const coincideTexto =
+          !termino ||
+          producto.nombre.toLowerCase().includes(termino) ||
+          producto.categoria.toLowerCase().includes(termino);
+        const coincideCategoria = categoria === TODAS || producto.categoria === categoria;
+        const coincideStock = !soloStockBajo || producto.stock_actual <= 3;
+        return coincideTexto && coincideCategoria && coincideStock;
+      })
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  }, [productos, busqueda, categoria, soloStockBajo]);
+
+  const abrirNuevo = () => {
+    setEnEdicion(null);
+    setAperturas((valor) => valor + 1);
+    setModalAbierto(true);
+  };
+
+  const abrirEdicion = (producto: Producto) => {
+    setEnEdicion(producto);
+    setAperturas((valor) => valor + 1);
+    setModalAbierto(true);
+  };
+
+  const cerrarModal = () => {
+    setModalAbierto(false);
+    setEnEdicion(null);
+  };
+
+  const confirmarEliminacion = async () => {
+    if (!aEliminar) return;
+    setEliminando(true);
+    try {
+      await eliminarProductoLocal(aEliminar.id);
+      toast({
+        title: "Producto dado de baja",
+        description: `${aEliminar.nombre} ya no aparece en el catálogo.`,
+        tone: "success",
+      });
+      setAEliminar(null);
+    } catch {
+      toast({
+        title: "No pudimos dar de baja el producto",
+        description: "Probá de nuevo en unos segundos.",
+        tone: "error",
+      });
+    } finally {
+      setEliminando(false);
+    }
+  };
 
   return (
-    <MobileContainer>
-      <AppHeader
-        title="Catálogo & Stock"
-        subtitle={`${productos.length} productos en inventario`}
+    <div className="space-y-6 pb-8">
+      <PageHeader
+        eyebrow="Catálogo"
+        title="Productos y stock"
+        subtitle={
+          isLoading
+            ? "Cargando el catálogo…"
+            : `${productos.length} productos · ${formatMoney(valorVentaInventario)} a precio de venta`
+        }
         action={
-          <Button 
-            size="sm" 
-            onClick={() => setIsModalOpen(true)}
-            className="h-9 gap-1 font-semibold"
-          >
-            <Plus className="w-4 h-4" />
-            Producto
+          <Button onClick={abrirNuevo} className="gap-2">
+            <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            Nuevo producto
           </Button>
         }
       />
 
-      <div className="p-4 space-y-3">
-        {/* Buscador */}
-        <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Buscar producto por nombre..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10 h-11 bg-slate-50 dark:bg-slate-900 border-border"
+      {!isLoading && lowStockCount > 0 ? (
+        <div className="flex items-start gap-2 rounded-md border border-amber/40 bg-amber-soft/60 px-3 py-2.5 text-sm text-amber">
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0"
+            strokeWidth={2}
+            aria-hidden="true"
           />
-        </div>
-
-        {/* Filtros de Categorías horizontales */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
-          {CATEGORIAS.map((cat) => (
+          <p className="flex-1">
+            {lowStockCount === 1
+              ? "Hay 1 producto con stock bajo."
+              : `Hay ${lowStockCount} productos con stock bajo.`}{" "}
             <button
-              key={cat}
-              onClick={() => setSelectedCategoria(cat)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
-                selectedCategoria === cat
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "bg-slate-100 dark:bg-slate-800 text-muted-foreground hover:text-foreground"
-              }`}
+              type="button"
+              onClick={() => setSoloStockBajo((valor) => !valor)}
+              className="font-semibold underline underline-offset-4 focus-ring"
             >
-              {cat}
+              {soloStockBajo ? "Ver todo el catálogo" : "Ver solo esos"}
             </button>
-          ))}
+          </p>
         </div>
+      ) : null}
 
-        {/* Lista de productos */}
-        {filteredProductos.length === 0 ? (
-          <Card className="p-8 text-center border-dashed">
-            <Package className="w-10 h-10 text-muted-foreground mx-auto mb-2 opacity-40" />
-            <h4 className="font-bold text-sm text-foreground">
-              {searchTerm ? "Sin coincidencias" : "Aún no tienes productos"}
-            </h4>
-            <p className="text-xs text-muted-foreground mt-1 mb-4">
-              {searchTerm ? "Prueba con otra palabra clave." : "Crea tu primer producto para controlar stock y venderlo a crédito."}
-            </p>
-            <Button 
-              size="sm" 
-              onClick={() => setIsModalOpen(true)}
-              className="gap-1.5"
-            >
-              <PackagePlus className="w-4 h-4" />
-              Nuevo Producto
-            </Button>
-          </Card>
+      <div className="space-y-3">
+        <Field label="Buscar en el catálogo" htmlFor="buscar-producto">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <Input
+              id="buscar-producto"
+              value={busqueda}
+              onChange={(evento) => setBusqueda(evento.target.value)}
+              placeholder="Nombre o categoría"
+              className="pl-9"
+              autoComplete="off"
+            />
+          </div>
+        </Field>
+
+        <div
+          className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
+          role="group"
+          aria-label="Filtrar por categoría"
+        >
+          {[TODAS, ...categorias].map((opcion) => {
+            const activa = categoria === opcion;
+            return (
+              <button
+                key={opcion}
+                type="button"
+                onClick={() => setCategoria(opcion)}
+                aria-pressed={activa}
+                className={`focus-ring min-h-[36px] shrink-0 whitespace-nowrap rounded-sm border px-3 py-1.5 text-sm font-semibold transition-colors ${
+                  activa
+                    ? "border-accent bg-accent-soft text-accent"
+                    : "border-line bg-surface text-ink-2 hover:bg-surface-2"
+                }`}
+              >
+                {opcion}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {isLoading ? (
+        <ListSkeleton rows={6} />
+      ) : filtrados.length === 0 ? (
+        productos.length === 0 ? (
+          <EmptyState
+            icon={Package}
+            title="Todavía no cargaste productos"
+            description="Cargá lo que vendés para controlar stock, costo y margen de cada venta."
+            action={
+              <Button onClick={abrirNuevo} className="gap-2">
+                <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                Cargar primer producto
+              </Button>
+            }
+          />
         ) : (
-          <div className="space-y-2.5 pt-1">
-            {filteredProductos.map((producto) => {
-              const ganancia = producto.precio_venta - producto.precio_costo;
-              const margenPct = producto.precio_venta > 0 
-                ? Math.round((ganancia / producto.precio_venta) * 100)
-                : 0;
-              const isLowStock = producto.stock_actual <= 2;
+          <EmptyState
+            icon={Search}
+            title="Ningún producto coincide"
+            description="Probá con otro nombre, cambiá la categoría o mirá todo el catálogo."
+            action={
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setBusqueda("");
+                  setCategoria(TODAS);
+                  setSoloStockBajo(false);
+                }}
+              >
+                Limpiar filtros
+              </Button>
+            }
+          />
+        )
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {filtrados.map((producto) => {
+            const margen = margenPorcentual(producto);
+            const ganancia = producto.precio_venta - producto.precio_costo;
 
-              return (
-                <Card
-                  key={producto.id}
-                  className="border-border hover:border-primary/50 transition-all duration-150 overflow-hidden"
-                >
-                  <div className="p-3.5 flex gap-3">
-                    {/* Foto o Icono */}
-                    <div className="w-16 h-16 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center flex-shrink-0 text-slate-400 border border-border">
-                      <ImageIcon className="w-6 h-6 stroke-1" />
+            return (
+              <li key={producto.id} className="min-w-0">
+                <Card className="h-full">
+                  <div className="p-4 md:p-5 flex h-full flex-col gap-3">
+                    <div className="flex items-start gap-3">
+                      <Monograma nombre={producto.nombre} size={44} />
+                      <div className="min-w-0 flex-1">
+                        <h2 className="line-clamp-2 font-semibold leading-snug text-ink">
+                          {producto.nombre}
+                        </h2>
+                        <p className="truncate text-sm text-ink-3">{producto.categoria}</p>
+                      </div>
                     </div>
 
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-1">
-                        <h4 className="font-bold text-sm text-foreground truncate">
-                          {producto.nombre}
-                        </h4>
-                        <Badge
-                          variant={isLowStock ? "destructive" : "secondary"}
-                          className="text-[10px] py-0 px-1.5 h-4 flex-shrink-0 gap-1"
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                      <span className="amount text-[1.35rem] text-ink">
+                        {formatMoney(producto.precio_venta)}
+                      </span>
+                      <Badge tone={tonoStock(producto)} className="tabular">
+                        {textoStock(producto)}
+                      </Badge>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 border-t border-line pt-2">
+                      <p
+                        className="min-w-0 truncate text-sm text-ink-2 tabular"
+                        title={`Costo ${formatMoney(producto.precio_costo)} · margen ${margen}% · ${formatMoney(ganancia)} por unidad`}
+                      >
+                        Costo {formatMoney(producto.precio_costo)} · margen{" "}
+                        <span
+                          className={
+                            margen >= 30
+                              ? "font-semibold text-accent"
+                              : "font-semibold text-ink"
+                          }
                         >
-                          {isLowStock && <AlertTriangle className="w-2.5 h-2.5" />}
-                          Stock: {producto.stock_actual}
-                        </Badge>
-                      </div>
-
-                      <p className="text-[11px] text-muted-foreground mt-0.5">
-                        {producto.categoria}
+                          {margen}%
+                        </span>
                       </p>
-
-                      <div className="flex items-center justify-between mt-2 pt-1">
-                        <div>
-                          <span className="text-base font-extrabold text-foreground">
-                            {formatCurrency(producto.precio_venta)}
-                          </span>
-                          {producto.precio_costo > 0 && (
-                            <span className="text-[10px] text-muted-foreground ml-1.5">
-                              (Costo: {formatCurrency(producto.precio_costo)})
-                            </span>
-                          )}
-                        </div>
-
-                        {margenPct > 0 && (
-                          <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded">
-                            +{margenPct}% margen
-                          </span>
-                        )}
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => abrirEdicion(producto)}
+                          aria-label={`Editar ${producto.nombre}`}
+                        >
+                          <Pencil
+                            className="h-4 w-4"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => setAEliminar(producto)}
+                          aria-label={`Dar de baja ${producto.nombre}`}
+                        >
+                          <Trash2
+                            className="h-4 w-4"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        </Button>
                       </div>
                     </div>
                   </div>
                 </Card>
-              );
-            })}
-          </div>
-        )}
-      </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       <NuevoProductoModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        key={`producto-modal-${aperturas}`}
+        open={modalAbierto}
+        producto={enEdicion}
+        onClose={cerrarModal}
       />
-    </MobileContainer>
+
+      <ConfirmDialog
+        open={Boolean(aEliminar)}
+        title="¿Dar de baja el producto?"
+        description={
+          aEliminar
+            ? `${aEliminar.nombre} deja de aparecer en el catálogo y no se puede vender. Las ventas ya registradas quedan intactas.`
+            : ""
+        }
+        confirmLabel="Dar de baja"
+        cancelLabel="Cancelar"
+        tone="danger"
+        loading={eliminando}
+        onConfirm={confirmarEliminacion}
+        onClose={() => {
+          if (!eliminando) setAEliminar(null);
+        }}
+      />
+    </div>
   );
 }

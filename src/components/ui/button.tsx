@@ -1,56 +1,105 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
+import { LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+/**
+ * Botón del sistema "Libreta".
+ * Alturas mínimas de 44px en móvil, radios de control (md) y un único acento.
+ * `type` es "button" por defecto para que un botón dentro de un formulario nunca
+ * envíe nada por accidente: el envío se declara explícitamente.
+ */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-xl text-sm font-semibold transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 select-none",
+  [
+    "focus-ring relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-md border font-semibold",
+    "transition-[background-color,border-color,color,box-shadow,opacity] duration-[var(--dur)] ease-paper",
+    "disabled:pointer-events-none disabled:opacity-50",
+  ],
   {
     variants: {
-      variant: {
-        default:
-          "bg-primary text-primary-foreground shadow hover:bg-primary/90",
-        destructive:
-          "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
-        outline:
-          "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground",
-        secondary:
-          "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
-        success:
-          "bg-emerald-600 text-white shadow hover:bg-emerald-700 active:bg-emerald-800",
-      },
+      // El tamaño va antes que el color a propósito: `cn` (tailwind-merge)
+      // resuelve los `text-*` en orden, y así el color del variant sobrevive
+      // a los tamaños de fuente (`text-sm` / `text-body`).
       size: {
-        default: "h-11 px-4 py-2",
-        sm: "h-9 rounded-lg px-3 text-xs",
-        lg: "h-12 rounded-2xl px-6 text-base",
-        icon: "h-10 w-10 rounded-xl",
+        sm: "min-h-[44px] px-3 text-sm",
+        md: "min-h-[44px] px-4 text-body",
+        lg: "min-h-[52px] px-6 text-body",
+        icon: "h-11 w-11 p-0",
+      },
+      variant: {
+        primary:
+          "border-transparent bg-accent text-surface hover:bg-accent-ink active:bg-accent-ink",
+        secondary:
+          "border-line bg-surface-2 text-ink hover:border-line-strong hover:bg-line/60",
+        outline:
+          "border-line-strong bg-transparent text-ink hover:border-ink-3 hover:bg-surface-2/70",
+        ghost:
+          "border-transparent bg-transparent text-ink-2 hover:bg-surface-2 hover:text-ink",
+        danger:
+          "border-transparent bg-danger text-surface hover:bg-danger/90 active:bg-danger/90",
+        success:
+          "border-accent/40 bg-accent-soft text-accent hover:border-accent/60 hover:bg-accent-soft/80",
       },
     },
     defaultVariants: {
-      variant: "default",
-      size: "default",
+      variant: "primary",
+      size: "md",
     },
-  }
+  },
 );
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
-  asChild?: boolean;
+  /** Muestra el indicador de carga y deshabilita el botón. */
+  loading?: boolean;
+  fullWidth?: boolean;
+  iconLeft?: React.ReactNode;
+  iconRight?: React.ReactNode;
 }
 
-const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, ...props }, ref) => {
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  function Button(
+    {
+      className,
+      variant,
+      size,
+      loading = false,
+      fullWidth = false,
+      iconLeft,
+      iconRight,
+      children,
+      disabled,
+      type = "button",
+      ...props
+    },
+    ref,
+  ) {
     return (
       <button
-        className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
+        type={type}
+        aria-busy={loading || undefined}
+        disabled={disabled || loading}
+        className={cn(
+          buttonVariants({ variant, size }),
+          fullWidth && "w-full",
+          className,
+        )}
         {...props}
-      />
+      >
+        {loading ? (
+          <LoaderCircle aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin" />
+        ) : (
+          iconLeft
+        )}
+        {children}
+        {!loading && iconRight}
+      </button>
     );
-  }
+  },
 );
+
 Button.displayName = "Button";
 
-export { Button, buttonVariants };
+export { buttonVariants };

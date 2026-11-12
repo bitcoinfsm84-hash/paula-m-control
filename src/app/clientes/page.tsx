@@ -1,169 +1,453 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { 
-  Users, 
-  Search, 
-  Plus, 
-  Phone, 
-  MessageCircle, 
-  MapPin, 
+import {
+  CheckCircle2,
   ChevronRight,
-  UserPlus
+  MessageCircle,
+  Phone,
+  Plus,
+  Search,
+  SearchX,
+  Users,
 } from "lucide-react";
-import { MobileContainer } from "@/components/layout/MobileContainer";
-import { AppHeader } from "@/components/layout/AppHeader";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { Segmented } from "@/components/ui/segmented";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { formatCurrency } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import {
+  daysFromToday,
+  dueLabel,
+  formatDateShort,
+  formatMoney,
+  formatPhone,
+} from "@/lib/format";
 import { useClientes } from "@/hooks/useData";
 import { NuevoClienteModal } from "@/components/clientes/NuevoClienteModal";
+import type { ClienteConDeuda, Cuota } from "@/types/models";
+
+type Filtro = "todas" | "con-deuda" | "vencidas";
+
+/** La forma exacta la define datos-core; leemos de forma tolerante. */
+type ClienteFila = ClienteConDeuda & {
+  proxima_cuota?: Cuota | null;
+  fecha_proxima_cuota?: string | null;
+  proximaCuota?: { fecha?: string; fecha_vencimiento?: string } | null;
+};
+
+const ES_FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+function fechaProximaCuota(cliente: ClienteConDeuda): string | null {
+  const fila = cliente as ClienteFila;
+  const candidatas = [
+    fila.fecha_proxima_cuota,
+    fila.proxima_cuota?.fecha_vencimiento,
+    fila.proximaCuota?.fecha,
+    fila.proximaCuota?.fecha_vencimiento,
+  ];
+  for (const fecha of candidatas) {
+    if (fecha && ES_FECHA_ISO.test(fecha)) return fecha;
+  }
+  return null;
+}
+
+function normalizar(texto: string): string {
+  return texto
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
 
 export default function ClientesPage() {
-  const { clientes, isLoading } = useClientes();
-  const [searchTerm, setSearchTerm] = useState("");
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [busqueda, setBusqueda] = useState("");
+  const [modalAbierto, setModalAbierto] = useState(false);
+  const { clientes, isLoading } = useClientes(filtro);
 
-  const filteredClientes = clientes.filter((c) =>
-    c.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (c.telefono && c.telefono.includes(searchTerm))
+  const visibles = useMemo(() => {
+    const consulta = normalizar(busqueda.trim());
+    if (!consulta) return clientes;
+    return clientes.filter((cliente) => {
+      const campos = [
+        cliente.nombre,
+        cliente.telefono ?? "",
+        cliente.direccion ?? "",
+      ];
+      return campos.some((campo) => normalizar(campo).includes(consulta));
+    });
+  }, [clientes, busqueda]);
+
+  const deudaVisible = visibles.reduce(
+    (total, cliente) => total + (cliente.total_deuda ?? 0),
+    0
   );
 
+  const tituloVacio =
+    filtro === "vencidas"
+      ? "Sin clientas vencidas"
+      : filtro === "con-deuda"
+        ? "Nadie debe nada"
+        : "Todavía no tenés clientas";
+
+  const accionVacio = (): React.ReactNode => {
+    if (busqueda.trim()) {
+      return (
+        <Button
+          variant="outline"
+          onClick={() => setBusqueda("")}
+          className="min-h-11"
+        >
+          Limpiar búsqueda
+        </Button>
+      );
+    }
+    if (filtro !== "todas" && clientes.length === 0) {
+      return (
+        <Button
+          variant="outline"
+          onClick={() => setFiltro("todas")}
+          className="min-h-11"
+        >
+          Ver todas
+        </Button>
+      );
+    }
+    return (
+      <Button
+        variant="primary"
+        onClick={() => setModalAbierto(true)}
+        iconLeft={<Plus className="h-4 w-4" aria-hidden="true" />}
+        className="min-h-11"
+      >
+        Nueva clienta
+      </Button>
+    );
+  };
+
   return (
-    <MobileContainer>
-      <AppHeader
-        title="Directorio de Clientas"
-        subtitle={`${clientes.length} registradas`}
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Libreta"
+        title="Clientas"
+        subtitle={
+          isLoading
+            ? "Cargando tu libreta…"
+            : clientes.length === 1
+              ? "1 clienta en tu libreta."
+              : `${clientes.length} clientas en tu libreta.`
+        }
         action={
-          <Button 
-            size="sm" 
-            onClick={() => setIsModalOpen(true)}
-            className="h-9 gap-1 font-semibold"
+          <Button
+            variant="primary"
+            onClick={() => setModalAbierto(true)}
+            iconLeft={<Plus className="h-4 w-4" aria-hidden="true" />}
+            className="min-h-11"
           >
-            <Plus className="w-4 h-4" />
-            Nueva
+            Nueva clienta
           </Button>
         }
       />
 
-      <div className="p-4 space-y-3">
-        {/* Buscador táctil */}
-        <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Buscar por nombre o teléfono..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10 h-11 bg-slate-50 dark:bg-slate-900 border-border"
-          />
-        </div>
-
-        {/* Resumen rápido */}
-        <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
-          <span>Clienta y Deuda Actual</span>
-          <span>Acciones</span>
-        </div>
-
-        {/* Lista de clientas */}
-        {filteredClientes.length === 0 ? (
-          <Card className="p-8 text-center border-dashed">
-            <Users className="w-10 h-10 text-muted-foreground mx-auto mb-2 opacity-40" />
-            <h4 className="font-bold text-sm text-foreground">
-              {searchTerm ? "Sin resultados" : "Aún no tienes clientas"}
-            </h4>
-            <p className="text-xs text-muted-foreground mt-1 mb-4">
-              {searchTerm ? "Prueba buscando con otro término." : "Agrega tu primera clienta para comenzar."}
-            </p>
-            <Button 
-              size="sm" 
-              onClick={() => setIsModalOpen(true)}
-              className="gap-1.5"
-            >
-              <UserPlus className="w-4 h-4" />
-              Agregar Clienta
-            </Button>
-          </Card>
-        ) : (
-          <div className="space-y-2.5">
-            {filteredClientes.map((cliente) => (
-              <Card
-                key={cliente.id}
-                className="border-border hover:border-primary/50 transition-all duration-150"
-              >
-                <div className="p-3.5">
-                  <div className="flex items-start justify-between">
-                    <Link href={`/clientes/${cliente.id}`} className="flex-1 pr-2">
-                      <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-sm text-foreground hover:text-primary transition-colors">
-                          {cliente.nombre}
-                        </h4>
-                        {(cliente.cuotas_atrasadas || 0) > 0 && (
-                          <Badge variant="destructive" className="text-[10px] py-0 px-1.5 h-4">
-                            Atrasada ({cliente.cuotas_atrasadas})
-                          </Badge>
-                        )}
-                      </div>
-
-                      {cliente.direccion && (
-                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
-                          <MapPin className="w-3 h-3 flex-shrink-0" />
-                          <span className="truncate">{cliente.direccion}</span>
-                        </div>
-                      )}
-
-                      <div className="mt-2 flex items-center gap-2">
-                        <span className="text-xs font-semibold text-foreground">
-                          Debe: {formatCurrency(cliente.total_deuda || 0)}
-                        </span>
-                      </div>
-                    </Link>
-
-                    {/* Acciones directas de comunicación */}
-                    <div className="flex flex-col items-end gap-2">
-                      <div className="flex items-center gap-1">
-                        {cliente.telefono && (
-                          <>
-                            <a
-                              href={`https://wa.me/${cliente.telefono.replace(/[^0-9]/g, "")}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 active:scale-95 transition-all"
-                              title="WhatsApp"
-                            >
-                              <MessageCircle className="w-4 h-4" />
-                            </a>
-                            <a
-                              href={`tel:${cliente.telefono}`}
-                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 active:scale-95 transition-all"
-                              title="Llamar"
-                            >
-                              <Phone className="w-4 h-4" />
-                            </a>
-                          </>
-                        )}
-                      </div>
-                      <Link
-                        href={`/clientes/${cliente.id}`}
-                        className="text-primary text-xs font-semibold flex items-center gap-0.5 hover:underline"
-                      >
-                        Ver ficha <ChevronRight className="w-3.5 h-3.5" />
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              </Card>
-            ))}
-          </div>
-        )}
+      <div className="relative">
+        <label htmlFor="buscar-clienta" className="sr-only">
+          Buscar clienta por nombre, teléfono o dirección
+        </label>
+        <Search
+          className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-3"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
+        <Input
+          id="buscar-clienta"
+          type="search"
+          inputMode="search"
+          placeholder="Buscar por nombre, teléfono o dirección"
+          value={busqueda}
+          onChange={(event) => setBusqueda(event.target.value)}
+          className="min-h-11 pl-11"
+        />
       </div>
 
+      <div className="space-y-3">
+        <Segmented
+          value={filtro}
+          onChange={(valor) => setFiltro(valor as Filtro)}
+          options={[
+            { value: "todas", label: "Todas" },
+            { value: "con-deuda", label: "Con deuda" },
+            { value: "vencidas", label: "Vencidas" },
+          ]}
+        />
+
+        {!isLoading ? (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <p className="text-sm text-ink-3">
+              {visibles.length === 1
+                ? "1 clienta"
+                : `${visibles.length} clientas`}
+              {busqueda.trim() ? ` para “${busqueda.trim()}”` : ""}
+            </p>
+            {deudaVisible > 0 ? (
+              <p className="tabular text-sm text-ink-2">
+                {formatMoney(deudaVisible)} por cobrar
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {isLoading ? (
+        <ListSkeleton rows={6} />
+      ) : visibles.length === 0 ? (
+        <EmptyState
+          icon={busqueda.trim() ? SearchX : filtro === "todas" ? Users : CheckCircle2}
+          title={busqueda.trim() ? "Sin resultados" : tituloVacio}
+          description={
+            busqueda.trim()
+              ? `No encontramos a nadie con “${busqueda.trim()}”. Probá con otro nombre o el teléfono.`
+              : filtro === "todas"
+                ? "Agregá a tu primera clienta para empezar a vender a crédito."
+                : filtro === "vencidas"
+                  ? "Ninguna clienta tiene cuotas vencidas: todo lo atrasado está cobrado."
+                  : "Ninguna clienta tiene saldo pendiente."
+          }
+          tone={busqueda.trim() ? "default" : filtro === "vencidas" ? "accent" : "default"}
+          action={accionVacio()}
+        />
+      ) : (
+        <>
+          {/* Móvil: renglones de libreta */}
+          <ul className="surface overflow-hidden lg:hidden">
+            {visibles.map((cliente) => (
+              <FilaCliente key={cliente.id} cliente={cliente} />
+            ))}
+          </ul>
+
+          {/* Escritorio: tabla ordenada */}
+          <div className="surface hidden overflow-hidden lg:block">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="border-b border-line bg-surface-2/50">
+                  <th scope="col" className="eyebrow px-5 py-3">
+                    Clienta
+                  </th>
+                  <th scope="col" className="eyebrow px-5 py-3 text-right">
+                    Deuda
+                  </th>
+                  <th scope="col" className="eyebrow px-5 py-3">
+                    Próxima cuota
+                  </th>
+                  <th scope="col" className="eyebrow px-5 py-3">
+                    Estado
+                  </th>
+                  <th scope="col" className="eyebrow px-5 py-3 text-right">
+                    Contacto
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibles.map((cliente) => (
+                  <FilaTabla key={cliente.id} cliente={cliente} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
       <NuevoClienteModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        isOpen={modalAbierto}
+        onClose={() => setModalAbierto(false)}
       />
-    </MobileContainer>
+    </div>
   );
+}
+
+function FilaCliente({ cliente }: { cliente: ClienteConDeuda }) {
+  const deuda = cliente.total_deuda ?? 0;
+  const atrasadas = cliente.cuotas_atrasadas ?? 0;
+  const proxima = fechaProximaCuota(cliente);
+
+  return (
+    <li className="ledger-row">
+      <div className="flex items-center gap-2 px-4 py-3">
+        <Link
+          href={`/clientes/${cliente.id}`}
+          className="focus-ring flex min-w-0 flex-1 items-center gap-3 rounded-md py-1"
+        >
+          <Avatar name={cliente.nombre} size={40} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="truncate text-body font-semibold text-ink">
+                {cliente.nombre}
+              </p>
+              {atrasadas > 0 ? (
+                <Badge tone="danger" stamp>
+                  {atrasadas === 1 ? "1 vencida" : `${atrasadas} vencidas`}
+                </Badge>
+              ) : null}
+            </div>
+            <p className="mt-0.5 truncate text-sm text-ink-3">
+              {deuda > 0 ? (
+                <>
+                  Debe{" "}
+                  <span className="tabular font-semibold text-ink">
+                    {formatMoney(deuda)}
+                  </span>
+                </>
+              ) : (
+                "Sin saldo pendiente"
+              )}
+            </p>
+            {proxima ? (
+              <p className="truncate text-sm text-ink-3">
+                Próxima:{" "}
+                <span className={`tabular ${tonoProxima(proxima)}`}>
+                  {formatDateShort(proxima)}
+                </span>
+                <span aria-hidden="true"> · </span>
+                {dueLabel(proxima).label}
+              </p>
+            ) : null}
+          </div>
+        </Link>
+
+        <AccionesContacto cliente={cliente} />
+      </div>
+    </li>
+  );
+}
+
+function FilaTabla({ cliente }: { cliente: ClienteConDeuda }) {
+  const deuda = cliente.total_deuda ?? 0;
+  const atrasadas = cliente.cuotas_atrasadas ?? 0;
+  const proxima = fechaProximaCuota(cliente);
+
+  return (
+    <tr className="border-b border-line transition-colors duration-150 last:border-b-0 hover:bg-surface-2/40">
+      <td className="px-5 py-3">
+        <Link
+          href={`/clientes/${cliente.id}`}
+          className="focus-ring flex items-center gap-3 rounded-md"
+        >
+          <Avatar name={cliente.nombre} size={36} />
+          <div className="min-w-0">
+            <p className="truncate text-body font-semibold text-ink">
+              {cliente.nombre}
+            </p>
+            <p className="truncate text-sm text-ink-3">
+              {cliente.direccion ||
+                (cliente.telefono ? formatPhone(cliente.telefono) : "") ||
+                "Sin datos de contacto"}
+            </p>
+          </div>
+        </Link>
+      </td>
+      <td className="px-5 py-3 text-right">
+        <span className="amount tabular text-h2 text-ink">
+          {formatMoney(deuda)}
+        </span>
+      </td>
+      <td className="px-5 py-3">
+        {proxima ? (
+          <div>
+            <p className={`tabular text-sm ${tonoProxima(proxima)}`}>
+              {formatDateShort(proxima)}
+            </p>
+            <p className="text-sm text-ink-3">{dueLabel(proxima).label}</p>
+          </div>
+        ) : (
+          <p className="text-sm text-ink-3">—</p>
+        )}
+      </td>
+      <td className="px-5 py-3">
+        {atrasadas > 0 ? (
+          <Badge tone="danger" stamp>
+            {atrasadas === 1 ? "1 vencida" : `${atrasadas} vencidas`}
+          </Badge>
+        ) : deuda > 0 ? (
+          <Badge tone="amber">Con deuda</Badge>
+        ) : (
+          <Badge tone="accent">Al día</Badge>
+        )}
+      </td>
+      <td className="px-5 py-3">
+        <div className="flex items-center justify-end gap-1.5">
+          <AccionesContacto cliente={cliente} conFicha />
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+function AccionesContacto({
+  cliente,
+  conFicha = false,
+}: {
+  cliente: ClienteConDeuda;
+  conFicha?: boolean;
+}) {
+  const telefono = (cliente.telefono || "").replace(/[^0-9]/g, "");
+
+  return (
+    <div className="flex shrink-0 items-center gap-1.5">
+      {telefono ? (
+        <>
+          <a
+            href={`https://wa.me/${telefono}?text=${encodeURIComponent(
+              `Hola ${cliente.nombre}, te escribo de Paula M control.`
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Escribir por WhatsApp a ${cliente.nombre}`}
+            className="focus-ring inline-flex h-11 w-11 items-center justify-center rounded-md border border-line text-ink-2 transition-colors duration-150 hover:bg-surface-2 hover:text-accent"
+          >
+            <MessageCircle
+              className="h-[18px] w-[18px]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+          </a>
+          <a
+            href={`tel:${telefono}`}
+            aria-label={`Llamar a ${cliente.nombre}`}
+            className="focus-ring inline-flex h-11 w-11 items-center justify-center rounded-md border border-line text-ink-2 transition-colors duration-150 hover:bg-surface-2 hover:text-accent"
+          >
+            <Phone
+              className="h-[18px] w-[18px]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+          </a>
+        </>
+      ) : null}
+
+      {conFicha ? (
+        <Link
+          href={`/clientes/${cliente.id}`}
+          aria-label={`Ver ficha de ${cliente.nombre}`}
+          className="focus-ring inline-flex h-11 w-11 items-center justify-center rounded-md text-ink-3 transition-colors duration-150 hover:bg-surface-2 hover:text-ink"
+        >
+          <ChevronRight
+            className="h-[18px] w-[18px]"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+function tonoProxima(fecha: string): string {
+  const dias = daysFromToday(fecha);
+  if (dias < 0) return "font-semibold text-danger";
+  if (dias === 0) return "font-semibold text-amber";
+  if (dias <= 3) return "font-semibold text-amber";
+  return "text-ink-2";
 }

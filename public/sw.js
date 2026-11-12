@@ -1,0 +1,134 @@
+/* Paula M control — Service Worker propio (sin dependencias).
+   Estrategias:
+   - Navegación: red primero, caché después, offline.html como último recurso.
+   - Estáticos (_next/static, fuentes, imágenes): caché primero + revalidación.
+   - Resto (RSC/payloads): red primero con respaldo en caché.
+   Los datos viven en IndexedDB; el SW sólo se ocupa del shell de la app. */
+
+const VERSION = "cc-v2";
+const SHELL_CACHE = `credi-shell-${VERSION}`;
+const RUNTIME_CACHE = `credi-runtime-${VERSION}`;
+
+const SHELL_ASSETS = [
+  "/",
+  "/offline.html",
+  "/manifest.json",
+  "/icons/icon-192x192.png",
+  "/icons/icon-512x512.png",
+  "/icons/apple-touch-icon.png",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      await Promise.allSettled(
+        SHELL_ASSETS.map((url) =>
+          cache.add(new Request(url, { cache: "reload" })).catch(() => undefined)
+        )
+      );
+      await self.skipWaiting();
+    })()
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((key) => key !== SHELL_CACHE && key !== RUNTIME_CACHE)
+          .map((key) => caches.delete(key))
+      );
+      if (self.registration.navigationPreload) {
+        try {
+          await self.registration.navigationPreload.enable();
+        } catch (_) {
+          /* ignorado */
+        }
+      }
+      await self.clients.claim();
+    })()
+  );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
+
+function isStaticAsset(url) {
+  return (
+    url.pathname.startsWith("/_next/static/") ||
+    /\.(?:css|js|mjs|woff2?|ttf|otf|png|jpe?g|webp|avif|svg|ico)$/i.test(url.pathname)
+  );
+}
+
+async function cacheFirst(request) {
+  const cache = await caches.open(SHELL_CACHE);
+  const cached = await cache.match(request);
+  if (cached) {
+    // Revalidación silenciosa en segundo plano.
+    fetch(request)
+      .then((response) => {
+        if (response && response.ok) cache.put(request, response.clone());
+      })
+      .catch(() => undefined);
+    return cached;
+  }
+  const response = await fetch(request);
+  if (response && response.ok) cache.put(request, response.clone());
+  return response;
+}
+
+async function networkFirst(request, fallbackUrl) {
+  const cache = await caches.open(RUNTIME_CACHE);
+  try {
+    const preload = await self.registration.navigationPreload?.getState?.();
+    const preloaded = preload?.enabled ? await request.preloadResponse : undefined;
+    const response = preloaded || (await fetch(request));
+    if (response && response.ok) cache.put(request, response.clone());
+    return response;
+  } catch (_) {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    if (fallbackUrl) {
+      const shell = await caches.open(SHELL_CACHE);
+      const offline = await shell.match(fallbackUrl);
+      if (offline) return offline;
+    }
+    return new Response("Sin conexión", {
+      status: 503,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+}
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname === "/sw.js") return;
+
+  if (isStaticAsset(url)) {
+    event.respondWith(cacheFirst(request));
+    return;
+  }
+
+  const isNavigation =
+    request.mode === "navigate" || request.headers.get("accept")?.includes("text/html");
+  const isRsc = request.headers.get("RSC") === "1";
+
+  if (isNavigation) {
+    event.respondWith(networkFirst(request, "/offline.html"));
+    return;
+  }
+
+  if (isRsc) {
+    event.respondWith(networkFirst(request));
+  }
+});

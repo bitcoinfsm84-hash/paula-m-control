@@ -1,514 +1,1112 @@
 "use client";
 
-import React, { useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
-import { 
-  BarChart3, 
-  TrendingUp, 
-  Wallet, 
-  AlertTriangle, 
-  Download, 
-  FileSpreadsheet, 
-  MessageSquare, 
-  Store, 
-  ShieldCheck, 
-  Calendar, 
-  CheckCircle2, 
-  Package, 
-  Users, 
-  ArrowUpRight,
+import {
+  AlertTriangle,
+  Download,
+  FileJson,
+  FileSpreadsheet,
+  LogIn,
+  MessageSquare,
+  Package,
   RefreshCw,
-  LogOut,
-  Sparkles
+  ShieldCheck,
+  Store,
+  TrendingDown,
+  TrendingUp,
+  Upload,
+  Users,
+  Wallet,
 } from "lucide-react";
-import { MobileContainer } from "@/components/layout/MobileContainer";
-import { AppHeader } from "@/components/layout/AppHeader";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { formatCurrency } from "@/lib/utils";
-import { useAdminMetrics, useBusinessProfile } from "@/hooks/useData";
-import { 
-  exportarClientesExcel, 
-  exportarCobrosExcel, 
-  exportarInventarioExcel 
-} from "@/lib/exportExcel";
-import { createClient } from "@/lib/supabase/client";
-import { pullDataFromSupabase, syncPendingQueue } from "@/db/syncEngine";
 
-type AdminTab = "metricas" | "excel" | "plantillas" | "ajustes";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionHeading } from "@/components/ui/section";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Field, Input, Textarea } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
+import { Stat } from "@/components/ui/stat";
+import { Avatar } from "@/components/ui/avatar";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { StatSkeleton, ListSkeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
+import {
+  ThemeColorPicker,
+  useTheme,
+  type TemaPreferencia,
+} from "@/components/ui/theme-toggle";
+import {
+  useAdminMetrics,
+  useClientes,
+  useSettings,
+  useSyncStatus,
+} from "@/hooks/useData";
+import { sincronizarAhora } from "@/db/syncEngine";
+import { cerrarSesion } from "@/lib/supabase/client";
+import {
+  exportarClientesExcel,
+  exportarCobrosExcel,
+  exportarInventarioExcel,
+  exportarRespaldoJSON,
+  leerRespaldoJSON,
+  restaurarRespaldoJSON,
+  type RespaldoLocal,
+} from "@/lib/exportExcel";
+import { DEFAULT_SETTINGS, VARIABLES_PLANTILLA } from "@/lib/constants";
+import { formatDateShort, formatDateTime, formatMoney, parseISODate } from "@/lib/format";
+
+const DIAS_CORTOS = ["D", "L", "M", "M", "J", "V", "S"] as const;
+
+type Seccion = "balance" | "reportes" | "mensajes" | "cuenta";
+
+const SECCIONES: Array<{ value: Seccion; label: string }> = [
+  { value: "balance", label: "Balance" },
+  { value: "reportes", label: "Reportes" },
+  { value: "mensajes", label: "Mensajes" },
+  { value: "cuenta", label: "Cuenta" },
+];
+
+const OPCIONES_TEMA: Array<{ value: TemaPreferencia; label: string }> = [
+  { value: "light", label: "Claro" },
+  { value: "dark", label: "Oscuro" },
+  { value: "system", label: "Sistema" },
+];
+
+function mensajeCorto(error: unknown): string {
+  if (error instanceof Error && error.message.trim()) return error.message;
+  return "Probá de nuevo en unos segundos.";
+}
+
+function textoFecha(valor: unknown): string {
+  if (!valor) return "Todavía no sincronizaste";
+  const fecha =
+    valor instanceof Date
+      ? valor
+      : typeof valor === "string"
+        ? new Date(valor)
+        : null;
+  if (!fecha || Number.isNaN(fecha.getTime())) return "Todavía no sincronizaste";
+  return formatDateTime(fecha.toISOString());
+}
+
 
 export default function AdminPage() {
-  const [activeTab, setActiveTab] = useState<AdminTab>("metricas");
+  const [seccion, setSeccion] = useState<Seccion>("balance");
+
+  return (
+    <div className="space-y-6 pb-8">
+      <PageHeader
+        eyebrow="Administración"
+        title="Balance y ajustes"
+        subtitle="Las cuentas del negocio, los reportes y la configuración del dispositivo."
+      />
+
+      <Segmented
+        value={seccion}
+        onChange={(valor) => setSeccion(valor as Seccion)}
+        options={SECCIONES}
+      />
+
+      {seccion === "balance" ? <SeccionBalance /> : null}
+      {seccion === "reportes" ? <SeccionReportes /> : null}
+      {seccion === "mensajes" ? <SeccionMensajes /> : null}
+      {seccion === "cuenta" ? <SeccionCuenta /> : null}
+    </div>
+  );
+}
+
+/* ==========================================================================
+ * Balance
+ * ======================================================================== */
+
+function SeccionBalance() {
   const { metrics, isLoading } = useAdminMetrics();
-  const { profile, updateProfile } = useBusinessProfile();
+  const { clientes } = useClientes();
 
-  // Estados de edición de perfil
-  const [negocioNombre, setNegocioNombre] = useState(profile.negocio_nombre || "Mi Negocio");
-  const [telefonoNegocio, setTelefonoNegocio] = useState(profile.telefono || "");
-  const [perfilGuardado, setPerfilGuardado] = useState(false);
-  const [exportando, setExportando] = useState<string | null>(null);
-  const [syncStatus, setSyncStatus] = useState<string>("");
-
-  // Plantillas de WhatsApp en localStorage
-  const [msgHoy, setMsgHoy] = useState(
-    "¡Hola {nombre}! Te paso a recordar la cuota {cuota} de ${monto} de {negocio} que vence hoy. ¡Muchas gracias!"
-  );
-  const [msgAtraso, setMsgAtraso] = useState(
-    "Hola {nombre}, ¿cómo estás? Te contacto de {negocio} para coordinar el pago de la cuota vencida de ${monto}."
+  const topDeudoras = useMemo(
+    () =>
+      [...clientes]
+        .filter((clienta) => (clienta.total_deuda ?? 0) > 0.01)
+        .sort((a, b) => (b.total_deuda ?? 0) - (a.total_deuda ?? 0))
+        .slice(0, 5),
+    [clientes],
   );
 
-  const handleExport = async (tipo: "clientes" | "cobros" | "inventario") => {
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <StatSkeleton />
+          <StatSkeleton />
+          <StatSkeleton />
+          <StatSkeleton />
+        </div>
+        <ListSkeleton rows={4} />
+      </div>
+    );
+  }
+
+  const variacionMes =
+    metrics.cobradoMesAnterior > 0
+      ? Math.round(
+          ((metrics.cobradoMes - metrics.cobradoMesAnterior) /
+            metrics.cobradoMesAnterior) *
+            100,
+        )
+      : null;
+
+  const maxPrevision = Math.max(
+    1,
+    ...metrics.prevision.map((dia) => dia.monto),
+  );
+
+  const previsionVacia = metrics.prevision.every((dia) => dia.monto <= 0);
+
+  // Morosidad de cartera (monto vencido / cartera), que es lo que dice el texto.
+  const morosidadMontoPct =
+    metrics.carteraTotal > 0
+      ? Math.round((metrics.vencidoTotal / metrics.carteraTotal) * 100)
+      : 0;
+
+  const tonoMorosidad =
+    morosidadMontoPct > 25
+      ? "bg-danger"
+      : morosidadMontoPct > 10
+        ? "bg-amber"
+        : "bg-accent";
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Card>
+          <div className="p-4 md:p-5">
+            <Stat
+              label="Cobrado hoy"
+              value={formatMoney(metrics.cobradoHoy)}
+              hint="Pagos registrados en el día"
+              icon={Wallet}
+              tone="accent"
+            />
+          </div>
+        </Card>
+        <Card>
+          <div className="p-4 md:p-5">
+            <Stat
+              label="Cobrado este mes"
+              value={formatMoney(metrics.cobradoMes)}
+              hint={
+                variacionMes === null
+                  ? `Mes anterior: ${formatMoney(metrics.cobradoMesAnterior)}`
+                  : `${variacionMes >= 0 ? "+" : ""}${variacionMes}% contra el mes anterior`
+              }
+              icon={
+                variacionMes !== null && variacionMes < 0 ? TrendingDown : TrendingUp
+              }
+            />
+          </div>
+        </Card>
+        <Card>
+          <div className="p-4 md:p-5">
+            <Stat
+              label="Cartera por cobrar"
+              value={formatMoney(metrics.carteraTotal)}
+              hint={`${metrics.totalClientes} clientas en la libreta`}
+              icon={Users}
+            />
+          </div>
+        </Card>
+        <Card>
+          <div className="p-4 md:p-5">
+            <Stat
+              label="Vencido"
+              value={formatMoney(metrics.vencidoTotal)}
+              hint={`${metrics.clientesConAtraso} ${
+                metrics.clientesConAtraso === 1
+                  ? "clienta con atraso"
+                  : "clientas con atraso"
+              }`}
+              icon={AlertTriangle}
+              tone="danger"
+            />
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <div className="p-4 md:p-5 space-y-3">
+            <SectionHeading
+              title="Morosidad"
+              hint="Parte de la cartera que ya venció"
+              action={
+                <Badge tone={morosidadMontoPct > 25 ? "danger" : "neutral"}>
+                  <span className="tabular">{morosidadMontoPct}%</span>
+                </Badge>
+              }
+            />
+            <div
+              className="h-2 w-full overflow-hidden rounded-sm bg-surface-2"
+              role="img"
+              aria-label={`Morosidad del ${morosidadMontoPct}%`}
+            >
+              <div
+                className={`h-full rounded-sm ${tonoMorosidad}`}
+                style={{
+                  width: `${Math.min(100, Math.max(morosidadMontoPct, 2))}%`,
+                }}
+              />
+            </div>
+            <p className="text-sm text-ink-2 tabular">
+              {metrics.clientesConAtraso} de {metrics.totalClientes}{" "}
+              {metrics.totalClientes === 1 ? "clienta" : "clientas"}{" "}
+              {metrics.clientesConAtraso === 1 ? "tiene" : "tienen"} cuotas
+              vencidas
+              {metrics.totalClientes > 0
+                ? ` · ${metrics.totalClientes - metrics.clientesConAtraso} sin atrasos`
+                : ""}
+              .
+            </p>
+          </div>
+        </Card>
+
+        <Card>
+          <div className="p-4 md:p-5 space-y-3">
+            <SectionHeading
+              title="Previsión de 7 días"
+              hint="Cuotas que vencen, según el cronograma"
+            />
+            <div className="flex items-end gap-1.5 sm:gap-2">
+              {metrics.prevision.map((dia) => {
+                const alto =
+                  dia.monto > 0
+                    ? Math.max(6, Math.round((dia.monto / maxPrevision) * 100))
+                    : 2;
+                const fechaDia = parseISODate(dia.fecha);
+                const diaCorto = `${DIAS_CORTOS[fechaDia.getDay()]} ${fechaDia.getDate()}`;
+                return (
+                  <div
+                    key={dia.fecha}
+                    className="flex min-w-0 flex-1 flex-col items-center gap-1.5"
+                  >
+                    <span className="text-micro text-ink-3 tabular">
+                      {dia.monto > 0 ? formatMoney(dia.monto, { compact: true }) : "—"}
+                    </span>
+                    <div className="flex h-20 w-full items-end sm:h-24">
+                      <div
+                        className={`w-full rounded-t-sm ${
+                          dia.esHoy
+                            ? "bg-accent"
+                            : dia.monto > 0
+                              ? "bg-accent/35"
+                              : "bg-line"
+                        }`}
+                        style={{ height: `${alto}%` }}
+                      />
+                    </div>
+                    <span
+                      className={`eyebrow w-full truncate text-center text-[9px] sm:hidden ${
+                        dia.esHoy ? "text-accent" : ""
+                      }`}
+                    >
+                      {dia.esHoy ? "Hoy" : diaCorto}
+                    </span>
+                    <span
+                      className={`eyebrow hidden w-full truncate text-center sm:block ${
+                        dia.esHoy ? "text-accent" : ""
+                      }`}
+                    >
+                      {dia.label}
+                    </span>
+                    <span className="sr-only">
+                      {`${dia.label}: ${formatMoney(dia.monto)} en ${dia.cuotas} ${
+                        dia.cuotas === 1 ? "cuota" : "cuotas"
+                      }`}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            {previsionVacia ? (
+              <p className="text-sm text-ink-3">
+                No hay cuotas programadas para los próximos siete días.
+              </p>
+            ) : null}
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <Card>
+          <div className="p-4 md:p-5 space-y-2">
+            <SectionHeading
+              title="Top 5 deudoras"
+              hint="A quién conviene visitar primero"
+              action={
+                topDeudoras.length > 0 ? (
+                  <Link href="/clientes" className="text-sm font-semibold text-accent hover:text-accent-ink focus-ring">
+                    Ver todas
+                  </Link>
+                ) : null
+              }
+            />
+            {topDeudoras.length === 0 ? (
+              <p className="py-3 text-sm text-ink-3">
+                Nadie tiene deuda pendiente en este momento.
+              </p>
+            ) : (
+              <ul className="-mx-1">
+                {topDeudoras.map((clienta) => (
+                  <li key={clienta.id} className="ledger-row">
+                    <Link
+                      href={`/clientes/${clienta.id}`}
+                      className="flex items-center gap-3 px-1 py-2.5 focus-ring"
+                    >
+                      <Avatar name={clienta.nombre} size={32} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold text-ink">
+                          {clienta.nombre}
+                        </p>
+                        <p className="text-sm text-ink-3 tabular">
+                          {(clienta.cuotas_atrasadas ?? 0) > 0
+                            ? `${clienta.cuotas_atrasadas} ${
+                                clienta.cuotas_atrasadas === 1
+                                  ? "cuota vencida"
+                                  : "cuotas vencidas"
+                              }`
+                            : clienta.fecha_proxima_cuota
+                              ? `Próxima: ${formatDateShort(clienta.fecha_proxima_cuota)}`
+                              : "Sin saldo pendiente"}
+                        </p>
+                      </div>
+                      <span className="amount text-[1.05rem] text-ink">
+                        {formatMoney(clienta.total_deuda ?? 0)}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </Card>
+
+        <Card>
+          <div className="p-4 md:p-5 space-y-3">
+            <SectionHeading title="Inventario" hint="Lo que hay en stock" />
+            <dl className="space-y-2 text-sm">
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-ink-3">Costo del stock</dt>
+                <dd className="font-semibold text-ink tabular">
+                  {formatMoney(metrics.valorCostoInventario)}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-ink-3">Valor a la venta</dt>
+                <dd className="font-semibold text-ink tabular">
+                  {formatMoney(metrics.valorVentaInventario)}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-ink-3">Ganancia proyectada</dt>
+                <dd className="font-semibold text-accent tabular">
+                  {formatMoney(metrics.gananciaProyectada)}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-ink-3">Unidades</dt>
+                <dd className="font-semibold text-ink tabular">
+                  {metrics.unidadesStock}
+                </dd>
+              </div>
+            </dl>
+            <Link
+              href="/productos"
+              className="inline-flex items-center gap-1 text-sm font-semibold text-accent hover:text-accent-ink focus-ring"
+            >
+              <Package className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              Ir al catálogo
+            </Link>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+/* ==========================================================================
+ * Reportes
+ * ======================================================================== */
+
+function SeccionReportes() {
+  const { toast } = useToast();
+  const inputRespaldo = useRef<HTMLInputElement>(null);
+
+  const [descargando, setDescargando] = useState<string | null>(null);
+  const [ultimoArchivo, setUltimoArchivo] = useState<string | null>(null);
+  const [restaurando, setRestaurando] = useState(false);
+  const [pendiente, setPendiente] = useState<{
+    respaldo: RespaldoLocal;
+    nombre: string;
+    tablas: number;
+    registros: number;
+  } | null>(null);
+
+  const descargar = async (tipo: "clientas" | "cobros" | "inventario") => {
+    setDescargando(tipo);
     try {
-      setExportando(tipo);
-      if (tipo === "clientes") await exportarClientesExcel();
-      else if (tipo === "cobros") await exportarCobrosExcel();
-      else if (tipo === "inventario") await exportarInventarioExcel();
-    } catch (err) {
-      console.error("Error al exportar:", err);
-      alert("No se pudo generar el archivo Excel.");
+      const nombre =
+        tipo === "clientas"
+          ? await exportarClientesExcel()
+          : tipo === "cobros"
+            ? await exportarCobrosExcel()
+            : await exportarInventarioExcel();
+
+      setUltimoArchivo(nombre);
+      toast({
+        title: "Planilla descargada",
+        description: nombre,
+        tone: "success",
+      });
+    } catch (error) {
+      toast({
+        title: "No pudimos generar la planilla",
+        description: mensajeCorto(error),
+        tone: "error",
+      });
     } finally {
-      setTimeout(() => setExportando(null), 1000);
+      setDescargando(null);
     }
   };
 
-  const handleManualSync = async () => {
-    setSyncStatus("Sincronizando...");
+  const respaldar = async () => {
+    setDescargando("respaldo");
     try {
-      const res = await syncPendingQueue();
-      await pullDataFromSupabase();
-      setSyncStatus(`✓ Sincronizado (${res.successCount} registros)`);
-      setTimeout(() => setSyncStatus(""), 3000);
-    } catch (err) {
-      setSyncStatus("Error al sincronizar");
+      const nombre = await exportarRespaldoJSON();
+      setUltimoArchivo(nombre);
+      toast({
+        title: "Respaldo descargado",
+        description: nombre,
+        tone: "success",
+      });
+    } catch (error) {
+      toast({
+        title: "No pudimos crear el respaldo",
+        description: mensajeCorto(error),
+        tone: "error",
+      });
+    } finally {
+      setDescargando(null);
+    }
+  };
+
+  const elegirRespaldo = async (evento: ChangeEvent<HTMLInputElement>) => {
+    const archivo = evento.target.files?.[0];
+    evento.target.value = "";
+    if (!archivo) return;
+
+    try {
+      const respaldo = await leerRespaldoJSON(archivo);
+      const tablas = Object.keys(respaldo.tablas).length;
+      const registros = Object.values(respaldo.tablas).reduce(
+        (total, filas) => total + (Array.isArray(filas) ? filas.length : 0),
+        0,
+      );
+      setPendiente({ respaldo, nombre: archivo.name, tablas, registros });
+    } catch (error) {
+      toast({
+        title: "Ese archivo no se puede usar",
+        description: mensajeCorto(error),
+        tone: "error",
+      });
+    }
+  };
+
+  const restaurar = async () => {
+    if (!pendiente) return;
+    setRestaurando(true);
+    try {
+      const resultado = await restaurarRespaldoJSON(pendiente.respaldo, {
+        reemplazar: true,
+      });
+      toast({
+        title: "Respaldo restaurado",
+        description: `${resultado.registros} registros en ${resultado.tablas} tablas.`,
+        tone: "success",
+      });
+      setPendiente(null);
+    } catch (error) {
+      toast({
+        title: "No pudimos restaurar el respaldo",
+        description: mensajeCorto(error),
+        tone: "error",
+      });
+    } finally {
+      setRestaurando(false);
     }
   };
 
   return (
-    <MobileContainer>
-      <AppHeader
-        title="Administración & Balance"
-        subtitle={profile.negocio_nombre || "Mi Negocio"}
-      />
+    <div className="space-y-4">
+      <Card>
+        <div className="p-4 md:p-5 space-y-4">
+          <SectionHeading
+            title="Planillas para Excel"
+            hint="Se descargan como CSV, listas para abrir en Excel o Google Sheets."
+          />
 
-      <div className="p-4 space-y-4">
-        {/* Selector de Pestañas tipo Pill */}
-        <div className="grid grid-cols-4 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl text-xs font-semibold">
-          <button
-            onClick={() => setActiveTab("metricas")}
-            className={`py-2 rounded-xl transition-all ${
-              activeTab === "metricas"
-                ? "bg-background text-foreground shadow-sm font-bold"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Balance
-          </button>
-          <button
-            onClick={() => setActiveTab("excel")}
-            className={`py-2 rounded-xl transition-all ${
-              activeTab === "excel"
-                ? "bg-background text-foreground shadow-sm font-bold"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Excel
-          </button>
-          <button
-            onClick={() => setActiveTab("plantillas")}
-            className={`py-2 rounded-xl transition-all ${
-              activeTab === "plantillas"
-                ? "bg-background text-foreground shadow-sm font-bold"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Mensajes
-          </button>
-          <button
-            onClick={() => setActiveTab("ajustes")}
-            className={`py-2 rounded-xl transition-all ${
-              activeTab === "ajustes"
-                ? "bg-background text-foreground shadow-sm font-bold"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Negocio
-          </button>
+          <ul className="divide-y divide-line rounded-md border border-line">
+            <li className="flex flex-wrap items-center gap-3 px-3 py-3">
+              <Users
+                className="h-5 w-5 shrink-0 text-ink-3"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-ink">Clientas y deudas</p>
+                <p className="text-sm text-ink-3">
+                  Nombre, teléfono, dirección, saldo y situación de cada clienta.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                loading={descargando === "clientas"}
+                onClick={() => descargar("clientas")}
+                className="gap-2"
+              >
+                <Download className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                Descargar
+              </Button>
+            </li>
+
+            <li className="flex flex-wrap items-center gap-3 px-3 py-3">
+              <FileSpreadsheet
+                className="h-5 w-5 shrink-0 text-ink-3"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-ink">Cobros realizados</p>
+                <p className="text-sm text-ink-3">
+                  Fecha, clienta, cuota, monto y método de cada pago registrado.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                loading={descargando === "cobros"}
+                onClick={() => descargar("cobros")}
+                className="gap-2"
+              >
+                <Download className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                Descargar
+              </Button>
+            </li>
+
+            <li className="flex flex-wrap items-center gap-3 px-3 py-3">
+              <Package
+                className="h-5 w-5 shrink-0 text-ink-3"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-ink">Inventario y stock</p>
+                <p className="text-sm text-ink-3">
+                  Costo, precio, margen, stock y unidades vendidas por producto.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                loading={descargando === "inventario"}
+                onClick={() => descargar("inventario")}
+                className="gap-2"
+              >
+                <Download className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                Descargar
+              </Button>
+            </li>
+          </ul>
+
+          {ultimoArchivo ? (
+            <p className="text-sm text-ink-3">
+              Último archivo descargado:{" "}
+              <span className="font-medium text-ink-2">{ultimoArchivo}</span>
+            </p>
+          ) : null}
         </div>
+      </Card>
 
-        {/* ============================================================ */}
-        {/* PESTAÑA 1: BALANCE & MÉTRICAS FINANCIERAS */}
-        {/* ============================================================ */}
-        {activeTab === "metricas" && (
-          <div className="space-y-3 animate-in fade-in duration-200">
-            {/* Tarjeta Destacada: Cobrado en el mes */}
-            <div className="bg-gradient-to-br from-emerald-600 to-teal-800 text-white rounded-3xl p-5 shadow-lg relative overflow-hidden">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-emerald-100 font-medium">
-                  Cobranza Real del Mes
-                </span>
-                <span className="text-xs bg-white/20 px-2.5 py-0.5 rounded-full font-bold">
-                  Mes Actual
-                </span>
-              </div>
-              <h2 className="text-3xl font-extrabold tracking-tight mt-1">
-                {formatCurrency(metrics.cobradoMesActual)}
-              </h2>
-              <div className="mt-3 pt-3 border-t border-white/15 flex items-center justify-between text-xs text-emerald-100">
-                <span>Mes anterior: {formatCurrency(metrics.cobradoMesAnterior)}</span>
-                <span className="flex items-center gap-0.5 font-bold text-white">
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                  Efectivo Real
-                </span>
-              </div>
-            </div>
+      <Card>
+        <div className="p-4 md:p-5 space-y-4">
+          <SectionHeading
+            title="Respaldo completo"
+            hint="Todo lo que hay en el dispositivo, en un solo archivo JSON."
+          />
 
-            {/* Grid 2x2: Métricas de Cartera */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <Card className="border-border">
-                <CardContent className="p-3.5">
-                  <p className="text-xs text-muted-foreground font-medium">Capital en la Calle</p>
-                  <p className="text-base font-extrabold text-foreground mt-0.5">
-                    {formatCurrency(metrics.capitalEnLaCalle)}
-                  </p>
-                  <p className="text-[10px] text-slate-400 mt-0.5">Dinero financiado</p>
-                </CardContent>
-              </Card>
+          <p className="text-sm text-ink-2">
+            Sirve para mudar los datos a otro teléfono o para guardar una copia antes
+            de un cambio importante. El respaldo incluye clientas, productos, ventas,
+            cuotas, pagos y la configuración del negocio.
+          </p>
 
-              <Card className="border-red-200/80 bg-red-50/30 dark:bg-red-950/20">
-                <CardContent className="p-3.5">
-                  <p className="text-xs text-red-700 dark:text-red-400 font-medium">Mora Atrasada</p>
-                  <p className="text-base font-extrabold text-red-900 dark:text-red-200 mt-0.5">
-                    {formatCurrency(metrics.capitalAtrasado)}
-                  </p>
-                  <p className="text-[10px] text-red-600 dark:text-red-400 mt-0.5">
-                    {metrics.clientesConAtraso} clienta(s) en mora
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="border-border">
-                <CardContent className="p-3.5">
-                  <p className="text-xs text-muted-foreground font-medium">Costo de Stock</p>
-                  <p className="text-base font-extrabold text-foreground mt-0.5">
-                    {formatCurrency(metrics.valorCostoInventario)}
-                  </p>
-                  <p className="text-[10px] text-slate-400 mt-0.5">
-                    {metrics.unidadesEnStock} unidades en stock
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="border-emerald-200/80 bg-emerald-50/30 dark:bg-emerald-950/20">
-                <CardContent className="p-3.5">
-                  <p className="text-xs text-emerald-800 dark:text-emerald-300 font-medium">Ganancia en Stock</p>
-                  <p className="text-base font-extrabold text-emerald-900 dark:text-emerald-200 mt-0.5">
-                    {formatCurrency(metrics.gananciaProyectadaInventario)}
-                  </p>
-                  <p className="text-[10px] text-emerald-700 dark:text-emerald-400 mt-0.5">Margen comercial</p>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Semáforo de Morosidad */}
-            <Card className="border-border">
-              <CardContent className="p-3.5 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-foreground">Salud de la Cartera</span>
-                  <Badge
-                    variant={metrics.tasaMorosidad > 20 ? "destructive" : "success"}
-                    className="text-[10px] py-0 px-1.5"
-                  >
-                    {metrics.tasaMorosidad}% de morosidad
-                  </Badge>
-                </div>
-
-                <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      metrics.tasaMorosidad > 25
-                        ? "bg-red-500"
-                        : metrics.tasaMorosidad > 10
-                        ? "bg-amber-500"
-                        : "bg-emerald-500"
-                    }`}
-                    style={{ width: `${Math.max(5, 100 - metrics.tasaMorosidad)}%` }}
-                  />
-                </div>
-                <div className="flex justify-between text-[11px] text-muted-foreground">
-                  <span>{metrics.totalClientes - metrics.clientesConAtraso} clientas al día</span>
-                  <span>{metrics.clientesConAtraso} con atrasos</span>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Previsión Semanal de Cobros (Próximos 7 días) */}
-            <div className="space-y-2 pt-1">
-              <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <Calendar className="w-4 h-4 text-primary" />
-                Previsión de Ingresos (Próximos 7 días)
-              </h4>
-              <div className="grid grid-cols-7 gap-1">
-                {metrics.previsionSemanal.map((dia) => (
-                  <div
-                    key={dia.fecha}
-                    className={`p-2 rounded-xl text-center border flex flex-col items-center justify-between min-h-[70px] ${
-                      dia.esHoy
-                        ? "border-primary bg-primary/10 text-primary font-bold ring-1 ring-primary"
-                        : "border-border bg-slate-50 dark:bg-slate-900"
-                    }`}
-                  >
-                    <span className="text-[10px] uppercase font-semibold text-muted-foreground">
-                      {dia.diaNombre}
-                    </span>
-                    <span className="text-xs font-extrabold text-foreground">
-                      {dia.diaNumero}
-                    </span>
-                    <span className="text-[10px] font-bold text-emerald-600 truncate w-full">
-                      {dia.montoEsperado > 0 ? `$${Math.round(dia.montoEsperado / 1000)}k` : "-"}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ============================================================ */}
-        {/* PESTAÑA 2: EXPORTAR A EXCEL (COPIAS DE SEGURIDAD) */}
-        {/* ============================================================ */}
-        {activeTab === "excel" && (
-          <div className="space-y-3 animate-in fade-in duration-200">
-            <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 text-xs text-emerald-800 dark:text-emerald-300">
-              <span className="font-bold">Copia de Seguridad Tangible: </span>
-              Descarga planillas compatibles con Microsoft Excel y Google Sheets directamente a tu teléfono en cualquier momento.
-            </div>
-
-            <div className="space-y-2.5">
-              {/* Reporte de Clientas y Deudas */}
-              <Card className="border-border">
-                <CardContent className="p-4 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                      <Users className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-sm text-foreground">
-                        Planilla de Clientas & Deudas
-                      </h4>
-                      <p className="text-xs text-muted-foreground">
-                        Nombres, teléfonos, direcciones y saldos deudores
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={exportando === "clientes"}
-                    onClick={() => handleExport("clientes")}
-                    className="h-9 gap-1 font-semibold text-xs"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    {exportando === "clientes" ? "Bajando..." : "Bajar"}
-                  </Button>
-                </CardContent>
-              </Card>
-
-              {/* Reporte de Cobranzas Realizadas */}
-              <Card className="border-border">
-                <CardContent className="p-4 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center">
-                      <FileSpreadsheet className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-sm text-foreground">
-                        Historial de Cobros Realizados
-                      </h4>
-                      <p className="text-xs text-muted-foreground">
-                        Fechas de cobro, montos abonados y métodos de pago
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={exportando === "cobros"}
-                    onClick={() => handleExport("cobros")}
-                    className="h-9 gap-1 font-semibold text-xs"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    {exportando === "cobros" ? "Bajando..." : "Bajar"}
-                  </Button>
-                </CardContent>
-              </Card>
-
-              {/* Reporte de Inventario & Stock */}
-              <Card className="border-border">
-                <CardContent className="p-4 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                      <Package className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-sm text-foreground">
-                        Inventario & Rentabilidad
-                      </h4>
-                      <p className="text-xs text-muted-foreground">
-                        Costos, precios de venta, stock y margen porcentual
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={exportando === "inventario"}
-                    onClick={() => handleExport("inventario")}
-                    className="h-9 gap-1 font-semibold text-xs"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    {exportando === "inventario" ? "Bajando..." : "Bajar"}
-                  </Button>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-        )}
-
-        {/* ============================================================ */}
-        {/* PESTAÑA 3: PLANTILLAS DE MENSAJES WHATSAPP */}
-        {/* ============================================================ */}
-        {activeTab === "plantillas" && (
-          <div className="space-y-3.5 animate-in fade-in duration-200">
-            <div className="text-xs text-muted-foreground">
-              Personaliza los textos automáticos con los que contactas a tus clientas. Puedes usar variables como <code className="bg-slate-100 px-1 rounded">&#123;nombre&#125;</code>, <code className="bg-slate-100 px-1 rounded">&#123;monto&#125;</code> y <code className="bg-slate-100 px-1 rounded">&#123;cuota&#125;</code>.
-            </div>
-
-            <Card className="border-border">
-              <CardContent className="p-4 space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                  <MessageSquare className="w-4 h-4 text-emerald-600" />
-                  Recordatorio Cordial del Día
-                </div>
-                <textarea
-                  value={msgHoy}
-                  onChange={(e) => setMsgHoy(e.target.value)}
-                  rows={3}
-                  className="w-full text-xs p-2.5 rounded-xl border border-border bg-slate-50 dark:bg-slate-900 resize-none focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-              </CardContent>
-            </Card>
-
-            <Card className="border-border">
-              <CardContent className="p-4 space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                  <AlertTriangle className="w-4 h-4 text-amber-600" />
-                  Aviso de Cuota Atrasada
-                </div>
-                <textarea
-                  value={msgAtraso}
-                  onChange={(e) => setMsgAtraso(e.target.value)}
-                  rows={3}
-                  className="w-full text-xs p-2.5 rounded-xl border border-border bg-slate-50 dark:bg-slate-900 resize-none focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-              </CardContent>
-            </Card>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              onClick={respaldar}
+              loading={descargando === "respaldo"}
+              className="gap-2"
+            >
+              <FileJson className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              Descargar respaldo
+            </Button>
 
             <Button
-              className="w-full h-11 text-xs font-bold bg-primary hover:bg-primary/90"
-              onClick={() => alert("¡Plantillas de WhatsApp guardadas con éxito!")}
+              variant="outline"
+              onClick={() => inputRespaldo.current?.click()}
+              className="gap-2"
             >
-              Guardar Plantillas
+              <Upload className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              Restaurar respaldo
+            </Button>
+
+            <input
+              ref={inputRespaldo}
+              type="file"
+              accept="application/json,.json"
+              onChange={elegirRespaldo}
+              className="sr-only"
+              aria-label="Elegir archivo de respaldo"
+            />
+          </div>
+
+          <p className="flex items-start gap-2 rounded-md border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink-2">
+            <AlertTriangle
+              className="mt-0.5 h-4 w-4 shrink-0 text-amber"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+            Restaurar un respaldo reemplaza los datos actuales del dispositivo.
+          </p>
+        </div>
+      </Card>
+
+      <ConfirmDialog
+        open={Boolean(pendiente)}
+        title="¿Restaurar este respaldo?"
+        description={
+          pendiente
+            ? `${pendiente.nombre} · ${pendiente.registros} registros en ${pendiente.tablas} tablas. Se reemplazan los datos actuales de este dispositivo.`
+            : ""
+        }
+        confirmLabel="Restaurar"
+        cancelLabel="Cancelar"
+        tone="danger"
+        loading={restaurando}
+        onConfirm={restaurar}
+        onClose={() => {
+          if (!restaurando) setPendiente(null);
+        }}
+      />
+    </div>
+  );
+}
+
+/* ==========================================================================
+ * Mensajes
+ * ======================================================================== */
+
+function previsualizar(plantilla: string, negocio: string): string {
+  const valores: Record<string, string> = {
+    nombre: "María González",
+    producto: "Vestido floreado",
+    monto: formatMoney(18500),
+    cuota: "2 de 4",
+    fecha: "11 nov",
+    negocio: negocio || "Mi negocio",
+  };
+
+  return plantilla.replace(
+    /\{(nombre|producto|monto|cuota|fecha|negocio)\}/g,
+    (coincidencia: string, clave: string) => valores[clave] ?? coincidencia,
+  );
+}
+
+function SeccionMensajes() {
+  const { settings, updateSettings, isLoading } = useSettings();
+  const { toast } = useToast();
+
+  const [plantillaHoy, setPlantillaHoy] = useState(settings.plantillaHoy);
+  const [plantillaVencida, setPlantillaVencida] = useState(settings.plantillaVencida);
+  const [campoActivo, setCampoActivo] = useState<"hoy" | "vencida">("hoy");
+  const [guardando, setGuardando] = useState(false);
+
+  useEffect(() => {
+    if (isLoading) return;
+    setPlantillaHoy(settings.plantillaHoy);
+    setPlantillaVencida(settings.plantillaVencida);
+  }, [isLoading, settings.plantillaHoy, settings.plantillaVencida]);
+
+  const agregarVariable = (token: string) => {
+    if (campoActivo === "hoy") {
+      setPlantillaHoy((texto) => `${texto}${texto.endsWith(" ") ? "" : " "}${token}`);
+    } else {
+      setPlantillaVencida((texto) => `${texto}${texto.endsWith(" ") ? "" : " "}${token}`);
+    }
+  };
+
+  const guardar = async () => {
+    setGuardando(true);
+    try {
+      await updateSettings({ plantillaHoy, plantillaVencida });
+      toast({
+        title: "Plantillas guardadas",
+        description: "Se van a usar al recordar cuotas por WhatsApp.",
+        tone: "success",
+      });
+    } catch (error) {
+      toast({
+        title: "No pudimos guardar las plantillas",
+        description: mensajeCorto(error),
+        tone: "error",
+      });
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const restaurarSugeridas = () => {
+    setPlantillaHoy(DEFAULT_SETTINGS.plantillaHoy);
+    setPlantillaVencida(DEFAULT_SETTINGS.plantillaVencida);
+  };
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <div className="p-4 md:p-5 space-y-4">
+          <SectionHeading
+            title="Plantillas de WhatsApp"
+            hint="El texto que se propone al recordar una cuota."
+          />
+
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="Insertar variable en la plantilla"
+          >
+            {VARIABLES_PLANTILLA.map((variable) => (
+              <button
+                key={variable.clave}
+                type="button"
+                onClick={() => agregarVariable(variable.clave)}
+                title={variable.descripcion}
+                className="focus-ring rounded-sm border border-line bg-surface px-2 py-1 text-sm font-semibold text-accent transition-colors hover:bg-accent-soft"
+              >
+                {variable.clave}
+              </button>
+            ))}
+            <span className="text-sm text-ink-3">
+              Se insertan en la plantilla activa
+            </span>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="space-y-3">
+              <Field
+                label="Recordatorio del día"
+                htmlFor="plantilla-hoy"
+                hint="Se usa cuando la cuota vence hoy."
+              >
+                <Textarea
+                  id="plantilla-hoy"
+                  rows={4}
+                  value={plantillaHoy}
+                  onChange={(evento) => setPlantillaHoy(evento.target.value)}
+                  onFocus={() => setCampoActivo("hoy")}
+                />
+              </Field>
+
+              <Field
+                label="Aviso de cuota vencida"
+                htmlFor="plantilla-vencida"
+                hint="Se usa cuando la cuota ya pasó de fecha."
+              >
+                <Textarea
+                  id="plantilla-vencida"
+                  rows={4}
+                  value={plantillaVencida}
+                  onChange={(evento) => setPlantillaVencida(evento.target.value)}
+                  onFocus={() => setCampoActivo("vencida")}
+                />
+              </Field>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <p className="eyebrow mb-1.5">Vista previa · recordatorio del día</p>
+                <p className="whitespace-pre-wrap rounded-md border border-line bg-surface-2/60 px-3 py-3 text-sm text-ink-2">
+                  {previsualizar(plantillaHoy, settings.negocioNombre) ||
+                    "La plantilla está vacía."}
+                </p>
+              </div>
+              <div>
+                <p className="eyebrow mb-1.5">Vista previa · cuota vencida</p>
+                <p className="whitespace-pre-wrap rounded-md border border-line bg-surface-2/60 px-3 py-3 text-sm text-ink-2">
+                  {previsualizar(plantillaVencida, settings.negocioNombre) ||
+                    "La plantilla está vacía."}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={guardar} loading={guardando} className="gap-2">
+              <MessageSquare className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              Guardar plantillas
+            </Button>
+            <Button variant="ghost" onClick={restaurarSugeridas} disabled={guardando}>
+              Volver a las sugeridas
             </Button>
           </div>
-        )}
+        </div>
+      </Card>
+    </div>
+  );
+}
 
-        {/* ============================================================ */}
-        {/* PESTAÑA 4: IDENTIDAD DEL NEGOCIO & NUBE */}
-        {/* ============================================================ */}
-        {activeTab === "ajustes" && (
-          <div className="space-y-4 animate-in fade-in duration-200">
-            {/* Nombre del negocio */}
-            <Card className="border-border shadow-sm">
-              <CardContent className="p-4 space-y-3">
-                <div className="flex items-center gap-2 pb-1 border-b border-border">
-                  <Store className="w-4 h-4 text-primary" />
-                  <h3 className="font-bold text-sm text-foreground">
-                    Datos del Negocio (Aparecen en los Recibos)
-                  </h3>
-                </div>
+/* ==========================================================================
+ * Cuenta
+ * ======================================================================== */
 
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-foreground">
-                    Nombre de tu Tienda / Showroom
-                  </label>
-                  <Input
-                    placeholder="Ej. Showroom & Modas Paula"
-                    value={negocioNombre}
-                    onChange={(e) => setNegocioNombre(e.target.value)}
-                    className="h-10"
-                  />
-                </div>
+function SeccionCuenta() {
+  const { settings, updateSettings, isLoading } = useSettings();
+  const { theme, setTheme } = useTheme();
+  const sync = useSyncStatus();
+  const { toast } = useToast();
 
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-foreground">
-                    Teléfono de Contacto (WhatsApp)
-                  </label>
-                  <Input
-                    placeholder="Ej. 11 2345 6789"
-                    value={telefonoNegocio}
-                    onChange={(e) => setTelefonoNegocio(e.target.value)}
-                    className="h-10"
-                  />
-                </div>
+  const [negocioNombre, setNegocioNombre] = useState(settings.negocioNombre);
+  const [negocioTelefono, setNegocioTelefono] = useState(settings.negocioTelefono);
+  const [guardando, setGuardando] = useState(false);
+  const [sincronizando, setSincronizando] = useState(false);
+  const [cerrandoSesion, setCerrandoSesion] = useState(false);
 
-                <Button
-                  type="button"
-                  onClick={async () => {
-                    await updateProfile({ negocio_nombre: negocioNombre, telefono: telefonoNegocio });
-                    setPerfilGuardado(true);
-                    setTimeout(() => setPerfilGuardado(false), 2500);
-                  }}
-                  className="w-full h-10 text-xs font-bold gap-1.5"
-                >
-                  {perfilGuardado ? "✓ ¡Datos guardados correctamente!" : "Guardar Datos del Negocio"}
-                </Button>
-              </CardContent>
-            </Card>
+  useEffect(() => {
+    if (isLoading) return;
+    setNegocioNombre(settings.negocioNombre);
+    setNegocioTelefono(settings.negocioTelefono);
+  }, [isLoading, settings.negocioNombre, settings.negocioTelefono]);
 
-            {/* Sincronización con Nube */}
-            <Card className="border-border shadow-sm">
-              <CardContent className="p-4 space-y-3">
-                <div className="flex items-center gap-2 pb-1 border-b border-border">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  <h3 className="font-bold text-sm text-foreground">
-                    Sincronización en la Nube
-                  </h3>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Los datos se guardan en el teléfono (offline) y se envían a Supabase cuando hay conexión.
-                </p>
+  const guardarNegocio = async () => {
+    setGuardando(true);
+    try {
+      await updateSettings({ negocioNombre, negocioTelefono });
+      toast({
+        title: "Datos del negocio guardados",
+        description: "Se usan en los recibos y en los mensajes.",
+        tone: "success",
+      });
+    } catch (error) {
+      toast({
+        title: "No pudimos guardar los datos",
+        description: mensajeCorto(error),
+        tone: "error",
+      });
+    } finally {
+      setGuardando(false);
+    }
+  };
 
-                <Button
-                  variant="outline"
-                  onClick={handleManualSync}
-                  className="w-full text-xs font-semibold gap-1.5 h-10"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  {syncStatus || "Sincronizar Manualmente Ahora"}
-                </Button>
+  const sincronizar = async () => {
+    setSincronizando(true);
+    try {
+      const resultado = await sincronizarAhora();
 
-                <Link href="/login" className="block text-center pt-1">
-                  <span className="text-xs text-primary font-semibold hover:underline">
-                    Ir a la pantalla de Acceso / Login de la Dueña →
-                  </span>
-                </Link>
-              </CardContent>
-            </Card>
+      toast({
+        title: "Sincronización terminada",
+        description: `${resultado.successCount} ${
+          resultado.successCount === 1 ? "operación subida" : "operaciones subidas"
+        }${resultado.failedCount > 0 ? ` · ${resultado.failedCount} con error` : ""}${
+          resultado.pullOk ? " · datos actualizados" : ""
+        }.`,
+        tone: resultado.failedCount > 0 ? "error" : "success",
+      });
+    } catch (error) {
+      toast({
+        title: "No pudimos sincronizar",
+        description: mensajeCorto(error),
+        tone: "error",
+      });
+    } finally {
+      setSincronizando(false);
+    }
+  };
+
+  const salir = async () => {
+    setCerrandoSesion(true);
+    try {
+      await cerrarSesion();
+      toast({
+        title: "Sesión cerrada",
+        description: "Los datos siguen disponibles en este dispositivo.",
+        tone: "success",
+      });
+    } catch (error) {
+      toast({
+        title: "No pudimos cerrar la sesión",
+        description: mensajeCorto(error),
+        tone: "error",
+      });
+    } finally {
+      setCerrandoSesion(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <div className="p-4 md:p-5 space-y-4">
+          <SectionHeading
+            title="Datos del negocio"
+            hint="Aparecen en los recibos y en los mensajes a las clientas."
+          />
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Nombre del negocio" htmlFor="negocio-nombre">
+              <Input
+                id="negocio-nombre"
+                value={negocioNombre}
+                onChange={(evento) => setNegocioNombre(evento.target.value)}
+                placeholder="Ej. Paula M control"
+                autoComplete="organization"
+              />
+            </Field>
+
+            <Field
+              label="WhatsApp del negocio"
+              htmlFor="negocio-telefono"
+              hint="Con o sin código de área."
+            >
+              <Input
+                id="negocio-telefono"
+                value={negocioTelefono}
+                onChange={(evento) => setNegocioTelefono(evento.target.value)}
+                placeholder="11 2345 6789"
+                inputMode="tel"
+                autoComplete="tel"
+              />
+            </Field>
           </div>
-        )}
-      </div>
-    </MobileContainer>
+
+          <Button onClick={guardarNegocio} loading={guardando} className="gap-2">
+            <Store className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            Guardar datos
+          </Button>
+        </div>
+      </Card>
+
+      <Card>
+        <div className="p-4 md:p-5 space-y-4">
+          <SectionHeading
+            title="Apariencia"
+            hint="Elegí el modo y el color de papel de tu libreta."
+          />
+          <Segmented
+            value={theme}
+            onChange={(valor) => setTheme(valor as TemaPreferencia)}
+            options={OPCIONES_TEMA}
+          />
+
+          <div className="space-y-2 pt-1">
+            <p className="text-sm font-medium text-ink">Color de la libreta</p>
+            <ThemeColorPicker />
+            <p className="text-xs text-ink-2">
+              Cambia el papel y el acento sin modificar tus datos.
+            </p>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <div className="p-4 md:p-5 space-y-4">
+          <SectionHeading
+            title="Nube y sincronización"
+            hint="Los datos viven en el dispositivo; la nube es opcional."
+          />
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={sync.configured ? "accent" : "neutral"}>
+              {sync.configured ? "Supabase configurado" : "Solo modo local"}
+            </Badge>
+            <Badge tone={sync.authenticated ? "accent" : "neutral"}>
+              {sync.authenticated ? "Sesión activa" : "Sin sesión"}
+            </Badge>
+            <Badge tone={sync.online ? "accent" : "neutral"}>
+              {sync.online ? "Con conexión" : "Sin conexión"}
+            </Badge>
+          </div>
+
+          <dl className="space-y-2 text-sm">
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-ink-3">Última sincronización</dt>
+              <dd className="font-medium text-ink-2">
+                {textoFecha(sync.lastSyncedAt)}
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-ink-3">Operaciones pendientes</dt>
+              <dd className="font-medium text-ink-2 tabular">
+                {sync.configured ? (
+                  <>
+                    {sync.pendingCount}
+                    {sync.failedCount > 0 ? ` · ${sync.failedCount} con error` : ""}
+                  </>
+                ) : (
+                  "Modo local"
+                )}
+              </dd>
+            </div>
+          </dl>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              onClick={sincronizar}
+              loading={sincronizando}
+              disabled={!sync.configured || !sync.authenticated}
+              className="gap-2"
+            >
+              <RefreshCw className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              Sincronizar ahora
+            </Button>
+
+            <Link href="/login" className={buttonVariants({ variant: "outline" })}>
+              <LogIn className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              Ir a mi cuenta
+            </Link>
+
+            {sync.authenticated ? (
+              <Button
+                variant="ghost"
+                onClick={salir}
+                loading={cerrandoSesion}
+                className="gap-2 text-danger"
+              >
+                <ShieldCheck className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                Cerrar sesión
+              </Button>
+            ) : null}
+          </div>
+
+          {!sync.configured ? (
+            <p className="rounded-md border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink-2">
+              La app funciona completa sin cuenta: todo se guarda en este dispositivo.
+              Configurá Supabase solo si querés respaldar en la nube y usar otro
+              teléfono.
+            </p>
+          ) : !sync.authenticated ? (
+            <p className="rounded-md border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink-2">
+              Para sincronizar necesitás iniciar sesión. Mientras tanto, los datos
+              siguen seguros en este dispositivo.
+            </p>
+          ) : null}
+        </div>
+      </Card>
+    </div>
   );
 }

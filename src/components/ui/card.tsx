@@ -1,75 +1,99 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-const Card = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      "rounded-2xl border bg-card text-card-foreground shadow-sm transition-all",
-      className
-    )}
-    {...props}
-  />
-));
-Card.displayName = "Card";
+export type CardTone = "default" | "flat" | "accent" | "amber" | "danger";
 
-const CardHeader = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn("flex flex-col space-y-1.5 p-4", className)}
-    {...props}
-  />
-));
-CardHeader.displayName = "CardHeader";
+const cardTones: Record<CardTone, string> = {
+  default: "bg-surface border-line shadow-paper",
+  flat: "bg-surface border-line",
+  accent: "bg-accent-soft/50 border-accent/25",
+  amber: "bg-amber-soft/55 border-amber/30",
+  danger: "bg-danger-soft/55 border-danger/30",
+};
 
-const CardTitle = React.forwardRef<
-  HTMLParagraphElement,
-  React.HTMLAttributes<HTMLHeadingElement>
->(({ className, ...props }, ref) => (
-  <h3
-    ref={ref}
-    className={cn("font-semibold leading-none tracking-tight text-base", className)}
-    {...props}
-  />
-));
-CardTitle.displayName = "CardTitle";
+export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+  tone?: CardTone;
+}
 
-const CardDescription = React.forwardRef<
-  HTMLParagraphElement,
-  React.HTMLAttributes<HTMLParagraphElement>
->(({ className, ...props }, ref) => (
-  <p
-    ref={ref}
-    className={cn("text-xs text-muted-foreground", className)}
-    {...props}
-  />
-));
-CardDescription.displayName = "CardDescription";
+/**
+ * Panel de papel: borde hairline, radio de tarjeta (lg) y sombra apenas visible.
+ * `flat` elimina la sombra para paneles anidados o densos.
+ */
+export function Card({ className, tone = "default", ...props }: CardProps) {
+  return (
+    <div
+      className={cn(
+        "overflow-hidden rounded-lg border text-ink",
+        cardTones[tone],
+        className,
+      )}
+      {...props}
+    />
+  );
+}
 
-const CardContent = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("p-4 pt-0", className)} {...props} />
-));
-CardContent.displayName = "CardContent";
+export function CardHeader({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={cn("flex flex-col gap-1 p-4 md:p-5", className)}
+      {...props}
+    />
+  );
+}
 
-const CardFooter = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn("flex items-center p-4 pt-0", className)}
-    {...props}
-  />
-));
-CardFooter.displayName = "CardFooter";
+export function CardTitle({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLHeadingElement>) {
+  return (
+    <h3
+      className={cn(
+        "text-body font-semibold leading-snug tracking-tight text-ink",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
 
-export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent };
+export function CardDescription({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLParagraphElement>) {
+  return <p className={cn("text-sm text-ink-2", className)} {...props} />;
+}
+
+export function CardContent({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={cn(
+        // Con header arriba el contenido va pegado (pt-0); si es el único
+        // bloque de la tarjeta conserva padding superior completo.
+        "p-4 pt-0 first:pt-4 md:p-5 md:pt-0 md:first:pt-5",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function CardFooter({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-2 border-t border-line/80 p-4 md:p-5",
+        className,
+      )}
+      {...props}
+    />
+  );
+}

@@ -10,10 +10,22 @@
 # Production
 /build
 
-# Serwist Service Worker output (generated)
-/public/sw.js
+# Service worker: es fuente propia (no lo genera Serwist) y debe subirse.
 /public/sw.js.map
 /public/swe-worker-*.js
+
+# Herramientas locales de vista previa/QA: no se publican
+/public/vista-previa.html
+/public/ver-en-movil.html
+/public/qr-vista-previa.png
+/ver-en-movil.cmd
+/public/qa-data.html
+/public/qa-reset.html
+/public/_mobile-*.html
+
+# Logs y temporales de pruebas
+build*.log
+postcss.config.zip
 
 # Environment variables
 .env*.local
@@ -27,3 +39,7 @@ yarn-error.log*
 # OS Files
 .DS_Store
 Thumbs.db
+
+# TypeScript incremental build info
+tsconfig.tsbuildinfo
+
