@@ -15,7 +15,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { useClientes, useVentas } from "@/hooks/useData";
 import { estadoEfectivoCuota, resumenVenta } from "@/lib/domain";
 import { formatDateShort, formatMoney, todayISO } from "@/lib/format";
-import type { Cliente, Cuota, Venta } from "@/types/models";
+import type { Cliente, Cuota, Venta, VentaItem } from "@/types/models";
 
 type Filtro = "todas" | "activa" | "completada" | "cancelada";
 
@@ -23,6 +23,7 @@ type Filtro = "todas" | "activa" | "completada" | "cancelada";
 type VentaLista = Venta & {
   cliente?: Cliente | null;
   cuotas?: Cuota[] | null;
+  items?: VentaItem[] | null;
 };
 
 const SEGMENTOS: Array<{ value: Filtro; label: string }> = [
@@ -79,7 +80,12 @@ export default function VentasPage() {
       const nombreCliente =
         venta.cliente?.nombre ??
         clientePorId.get(venta.cliente_id)?.nombre ??
-        "Clienta sin nombre";
+        "Cliente sin nombre";
+
+      // Los préstamos se guardan como un ítem sin producto.
+      const esPrestamo = (venta.items ?? []).some(
+        (item) => item.producto_id == null,
+      );
 
       // El estado guardado puede quedar viejo (p. ej. una cuota reabierta o una
       // migración que reparó un pago parcial). Mandan las cuotas.
@@ -93,6 +99,7 @@ export default function VentasPage() {
       return {
         venta,
         nombreCliente,
+        esPrestamo,
         totalCuotas,
         pagadas,
         vencidas,
@@ -150,7 +157,8 @@ export default function VentasPage() {
         />
         {isLoading ? null : (
           <p className="text-sm text-ink-3 tabular">
-            {conteos.todas} {conteos.todas === 1 ? "crédito" : "créditos"} registrados
+            {conteos.todas}{" "}
+            {conteos.todas === 1 ? "crédito registrado" : "créditos registrados"}
           </p>
         )}
       </div>
@@ -207,6 +215,7 @@ export default function VentasPage() {
                     </div>
                     <div className="mt-0.5 flex items-center justify-between gap-2">
                       <p className="truncate text-sm text-ink-3 tabular">
+                        {fila.esPrestamo ? "Préstamo · " : ""}
                         {fila.pagadas} de {fila.totalCuotas} cuotas ·{" "}
                         {formatDateShort(fila.venta.fecha)}
                       </p>
@@ -239,7 +248,7 @@ export default function VentasPage() {
               <thead>
                 <tr className="border-b border-line">
                   <th className="eyebrow px-5 py-3 font-semibold" scope="col">
-                    Clienta
+                    Cliente
                   </th>
                   <th className="eyebrow px-5 py-3 font-semibold" scope="col">
                     Venta
@@ -282,6 +291,7 @@ export default function VentasPage() {
                     <td className="px-5 py-4 text-sm text-ink-2 tabular">
                       {formatDateShort(fila.venta.fecha)}
                       <span className="block text-ink-3">
+                        {fila.esPrestamo ? "Préstamo · " : ""}
                         {fila.totalCuotas} cuotas · {fila.venta.frecuencia_cuotas}
                       </span>
                     </td>

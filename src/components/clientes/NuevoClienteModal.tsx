@@ -11,7 +11,7 @@ import { crearClienteLocal } from "@/hooks/useData";
 interface NuevoClienteModalProps {
   isOpen: boolean;
   onClose: () => void;
-  /** Se llama con la clienta recién guardada. */
+  /** Se llama con el cliente recién guardado. */
   onSuccess?: (cliente: { id: string; nombre: string }) => void;
 }
 
@@ -20,7 +20,7 @@ type Errores = {
   telefono?: string;
 };
 
-const FORM_ID = "nueva-clienta-form";
+const FORM_ID = "nuevo-cliente-form";
 
 export function NuevoClienteModal({
   isOpen,
@@ -51,7 +51,7 @@ export function NuevoClienteModal({
   const validar = (): boolean => {
     const siguientes: Errores = {};
     if (nombre.trim().length < 2) {
-      siguientes.nombre = "Escribí el nombre completo de la clienta.";
+      siguientes.nombre = "Escribí el nombre completo del cliente.";
     }
     const digitos = telefono.replace(/[^0-9]/g, "");
     if (telefono.trim() && digitos.length < 6) {
@@ -76,7 +76,7 @@ export function NuevoClienteModal({
       });
 
       toast({
-        title: "Clienta agregada",
+        title: "Cliente agregado",
         description: `${creada.nombre} ya está en tu libreta.`,
         tone: "success",
       });
@@ -85,7 +85,7 @@ export function NuevoClienteModal({
       cerrar();
     } catch (error) {
       toast({
-        title: "No pudimos guardar la clienta",
+        title: "No pudimos guardar el cliente",
         description:
           error instanceof Error && error.message
             ? error.message
@@ -101,7 +101,7 @@ export function NuevoClienteModal({
     <Sheet
       open={isOpen}
       onClose={cerrar}
-      title="Nueva clienta"
+      title="Nuevo cliente"
       description="Queda guardada en tu libreta, sin conexión."
       size="md"
       footer={
@@ -116,7 +116,7 @@ export function NuevoClienteModal({
             loading={isSubmitting}
             iconLeft={<UserPlus className="h-4 w-4" aria-hidden="true" />}
           >
-            {isSubmitting ? "Guardando" : "Guardar clienta"}
+            {isSubmitting ? "Guardando" : "Guardar cliente"}
           </Button>
         </>
       }
@@ -124,12 +124,12 @@ export function NuevoClienteModal({
       <form id={FORM_ID} onSubmit={handleSubmit} className="space-y-4" noValidate>
         <Field
           label="Nombre y apellido"
-          htmlFor="clienta-nombre"
+          htmlFor="cliente-nombre"
           required
           error={errores.nombre}
         >
           <Input
-            id="clienta-nombre"
+            id="cliente-nombre"
             name="nombre"
             autoComplete="name"
             placeholder="Ej. Marta Gómez"
@@ -149,12 +149,12 @@ export function NuevoClienteModal({
 
         <Field
           label="Teléfono (WhatsApp)"
-          htmlFor="clienta-telefono"
+          htmlFor="cliente-telefono"
           hint="Con código de área. Lo usamos para recordatorios."
           error={errores.telefono}
         >
           <Input
-            id="clienta-telefono"
+            id="cliente-telefono"
             name="telefono"
             type="tel"
             inputMode="tel"
@@ -172,9 +172,9 @@ export function NuevoClienteModal({
           />
         </Field>
 
-        <Field label="Dirección" htmlFor="clienta-direccion">
+        <Field label="Dirección" htmlFor="cliente-direccion">
           <Input
-            id="clienta-direccion"
+            id="cliente-direccion"
             name="direccion"
             autoComplete="street-address"
             placeholder="Ej. Av. San Martín 450"
@@ -186,11 +186,11 @@ export function NuevoClienteModal({
 
         <Field
           label="Notas de cobranza"
-          htmlFor="clienta-notas"
+          htmlFor="cliente-notas"
           hint="Opcional: cuándo paga, cómo avisarle."
         >
           <Textarea
-            id="clienta-notas"
+            id="cliente-notas"
             name="notas"
             rows={3}
             placeholder="Ej. Cobrar los martes por la mañana."

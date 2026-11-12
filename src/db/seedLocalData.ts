@@ -72,7 +72,7 @@ async function sembrar(): Promise<boolean> {
   const hoy = parseISODate(todayISO());
   const userId = USER_ID_LOCAL;
 
-  // ------------------------------------------------------------------ clientas
+  // ------------------------------------------------------------------ clientes
   const martaId = id();
   const luciaId = id();
   const carlaId = id();
@@ -118,7 +118,7 @@ async function sembrar(): Promise<boolean> {
       nombre: "Sofía Ramírez",
       telefono: "5491155667788",
       direccion: "Pasaje San Juan 89",
-      notas: "Clienta nueva de la feria.",
+      notas: "Cliente nuevo de la feria.",
       activo: true,
       created_at: ahora,
       updated_at: ahora,

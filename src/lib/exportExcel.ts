@@ -66,7 +66,7 @@ export function descargarReporteCSV(
 }
 
 /* --------------------------------------------------------------------------
- * 1. Clientas y sus saldos
+ * 1. Clientes y sus saldos
  * ------------------------------------------------------------------------ */
 
 export async function exportarClientesExcel(): Promise<string> {
@@ -134,9 +134,9 @@ export async function exportarClientesExcel(): Promise<string> {
     .sort((a, b) => Number(b[5]) - Number(a[5]));
 
   return descargarReporteCSV(
-    "reporte_clientas",
+    "reporte_clientes",
     [
-      "Clienta",
+      "Cliente",
       "Telefono",
       "Direccion",
       "Notas",
@@ -179,7 +179,7 @@ export async function exportarCobrosExcel(): Promise<string> {
 
       return [
         texto(fechaLocal(pago.fecha_pago)),
-        texto(cliente?.nombre ?? "Clienta no especificada"),
+        texto(cliente?.nombre ?? "Cliente no especificado"),
         texto(venta?.notas ?? ""),
         texto(detalleCuota),
         numero(pago.monto),
@@ -192,7 +192,7 @@ export async function exportarCobrosExcel(): Promise<string> {
     "reporte_cobros",
     [
       "Fecha",
-      "Clienta",
+      "Cliente",
       "Producto",
       "Cuota",
       "Monto_Cobrado",
@@ -283,7 +283,7 @@ export interface RespaldoLocal {
   tablas: Record<string, unknown[]>;
 }
 
-/** Tablas que no son datos de la usuaria y no se respaldan. */
+/** Tablas que no son datos de la usuario y no se respaldan. */
 const TABLAS_EXCLUIDAS = new Set(["sync_queue"]);
 
 /** Arma el respaldo leyendo todas las tablas locales de IndexedDB. */
@@ -315,7 +315,7 @@ export async function exportarRespaldoJSON(): Promise<string> {
   return nombre;
 }
 
-/** Lee y valida un archivo de respaldo elegido por la usuaria. */
+/** Lee y valida un archivo de respaldo elegido por la usuario. */
 export async function leerRespaldoJSON(archivo: File): Promise<RespaldoLocal> {
   let contenido: unknown;
   try {

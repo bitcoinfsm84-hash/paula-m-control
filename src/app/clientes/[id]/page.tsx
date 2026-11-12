@@ -122,7 +122,7 @@ export default function ClienteDetallePage() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <PageHeader eyebrow="Ficha de clienta" title="Clienta" backHref="/clientes" />
+        <PageHeader eyebrow="Ficha de cliente" title="Cliente" backHref="/clientes" />
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="surface surface-pad space-y-4 lg:col-span-1">
             <div className="flex items-center gap-3">
@@ -149,20 +149,20 @@ export default function ClienteDetallePage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          eyebrow="Ficha de clienta"
+          eyebrow="Ficha de cliente"
           title="No encontrada"
           backHref="/clientes"
         />
         <EmptyState
           icon={UserX}
-          title="No encontramos esa clienta"
+          title="No encontramos ese cliente"
           description="Puede que se haya eliminado o que el enlace esté viejo. Volvé a la lista para buscarla."
           action={
             <Link
               href="/clientes"
               className="focus-ring inline-flex min-h-11 items-center rounded-md bg-accent px-4 text-sm font-semibold text-surface transition-colors duration-150 hover:bg-accent-ink"
             >
-              Volver a clientas
+              Volver a clientes
             </Link>
           }
         />
@@ -197,7 +197,7 @@ export default function ClienteDetallePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Ficha de clienta"
+        eyebrow="Ficha de cliente"
         title={cliente.nombre}
         subtitle={cliente.direccion || "Sin dirección registrada"}
         backHref="/clientes"
@@ -246,7 +246,7 @@ export default function ClienteDetallePage() {
                 <p className="mt-2 text-sm text-ink-3">Sin teléfono registrado</p>
               )}
               <p className="text-sm text-ink-3">
-                Clienta desde {formatDateShort(cliente.created_at)}
+                Cliente desde {formatDateShort(cliente.created_at)}
               </p>
             </div>
           </div>

@@ -280,7 +280,7 @@ export default function RadarDelDiaPage() {
                 etiqueta="En mora"
                 valor={`${radar.clientesConAtraso}`}
                 detalle={
-                  radar.clientesConAtraso === 1 ? "clienta" : "clientas"
+                  radar.clientesConAtraso === 1 ? "cliente" : "clientes"
                 }
               />
             </div>
@@ -335,7 +335,7 @@ export default function RadarDelDiaPage() {
                       <Plus className="h-4 w-4" aria-hidden="true" />
                       {VACIO[tab].cta === "venta"
                         ? "Nueva venta"
-                        : "Ver clientas"}
+                        : "Ver clientes"}
                     </Link>
                   ) : undefined
                 }
@@ -375,7 +375,7 @@ export default function RadarDelDiaPage() {
                   </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-sm text-ink-2">Clientas en mora</span>
+                  <span className="text-sm text-ink-2">Clientes en mora</span>
                   <span className="tabular text-sm font-semibold text-ink">
                     {radar.clientesConAtraso} · {radar.vencidasCount}{" "}
                     {radar.vencidasCount === 1 ? "cuota" : "cuotas"}
@@ -486,7 +486,7 @@ function FilaCobro({
   cuota: CuotaRadar;
   onCobrar: () => void;
 }) {
-  const nombre = cuota.clienteNombre || "Clienta";
+  const nombre = cuota.clienteNombre || "Cliente";
   const telefono = whatsappPhone(cuota.clienteTelefono);
   const pagada = cuota.estado === "pagada";
   const saldo = Math.max(0, saldoCuota(cuota));

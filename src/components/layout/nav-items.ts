@@ -19,7 +19,7 @@ export interface NavItem {
  */
 export const NAV_ITEMS: NavItem[] = [
   { label: "Hoy", href: "/", icon: CalendarDays },
-  { label: "Clientas", href: "/clientes", icon: Users },
+  { label: "Clientes", href: "/clientes", icon: Users },
   { label: "Ventas", href: "/ventas", icon: ReceiptText },
   { label: "Catálogo", href: "/productos", icon: Package },
   { label: "Balance", href: "/admin", icon: Scale },

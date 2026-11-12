@@ -7,9 +7,11 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Banknote,
   CalendarDays,
   Check,
   Minus,
+  PackagePlus,
   Plus,
   Search,
   ShoppingBag,
@@ -28,15 +30,21 @@ import { ListSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { Avatar } from "@/components/ui/avatar";
 import { Monograma } from "@/components/productos/Monograma";
+import { ProductoRapidoModal } from "@/components/productos/ProductoRapidoModal";
 import {
   crearVentaACreditoLocal,
   useClientes,
   useProductos,
 } from "@/hooks/useData";
-import { calcularPlanCuotas } from "@/lib/cuotasCalculator";
+import {
+  calcularPlanCuotas,
+  describirVencimientos,
+} from "@/lib/cuotasCalculator";
 import { FRECUENCIAS } from "@/lib/constants";
 import { formatDateShort, formatMoney, formatPhone } from "@/lib/format";
 import type { FrecuenciaCuota, Producto } from "@/types/models";
+
+type Modo = "producto" | "prestamo";
 
 interface ItemCarrito {
   productoId: string;
@@ -45,18 +53,7 @@ interface ItemCarrito {
   cantidad: number;
 }
 
-const PASOS = [
-  { numero: 1, label: "Clienta" },
-  { numero: 2, label: "Productos" },
-  { numero: 3, label: "Plan" },
-] as const;
-
-const RECARGOS = [
-  { value: "0", label: "Sin recargo" },
-  { value: "10", label: "+10%" },
-  { value: "15", label: "+15%" },
-  { value: "20", label: "+20%" },
-];
+const PRESTAMO_NOMBRE = "Préstamo de dinero";
 
 const FRECUENCIAS_PLAN = FRECUENCIAS.filter(
   (frecuencia) => frecuencia.value !== "personalizado",
@@ -72,13 +69,24 @@ const NOMBRE_FRECUENCIA: Record<string, string> = {
   mensual: "mensuales",
 };
 
+const INTERESES_RAPIDOS = [0, 10, 15, 20];
 const MAX_CUOTAS = 48;
+
+function numeroDe(valor: string): number {
+  const numero = Number(valor.replace(",", "."));
+  return Number.isFinite(numero) ? numero : 0;
+}
+
+function clampCuotas(valor: number): number {
+  if (!Number.isFinite(valor)) return 1;
+  return Math.min(MAX_CUOTAS, Math.max(1, Math.floor(valor)));
+}
 
 function mensajeDeError(error: unknown): string {
   if (error instanceof Error && error.message.trim()) {
     return error.message;
   }
-  return "Revisá que la clienta exista y que el stock siga disponible.";
+  return "Revisá que el cliente exista y que el stock siga disponible.";
 }
 
 export default function NuevaVentaPage() {
@@ -87,17 +95,23 @@ export default function NuevaVentaPage() {
   const { clientes, isLoading: cargandoClientes } = useClientes();
   const { productos, isLoading: cargandoProductos } = useProductos();
 
+  const [modo, setModo] = useState<Modo>("producto");
   const [paso, setPaso] = useState(1);
   const [clienteId, setClienteId] = useState("");
   const [buscarCliente, setBuscarCliente] = useState("");
   const [buscarProducto, setBuscarProducto] = useState("");
   const [items, setItems] = useState<ItemCarrito[]>([]);
-  const [recargo, setRecargo] = useState(0);
+  const [montoPrestamo, setMontoPrestamo] = useState("");
+  const [interes, setInteres] = useState("0");
   const [frecuencia, setFrecuencia] = useState<FrecuenciaCuota>("semanal");
   const [cantidadCuotas, setCantidadCuotas] = useState(4);
   const [saltarDomingos, setSaltarDomingos] = useState(true);
   const [enviando, setEnviando] = useState(false);
+  const [productoRapidoAbierto, setProductoRapidoAbierto] = useState(false);
   const [fechaInicio] = useState(() => new Date());
+
+  const esPrestamo = modo === "prestamo";
+  const interesNumero = Math.min(999, Math.max(0, numeroDe(interes)));
 
   const cliente = useMemo(
     () => clientes.find((c) => c.id === clienteId),
@@ -109,14 +123,21 @@ export default function NuevaVentaPage() {
     [productos],
   );
 
-  const base = useMemo(
-    () => items.reduce((total, item) => total + item.precioUnitario * item.cantidad, 0),
+  const subtotalProductos = useMemo(
+    () =>
+      items.reduce((total, item) => total + item.precioUnitario * item.cantidad, 0),
     [items],
   );
 
+  // En un préstamo el "monto base" es la plata prestada; en una venta, el
+  // subtotal de los productos.
+  const base = esPrestamo
+    ? Math.max(0, numeroDe(montoPrestamo))
+    : subtotalProductos;
+
   const total = useMemo(
-    () => (base <= 0 ? 0 : Math.round(base * (1 + recargo / 100))),
-    [base, recargo],
+    () => (base <= 0 ? 0 : Math.round(base * (1 + interesNumero / 100))),
+    [base, interesNumero],
   );
 
   const cuotas = useMemo(
@@ -129,6 +150,19 @@ export default function NuevaVentaPage() {
         fechaInicio,
       }),
     [total, cantidadCuotas, frecuencia, saltarDomingos, fechaInicio],
+  );
+
+  const descripcionVencimientos = useMemo(
+    () =>
+      cuotas.length > 0
+        ? describirVencimientos(cuotas, frecuencia, { saltarDomingos })
+        : "",
+    [cuotas, frecuencia, saltarDomingos],
+  );
+
+  const montoCuotaReferencia = cuotas[0]?.monto ?? 0;
+  const cuotasParejas = cuotas.every(
+    (cuota) => cuota.monto === montoCuotaReferencia,
   );
 
   const clientesFiltrados = useMemo(() => {
@@ -151,14 +185,35 @@ export default function NuevaVentaPage() {
     );
   }, [productos, buscarProducto]);
 
-  const hayProblemaStock = items.some((item) => {
-    const producto = productoPorId.get(item.productoId);
-    return producto ? item.cantidad > producto.stock_actual : false;
-  });
+  const hayProblemaStock = esPrestamo
+    ? false
+    : items.some((item) => {
+        const producto = productoPorId.get(item.productoId);
+        return producto ? item.cantidad > producto.stock_actual : false;
+      });
 
-  const puedeContinuarPlan = items.length > 0 && !hayProblemaStock;
+  const puedeContinuarPaso2 = esPrestamo
+    ? base > 0
+    : items.length > 0 && !hayProblemaStock;
+
   const puedeConfirmar =
-    Boolean(clienteId) && base > 0 && total > 0 && cuotas.length > 0 && !hayProblemaStock;
+    Boolean(clienteId) &&
+    base > 0 &&
+    total > 0 &&
+    cuotas.length > 0 &&
+    !hayProblemaStock;
+
+  const PASOS = [
+    { numero: 1, label: "Cliente" },
+    { numero: 2, label: esPrestamo ? "Préstamo" : "Productos" },
+    { numero: 3, label: "Plan" },
+  ] as const;
+
+  const cambiarModo = (nuevo: Modo) => {
+    if (nuevo === modo) return;
+    setModo(nuevo);
+    setPaso(1);
+  };
 
   const irAPaso = (destino: number) => {
     if (destino === 1) {
@@ -169,17 +224,17 @@ export default function NuevaVentaPage() {
       setPaso(2);
       return;
     }
-    if (destino === 3 && puedeContinuarPlan) setPaso(3);
+    if (destino === 3 && clienteId && puedeContinuarPaso2) setPaso(3);
   };
 
   const agregarProducto = (producto: Producto) => {
-    const stockDisponible = producto.stock_actual;
+    if (producto.stock_actual <= 0) return;
 
     setItems((previos) => {
       const existente = previos.find((item) => item.productoId === producto.id);
 
       if (existente) {
-        if (existente.cantidad >= stockDisponible) return previos;
+        if (existente.cantidad >= producto.stock_actual) return previos;
         return previos.map((item) =>
           item.productoId === producto.id
             ? { ...item, cantidad: item.cantidad + 1 }
@@ -197,6 +252,21 @@ export default function NuevaVentaPage() {
         },
       ];
     });
+  };
+
+  /** Producto creado desde el alta express: se agrega solo a la venta. */
+  const alCrearProducto = (producto: Producto) => {
+    setBuscarProducto("");
+    if (producto.stock_actual <= 0) {
+      toast({
+        title: "Producto sin stock",
+        description:
+          "Se guardó en el catálogo, pero cargale stock para poder venderlo.",
+        tone: "info",
+      });
+      return;
+    }
+    agregarProducto(producto);
   };
 
   const cambiarCantidad = (productoId: string, delta: number) => {
@@ -220,34 +290,49 @@ export default function NuevaVentaPage() {
 
     setEnviando(true);
     try {
-      const notas = items
-        .map((item) => `${item.nombre} (${item.cantidad} unid)`)
-        .join(", ");
+      const conceptos = esPrestamo
+        ? [
+            {
+              productoId: null,
+              nombreProducto: PRESTAMO_NOMBRE,
+              cantidad: 1,
+              precioUnitario: base,
+            },
+          ]
+        : items.map((item) => ({
+            productoId: item.productoId as string | null,
+            nombreProducto: item.nombre,
+            cantidad: item.cantidad,
+            precioUnitario: item.precioUnitario,
+          }));
+
+      const notas = esPrestamo
+        ? `${PRESTAMO_NOMBRE}${interesNumero > 0 ? ` · interés ${interesNumero}%` : ""}`
+        : items.map((item) => `${item.nombre} (${item.cantidad} unid)`).join(", ");
 
       await crearVentaACreditoLocal({
         clienteId,
-        items: items.map((item) => ({
-          productoId: item.productoId,
-          nombreProducto: item.nombre,
-          cantidad: item.cantidad,
-          precioUnitario: item.precioUnitario,
-        })),
+        items: conceptos,
         frecuencia,
         cuotas,
-        recargoPct: recargo,
+        recargoPct: interesNumero,
         notas,
       });
 
       toast({
-        title: "Venta registrada",
-        description: `${cliente?.nombre ?? "La clienta"} · ${formatMoney(total)} en ${cantidadCuotas} ${NOMBRE_FRECUENCIA[frecuencia] ?? "cuotas"}.`,
+        title: esPrestamo ? "Préstamo registrado" : "Venta registrada",
+        description: `${cliente?.nombre ?? "El cliente"} · ${formatMoney(total)} en ${cantidadCuotas} ${
+          NOMBRE_FRECUENCIA[frecuencia] ?? "cuotas"
+        }.`,
         tone: "success",
       });
 
       router.push("/ventas");
     } catch (error) {
       toast({
-        title: "No pudimos registrar la venta",
+        title: esPrestamo
+          ? "No pudimos registrar el préstamo"
+          : "No pudimos registrar la venta",
         description: mensajeDeError(error),
         tone: "error",
       });
@@ -256,24 +341,47 @@ export default function NuevaVentaPage() {
     }
   };
 
+  const etiquetaCuotas =
+    cantidadCuotas === 1 ? "cuota" : "cuotas";
+
   return (
     <div className="space-y-6 pb-8">
       <PageHeader
         backHref="/ventas"
-        eyebrow="Ventas"
-        title="Nueva venta"
-        subtitle="Tres pasos: la clienta, lo que se lleva y cómo lo paga."
+        eyebrow="Operaciones"
+        title={esPrestamo ? "Nuevo préstamo" : "Nueva venta"}
+        subtitle={
+          esPrestamo
+            ? "Tres pasos: el cliente, el monto y cómo lo devuelve."
+            : "Tres pasos: el cliente, lo que se lleva y cómo lo paga."
+        }
       />
 
+      {/* Tipo de operación */}
+      <div className="space-y-1">
+        <p className="eyebrow">Tipo de operación</p>
+        <Segmented
+          value={modo}
+          onChange={(valor) => cambiarModo(valor as Modo)}
+          ariaLabel="Tipo de operación"
+          options={[
+            { value: "producto", label: "Venta de producto" },
+            { value: "prestamo", label: "Préstamo de dinero" },
+          ]}
+        />
+      </div>
+
       {/* Pasos */}
-      <ol className="flex items-center gap-1 sm:gap-2" aria-label="Pasos de la venta">
+      <ol className="flex items-center gap-1 sm:gap-2" aria-label="Pasos de la operación">
         {PASOS.map((pasoActual, indice) => {
           const completado = paso > pasoActual.numero;
           const activo = paso === pasoActual.numero;
           const habilitado =
             pasoActual.numero === 1 ||
             (pasoActual.numero === 2 && Boolean(clienteId)) ||
-            (pasoActual.numero === 3 && puedeContinuarPlan);
+            (pasoActual.numero === 3 &&
+              Boolean(clienteId) &&
+              puedeContinuarPaso2);
 
           return (
             <li key={pasoActual.numero} className="flex flex-1 items-center gap-2">
@@ -317,22 +425,24 @@ export default function NuevaVentaPage() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div className="space-y-4">
-          {/* PASO 1 — CLIENTA */}
+          {/* PASO 1 — CLIENTE */}
           {paso === 1 ? (
             <Card>
               <div className="p-4 md:p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-h2 text-ink">¿A quién le vendés?</h2>
+                  <h2 className="text-h2 text-ink">
+                    {esPrestamo ? "¿A quién le prestás?" : "¿A quién le vendés?"}
+                  </h2>
                   <Badge tone="outline">
                     {cargandoClientes
                       ? "Cargando…"
                       : `${clientes.length} ${
-                          clientes.length === 1 ? "clienta" : "clientas"
+                          clientes.length === 1 ? "cliente" : "clientes"
                         }`}
                   </Badge>
                 </div>
 
-                <Field label="Buscar clienta" htmlFor="buscar-clienta">
+                <Field label="Buscar cliente" htmlFor="buscar-cliente">
                   <div className="relative">
                     <Search
                       className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
@@ -340,7 +450,7 @@ export default function NuevaVentaPage() {
                       aria-hidden="true"
                     />
                     <Input
-                      id="buscar-clienta"
+                      id="buscar-cliente"
                       value={buscarCliente}
                       onChange={(evento) => setBuscarCliente(evento.target.value)}
                       placeholder="Nombre o teléfono"
@@ -355,47 +465,47 @@ export default function NuevaVentaPage() {
                 ) : clientes.length === 0 ? (
                   <EmptyState
                     icon={Users}
-                    title="Todavía no tenés clientas"
-                    description="Registrá a la clienta para poder anotarle el crédito a su nombre."
+                    title="Todavía no tenés clientes"
+                    description="Registrá al cliente para poder anotarle el crédito a su nombre."
                     action={
                       <Link
                         href="/clientes"
                         className={buttonVariants({ variant: "primary" })}
                       >
                         <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                        Ir a clientas
+                        Ir a clientes
                       </Link>
                     }
                   />
                 ) : clientesFiltrados.length === 0 ? (
                   <p className="rounded-md border border-line bg-surface-2/60 px-3 py-4 text-sm text-ink-2">
-                    No encontramos clientas con “{buscarCliente}”.
+                    No encontramos clientes con “{buscarCliente}”.
                   </p>
                 ) : (
                   <ul className="max-h-[24rem] overflow-y-auto rounded-md border border-line">
-                    {clientesFiltrados.map((clienta) => {
-                      const activa = clienta.id === clienteId;
+                    {clientesFiltrados.map((clienteFila) => {
+                      const activa = clienteFila.id === clienteId;
                       return (
-                        <li key={clienta.id} className="ledger-row">
+                        <li key={clienteFila.id} className="ledger-row">
                           <button
                             type="button"
-                            onClick={() => setClienteId(clienta.id)}
+                            onClick={() => setClienteId(clienteFila.id)}
                             aria-pressed={activa}
                             className={`flex min-h-[56px] w-full items-center gap-3 px-3 py-2.5 text-left transition-colors focus-ring ${
                               activa ? "bg-accent-soft/60" : "hover:bg-surface-2/60"
                             }`}
                           >
-                            <Avatar name={clienta.nombre} size={36} />
+                            <Avatar name={clienteFila.nombre} size={36} />
                             <span className="min-w-0 flex-1">
                               <span className="block truncate font-semibold text-ink">
-                                {clienta.nombre}
+                                {clienteFila.nombre}
                               </span>
                               <span className="block truncate text-sm text-ink-3 tabular">
-                                {clienta.telefono
-                                  ? formatPhone(clienta.telefono)
+                                {clienteFila.telefono
+                                  ? formatPhone(clienteFila.telefono)
                                   : "Sin teléfono"}
-                                {(clienta.total_deuda ?? 0) > 0
-                                  ? ` · debe ${formatMoney(clienta.total_deuda ?? 0)}`
+                                {(clienteFila.total_deuda ?? 0) > 0
+                                  ? ` · debe ${formatMoney(clienteFila.total_deuda ?? 0)}`
                                   : " · sin deuda"}
                               </span>
                             </span>
@@ -416,21 +526,21 @@ export default function NuevaVentaPage() {
                 )}
 
                 <p className="text-sm text-ink-3">
-                  ¿Clienta nueva?{" "}
+                  ¿Cliente nuevo?{" "}
                   <Link
                     href="/clientes"
                     className="font-semibold text-accent underline-offset-4 hover:underline focus-ring"
                   >
-                    Registrala en Clientas
+                    Registralo en Clientes
                   </Link>{" "}
-                  y volvé a empezar la venta.
+                  y volvé a empezar la operación.
                 </p>
               </div>
             </Card>
           ) : null}
 
-          {/* PASO 2 — PRODUCTOS */}
-          {paso === 2 ? (
+          {/* PASO 2 — PRODUCTOS (venta) */}
+          {paso === 2 && !esPrestamo ? (
             <Card>
               <div className="p-4 md:p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2">
@@ -460,21 +570,31 @@ export default function NuevaVentaPage() {
                   </div>
                 </Field>
 
+                <Button
+                  variant="outline"
+                  fullWidth
+                  onClick={() => setProductoRapidoAbierto(true)}
+                  className="gap-2 border-dashed"
+                >
+                  <PackagePlus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                  Crear producto rápido
+                </Button>
+
                 {cargandoProductos ? (
                   <ListSkeleton rows={4} />
                 ) : productos.length === 0 ? (
                   <EmptyState
                     icon={ShoppingBag}
                     title="El catálogo está vacío"
-                    description="Cargá al menos un producto para poder venderlo en cuotas."
+                    description="Creá el producto ahora mismo y seguí con la venta sin salir de acá."
                     action={
-                      <Link
-                        href="/productos"
-                        className={buttonVariants({ variant: "primary" })}
+                      <Button
+                        onClick={() => setProductoRapidoAbierto(true)}
+                        className="gap-2"
                       >
-                        <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                        Ir al catálogo
-                      </Link>
+                        <PackagePlus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                        Crear producto rápido
+                      </Button>
                     }
                   />
                 ) : productosFiltrados.length === 0 ? (
@@ -612,24 +732,206 @@ export default function NuevaVentaPage() {
             </Card>
           ) : null}
 
+          {/* PASO 2 — PRÉSTAMO */}
+          {paso === 2 && esPrestamo ? (
+            <Card>
+              <div className="p-4 md:p-5 space-y-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-h2 text-ink">Datos del préstamo</h2>
+                  <Badge tone="outline">Sin productos</Badge>
+                </div>
+
+                <div className="flex items-start gap-2 rounded-md border border-accent/25 bg-accent-soft/40 px-3 py-2.5 text-sm text-accent">
+                  <Banknote
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <p>
+                    Prestás dinero sin producto: no se elige catálogo ni se descuenta
+                    stock.
+                  </p>
+                </div>
+
+                <Field
+                  label="Monto del préstamo"
+                  htmlFor="prestamo-monto"
+                  hint="Lo que le entregás al cliente."
+                  required
+                >
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-ink-3">
+                      $
+                    </span>
+                    <Input
+                      id="prestamo-monto"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={montoPrestamo}
+                      onChange={(evento) => setMontoPrestamo(evento.target.value)}
+                      placeholder="0"
+                      className="pl-7 text-body font-semibold"
+                      autoFocus
+                    />
+                  </div>
+                </Field>
+
+                <Field
+                  label="Tasa de interés (%)"
+                  htmlFor="prestamo-tasa"
+                  hint="Interés total sobre el monto. Dejá 0 si no cobrás interés."
+                >
+                  <Input
+                    id="prestamo-tasa"
+                    type="number"
+                    min="0"
+                    max="999"
+                    step="0.1"
+                    inputMode="decimal"
+                    value={interes}
+                    onChange={(evento) => setInteres(evento.target.value)}
+                  />
+                </Field>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {INTERESES_RAPIDOS.map((pct) => {
+                    const activo = interesNumero === pct;
+                    return (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() => setInteres(String(pct))}
+                        aria-pressed={activo}
+                        className={`focus-ring min-h-[36px] rounded-sm border px-2.5 text-sm font-semibold transition-colors ${
+                          activo
+                            ? "border-accent bg-accent-soft text-accent"
+                            : "border-line bg-surface text-ink-2 hover:bg-surface-2"
+                        }`}
+                      >
+                        {pct === 0 ? "Sin interés" : `${pct}%`}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="rounded-md border border-line bg-surface-2/50 px-3 py-3">
+                  <div className="flex items-baseline justify-between gap-2 text-sm">
+                    <span className="text-ink-3">Monto prestado</span>
+                    <span className="font-semibold text-ink tabular">
+                      {formatMoney(base)}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-baseline justify-between gap-2 text-sm">
+                    <span className="text-ink-3">
+                      Interés {interesNumero > 0 ? `(${interesNumero}%)` : ""}
+                    </span>
+                    <span className="font-semibold text-ink tabular">
+                      +{formatMoney(Math.max(0, total - base))}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-baseline justify-between gap-2 border-t border-line pt-2">
+                    <span className="text-sm font-semibold text-ink">Total a devolver</span>
+                    <span className="amount text-h2 text-ink tabular">
+                      {formatMoney(total)}
+                    </span>
+                  </div>
+                </div>
+
+                <p className="text-sm text-ink-3">
+                  En el siguiente paso elegís frecuencia y cantidad de cuotas.
+                </p>
+              </div>
+            </Card>
+          ) : null}
+
           {/* PASO 3 — PLAN */}
           {paso === 3 ? (
             <Card>
               <div className="p-4 md:p-5 space-y-5">
-                <h2 className="text-h2 text-ink">¿Cómo lo va a pagar?</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-h2 text-ink">Plan de pagos</h2>
+                  <Badge tone="outline">
+                    {esPrestamo ? "Préstamo" : "Venta"}
+                  </Badge>
+                </div>
 
-                <div className="space-y-2">
-                  <p className="eyebrow">Recargo por crédito</p>
-                  <Segmented
-                    value={String(recargo)}
-                    onChange={(valor) => setRecargo(Number(valor))}
-                    options={RECARGOS}
-                  />
-                  <p className="text-sm text-ink-3 tabular">
-                    {recargo === 0
-                      ? "Al contado, sin recargo."
-                      : `+${recargo}% sobre ${formatMoney(base)} = ${formatMoney(total)}`}
-                  </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field
+                    label="Monto base"
+                    htmlFor="plan-base"
+                    hint={
+                      esPrestamo
+                        ? "Monto prestado. Podés ajustarlo acá."
+                        : "Suma de los productos de la venta."
+                    }
+                  >
+                    <Input
+                      id="plan-base"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={esPrestamo ? montoPrestamo : base > 0 ? String(base) : ""}
+                      onChange={
+                        esPrestamo
+                          ? (evento) => setMontoPrestamo(evento.target.value)
+                          : undefined
+                      }
+                      readOnly={!esPrestamo}
+                      placeholder="0"
+                      className={!esPrestamo ? "bg-surface-2/60" : undefined}
+                    />
+                  </Field>
+
+                  <Field
+                    label="Interés (%)"
+                    htmlFor="plan-interes"
+                    hint="Se suma al total a devolver."
+                  >
+                    <Input
+                      id="plan-interes"
+                      type="number"
+                      min="0"
+                      max="999"
+                      step="0.1"
+                      inputMode="decimal"
+                      value={interes}
+                      onChange={(evento) => setInteres(evento.target.value)}
+                    />
+                  </Field>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {INTERESES_RAPIDOS.map((pct) => {
+                    const activo = interesNumero === pct;
+                    return (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() => setInteres(String(pct))}
+                        aria-pressed={activo}
+                        className={`focus-ring min-h-[36px] rounded-sm border px-2.5 text-sm font-semibold transition-colors ${
+                          activo
+                            ? "border-accent bg-accent-soft text-accent"
+                            : "border-line bg-surface text-ink-2 hover:bg-surface-2"
+                        }`}
+                      >
+                        {pct === 0 ? "Sin interés" : `${pct}%`}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-md border border-line bg-surface-2/50 px-3 py-2.5">
+                  <span className="text-sm text-ink-2">
+                    {formatMoney(base)}
+                    {interesNumero > 0 ? ` + ${interesNumero}% de interés` : " sin interés"}
+                  </span>
+                  <span className="amount text-h2 text-ink tabular">
+                    {formatMoney(total)}
+                  </span>
                 </div>
 
                 <div className="space-y-2">
@@ -637,6 +939,7 @@ export default function NuevaVentaPage() {
                   <Segmented
                     value={frecuencia}
                     onChange={(valor) => setFrecuencia(valor as FrecuenciaCuota)}
+                    ariaLabel="Frecuencia de pago"
                     options={FRECUENCIAS_PLAN.map((opcion) => ({
                       value: opcion.value,
                       label: opcion.label,
@@ -649,29 +952,37 @@ export default function NuevaVentaPage() {
                     <p className="font-semibold text-ink">Cantidad de cuotas</p>
                     <p className="text-sm text-ink-3 tabular">
                       {cuotas.length > 0
-                        ? `Aproximado ${formatMoney(cuotas[0].monto)} por cuota`
-                        : "Elegí el total primero"}
+                        ? `Aproximado ${formatMoney(montoCuotaReferencia)} por cuota`
+                        : "Elegí el monto primero"}
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
                     <Button
                       size="icon"
                       variant="outline"
-                      onClick={() => setCantidadCuotas((valor) => Math.max(1, valor - 1))}
+                      onClick={() => setCantidadCuotas((valor) => clampCuotas(valor - 1))}
                       disabled={cantidadCuotas <= 1}
                       aria-label="Quitar una cuota"
                     >
                       <Minus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                     </Button>
-                    <span className="w-10 text-center text-h2 text-ink tabular">
-                      {cantidadCuotas}
-                    </span>
+                    <Input
+                      type="number"
+                      min="1"
+                      max={MAX_CUOTAS}
+                      step="1"
+                      inputMode="numeric"
+                      value={cantidadCuotas}
+                      onChange={(evento) =>
+                        setCantidadCuotas(clampCuotas(numeroDe(evento.target.value)))
+                      }
+                      aria-label="Cantidad de cuotas"
+                      className="h-11 w-16 px-1 text-center text-h2 font-semibold"
+                    />
                     <Button
                       size="icon"
                       variant="outline"
-                      onClick={() =>
-                        setCantidadCuotas((valor) => Math.min(MAX_CUOTAS, valor + 1))
-                      }
+                      onClick={() => setCantidadCuotas((valor) => clampCuotas(valor + 1))}
                       disabled={cantidadCuotas >= MAX_CUOTAS}
                       aria-label="Agregar una cuota"
                     >
@@ -708,6 +1019,41 @@ export default function NuevaVentaPage() {
                   </button>
                 </div>
 
+                {/* Resumen visual del plan */}
+                <div className="rounded-lg border border-accent/25 bg-accent-soft/40 px-3 py-3">
+                  <p className="eyebrow text-accent">Resumen del plan</p>
+                  {cuotas.length > 0 ? (
+                    <>
+                      <p className="mt-1 text-body text-ink">
+                        Total:{" "}
+                        <span className="font-semibold tabular">
+                          {formatMoney(total)}
+                        </span>{" "}
+                        — {cantidadCuotas} {etiquetaCuotas} de{" "}
+                        <span className="font-semibold tabular">
+                          {formatMoney(montoCuotaReferencia)}
+                        </span>
+                        {cuotasParejas ? "" : " (aprox.)"} que vencen{" "}
+                        {descripcionVencimientos}.
+                      </p>
+                      <p className="mt-1 text-sm text-ink-3">
+                        Primer vencimiento:{" "}
+                        {formatDateShort(cuotas[0].fechaVencimiento)}
+                        {interesNumero > 0
+                          ? ` · interés ${interesNumero}% (${formatMoney(
+                              Math.max(0, total - base),
+                            )})`
+                          : " · sin interés"}
+                        .
+                      </p>
+                    </>
+                  ) : (
+                    <p className="mt-1 text-sm text-ink-3">
+                      Definí el monto para ver las cuotas y los vencimientos.
+                    </p>
+                  )}
+                </div>
+
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <p className="eyebrow">Cronograma previsto</p>
@@ -717,7 +1063,9 @@ export default function NuevaVentaPage() {
                   </div>
                   {cuotas.length === 0 ? (
                     <p className="rounded-md border border-dashed border-line px-3 py-4 text-sm text-ink-3">
-                      Agregá productos para ver las fechas y los montos.
+                      {esPrestamo
+                        ? "Ingresá el monto del préstamo para ver las fechas."
+                        : "Agregá productos para ver las fechas y los montos."}
                     </p>
                   ) : (
                     <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-md border border-line">
@@ -765,7 +1113,7 @@ export default function NuevaVentaPage() {
               <Button
                 onClick={() => setPaso((valor) => valor + 1)}
                 disabled={
-                  paso === 1 ? !clienteId : paso === 2 ? !puedeContinuarPlan : true
+                  paso === 1 ? !clienteId : paso === 2 ? !puedeContinuarPaso2 : true
                 }
                 className="gap-2"
               >
@@ -795,20 +1143,29 @@ export default function NuevaVentaPage() {
               </div>
 
               <div className="space-y-1">
-                <p className="eyebrow">Clienta</p>
+                <p className="eyebrow">Cliente</p>
                 {cliente ? (
                   <div className="flex items-center gap-2">
                     <Avatar name={cliente.nombre} size={28} />
                     <p className="font-semibold text-ink">{cliente.nombre}</p>
                   </div>
                 ) : (
-                  <p className="text-sm text-ink-3">Elegí una clienta en el paso 1.</p>
+                  <p className="text-sm text-ink-3">Elegí un cliente en el paso 1.</p>
                 )}
               </div>
 
               <div className="space-y-1">
-                <p className="eyebrow">Productos</p>
-                {items.length === 0 ? (
+                <p className="eyebrow">{esPrestamo ? "Préstamo" : "Productos"}</p>
+                {esPrestamo ? (
+                  base > 0 ? (
+                    <p className="text-sm text-ink-2 tabular">
+                      {formatMoney(base)} prestados
+                      {interesNumero > 0 ? ` · interés ${interesNumero}%` : " · sin interés"}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-ink-3">Todavía no definiste el monto.</p>
+                  )
+                ) : items.length === 0 ? (
                   <p className="text-sm text-ink-3">Todavía no hay productos.</p>
                 ) : (
                   <ul className="space-y-1">
@@ -833,13 +1190,17 @@ export default function NuevaVentaPage() {
 
               <dl className="space-y-1.5 text-sm">
                 <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-ink-3">Subtotal</dt>
+                  <dt className="text-ink-3">Monto base</dt>
                   <dd className="text-ink tabular">{formatMoney(base)}</dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-ink-3">Recargo</dt>
+                  <dt className="text-ink-3">Interés</dt>
                   <dd className="text-ink tabular">
-                    {recargo > 0 ? `+${formatMoney(total - base)}` : "Sin recargo"}
+                    {interesNumero <= 0
+                      ? "Sin interés"
+                      : base > 0
+                        ? `+${formatMoney(Math.max(0, total - base))} (${interesNumero}%)`
+                        : `${interesNumero}%`}
                   </dd>
                 </div>
               </dl>
@@ -849,11 +1210,19 @@ export default function NuevaVentaPage() {
                 <span className="amount text-title text-ink">{formatMoney(total)}</span>
               </div>
 
-              <p className="text-sm text-ink-3 tabular">
-                {cuotas.length > 0
-                  ? `${cantidadCuotas} cuotas ${NOMBRE_FRECUENCIA[frecuencia] ?? ""} · primera ${formatDateShort(cuotas[0].fechaVencimiento)}`
-                  : "Sin cronograma todavía."}
-              </p>
+              <div className="space-y-1">
+                <p className="text-sm text-ink-3 tabular">
+                  {cuotas.length > 0
+                    ? `${cantidadCuotas} ${NOMBRE_FRECUENCIA[frecuencia] ?? "cuotas"} de ${formatMoney(montoCuotaReferencia)}`
+                    : "Sin cronograma todavía."}
+                </p>
+                {cuotas.length > 0 ? (
+                  <p className="text-sm text-ink-3">
+                    Vencen {descripcionVencimientos} · primera{" "}
+                    {formatDateShort(cuotas[0].fechaVencimiento)}.
+                  </p>
+                ) : null}
+              </div>
 
               {paso === 3 ? (
                 <>
@@ -866,16 +1235,18 @@ export default function NuevaVentaPage() {
                   >
                     {enviando
                       ? "Registrando…"
-                      : `Confirmar venta (${formatMoney(total)})`}
+                      : `Confirmar ${esPrestamo ? "préstamo" : "venta"} (${formatMoney(total)})`}
                   </Button>
 
                   <p className="text-center text-sm text-ink-3">
-                    El stock se descuenta al confirmar.
+                    {esPrestamo
+                      ? "No se descuenta stock: es un préstamo de dinero."
+                      : "El stock se descuenta al confirmar."}
                   </p>
                 </>
               ) : (
                 <p className="rounded-md border border-line bg-surface-2/50 px-3 py-2 text-center text-sm text-ink-3">
-                  Vas a confirmar la venta en el paso 3.
+                  Vas a confirmar {esPrestamo ? "el préstamo" : "la venta"} en el paso 3.
                 </p>
               )}
 
@@ -888,6 +1259,12 @@ export default function NuevaVentaPage() {
           </Card>
         </aside>
       </div>
+
+      <ProductoRapidoModal
+        open={productoRapidoAbierto}
+        onClose={() => setProductoRapidoAbierto(false)}
+        onCreado={alCrearProducto}
+      />
     </div>
   );
 }

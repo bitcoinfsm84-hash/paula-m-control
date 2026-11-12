@@ -56,7 +56,7 @@ export interface CuotaRadar
   extends Omit<CuotaConRelaciones, "clienteTelefono"> {
   clienteId: string;
   clienteNombre: string;
-  /** La ficha usa `null` cuando la clienta no cargó teléfono. */
+  /** La ficha usa `null` cuando el cliente no cargó teléfono. */
   clienteTelefono: string | null;
   productoNombre: string;
   totalCuotas: number;
@@ -75,7 +75,7 @@ export interface RadarDelDia {
   vencidoTotal: number;
   /** Cantidad de cuotas vencidas (las filas de la pestaña Vencidas). */
   vencidasCount: number;
-  /** Clientas distintas con al menos una cuota vencida. */
+  /** Clientes distintos con al menos una cuota vencida. */
   clientesConAtraso: number;
   /** Progreso del día, 0..1. */
   progresoHoy: number;
@@ -270,7 +270,7 @@ function aCuotaRadar(
   return {
     ...cuota,
     clienteId: venta?.cliente_id ?? "",
-    clienteNombre: cliente?.nombre ?? "Clienta no especificada",
+    clienteNombre: cliente?.nombre ?? "Cliente no especificado",
     clienteTelefono: cliente?.telefono ?? null,
     productoNombre,
     totalCuotas: venta?.cantidad_cuotas ?? 0,
@@ -365,7 +365,7 @@ export function calcularRadar(entrada: EntradaRadar): RadarDelDia {
     if (fecha >= lunes && fecha <= hoy) cobradoSemana += pago.monto;
   }
 
-  // Clientas distintas con deuda vencida.
+  // Clientes distintos con deuda vencida.
   const clientesAtrasados = new Set<string>();
   for (const datos of vencidasLista) {
     const clienteId = datos.venta?.cliente_id;

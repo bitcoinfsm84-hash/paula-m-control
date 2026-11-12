@@ -1,7 +1,7 @@
 # Paula M control — libreta digital de ventas a crédito y cobranzas
 
 PWA mobile-first y **offline-first** para reemplazar el cuaderno de cobranzas:
-clientas, catálogo con stock, ventas en cuotas, radar de cobros del día,
+clientes, catálogo con stock, ventas en cuotas, radar de cobros del día,
 recibos por WhatsApp y balance del negocio. Funciona completa **sin cuenta ni
 conexión**; Supabase es opcional para respaldar en la nube y abrir la libreta
 desde otro dispositivo.
@@ -23,24 +23,29 @@ desde otro dispositivo.
 - **Anulación de pagos** con reapertura de la venta.
 - Recordatorio por WhatsApp con el saldo real y llamada directa.
 
-**Clientas**
+**Clientes**
 - Directorio con búsqueda, filtros (con deuda / vencidas) y saldo de cada una.
 - Ficha con deuda, histórico comprado, ventas, plan de cuotas, historial de pagos
   y notas de cobranza.
 
 **Ventas y catálogo**
-- Alta de venta en tres pasos (clienta → productos → plan), con carrito de varios
-  productos, recargo por crédito, frecuencia, cantidad de cuotas y opción de
-  saltar domingos.
+- Dos tipos de operación en el mismo flujo: **venta de producto** o **préstamo de
+  dinero** (sin producto ni stock, con monto y tasa de interés).
+- Alta de venta en tres pasos (cliente → productos → plan), con carrito de varios
+  productos, interés total, frecuencia, cantidad de cuotas y opción de saltar
+  domingos. Resumen del plan en lenguaje natural: "Total, cuotas y qué días
+  vencen".
+- **Creación rápida de producto** desde la propia venta: nombre, precio y stock;
+  se guarda en el catálogo y se agrega a la operación en curso.
 - Cronograma exacto: la suma de las cuotas **siempre** coincide con el total de
-  la venta.
+  la venta (interés incluido).
 - Catálogo con costo, precio, margen, stock bajo, alta y edición; el stock se
   descuenta al confirmar la venta y se valida antes.
 
 **Balance y respaldos**
 - Cobrado hoy/mes, cartera, vencido, morosidad sobre cartera, previsión de 7 días,
   top de deudoras y valor de inventario.
-- Exportación CSV (clientas, cobros, inventario) y respaldo/restauración completa
+- Exportación CSV (clientes, cobros, inventario) y respaldo/restauración completa
   en JSON.
 - Plantillas de WhatsApp persistentes con variables y vista previa.
 
@@ -150,7 +155,7 @@ worker es un archivo propio en `public/sw.js`.
 
 ```plaintext
 src/
-  app/                 # Rutas (Hoy, clientas, ventas, catálogo, balance, cuenta)
+  app/                 # Rutas (Hoy, clientes, ventas, catálogo, balance, cuenta)
   components/
     layout/            # AppShell, riel, barra inferior, cabecera, sync
     ui/                # Sistema "Libreta": botones, hojas, toasts, sellos, etc.

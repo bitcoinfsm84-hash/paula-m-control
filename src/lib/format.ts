@@ -284,7 +284,7 @@ export function dueLabel(iso: string): DueInfo {
 }
 
 /**
- * Iniciales para el monograma de una clienta: `"Marta Gómez"` → `"MG"`.
+ * Iniciales para el monograma de un cliente: `"Marta Gómez"` → `"MG"`.
  * Ignora partículas ("de", "los", …) y usa como máximo dos palabras.
  */
 export function initials(nombre: string): string {

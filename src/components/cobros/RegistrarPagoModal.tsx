@@ -81,7 +81,7 @@ function CobroSheet({
     cuota.totalCuotas && cuota.totalCuotas > 0
       ? cuota.totalCuotas
       : cuota.numero_cuota;
-  const clienteNombre = cuota.clienteNombre || "Clienta";
+  const clienteNombre = cuota.clienteNombre || "Cliente";
 
   const valorIngresado = Number(monto.replace(",", "."));
   const excedeSaldo = Number.isFinite(valorIngresado) && valorIngresado > saldo + 0.01;

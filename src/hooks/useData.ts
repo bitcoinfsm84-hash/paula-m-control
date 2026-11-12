@@ -237,7 +237,7 @@ export function useRadarDelDia(): {
   };
 }
 
-/** Lista de clientas con su deuda y próxima cuota, filtrá por estado. */
+/** Lista de clientes con su deuda y próxima cuota, filtrá por estado. */
 export function useClientes(filtro: FiltroClientes = "todas"): {
   clientes: ClienteConDeudaDetallado[];
   isLoading: boolean;
@@ -323,7 +323,7 @@ export function useClientes(filtro: FiltroClientes = "todas"): {
   };
 }
 
-/** Ficha completa de una clienta: ventas, cuotas, pagos y deuda. */
+/** Ficha completa de un cliente: ventas, cuotas, pagos y deuda. */
 export function useClienteDetalle(id: string | null | undefined): {
   cliente: Cliente | null;
   ventas: VentaConRelacionesDetallada[];
@@ -537,7 +537,7 @@ export function useProductos(): {
   };
 }
 
-/** Historial completo de ventas con clienta, cuotas e ítems resueltos. */
+/** Historial completo de ventas con cliente, cuotas e ítems resueltos. */
 export function useVentas(): {
   ventas: VentaConRelacionesDetallada[];
   isLoading: boolean;
@@ -948,7 +948,8 @@ export async function actualizarProductoLocal(
 export async function crearVentaACreditoLocal(params: {
   clienteId: string;
   items: Array<{
-    productoId: string;
+    /** `null` para operaciones sin producto (préstamo de dinero). */
+    productoId: string | null;
     nombreProducto: string;
     cantidad: number;
     precioUnitario: number;
@@ -962,7 +963,7 @@ export async function crearVentaACreditoLocal(params: {
   const userId = params.userId ?? USER_ID_LOCAL;
   const total = params.cuotas.reduce((sum, c) => sum + c.monto, 0);
   if (params.items.length === 0) {
-    throw new Error("La venta necesita al menos un producto.");
+    throw new Error("La operación necesita al menos un concepto.");
   }
 
   return db.transaction(
@@ -1027,15 +1028,20 @@ export async function crearVentaACreditoLocal(params: {
         await encolarOperacion("cuotas", "INSERT", cuota.id, cuota);
       }
 
-      // Descontar stock de cada producto de la venta.
+      // Descontar stock de cada producto vendido. Los préstamos (sin producto)
+      // no tocan inventario. Si el stock cambió entre la UI y la escritura, se
+      // aborta la transacción completa.
       for (const item of params.items) {
+        if (!item.productoId) continue;
         const producto = await db.productos.get(item.productoId);
-        if (producto) {
-          await db.productos.update(item.productoId, {
-            stock_actual: Math.max(0, producto.stock_actual - item.cantidad),
-            updated_at: new Date().toISOString(),
-          });
+        if (!producto) continue;
+        if (producto.stock_actual < item.cantidad) {
+          throw new Error(`No hay stock suficiente de ${producto.nombre}.`);
         }
+        await db.productos.update(item.productoId, {
+          stock_actual: producto.stock_actual - item.cantidad,
+          updated_at: new Date().toISOString(),
+        });
       }
 
       await encolarOperacion("ventas", "INSERT", ventaId, venta);

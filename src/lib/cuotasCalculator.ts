@@ -201,3 +201,74 @@ export function calcularPlanCuotas(config: PlanCuotasConfig): CuotaCalculada[] {
 
   return cuotas;
 }
+
+const NOMBRES_DIA = [
+  "domingo",
+  "lunes",
+  "martes",
+  "miércoles",
+  "jueves",
+  "viernes",
+  "sábado",
+] as const;
+
+function pluralizarDia(dia: number): string {
+  const nombre = NOMBRES_DIA[dia] ?? "";
+  return nombre.endsWith("s") ? nombre : `${nombre}s`;
+}
+
+function enumerar(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  if (items.length === 2) return `${items[0]} y ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`;
+}
+
+/**
+ * Describe en lenguaje natural cuándo vencen las cuotas, para el resumen del
+ * plan: "todos los miércoles", "de lunes a sábado", "el día 11 de cada mes".
+ * Se calcula desde las fechas reales del cronograma, no desde la frecuencia.
+ */
+export function describirVencimientos(
+  cuotas: CuotaCalculada[],
+  frecuencia: FrecuenciaCuota,
+  opciones?: { saltarDomingos?: boolean },
+): string {
+  const fechas = cuotas
+    .map((cuota) => aFechaLocal(cuota.fechaVencimiento))
+    .filter((fecha) => !Number.isNaN(fecha.getTime()));
+
+  if (fechas.length === 0) return "según el cronograma";
+
+  const dias = Array.from(new Set(fechas.map((fecha) => fecha.getDay()))).sort(
+    (a, b) => a - b,
+  );
+
+  if (frecuencia === "diario") {
+    return opciones?.saltarDomingos ? "de lunes a sábado" : "todos los días";
+  }
+
+  if (frecuencia === "semanal") {
+    return `todos los ${enumerar(dias.map(pluralizarDia))}`;
+  }
+
+  if (frecuencia === "quincenal") {
+    if (dias.length <= 3) {
+      return `los ${enumerar(dias.map(pluralizarDia))}`;
+    }
+    return "cada 15 días";
+  }
+
+  // Mensual: importa el día del mes, porque el día de la semana cambia.
+  const diasDelMes = Array.from(
+    new Set(fechas.map((fecha) => fecha.getDate())),
+  ).sort((a, b) => a - b);
+
+  if (diasDelMes.length === 1) {
+    return `el día ${diasDelMes[0]} de cada mes`;
+  }
+  if (diasDelMes.length === 2) {
+    return `los días ${diasDelMes[0]} y ${diasDelMes[1]} de cada mes`;
+  }
+  return "según el cronograma";
+}
+

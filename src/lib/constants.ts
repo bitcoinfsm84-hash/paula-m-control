@@ -51,7 +51,7 @@ export const VARIABLES_PLANTILLA: ReadonlyArray<{
   clave: string;
   descripcion: string;
 }> = [
-  { clave: "{nombre}", descripcion: "Nombre de la clienta" },
+  { clave: "{nombre}", descripcion: "Nombre del cliente" },
   { clave: "{producto}", descripcion: "Producto de la venta" },
   { clave: "{cuota}", descripcion: "Número de cuota" },
   { clave: "{monto}", descripcion: "Saldo pendiente de la cuota" },

@@ -134,7 +134,9 @@ export default function ProductosPage() {
         subtitle={
           isLoading
             ? "Cargando el catálogo…"
-            : `${productos.length} productos · ${formatMoney(valorVentaInventario)} a precio de venta`
+            : `${productos.length} ${
+                productos.length === 1 ? "producto" : "productos"
+              } · ${formatMoney(valorVentaInventario)} a precio de venta`
         }
         action={
           <Button onClick={abrirNuevo} className="gap-2">

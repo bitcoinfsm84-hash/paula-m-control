@@ -323,7 +323,7 @@ export default function LoginPage() {
                 <div>
                   <p className="font-semibold text-ink">Modo local (siempre activo)</p>
                   <p className="text-sm text-ink-2">
-                    Clientas, créditos, cobros e inventario se guardan en este
+                    Clientes, créditos, cobros e inventario se guardan en este
                     dispositivo. Funciona sin internet y sin cuenta. Hacé respaldos
                     desde Administración.
                   </p>
@@ -397,7 +397,7 @@ export default function LoginPage() {
                 <p className="text-sm text-ink-2">
                   Esta copia de Paula M control no tiene Supabase configurado, así que no
                   hay cuentas ni inicio de sesión. La app funciona completa: podés
-                  cargar clientas, vender en cuotas, cobrar y descargar respaldos.
+                  cargar clientes, vender en cuotas, cobrar y descargar respaldos.
                 </p>
 
                 <form className="space-y-3" aria-describedby="modo-local-ayuda">

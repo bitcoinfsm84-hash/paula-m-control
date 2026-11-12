@@ -320,7 +320,7 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
     y += destacada ? 52 : 44;
   };
 
-  fila("CLIENTA", data.clienteNombre);
+  fila("CLIENTE", data.clienteNombre);
   if (data.producto?.trim()) fila("PRODUCTO", data.producto.trim());
   if (data.totalVenta && data.totalVenta > 0) {
     fila("TOTAL DEL CRÉDITO", formatMoney(data.totalVenta));

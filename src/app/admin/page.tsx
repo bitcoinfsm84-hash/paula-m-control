@@ -126,10 +126,10 @@ function SeccionBalance() {
   const { metrics, isLoading } = useAdminMetrics();
   const { clientes } = useClientes();
 
-  const topDeudoras = useMemo(
+  const topDeudores = useMemo(
     () =>
       [...clientes]
-        .filter((clienta) => (clienta.total_deuda ?? 0) > 0.01)
+        .filter((cliente) => (cliente.total_deuda ?? 0) > 0.01)
         .sort((a, b) => (b.total_deuda ?? 0) - (a.total_deuda ?? 0))
         .slice(0, 5),
     [clientes],
@@ -213,7 +213,7 @@ function SeccionBalance() {
             <Stat
               label="Cartera por cobrar"
               value={formatMoney(metrics.carteraTotal)}
-              hint={`${metrics.totalClientes} clientas en la libreta`}
+              hint={`${metrics.totalClientes} clientes en la libreta`}
               icon={Users}
             />
           </div>
@@ -225,8 +225,8 @@ function SeccionBalance() {
               value={formatMoney(metrics.vencidoTotal)}
               hint={`${metrics.clientesConAtraso} ${
                 metrics.clientesConAtraso === 1
-                  ? "clienta con atraso"
-                  : "clientas con atraso"
+                  ? "cliente con atraso"
+                  : "clientes con atraso"
               }`}
               icon={AlertTriangle}
               tone="danger"
@@ -261,7 +261,7 @@ function SeccionBalance() {
             </div>
             <p className="text-sm text-ink-2 tabular">
               {metrics.clientesConAtraso} de {metrics.totalClientes}{" "}
-              {metrics.totalClientes === 1 ? "clienta" : "clientas"}{" "}
+              {metrics.totalClientes === 1 ? "cliente" : "clientes"}{" "}
               {metrics.clientesConAtraso === 1 ? "tiene" : "tienen"} cuotas
               vencidas
               {metrics.totalClientes > 0
@@ -342,47 +342,47 @@ function SeccionBalance() {
         <Card>
           <div className="p-4 md:p-5 space-y-2">
             <SectionHeading
-              title="Top 5 deudoras"
+              title="Top 5 deudores"
               hint="A quién conviene visitar primero"
               action={
-                topDeudoras.length > 0 ? (
+                topDeudores.length > 0 ? (
                   <Link href="/clientes" className="text-sm font-semibold text-accent hover:text-accent-ink focus-ring">
                     Ver todas
                   </Link>
                 ) : null
               }
             />
-            {topDeudoras.length === 0 ? (
+            {topDeudores.length === 0 ? (
               <p className="py-3 text-sm text-ink-3">
                 Nadie tiene deuda pendiente en este momento.
               </p>
             ) : (
               <ul className="-mx-1">
-                {topDeudoras.map((clienta) => (
-                  <li key={clienta.id} className="ledger-row">
+                {topDeudores.map((cliente) => (
+                  <li key={cliente.id} className="ledger-row">
                     <Link
-                      href={`/clientes/${clienta.id}`}
+                      href={`/clientes/${cliente.id}`}
                       className="flex items-center gap-3 px-1 py-2.5 focus-ring"
                     >
-                      <Avatar name={clienta.nombre} size={32} />
+                      <Avatar name={cliente.nombre} size={32} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold text-ink">
-                          {clienta.nombre}
+                          {cliente.nombre}
                         </p>
                         <p className="text-sm text-ink-3 tabular">
-                          {(clienta.cuotas_atrasadas ?? 0) > 0
-                            ? `${clienta.cuotas_atrasadas} ${
-                                clienta.cuotas_atrasadas === 1
+                          {(cliente.cuotas_atrasadas ?? 0) > 0
+                            ? `${cliente.cuotas_atrasadas} ${
+                                cliente.cuotas_atrasadas === 1
                                   ? "cuota vencida"
                                   : "cuotas vencidas"
                               }`
-                            : clienta.fecha_proxima_cuota
-                              ? `Próxima: ${formatDateShort(clienta.fecha_proxima_cuota)}`
+                            : cliente.fecha_proxima_cuota
+                              ? `Próxima: ${formatDateShort(cliente.fecha_proxima_cuota)}`
                               : "Sin saldo pendiente"}
                         </p>
                       </div>
                       <span className="amount text-[1.05rem] text-ink">
-                        {formatMoney(clienta.total_deuda ?? 0)}
+                        {formatMoney(cliente.total_deuda ?? 0)}
                       </span>
                     </Link>
                   </li>
@@ -453,11 +453,11 @@ function SeccionReportes() {
     registros: number;
   } | null>(null);
 
-  const descargar = async (tipo: "clientas" | "cobros" | "inventario") => {
+  const descargar = async (tipo: "clientes" | "cobros" | "inventario") => {
     setDescargando(tipo);
     try {
       const nombre =
-        tipo === "clientas"
+        tipo === "clientes"
           ? await exportarClientesExcel()
           : tipo === "cobros"
             ? await exportarCobrosExcel()
@@ -564,15 +564,15 @@ function SeccionReportes() {
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
-                <p className="font-semibold text-ink">Clientas y deudas</p>
+                <p className="font-semibold text-ink">Clientes y deudas</p>
                 <p className="text-sm text-ink-3">
-                  Nombre, teléfono, dirección, saldo y situación de cada clienta.
+                  Nombre, teléfono, dirección, saldo y situación de cada cliente.
                 </p>
               </div>
               <Button
                 variant="outline"
-                loading={descargando === "clientas"}
-                onClick={() => descargar("clientas")}
+                loading={descargando === "clientes"}
+                onClick={() => descargar("clientes")}
                 className="gap-2"
               >
                 <Download className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
@@ -589,7 +589,7 @@ function SeccionReportes() {
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-ink">Cobros realizados</p>
                 <p className="text-sm text-ink-3">
-                  Fecha, clienta, cuota, monto y método de cada pago registrado.
+                  Fecha, cliente, cuota, monto y método de cada pago registrado.
                 </p>
               </div>
               <Button
@@ -645,7 +645,7 @@ function SeccionReportes() {
 
           <p className="text-sm text-ink-2">
             Sirve para mudar los datos a otro teléfono o para guardar una copia antes
-            de un cambio importante. El respaldo incluye clientas, productos, ventas,
+            de un cambio importante. El respaldo incluye clientes, productos, ventas,
             cuotas, pagos y la configuración del negocio.
           </p>
 
@@ -991,7 +991,7 @@ function SeccionCuenta() {
         <div className="p-4 md:p-5 space-y-4">
           <SectionHeading
             title="Datos del negocio"
-            hint="Aparecen en los recibos y en los mensajes a las clientas."
+            hint="Aparecen en los recibos y en los mensajes a los clientes."
           />
 
           <div className="grid gap-3 sm:grid-cols-2">

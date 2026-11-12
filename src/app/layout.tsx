@@ -16,7 +16,7 @@ const themeScript = `(function(){try{var t=localStorage.getItem("cc-tema");var c
 export const metadata: Metadata = {
   title: "Paula M control — Cobros y ventas a crédito",
   description:
-    "Libreta de cobros para vender a crédito: cuotas del día, clientas, catálogo y balance. Funciona sin conexión.",
+    "Libreta de cobros para vender a crédito: cuotas del día, clientes, catálogo y balance. Funciona sin conexión.",
   applicationName: "Paula M control",
   manifest: "/manifest.json",
   icons: {

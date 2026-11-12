@@ -90,10 +90,10 @@ export default function ClientesPage() {
 
   const tituloVacio =
     filtro === "vencidas"
-      ? "Sin clientas vencidas"
+      ? "Sin clientes vencidos"
       : filtro === "con-deuda"
         ? "Nadie debe nada"
-        : "Todavía no tenés clientas";
+        : "Todavía no tenés clientes";
 
   const accionVacio = (): React.ReactNode => {
     if (busqueda.trim()) {
@@ -125,7 +125,7 @@ export default function ClientesPage() {
         iconLeft={<Plus className="h-4 w-4" aria-hidden="true" />}
         className="min-h-11"
       >
-        Nueva clienta
+        Nuevo cliente
       </Button>
     );
   };
@@ -134,13 +134,13 @@ export default function ClientesPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="Libreta"
-        title="Clientas"
+        title="Clientes"
         subtitle={
           isLoading
             ? "Cargando tu libreta…"
             : clientes.length === 1
-              ? "1 clienta en tu libreta."
-              : `${clientes.length} clientas en tu libreta.`
+              ? "1 cliente en tu libreta."
+              : `${clientes.length} clientes en tu libreta.`
         }
         action={
           <Button
@@ -149,14 +149,14 @@ export default function ClientesPage() {
             iconLeft={<Plus className="h-4 w-4" aria-hidden="true" />}
             className="min-h-11"
           >
-            Nueva clienta
+            Nuevo cliente
           </Button>
         }
       />
 
       <div className="relative">
-        <label htmlFor="buscar-clienta" className="sr-only">
-          Buscar clienta por nombre, teléfono o dirección
+        <label htmlFor="buscar-cliente" className="sr-only">
+          Buscar cliente por nombre, teléfono o dirección
         </label>
         <Search
           className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-3"
@@ -164,7 +164,7 @@ export default function ClientesPage() {
           aria-hidden="true"
         />
         <Input
-          id="buscar-clienta"
+          id="buscar-cliente"
           type="search"
           inputMode="search"
           placeholder="Buscar por nombre, teléfono o dirección"
@@ -189,8 +189,8 @@ export default function ClientesPage() {
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <p className="text-sm text-ink-3">
               {visibles.length === 1
-                ? "1 clienta"
-                : `${visibles.length} clientas`}
+                ? "1 cliente"
+                : `${visibles.length} clientes`}
               {busqueda.trim() ? ` para “${busqueda.trim()}”` : ""}
             </p>
             {deudaVisible > 0 ? (
@@ -212,10 +212,10 @@ export default function ClientesPage() {
             busqueda.trim()
               ? `No encontramos a nadie con “${busqueda.trim()}”. Probá con otro nombre o el teléfono.`
               : filtro === "todas"
-                ? "Agregá a tu primera clienta para empezar a vender a crédito."
+                ? "Agregá a tu primer cliente para empezar a vender a crédito."
                 : filtro === "vencidas"
-                  ? "Ninguna clienta tiene cuotas vencidas: todo lo atrasado está cobrado."
-                  : "Ninguna clienta tiene saldo pendiente."
+                  ? "Ningún cliente tiene cuotas vencidas: todo lo atrasado está cobrado."
+                  : "Ningún cliente tiene saldo pendiente."
           }
           tone={busqueda.trim() ? "default" : filtro === "vencidas" ? "accent" : "default"}
           action={accionVacio()}
@@ -235,7 +235,7 @@ export default function ClientesPage() {
               <thead>
                 <tr className="border-b border-line bg-surface-2/50">
                   <th scope="col" className="eyebrow px-5 py-3">
-                    Clienta
+                    Cliente
                   </th>
                   <th scope="col" className="eyebrow px-5 py-3 text-right">
                     Deuda

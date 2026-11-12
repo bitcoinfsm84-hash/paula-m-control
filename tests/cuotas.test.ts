@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { calcularPlanCuotas } from "../src/lib/cuotasCalculator.ts";
+import { calcularPlanCuotas, describirVencimientos } from "../src/lib/cuotasCalculator.ts";
 
 function sumaMontos(montos: number[]): number {
   return montos.reduce((total, monto) => total + monto, 0);
@@ -187,4 +187,50 @@ test("planes inválidos devuelven lista vacía", () => {
     }),
     [],
   );
+});
+
+test("describe los vencimientos semanales por día de la semana", () => {
+  // 11/11/2026 es miércoles: las cuotas caen todos los miércoles.
+  const plan = calcularPlanCuotas({
+    total: 24000,
+    cantidadCuotas: 4,
+    frecuencia: "semanal",
+    fechaInicio: "2026-11-11",
+  });
+  assert.equal(describirVencimientos(plan, "semanal"), "todos los miércoles");
+});
+
+test("describe los vencimientos diarios según saltarDomingos", () => {
+  const plan = calcularPlanCuotas({
+    total: 5000,
+    cantidadCuotas: 6,
+    frecuencia: "diario",
+    fechaInicio: "2026-11-11",
+    saltarDomingos: true,
+  });
+  assert.equal(
+    describirVencimientos(plan, "diario", { saltarDomingos: true }),
+    "de lunes a sábado",
+  );
+  assert.equal(
+    describirVencimientos(plan, "diario", { saltarDomingos: false }),
+    "todos los días",
+  );
+});
+
+test("describe los vencimientos mensuales por día del mes", () => {
+  const plan = calcularPlanCuotas({
+    total: 30000,
+    cantidadCuotas: 3,
+    frecuencia: "mensual",
+    fechaInicio: "2026-11-11",
+  });
+  assert.equal(
+    describirVencimientos(plan, "mensual"),
+    "el día 11 de cada mes",
+  );
+});
+
+test("sin cuotas devuelve una descripción genérica", () => {
+  assert.equal(describirVencimientos([], "semanal"), "según el cronograma");
 });
