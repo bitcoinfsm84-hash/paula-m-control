@@ -31,6 +31,7 @@ import {
   daysFromToday,
   formatMoney,
   formatMoneyParts,
+  whatsappPhone,
 } from "@/lib/format";
 import { saldoCuota, type CuotaRadar } from "@/lib/domain";
 import { useRadarDelDia } from "@/hooks/useData";
@@ -486,7 +487,7 @@ function FilaCobro({
   onCobrar: () => void;
 }) {
   const nombre = cuota.clienteNombre || "Clienta";
-  const telefono = (cuota.clienteTelefono || "").replace(/[^0-9]/g, "");
+  const telefono = whatsappPhone(cuota.clienteTelefono);
   const pagada = cuota.estado === "pagada";
   const saldo = Math.max(0, saldoCuota(cuota));
   const vencimiento = dueLabel(cuota.fecha_vencimiento);

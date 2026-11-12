@@ -315,9 +315,38 @@ function sinAcentos(letra: string): string {
 
 
 /**
+ * Normaliza un teléfono argentino para `wa.me`: solo dígitos, con 54 9 y sin
+ * el 0 inicial. Ej.: "11 5555-0101" -> "5491155550101";
+ * "+54 9 11 5555-0101" queda igual.
+ */
+export function whatsappPhone(telefono: string | null | undefined): string {
+  let digitos = (telefono ?? "").replace(/\D/g, "");
+  if (!digitos) return "";
+
+  if (digitos.startsWith("54")) return digitos;
+
+  digitos = digitos.replace(/^0+/, "");
+  if (digitos.startsWith("9") && digitos.length === 11) {
+    return `54${digitos}`;
+  }
+
+  // "11 15 5555 0101" -> "11 5555 0101" antes de anteponer 549.
+  if (
+    digitos.startsWith("11") &&
+    digitos.length === 11 &&
+    digitos.slice(2, 4) === "15"
+  ) {
+    digitos = `11${digitos.slice(4)}`;
+  }
+
+  if (digitos.length === 10) return `549${digitos}`;
+  return `549${digitos}`;
+}
+
+/**
  * Teléfono legible para mostrar en pantalla.
  * \"+5491122334455\" -> \"+54 9 11 2233-4455\"; \"11 2345 6789\" -> \"11 2345-6789\".
- * Los links de WhatsApp siguen usando sólo dígitos.
+ * Los links de WhatsApp usan `whatsappPhone`.
  */
 export function formatPhone(telefono: string | null | undefined): string {
   const original = (telefono ?? "").trim();

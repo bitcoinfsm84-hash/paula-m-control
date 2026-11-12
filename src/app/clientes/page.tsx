@@ -26,6 +26,7 @@ import {
   formatDateShort,
   formatMoney,
   formatPhone,
+  whatsappPhone,
 } from "@/lib/format";
 import { useClientes } from "@/hooks/useData";
 import { NuevoClienteModal } from "@/components/clientes/NuevoClienteModal";
@@ -392,7 +393,7 @@ function AccionesContacto({
   cliente: ClienteConDeuda;
   conFicha?: boolean;
 }) {
-  const telefono = (cliente.telefono || "").replace(/[^0-9]/g, "");
+  const telefono = whatsappPhone(cliente.telefono);
 
   return (
     <div className="flex shrink-0 items-center gap-1.5">

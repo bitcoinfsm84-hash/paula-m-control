@@ -4,6 +4,7 @@ import * as React from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { WifiOff } from "lucide-react";
 import { db } from "@/db/dexie";
+import { sincronizarAhora } from "@/db/syncEngine";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -38,11 +39,20 @@ export function SyncBadge({ className }: SyncBadgeProps) {
     if (typeof navigator === "undefined") return;
     setOnline(navigator.onLine);
 
-    const goOnline = () => setOnline(true);
+    const goOnline = () => {
+      setOnline(true);
+      // Al recuperar la red, empujamos la cola y bajamos cambios de la nube.
+      void sincronizarAhora().catch(() => undefined);
+    };
     const goOffline = () => setOnline(false);
 
     window.addEventListener("online", goOnline);
     window.addEventListener("offline", goOffline);
+
+    // Al abrir la app con red, intentamos subir pendientes y bajar lo que haya
+    // cambiado en otro dispositivo.
+    if (navigator.onLine) void sincronizarAhora().catch(() => undefined);
+
     return () => {
       window.removeEventListener("online", goOnline);
       window.removeEventListener("offline", goOffline);

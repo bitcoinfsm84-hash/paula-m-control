@@ -44,6 +44,7 @@ import {
   useSyncStatus,
 } from "@/hooks/useData";
 import { sincronizarAhora } from "@/db/syncEngine";
+import { clearLocalData } from "@/db/seedLocalData";
 import { cerrarSesion } from "@/lib/supabase/client";
 import {
   exportarClientesExcel,
@@ -886,6 +887,8 @@ function SeccionCuenta() {
   const [guardando, setGuardando] = useState(false);
   const [sincronizando, setSincronizando] = useState(false);
   const [cerrandoSesion, setCerrandoSesion] = useState(false);
+  const [confirmandoBorrado, setConfirmandoBorrado] = useState(false);
+  const [borrandoLocal, setBorrandoLocal] = useState(false);
 
   useEffect(() => {
     if (isLoading) return;
@@ -935,6 +938,30 @@ function SeccionCuenta() {
       });
     } finally {
       setSincronizando(false);
+    }
+  };
+
+  const borrarDatosLocales = async () => {
+    setBorrandoLocal(true);
+    try {
+      await clearLocalData();
+      toast({
+        title: "Datos del dispositivo borrados",
+        description:
+          "La libreta local quedó en cero. La copia en Supabase no se tocó.",
+        tone: "success",
+      });
+      setConfirmandoBorrado(false);
+      // Recargamos para que todas las pantallas vuelvan a leer la base vacía.
+      setTimeout(() => window.location.reload(), 500);
+    } catch (error) {
+      toast({
+        title: "No pudimos borrar los datos",
+        description: mensajeCorto(error),
+        tone: "error",
+      });
+    } finally {
+      setBorrandoLocal(false);
     }
   };
 
@@ -1107,6 +1134,44 @@ function SeccionCuenta() {
           ) : null}
         </div>
       </Card>
+
+      <Card>
+        <div className="p-4 md:p-5 space-y-4">
+          <SectionHeading
+            title="Datos de este dispositivo"
+            hint="Limpiar la libreta local sin tocar la nube."
+          />
+          <p className="text-sm text-ink-2">
+            Borra clientes, productos, ventas, cuotas, pagos y la cola de
+            sincronización de este navegador. La copia en Supabase no se toca.
+            {sync.pendingCount > 0
+              ? ` Tenés ${sync.pendingCount} operación(es) sin subir: si las borrás, se pierden.`
+              : ""}
+          </p>
+          <Button
+            variant="danger"
+            onClick={() => setConfirmandoBorrado(true)}
+            className="gap-2"
+          >
+            <AlertTriangle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            Borrar datos locales
+          </Button>
+        </div>
+      </Card>
+
+      <ConfirmDialog
+        open={confirmandoBorrado}
+        title="¿Borrar los datos de este dispositivo?"
+        description="Esto deja la libreta local en cero. No borra la copia en Supabase. No se puede deshacer."
+        confirmLabel="Sí, borrar"
+        cancelLabel="Cancelar"
+        tone="danger"
+        loading={borrandoLocal}
+        onConfirm={borrarDatosLocales}
+        onClose={() => {
+          if (!borrandoLocal) setConfirmandoBorrado(false);
+        }}
+      />
     </div>
   );
 }

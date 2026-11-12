@@ -28,7 +28,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { formatDateTime, formatDateShort, formatMoney, formatPhone } from "@/lib/format";
+import { formatDateTime, formatDateShort, formatMoney, formatPhone, whatsappPhone } from "@/lib/format";
 import {
   estadoEfectivoCuota,
   resumenVenta,
@@ -170,7 +170,7 @@ export default function ClienteDetallePage() {
     );
   }
 
-  const telefono = (cliente.telefono || "").replace(/[^0-9]/g, "");
+  const telefono = whatsappPhone(cliente.telefono);
   const mensajeRecordatorio = `Hola ${cliente.nombre}, te recuerdo tu saldo pendiente de ${formatMoney(
     deudaTotal
   )}${

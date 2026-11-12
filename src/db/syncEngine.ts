@@ -236,6 +236,14 @@ async function ejecutarSincronizacion(): Promise<ResultadoSincronizacion> {
     return sinResultado;
   }
 
+  // Si una sincronización anterior se cortó a mitad (cierre de pestaña, móvil),
+  // las filas quedaron "syncing" y nunca se reintentarían. Las devolvemos a
+  // "pending" para que esta corrida las procese.
+  await db.sync_queue
+    .where("status")
+    .equals("syncing")
+    .modify({ status: "pending", updated_at: new Date().toISOString() });
+
   // Lo cargado offline pasa a nombre del usuario real antes de subir.
   await claimLocalData(userId);
 
@@ -342,7 +350,7 @@ export async function reintentarFallidos(): Promise<number> {
     });
   }
 
-  if (fallidos.length > 0) intentarSincronizarEnSegundoPlano();
+  // No disparamos sync acá: el llamador (Sincronizar ahora) lo hace después.
   return fallidos.length;
 }
 
@@ -472,8 +480,20 @@ export async function sincronizarAhora(): Promise<ResultadoSincronizacionComplet
   const session = await getSupabaseSession();
   if (session?.user?.id) await claimLocalData(session.user.id);
 
+  // "Sincronizar ahora" también reintenta los fallidos definitivos; si no,
+  // quedarían visibles para siempre en Admin.
+  await reintentarFallidos();
+
   const push = await syncPendingQueue();
   const pullOk = await pullDataFromSupabase();
 
   return { ...push, pullOk };
 }
+
+/**
+ * Dispara una sincronización apenas se encola una escritura. El `setTimeout`
+ * deja que la transacción de Dexie termine antes de leer la cola.
+ */
+db.sync_queue.hook("creating", () => {
+  setTimeout(() => intentarSincronizarEnSegundoPlano(), 0);
+});

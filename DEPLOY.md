@@ -1,5 +1,9 @@
 # Guía de despliegue — Paula M control
 
+> Para el **pase a producción real** (limpiar Supabase, variables definitivas y
+> QA) usá [`PRODUCCION.md`](PRODUCCION.md). Esta guía queda como referencia de
+> despliegue general.
+
 Stack del proyecto: **Next.js 15 + Supabase + Vercel + PWA**.
 Esta guía asume que ya tenés cuenta en GitHub, Vercel y Supabase.
 

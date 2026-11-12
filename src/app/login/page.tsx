@@ -227,6 +227,8 @@ export default function LoginPage() {
           description: "Ya podés usar la nube de Paula M control.",
           tone: "success",
         });
+        // Si había datos cargados antes de registrarse, se reclaman y suben.
+        void sincronizarAhora().catch(() => undefined);
         router.push("/");
         return;
       }

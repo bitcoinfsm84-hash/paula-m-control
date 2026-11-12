@@ -1,4 +1,4 @@
-import { formatDateTime, formatMoney, todayISO } from "@/lib/format";
+import { formatDateTime, formatMoney, todayISO, whatsappPhone } from "@/lib/format";
 
 /**
  * Comprobante de pago en imagen — estética "Libreta".
@@ -457,7 +457,7 @@ export async function compartirReciboWhatsApp(
   blobImage?: Blob,
 ): Promise<ResultadoCompartir> {
   const mensaje = mensajeReciboTexto(data);
-  const telefono = (data.clienteTelefono ?? "").replace(/\D/g, "");
+  const telefono = whatsappPhone(data.clienteTelefono);
 
   if (blobImage && typeof navigator !== "undefined" && navigator.canShare) {
     const archivo = new File(

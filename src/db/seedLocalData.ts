@@ -26,6 +26,13 @@ import type {
 
 const id = (): string => crypto.randomUUID();
 
+/**
+ * La demo solo se siembra si se habilita explícitamente con
+ * `NEXT_PUBLIC_DEMO_MODE=true`. En producción real debe quedar en `false`
+ * (o sin definir) para que una instalación nueva arranque con 0 datos.
+ */
+const MODO_DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
 let semillaEnCurso: Promise<boolean> | null = null;
 
 function fechaISO(base: Date, dias: number): string {
@@ -668,6 +675,7 @@ async function sembrar(): Promise<boolean> {
  * React en modo estricto): las llamadas concurrentes comparten la misma promesa.
  */
 export function seedDemoDataIfEmpty(): Promise<boolean> {
+  if (!MODO_DEMO) return Promise.resolve(false);
   if (!semillaEnCurso) {
     semillaEnCurso = sembrar().finally(() => {
       semillaEnCurso = null;
