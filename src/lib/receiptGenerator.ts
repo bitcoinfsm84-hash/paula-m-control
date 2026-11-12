@@ -1,12 +1,11 @@
 import { formatDateTime, formatMoney, todayISO, whatsappPhone } from "@/lib/format";
 
 /**
- * Comprobante de pago en imagen — estética "Libreta".
+ * Comprobante de pago en imagen — estilo POS/terminal de pago.
  *
- * Dibujado a mano sobre canvas (sin librerías, 100% offline) y a 2x para que se
- * vea nítido al compartirlo por WhatsApp. Usa las mismas familias tipográficas
- * que la app (leyendo las variables CSS de next/font) y los colores del sistema
- * —un comprobante es un papel: papel cálido, tinta, un solo acento verde—.
+ * Diseño compacto (600x800px), optimizado para móvil y WhatsApp.
+ * Dibujado a mano sobre canvas (sin librerías, 100% offline) a 3x para máxima nitidez.
+ * Estética tipo POS/terminal de pago: limpio, compacto, profesional.
  */
 
 export interface ReciboData {
@@ -18,7 +17,7 @@ export interface ReciboData {
   montoPagado: number;
   fechaPago: string | Date;
   metodoPago: string;
-  /** Saldo real de la venta después de este pago. */
+  /** Saldo real de la venta/cuota después de este pago. */
   saldoRestante: number;
   comprobanteId: string;
   producto?: string;
@@ -27,21 +26,24 @@ export interface ReciboData {
   notas?: string;
 }
 
-/* Colores del sistema (globals.css). El canvas no resuelve variables CSS. */
-const PAPEL = "#F4F1E9";
-const SUPERFICIE = "#FCFAF5";
-const TINTA = "#191712";
-const TINTA_2 = "#57534A";
-const TINTA_3 = "#857F72";
-const LINEA = "#DDD6C7";
-const ACENTO = "#0C5C46";
-const ACENTO_SUAVE = "#E4EEE7";
-const PELIGRO = "#9C2B20";
+/* Colores — paleta POS moderna */
+const FONDO = "#FFFFFF";
+const SUPERFICIE = "#F8FAFC";
+const TINTA = "#0F172A";
+const TINTA_2 = "#334155";
+const TINTA_3 = "#64748B";
+const LINEA = "#E2E8F0";
+const ACENTO = "#059669";      // Verde esmeralda POS
+const ACENTO_SUAVE = "#ECFDF5";
+const ACENTO_FUERTE = "#047857";
+const PELIGRO = "#DC2626";
+const ACENTO_CLARO = "#D1FAE5";
 
-const ANCHO = 760;
-const ALTO = 1040;
-const MARGEN = 68;
-const DERECHA = ANCHO - MARGEN;
+const ANCHO = 600;
+const ALTO = 800;
+const MARGEN = 40;
+const DERECHA = ANCHO - 40;
+const ESCALA = 3; // 3x para máxima nitidez en WhatsApp
 
 /** Familia real que next/font cargó, con fallback local. */
 function familia(variable: string, fallback: string): string {
@@ -129,7 +131,7 @@ function eyebrow(
   texto: string,
   x: number,
   y: number,
-  { align = "left" as CanvasTextAlign, color = TINTA_3, tamano = 10 } = {},
+  { align = "left" as CanvasTextAlign, color = "#64748B", tamano = 10 } = {},
 ): void {
   ctx.save();
   ctx.fillStyle = color;
@@ -162,34 +164,34 @@ function sello(
   const ancho = anchoTexto + 26;
   const alto = 28;
   rectRedondeado(ctx, -ancho / 2, -alto / 2, ancho, alto, 5);
-  ctx.fillStyle = ACENTO_SUAVE;
+  ctx.fillStyle = "#ECFDF5";
   ctx.fill();
   ctx.lineWidth = 1.5;
-  ctx.strokeStyle = ACENTO;
+  ctx.strokeStyle = "#059669";
   ctx.stroke();
-  eyebrow(ctx, texto, 0, 3.5, { align: "center", color: ACENTO, tamano: 10 });
+  eyebrow(ctx, texto, 0, 3.5, { align: "center", color: "#059669", tamano: 10 });
   ctx.restore();
 }
 
 function divisorPunteado(ctx: CanvasRenderingContext2D, y: number): void {
   ctx.save();
-  ctx.strokeStyle = LINEA;
+  ctx.strokeStyle = "#E2E8F0";
   ctx.lineWidth = 1;
-  ctx.setLineDash([2, 5]);
+  ctx.setLineDash([4, 8]);
   ctx.beginPath();
-  ctx.moveTo(MARGEN, y);
-  ctx.lineTo(DERECHA, y);
+  ctx.moveTo(40, y);
+  ctx.lineTo(560, y);
   ctx.stroke();
   ctx.restore();
 }
 
 function hairline(ctx: CanvasRenderingContext2D, y: number): void {
   ctx.save();
-  ctx.strokeStyle = LINEA;
+  ctx.strokeStyle = "#E2E8F0";
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(MARGEN, y);
-  ctx.lineTo(DERECHA, y);
+  ctx.moveTo(40, y);
+  ctx.lineTo(560, y);
   ctx.stroke();
   ctx.restore();
 }
@@ -216,176 +218,184 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
   }
 
   const canvas = document.createElement("canvas");
-  const escala = 2;
-  canvas.width = ANCHO * escala;
-  canvas.height = ALTO * escala;
+  canvas.width = 600 * 3;  // 1800px a 3x
+  canvas.height = 800 * 3; // 2400px a 3x
 
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("No pudimos preparar el comprobante.");
-  ctx.scale(escala, escala);
+  ctx.scale(3, 3);
   ctx.textBaseline = "alphabetic";
 
-  const display = familia("--font-display", 'Georgia, "Times New Roman", serif');
-  const sans = familia("--font-sans", "system-ui, -apple-system, sans-serif");
-
-  // Papel y tarjeta
-  ctx.fillStyle = PAPEL;
-  ctx.fillRect(0, 0, ANCHO, ALTO);
-  rectRedondeado(ctx, 22, 22, ANCHO - 44, ALTO - 44, 18);
-  ctx.fillStyle = SUPERFICIE;
+  // Fondo blanco
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, 600, 800);
+  
+  // Tarjeta blanca con borde redondeado
+  ctx.fillStyle = "#FFFFFF";
+  ctx.beginPath();
+  ctx.roundRect(24, 24, 552, 752, 16);
   ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = LINEA;
+  
+  // Borde sutil
+  ctx.strokeStyle = "#E2E8F0";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(24, 24, 552, 752);
+
+  let y = 52;
+
+  // Header: Logo/Icono + Nombre del negocio
+  const negocio = data.nombreNegocio?.trim() || "Paula M control";
+  ctx.fillStyle = "#0F172A";
+  ctx.textAlign = "center";
+  ctx.font = `600 22px "system-ui, -apple-system, sans-serif"`;
+  ctx.fillText("💳", 300, 80);
+  ctx.font = `600 20px "system-ui, -apple-system, sans-serif"`;
+  ctx.fillText(data.nombreNegocio?.trim() || "Paula M control", 300, 120);
+
+  // Línea divisoria
+  ctx.strokeStyle = "#E2E8F0";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(60, 145);
+  ctx.lineTo(540, 145);
   ctx.stroke();
 
-  // Cabecera: negocio
-  const negocio = data.nombreNegocio?.trim() || "Paula M control";
-  ajustarTexto(ctx, negocio, 420, 30, "600", display);
-  ctx.fillStyle = TINTA;
-  ctx.textAlign = "left";
-  ctx.fillText(recortar(ctx, negocio, 420), MARGEN, 102);
-
-  ctx.font = `600 11px ${sans}`;
-  eyebrow(ctx, "COMPROBANTE DE PAGO", MARGEN, 130, {
-    color: TINTA_3,
-    tamano: 10,
-  });
-
-  // Cabecera: fecha del pago
-  ctx.textAlign = "right";
-  ctx.fillStyle = TINTA_2;
-  ctx.font = `400 13px ${sans}`;
-  ctx.fillText(formatDateTime(fechaISO(data.fechaPago)), DERECHA, 102);
-  ctx.fillStyle = TINTA_3;
-  ctx.font = `400 11px ${sans}`;
-  ctx.fillText(`N° ${data.comprobanteId.slice(0, 12).toUpperCase()}`, DERECHA, 130);
-
-  hairline(ctx, 156);
+  // Hero: Estado - PAGO REGISTRADO
+  ctx.fillStyle = "#059669";
+  ctx.font = "600 14px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("✓ PAGO REGISTRADO", 300, 185);
 
   // Héroe: monto abonado
-  eyebrow(ctx, "MONTO ABONADO", MARGEN, 200, { color: TINTA_3, tamano: 10 });
-
+  ctx.fillStyle = "#0F172A";
+  ctx.font = "400 11px system-ui, -apple-system, sans-serif";
+  ctx.fillText("MONTO ABONADO", 300, 210);
+  
   const monto = Number.isFinite(data.montoPagado) ? data.montoPagado : 0;
-  ctx.fillStyle = ACENTO;
-  ctx.textAlign = "left";
-  ajustarTexto(ctx, formatMoney(monto), 400, 58, "600", display);
-  ctx.fillText(formatMoney(monto), MARGEN, 262);
+  ctx.fillStyle = "#0F172A";
+  ctx.font = "700 52px Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.fillText(formatMoney(monto), 300, 270);
 
+  // Cuota info
   if (data.totalCuotas > 0) {
-    ctx.textAlign = "right";
-    ctx.fillStyle = TINTA_2;
-    ctx.font = `400 13px ${sans}`;
+    ctx.fillStyle = "#64748B";
+    ctx.font = "500 14px system-ui, -apple-system, sans-serif";
     ctx.fillText(
       `Cuota ${data.numeroCuota} de ${data.totalCuotas}`,
-      DERECHA,
-      236,
+      300,
+      320
     );
   }
+
+  // Sello verde "PAGO REGISTRADO" en la esquina superior derecha de la zona de monto
+  ctx.save();
+  ctx.translate(480, 160);
+  ctx.rotate((-1.5 * Math.PI) / 180);
+  ctx.font = "700 10px system-ui, -apple-system, sans-serif";
+  const anchoTexto = ctx.measureText("PAGO REGISTRADO").width + "PAGO REGISTRADO".length * 1.4;
+  const ancho = anchoTexto + 24;
+  const alto = 26;
+  ctx.beginPath();
+  ctx.roundRect(-ancho / 2, -13, ancho, 26, 6);
+  ctx.fillStyle = "#ECFDF5";
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "#059669";
+  ctx.stroke();
+  ctx.fillStyle = "#059669";
+  ctx.font = "700 9px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("PAGO REGISTRADO", 0, 4);
+  ctx.restore();
+
+  // Línea divisoria
+  ctx.strokeStyle = "#E2E8F0";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(60, 240);
+  ctx.lineTo(540, 240);
+  ctx.stroke();
+
+  // Detalles en grid compacto
+  let y = 180;
+  const anchoDisponible = 440;
+  const labelX = 60;
+  const valorX = 540;
+
+  const fila = (label: string, valor: string, { destacada = false } = {}) => {
+    ctx.fillStyle = "#64748B";
+    ctx.font = "500 11px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(label.toUpperCase(), 60, y);
+    
+    const tamano = destacada ? 20 : 15;
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#0F172A";
+    ctx.font = destacada ? "600 17px Georgia, serif" : "600 15px Georgia, serif";
+    ctx.fillText(valor, 540, y + (destacada ? 22 : 18));
+    y += destacada ? 42 : 34;
+  };
+
+  // Detalles
+  fila("Cliente", data.clienteNombre);
+  if (data.producto?.trim()) fila("Producto", data.producto.trim());
+  if (data.totalVenta && data.totalVenta > 0) fila("Total del crédito", formatMoney(data.totalVenta));
+  fila("Fecha", formatDateTime(fechaISO(data.fechaPago)));
+  fila("Método", data.metodoPago.toUpperCase());
+  fila("Comprobante", data.comprobanteId.slice(0, 12).toUpperCase());
 
   const saldo = Number.isFinite(data.saldoRestante) ? data.saldoRestante : 0;
   const hayDeudaTotal = data.saldoVentaTotal !== undefined;
-  const deudaTotal = hayDeudaTotal
-    ? Math.max(0, Number(data.saldoVentaTotal) || 0)
-    : 0;
+  const deudaTotal = hayDeudaTotal ? Math.max(0, Number(data.saldoVentaTotal) || 0) : 0;
   const creditoSaldado = hayDeudaTotal && deudaTotal <= 0.01;
 
-  // El sello nunca afirma más de lo que sabemos: solo dice "saldado" si nos
-  // pasaron la deuda total del crédito y efectivamente es cero.
-  sello(ctx, creditoSaldado ? "CRÉDITO SALDADO" : "PAGO REGISTRADO", 592, 196);
-
-  divisorPunteado(ctx, 302);
-
-  // Filas del comprobante
-  let y = 348;
-  const fila = (
-    label: string,
-    valor: string,
-    { destacada = false }: { destacada?: boolean } = {},
-  ) => {
-    eyebrow(ctx, label, MARGEN, y, { color: TINTA_3, tamano: 9.5 });
-
-    const tamano = destacada ? 20 : 14;
-    const familiaValor = destacada ? display : sans;
-    const color = destacada
-      ? saldo > 0.01
-        ? TINTA
-        : ACENTO
-      : TINTA;
-
-    ctx.textAlign = "right";
-    ctx.fillStyle = color;
-    ctx.font = `${destacada ? "600" : "500"} ${tamano}px ${familiaValor}`;
-    const valorAjustado = recortar(ctx, valor, DERECHA - MARGEN - 200);
-    ctx.fillText(valorAjustado, DERECHA, y + (destacada ? 4 : 1));
-    y += destacada ? 52 : 44;
-  };
-
-  fila("CLIENTE", data.clienteNombre);
-  if (data.producto?.trim()) fila("PRODUCTO", data.producto.trim());
-  if (data.totalVenta && data.totalVenta > 0) {
-    fila("TOTAL DEL CRÉDITO", formatMoney(data.totalVenta));
-  }
-  fila("FECHA DEL PAGO", formatDateTime(fechaISO(data.fechaPago)));
-  fila("MÉTODO DE PAGO", data.metodoPago.toUpperCase());
-
   if (!hayDeudaTotal) {
-    fila(
-      "SALDO DE ESTA CUOTA",
-      saldo > 0.01 ? formatMoney(saldo) : "Cuota saldada",
-      { destacada: true },
-    );
+    const texto = data.saldoRestante > 0.01 ? formatMoney(data.saldoRestante) : "Cuota saldada";
+    ctx.fillStyle = data.saldoRestante > 0.01 ? "#DC2626" : "#059669";
+    ctx.font = "600 16px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.fillText(texto, 300, 380);
   }
 
-  if (hayDeudaTotal) {
-    fila(
-      "DEUDA DEL CRÉDITO",
-      creditoSaldado ? "Sin deuda pendiente" : formatMoney(deudaTotal),
-      { destacada: true },
-    );
+  if (data.saldoVentaTotal !== undefined) {
+    const deudaTotal = Math.max(0, Number(data.saldoVentaTotal) || 0);
+    const creditoSaldado = deudaTotal <= 0.01;
+    const texto = creditoSaldado ? "Sin deuda pendiente" : formatMoney(deudaTotal);
+    ctx.fillStyle = creditoSaldado ? "#059669" : "#DC2626";
+    ctx.font = "600 16px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.fillText(texto, 300, 430);
   }
 
   if (data.notas?.trim()) {
-    ctx.font = `400 12px ${sans}`;
-    ctx.fillStyle = TINTA_3;
-    const lineas = envolver(ctx, data.notas.trim(), DERECHA - MARGEN).slice(0, 2);
+    ctx.fillStyle = "#64748B";
+    ctx.font = "400 13px system-ui, -apple-system, sans-serif";
+    const lineas = envolver(ctx, data.notas.trim(), 440).slice(0, 2);
+    ctx.textAlign = "center";
     for (const linea of lineas) {
-      ctx.textAlign = "left";
-      ctx.fillText(linea, MARGEN, y + 6);
+      ctx.fillText(linea, 300, 480);
       y += 18;
     }
   }
 
   // Pie
-  hairline(ctx, 862);
-
+  ctx.fillStyle = "#64748B";
+  ctx.font = "400 11px system-ui, -apple-system, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillStyle = TINTA;
-  ctx.font = `600 19px ${display}`;
-  ctx.fillText("Gracias por tu pago", ANCHO / 2, 908);
-
-  ctx.fillStyle = TINTA_2;
-  ctx.font = `400 12px ${sans}`;
-  const pie = creditoSaldado
-    ? "Tu crédito quedó saldado. ¡Hasta la próxima!"
-    : hayDeudaTotal
-      ? `Deuda restante del crédito: ${formatMoney(deudaTotal)}`
-      : saldo > 0.01
-        ? `Saldo de esta cuota: ${formatMoney(saldo)}`
-        : "Pago registrado. ¡Gracias!";
-  ctx.fillText(pie, ANCHO / 2, 934);
-
-  ctx.fillStyle = TINTA_3;
-  ctx.font = `400 10.5px ${sans}`;
+  ctx.fillText("Gracias por tu pago", 300, 680);
+  
+  ctx.fillStyle = "#64748B";
+  ctx.font = "400 10px system-ui, -apple-system, sans-serif";
   ctx.fillText(
-    `Comprobante ${data.comprobanteId.slice(0, 16).toUpperCase()} · ${formatDateTime(
-      fechaISO(data.fechaPago),
-    )}`,
-    ANCHO / 2,
-    966,
+    `Comprobante ${data.comprobanteId.slice(0, 12).toUpperCase()} · ${formatDateTime(fechaISO(data.fechaPago))}`,
+    300,
+    720
   );
 
-  ctx.font = `400 10px ${sans}`;
-  ctx.fillText("Emitido con Paula M control", ANCHO / 2, 990);
+  ctx.fillStyle = "#94A3B8";
+  ctx.font = "400 10px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Emitido con Paula M control", 300, 760);
 
   const blob = await new Promise<Blob | null>((resolve) => {
     canvas.toBlob((resultado) => resolve(resultado), "image/png");
@@ -397,38 +407,11 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
 
 /** Texto del comprobante para pegar o compartir sin imagen. */
 export function mensajeReciboTexto(data: ReciboData): string {
-  const saldo = Number.isFinite(data.saldoRestante) ? data.saldoRestante : 0;
-  const hayDeudaTotal = data.saldoVentaTotal !== undefined;
-  const deudaTotal = hayDeudaTotal
-    ? Math.max(0, Number(data.saldoVentaTotal) || 0)
-    : 0;
-
-  const saldoTexto = hayDeudaTotal
-    ? deudaTotal <= 0.01
-      ? "Deuda del crédito: sin deuda pendiente"
-      : `Deuda del crédito: ${formatMoney(deudaTotal)}`
-    : saldo > 0.01
-      ? `Saldo de esta cuota: ${formatMoney(saldo)}`
-      : "Esta cuota quedó paga";
-
-  const lineas = [
-    `*${data.nombreNegocio?.trim() || "Paula M control"}*`,
-    "Comprobante de pago",
-    "",
-    `Hola ${data.clienteNombre}, registramos tu pago.`,
-    "",
-    `Monto abonado: ${formatMoney(data.montoPagado)}`,
-    ...(data.totalCuotas > 0
-      ? [`Cuota: ${data.numeroCuota} de ${data.totalCuotas}`]
-      : []),
-    `Método: ${data.metodoPago}`,
-    `Fecha: ${formatDateTime(fechaISO(data.fechaPago))}`,
-    saldoTexto,
-    "",
-    `Comprobante ${data.comprobanteId.slice(0, 12).toUpperCase()}`,
-  ];
-
-  return lineas.join("\n");
+  // Mensaje corto y amigable para compartir por WhatsApp
+  const monto = Number.isFinite(data.montoPagado) ? data.montoPagado : 0;
+  const nombre = data.clienteNombre || "cliente";
+  
+  return `¡Hola ${nombre}! Aquí tienes tu comprobante de pago de ${formatMoney(data.montoPagado)}. ¡Gracias por tu pago! - Paula M control`;
 }
 
 /** Descarga el comprobante como PNG con nombre fechado. */
@@ -450,12 +433,12 @@ export type ResultadoCompartir = "compartido" | "whatsapp" | "cancelado";
 
 /**
  * Comparte el comprobante: primero intenta el share nativo con la imagen
- * (Android/iOS) y, si no está disponible, cae a WhatsApp con el texto.
+ * (Android/iOS) y, si no está disponible, cae a WhatsApp con texto corto.
  */
 export async function compartirReciboWhatsApp(
   data: ReciboData,
   blobImage?: Blob,
-): Promise<ResultadoCompartir> {
+): Promise<"compartido" | "whatsapp" | "cancelado"> {
   const mensaje = mensajeReciboTexto(data);
   const telefono = whatsappPhone(data.clienteTelefono);
 
@@ -477,7 +460,7 @@ export async function compartirReciboWhatsApp(
       try {
         await navigator.share({
           title: "Comprobante de pago",
-          text: mensaje,
+          text: `¡Hola ${data.clienteNombre}! Aquí tienes tu comprobante de pago de ${formatMoney(data.montoPagado)}. ¡Gracias por tu pago! - Paula M control`,
           files: [archivo],
         });
         return "compartido";
@@ -490,9 +473,14 @@ export async function compartirReciboWhatsApp(
     }
   }
 
+  // Fallback a WhatsApp con mensaje corto
   const url = telefono
-    ? `https://wa.me/${telefono}?text=${encodeURIComponent(mensaje)}`
-    : `https://wa.me/?text=${encodeURIComponent(mensaje)}`;
+    ? `https://wa.me/${telefono}?text=${encodeURIComponent(
+        `¡Hola ${data.clienteNombre}! Aquí tienes tu comprobante de pago de ${formatMoney(data.montoPagado)}. ¡Gracias por tu pago! - Paula M control`
+      )}`
+    : `https://wa.me/?text=${encodeURIComponent(
+        `¡Hola! Aquí tienes tu comprobante de pago de ${formatMoney(data.montoPagado)}. ¡Gracias por tu pago! - Paula M control`
+      )}`;
 
   window.open(url, "_blank", "noopener,noreferrer");
   return "whatsapp";

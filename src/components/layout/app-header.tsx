@@ -36,12 +36,12 @@ export function AppHeader({
         className,
       )}
     >
-      <div className="mx-auto flex min-h-[52px] w-full max-w-content items-center gap-1 px-4 sm:px-6">
+      <div className="mx-auto flex min-h-[52px] w-full max-w-content items-center gap-2 px-3 sm:px-4">
         {backHref ? (
           <Link
             href={backHref}
             aria-label="Volver"
-            className="focus-ring -ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-ink-2 transition-colors duration-[var(--dur)] ease-paper hover:bg-surface-2 hover:text-ink"
+            className="focus-ring -ml-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-ink-2 transition-colors duration-[var(--dur)] ease-paper hover:bg-surface-2 hover:text-ink"
           >
             <ArrowLeft aria-hidden="true" className="h-[18px] w-[18px]" />
           </Link>
@@ -61,7 +61,7 @@ export function AppHeader({
           <Link
             href="/"
             aria-label="Paula M control, ir al inicio"
-            className="focus-ring -ml-1 flex min-h-[44px] min-w-0 items-center gap-2 rounded-md pr-2"
+            className="focus-ring -ml-1 flex min-h-[44px] min-w-0 items-center gap-1.5 rounded-md pr-1.5"
           >
             <BrandMark className="h-6 w-6 shrink-0 text-ink" />
             <span className="truncate font-display text-[1.0625rem] font-semibold tracking-tight text-ink">
@@ -70,7 +70,7 @@ export function AppHeader({
           </Link>
         )}
 
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {title ? null : <SyncBadge className="mr-1" />}
           {action}
           <ThemeToggle />

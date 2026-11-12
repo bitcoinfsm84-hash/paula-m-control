@@ -197,9 +197,9 @@ export default function RadarDelDiaPage() {
         action={
           <Link
             href="/ventas/nueva"
-            className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-md border border-transparent bg-accent px-3.5 text-sm font-semibold text-surface transition-colors duration-150 hover:bg-accent-ink lg:hidden"
+            className="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-md border border-transparent bg-accent px-3 text-sm font-semibold text-surface transition-colors duration-150 hover:bg-accent-ink lg:hidden"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Nueva venta
           </Link>
         }
@@ -212,8 +212,8 @@ export default function RadarDelDiaPage() {
             aria-labelledby="hero-cobro"
             className="surface surface-pad animate-rise relative overflow-hidden"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
+            <div className="flex flex-wrap items-start justify-between gap-3 pr-2">
+              <div className="pr-2">
                 <p className="eyebrow">
                   {fechaLarga || "Hoy"}
                 </p>
@@ -225,13 +225,14 @@ export default function RadarDelDiaPage() {
                 tone={sinCuotasHoy ? "neutral" : "amber"}
                 stamp
                 tilt={!sinCuotasHoy}
+                className="shrink-0"
               >
                 {sello}
               </Badge>
             </div>
 
             <div className="mt-3 flex flex-wrap items-end gap-x-2">
-              <p className="amount text-display tabular text-ink">
+              <p className="amount text-display tabular text-ink shrink-0 sm:text-display lg:text-[clamp(2.5rem,5vw,3.5rem)]">
                 <span className="mr-1 align-baseline text-title text-ink-3">
                   $
                 </span>
@@ -266,7 +267,7 @@ export default function RadarDelDiaPage() {
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-3 gap-3 border-t border-line pt-4">
+            <div className="mt-4 grid grid-cols-3 gap-3 border-t border-line pt-4 px-1">
               <Metrica
                 etiqueta="Cartera"
                 valor={formatMoney(radar.carteraTotal)}
@@ -465,7 +466,7 @@ function Metrica({
   tono?: "default" | "danger";
 }) {
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 space-y-1">
       <p className="eyebrow">{etiqueta}</p>
       <p
         className={`mt-1 truncate tabular text-sm font-semibold ${
@@ -474,7 +475,7 @@ function Metrica({
       >
         {valor}
       </p>
-      {detalle ? <p className="text-sm text-ink-3">{detalle}</p> : null}
+      {detalle ? <p className="text-xs text-ink-3">{detalle}</p> : null}
     </div>
   );
 }

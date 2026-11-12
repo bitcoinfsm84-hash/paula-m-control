@@ -31,7 +31,7 @@ export function AppShell({ children }: AppShellProps) {
 
         <main
           id="contenido"
-          className="mx-auto w-full max-w-content flex-1 px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8"
+          className="mx-auto w-full max-w-content flex-1 px-3 pb-24 pt-4 sm:px-4 lg:px-6 lg:pb-8 lg:pt-6 safe-b"
         >
           {children}
         </main>
