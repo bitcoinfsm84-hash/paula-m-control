@@ -202,6 +202,7 @@ function fechaISO(fecha: string | Date): string {
 
 /**
  * Genera la imagen PNG del recibo de pago (100% offline).
+ * Estilo POS/Banco: limpio, tabla de filas, monto protagonista, sin emojis.
  */
 export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
   if (typeof document === "undefined") {
@@ -219,185 +220,245 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
 
   const canvas = document.createElement("canvas");
   canvas.width = 600 * 3;  // 1800px a 3x
-  canvas.height = 800 * 3; // 2400px a 3x
+  canvas.height = 720 * 3; // 2160px a 3x (altura recortada)
 
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("No pudimos preparar el comprobante.");
   ctx.scale(3, 3);
   ctx.textBaseline = "alphabetic";
 
+  // Constantes de layout
+  const ANCHO = 600;
+  const ALTO = 720;
+  const MARGEN = 32;
+  const ANCHO_INTERNO = ANCHO - MARGEN * 2; // 536px
+  const CENTRO = ANCHO / 2;
+  const DERECHA = ANCHO - MARGEN; // 568
+  
+  // Colores
+  const NEGRO = "#0F172A";
+  const GRIS = "#64748B";
+  const GRIS_CLARO = "#94A3B8";
+  const LINEA = "#E2E8F0";
+  const VERDE = "#059669";
+  const VERDE_FONDO = "#ECFDF5";
+  const ROJO = "#DC2626";
+
   // Fondo blanco
   ctx.fillStyle = "#FFFFFF";
-  ctx.fillRect(0, 0, 600, 800);
-  
-  // Tarjeta blanca con borde redondeado
+  ctx.fillRect(0, 0, ANCHO, ALTO);
+
+  // Tarjeta con borde redondeado
   ctx.fillStyle = "#FFFFFF";
   ctx.beginPath();
-  ctx.roundRect(24, 24, 552, 752, 16);
+  ctx.roundRect(16, 16, ANCHO - 32, ALTO - 32, 12);
   ctx.fill();
-  
-  // Borde sutil
-  ctx.strokeStyle = "#E2E8F0";
+  ctx.strokeStyle = LINEA;
   ctx.lineWidth = 1;
-  ctx.strokeRect(24, 24, 552, 752);
+  ctx.strokeRect(16, 16, ANCHO - 32, ALTO - 32);
 
-  let y = 52;
+  let y = 44;
 
-  // Header: Logo/Icono + Nombre del negocio
-  const negocio = data.nombreNegocio?.trim() || "Paula M control";
-  ctx.fillStyle = "#0F172A";
+  // ==================== HEADER ====================
+  // Nombre del negocio centrado, negrita, sin emoji
+  ctx.fillStyle = NEGRO;
   ctx.textAlign = "center";
-  ctx.font = `600 22px "system-ui, -apple-system, sans-serif"`;
-  ctx.fillText("💳", 300, 80);
-  ctx.font = `600 20px "system-ui, -apple-system, sans-serif"`;
-  ctx.fillText(data.nombreNegocio?.trim() || "Paula M control", 300, 120);
+  ctx.font = `700 20px "system-ui, -apple-system, sans-serif"`;
+  ctx.fillText(data.nombreNegocio?.trim() || "Paula M control", CENTRO, y);
+  y += 10;
 
-  // Línea divisoria
-  ctx.strokeStyle = "#E2E8F0";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(60, 145);
-  ctx.lineTo(540, 145);
-  ctx.stroke();
-
-  // Hero: Estado - PAGO REGISTRADO
-  ctx.fillStyle = "#059669";
-  ctx.font = "600 14px system-ui, -apple-system, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("✓ PAGO REGISTRADO", 300, 185);
-
-  // Héroe: monto abonado
-  ctx.fillStyle = "#0F172A";
-  ctx.font = "400 11px system-ui, -apple-system, sans-serif";
-  ctx.fillText("MONTO ABONADO", 300, 210);
-  
-  const monto = Number.isFinite(data.montoPagado) ? data.montoPagado : 0;
-  ctx.fillStyle = "#0F172A";
-  ctx.font = "700 52px Georgia, serif";
-  ctx.textAlign = "center";
-  ctx.fillText(formatMoney(monto), 300, 270);
-
-  // Cuota info
-  if (data.totalCuotas > 0) {
-    ctx.fillStyle = "#64748B";
-    ctx.font = "500 14px system-ui, -apple-system, sans-serif";
-    ctx.fillText(
-      `Cuota ${data.numeroCuota} de ${data.totalCuotas}`,
-      300,
-      320
-    );
-  }
-
-  // Sello verde "PAGO REGISTRADO" en la esquina superior derecha de la zona de monto
+  // Sello único "PAGO REGISTRADO" arriba a la derecha
+  const selloTexto = "PAGO REGISTRADO";
   ctx.save();
-  ctx.translate(480, 160);
+  ctx.translate(ANCHO - 56, y + 8);
   ctx.rotate((-1.5 * Math.PI) / 180);
-  ctx.font = "700 10px system-ui, -apple-system, sans-serif";
-  const anchoTexto = ctx.measureText("PAGO REGISTRADO").width + "PAGO REGISTRADO".length * 1.4;
-  const ancho = anchoTexto + 24;
-  const alto = 26;
+  ctx.font = "700 9px system-ui, -apple-system, sans-serif";
+  const sAncho = ctx.measureText(selloTexto).width + selloTexto.length * 1.2;
+  const sAnchoTotal = sAncho + 16;
+  const sAlto = 22;
   ctx.beginPath();
-  ctx.roundRect(-ancho / 2, -13, ancho, 26, 6);
-  ctx.fillStyle = "#ECFDF5";
+  ctx.roundRect(-sAnchoTotal / 2, -sAlto / 2, sAnchoTotal, sAlto, 4);
+  ctx.fillStyle = VERDE_FONDO;
   ctx.fill();
   ctx.lineWidth = 1.5;
-  ctx.strokeStyle = "#059669";
+  ctx.strokeStyle = VERDE;
   ctx.stroke();
-  ctx.fillStyle = "#059669";
-  ctx.font = "700 9px system-ui, sans-serif";
+  ctx.fillStyle = VERDE;
+  ctx.font = "700 8px system-ui, -apple-system, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("PAGO REGISTRADO", 0, 4);
+  ctx.fillText(selloTexto, 0, 3);
   ctx.restore();
 
+  y += 26;
+
   // Línea divisoria
-  ctx.strokeStyle = "#E2E8F0";
+  ctx.strokeStyle = LINEA;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(60, 240);
-  ctx.lineTo(540, 240);
+  ctx.moveTo(MARGEN, y);
+  ctx.lineTo(ANCHO - MARGEN, y);
   ctx.stroke();
 
-  // Detalles en grid compacto
-  let yPos = 180;
-  const anchoDisponible = 440;
-  const labelX = 60;
-  const valorX = 540;
+  y += 20;
 
-  const fila = (label: string, valor: string, { destacada = false } = {}) => {
-    ctx.fillStyle = "#64748B";
-    ctx.font = "500 11px system-ui, -apple-system, sans-serif";
+  // ==================== MONTO PRINCIPAL ====================
+  // Etiqueta "MONTO ABONADO" en pequeño
+  ctx.fillStyle = GRIS;
+  ctx.textAlign = "center";
+  ctx.font = `600 10px "system-ui, -apple-system, sans-serif"`;
+  ctx.fillText("MONTO ABONADO", CENTRO, y);
+  y += 16;
+
+  // Monto principal grande
+  const monto = Number.isFinite(data.montoPagado) ? data.montoPagado : 0;
+  const montoTexto = formatMoney(monto);
+  ctx.fillStyle = NEGRO;
+  ctx.font = `700 48px "Georgia, serif"`;
+  ctx.fillText(montoTexto, CENTRO, y);
+  y += 52;
+
+  // Cuota info (si aplica)
+  if (data.totalCuotas > 0) {
+    ctx.fillStyle = GRIS;
+    ctx.font = `500 12px "system-ui, -apple-system, sans-serif"`;
+    ctx.fillText(
+      `Cuota ${data.numeroCuota} de ${data.totalCuotas}`,
+      CENTRO, y
+    );
+    y += 18;
+  }
+
+  // Línea divisoria
+  ctx.strokeStyle = LINEA;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(MARGEN, y);
+  ctx.lineTo(ANCHO - MARGEN, y);
+  ctx.stroke();
+
+  y += 16;
+
+  // ==================== FILAS DE DETALLES (TABLA) ====================
+  const labelX = MARGEN;
+  const valorX = ANCHO - MARGEN;
+
+  const dibujarFila = (label: string, valor: string) => {
+    // Label a la izquierda
+    ctx.fillStyle = GRIS;
     ctx.textAlign = "left";
-    ctx.fillText(label.toUpperCase(), 60, yPos);
+    ctx.font = `500 12px "system-ui, -apple-system, sans-serif"`;
+    ctx.fillText(label.toUpperCase(), labelX, y + 16);
     
-    const tamano = destacada ? 20 : 15;
+    // Valor a la derecha
+    ctx.fillStyle = NEGRO;
     ctx.textAlign = "right";
-    ctx.fillStyle = "#0F172A";
-    ctx.font = destacada ? "600 17px Georgia, serif" : "600 15px Georgia, serif";
-    ctx.fillText(valor, 540, yPos + (destacada ? 22 : 18));
-    yPos += destacada ? 42 : 34;
+    ctx.font = `500 14px "Georgia, serif"`;
+    ctx.fillText(valor, valorX, y + 16);
+    y += 32;
   };
 
-  // Detalles
-  fila("Cliente", data.clienteNombre);
-  if (data.producto?.trim()) fila("Producto", data.producto.trim());
-  if (data.totalVenta && data.totalVenta > 0) fila("Total del crédito", formatMoney(data.totalVenta));
-  fila("Fecha", formatDateTime(fechaISO(data.fechaPago)));
-  fila("Método", data.metodoPago.toUpperCase());
-  fila("Comprobante", data.comprobanteId.slice(0, 12).toUpperCase());
+  // Fila 1: CLIENTE
+  dibujarFila("Cliente", data.clienteNombre);
 
-  const saldo = Number.isFinite(data.saldoRestante) ? data.saldoRestante : 0;
+  // Fila 2: PRODUCTO
+  if (data.producto?.trim()) {
+    dibujarFila("Producto", data.producto.trim());
+  }
+
+  // Fila 3: FECHA
+  dibujarFila("Fecha", formatDateTime(fechaISO(data.fechaPago)));
+
+  // Fila 4: MÉTODO DE PAGO
+  dibujarFila("Método", data.metodoPago.toUpperCase());
+
+  // Fila 5: COMPROBANTE N°
+  dibujarFila("Comprobante", data.comprobanteId.slice(0, 12).toUpperCase());
+
+  y += 10;
+
+  // Línea divisoria
+  ctx.strokeStyle = LINEA;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(MARGEN, y);
+  ctx.lineTo(ANCHO - MARGEN, y);
+  ctx.stroke();
+
+  y += 16;
+
+  // ==================== SALDO PENDIENTE ====================
+  const saldoRestante = Number.isFinite(data.saldoRestante) ? data.saldoRestante : 0;
   const hayDeudaTotal = data.saldoVentaTotal !== undefined;
-  const deudaTotal = hayDeudaTotal ? Math.max(0, Number(data.saldoVentaTotal) || 0) : 0;
-  const creditoSaldado = hayDeudaTotal && deudaTotal <= 0.01;
-
-  if (!hayDeudaTotal) {
-    const texto = data.saldoRestante > 0.01 ? formatMoney(data.saldoRestante) : "Cuota saldada";
-    ctx.fillStyle = data.saldoRestante > 0.01 ? "#DC2626" : "#059669";
-    ctx.font = "600 16px Georgia, serif";
-    ctx.textAlign = "center";
-    ctx.fillText(texto, 300, 380);
+  let deudaTotal = 0;
+  if (hayDeudaTotal) {
+    deudaTotal = Math.max(0, Number(data.saldoVentaTotal) || 0);
   }
 
-  if (data.saldoVentaTotal !== undefined) {
-    const deudaTotal = Math.max(0, Number(data.saldoVentaTotal) || 0);
-    const creditoSaldado = deudaTotal <= 0.01;
-    const texto = creditoSaldado ? "Sin deuda pendiente" : formatMoney(deudaTotal);
-    ctx.fillStyle = creditoSaldado ? "#059669" : "#DC2626";
-    ctx.font = "600 16px Georgia, serif";
-    ctx.textAlign = "center";
-    ctx.fillText(texto, 300, 430);
-  }
-
-  if (data.notas?.trim()) {
-    ctx.fillStyle = "#64748B";
-    ctx.font = "400 13px system-ui, -apple-system, sans-serif";
-    const lineas = envolver(ctx, data.notas.trim(), 440).slice(0, 2);
-    ctx.textAlign = "center";
-    let yNotas = 480;
-    for (const linea of lineas) {
-      ctx.fillText(linea, 300, yNotas);
-      yNotas += 18;
+  // Determinar qué mostrar
+  let textoSaldo = "";
+  let colorSaldo = NEGRO;
+  
+  if (hayDeudaTotal) {
+    if (deudaTotal <= 0.01) {
+      textoSaldo = "SIN DEUDA PENDIENTE";
+      colorSaldo = VERDE;
+    } else {
+      textoSaldo = `SALDO PENDIENTE: ${formatMoney(deudaTotal)}`;
+      colorSaldo = ROJO;
+    }
+  } else {
+    if (saldoRestante > 0.01) {
+      textoSaldo = `SALDO PENDIENTE: ${formatMoney(saldoRestante)}`;
+      colorSaldo = ROJO;
+    } else {
+      textoSaldo = "CUOTA SALDADA";
+      colorSaldo = VERDE;
     }
   }
 
-  // Pie
-  ctx.fillStyle = "#64748B";
-  ctx.font = "400 11px system-ui, -apple-system, sans-serif";
+  // Etiqueta "SALDO PENDIENTE" arriba
+  ctx.fillStyle = GRIS;
   ctx.textAlign = "center";
-  ctx.fillText("Gracias por tu pago", 300, 680);
-  
-  ctx.fillStyle = "#64748B";
-  ctx.font = "400 10px system-ui, -apple-system, sans-serif";
+  ctx.font = `600 9px "system-ui, -apple-system, sans-serif"`;
+  ctx.fillText("ESTADO DE DEUDA", CENTRO, y);
+  y += 14;
+
+  // Valor grande
+  ctx.fillStyle = colorSaldo;
+  ctx.font = `600 20px "Georgia, serif"`;
+  ctx.fillText(textoSaldo, CENTRO, y);
+  y += 30;
+
+  // Línea divisoria final
+  ctx.strokeStyle = LINEA;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(MARGEN, y);
+  ctx.lineTo(ANCHO - MARGEN, y);
+  ctx.stroke();
+
+  y += 14;
+
+  // ==================== PIE ====================
+  ctx.fillStyle = GRIS;
+  ctx.textAlign = "center";
+  ctx.font = `500 11px "system-ui, -apple-system, sans-serif"`;
+  ctx.fillText("Gracias por tu pago", CENTRO, y);
+  y += 18;
+
+  ctx.fillStyle = GRIS_CLARO;
+  ctx.font = `400 9px "system-ui, -apple-system, sans-serif"`;
   ctx.fillText(
     `Comprobante ${data.comprobanteId.slice(0, 12).toUpperCase()} · ${formatDateTime(fechaISO(data.fechaPago))}`,
-    300,
-    720
+    CENTRO, y
   );
+  y += 14;
 
-  ctx.fillStyle = "#94A3B8";
-  ctx.font = "400 10px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Emitido con Paula M control", 300, 760);
+  ctx.fillStyle = GRIS_CLARO;
+  ctx.font = `400 9px "system-ui, -apple-system, sans-serif"`;
+  ctx.fillText("Emitido con Paula M control", CENTRO, y);
 
+  // Generar blob
   const blob = await new Promise<Blob | null>((resolve) => {
     canvas.toBlob((resultado) => resolve(resultado), "image/png");
   });
