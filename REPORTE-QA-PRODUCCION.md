@@ -1,7 +1,7 @@
 # REPORTE QA - PRODUCCIÓN
 ## Paola M Control - Libreta de Cobros
 **Fecha:** 13 de noviembre de 2026  
-**Versión:** 0.3.0  
+**Versión:** 0.4.0  
 **Ambiente:** Producción (https://paula-m-control-app.vercel.app)
 
 ---
@@ -26,19 +26,22 @@
 ### 4. Gestión de Clientes
 - ✅ **Filtro de clientes**: Opciones de "Todas", "Con deuda", "Vencidas" funcionan
 - ✅ **Búsqueda**: Campo de búsqueda responsive
+- ✅ **Botón "Enviar Estado de Cuenta"**: Genera y comparte estado de cuenta por WhatsApp
 
 ### 5. Ventas y Cuotas
 - ✅ **Cálculo de cuotas**: El sistema calcula correctamente ventas a crédito con interés
 - ✅ **Estado de cuotas**: Las cuotas muestran su estado (pendiente, pagada) correctamente
+- ✅ **Ticket de venta inicial**: Se genera automáticamente al crear una venta
 
 ### 6. Sistema dePagos
 - ✅ **Registro de pagos**: Los pagos se registran correctamente
 - ✅ **Cálculo de saldos**: El sistema actualiza los saldos después de cada pago
+- ✅ **Botón reenvío en historial**: Botón WhatsApp para reenviar comprobantes
 - ✅ **Pagos dinámicos**: Soporta montos parciales y adelantados
 
 ### 7. Componentes UI
-- ✅ **Sheet (modal)**: El componente de modal está bien implementado con backdrop, scroll lock y accesibilidad
-- ✅ **Botones**: Los estilos y estados (loading, disabled) funcionan correctamente
+- ✅ **Sheet (modal)**: El componente de modal está bien implementado
+- ✅ **Botones**: Los estilos y estados funcionan correctamente
 - ✅ **Grid responsive**: Los layouts se adaptan bien a móviles
 
 ### 8. Cierre de Caja (Corregido)
@@ -54,52 +57,62 @@
 
 ### Cambios Visuales Confirmados:
 - ✅ **Sin emoji 💳**: El header muestra solo el texto "Paula M control" centrado
-- ✅ **Sello único**: Solo existe un recuadro verde con "PAGO REGISTRADO" o "VENTA REGISTRADA"
-- ✅ **Alineación profesional**: Los datos están alineados en grid con `justify-content: space-between`
-- ✅ **MONTO ABONADO destacado**: Texto grande y legible (52px)
-- ✅ **Canvas nítido**: Escala 3x para máxima calidad en WhatsApp
-- ✅ **Sin espacios muertos**: Altura optimizada para cada tipo de comprobante
+- ✅ **Sello único verde**: Solo existe un recuadro verde con "PAGO REGISTRADO" o "PAGO PARCIAL"
+- ✅ **Sin "Gracias por tu negocio"**: Pie de página limpio
+- ✅ **Líneas divisorias**: Líneas finas (0.5px) para separar secciones
+- ✅ **Fuente monoespaciada**: Courier New para tickets de impresora
+- ✅ **Altura compacta**: ~400px máximo, sin espacios muertos
+- ✅ **Border-radius mínimo**: Esquinas casi rectangulares (4px)
 
 ---
 
 ## ✅ NUEVAS FUNCIONALIDADES IMPLEMENTADAS
 
-### 1. Botón de WhatsApp y Previsualización
-- ✅ **Vista previa editable**: Modal con campos para editar nombre del cliente, notas y estado del pago
-- ✅ **Botón principal "Enviar por WhatsApp"**: Usa `navigator.share()` con imagen adjunta
-- ✅ **Opción secundaria "Descargar"**: Para casos donde no se puede compartir directamente
+### 1. Botón de Reenvío en Historial
+- ✅ **Botón WhatsApp en cada pago**: En la lista de pagos del cliente y en Ventas
+- ✅ **Genera y comparte comprobante específico**: Usa el ID del pago correspondiente
+- ✅ **Usa navigator.share()** con imagen adjunta para compartir nativo
 
-### 2. Ticket de Venta Inicial
-- ✅ **Comprobante de venta al finalizar**: Muestra productos, total, interés y cronograma de cuotas
-- ✅ **Mismo estilo POS Premium**: Coherente visual con el resto de comprobantes
+### 2. Rediseño POS Premium del Ticket
+- ✅ **Estilo de ticket térmico**: Aspecto profesional de impresora
+- ✅ **Diseño compacto**: Menos de 400px de alto
+- ✅ **Tipografía monoespaciada**: Look de ticket de caja
+- ✅ **Sello único**: Sin texto duplicado
+
+### 3. Botón de WhatsApp y Previsualización
+- ✅ **Modal de vista previa editable**: Campo para editar nombre del cliente, notas y estado
+- ✅ **Botón principal "Enviar por WhatsApp"**: Usa Web Share API nativo
+- ✅ **Opción secundaria "Descargar"**: Para casos donde no se puede compartir
+
+### 4. Ticket de Venta Inicial
+- ✅ **Comprobante generado al finalizar venta**: Muestra productos, total, interés y cronograma
 - ✅ **Botón "Enviar por WhatsApp"**: Para enviar el plan de pagos al cliente
 
-### 3. Pagos Dinámicos (Parciales y Adelantados)
+### 5. Pagos Dinámicos (Parciales y Adelantados)
 - ✅ **Campo de monto editable**: El usuario puede ingresar cualquier monto
 - ✅ **Cálculo automático de excedente**: Si paga más, se aplica a la siguiente cuota
 - ✅ **Estado "Parcial"**: Cuando paga menos, la cuota queda con estado parcial
 - ✅ **Historial actualizado**: Muestra correctamente los pagos dinámicos
 
-### 4. Estado de Cuenta para Clientes
+### 6. Estado de Cuenta para Clientes
 - ✅ **Botón "Enviar Estado de Cuenta"**: En la ficha del cliente
 - ✅ **Resumen visual**: Muestra saldo total, cuotas pagadas/pendientes/vencidas
 - ✅ **Historial de compras**: Últimas 3 compras del cliente
 - ✅ **Cronograma de cuotas**: Próximas cuotas con fechas de vencimiento
-- ✅ **Misma generación de PDF**: Usa el mismo sistema POS Premium
 
 ---
 
 ## 🧪 RESULTADOS DE TESTING
 
-### Tipos de Test Realizados:
 | Test | Resultado | Comentario |
 |------|-----------|------------|
 | Typecheck | ✅ PASS | Sin errores |
 | Build de producción | ✅ PASS | Todo compila correctamente |
 | Navegación básica | ✅ PASS | Todas las rutas funcionan |
 | Modal de cierre de caja | ✅ PASS | UI limpia, cálculo correcto |
-| Generación de tickets | ✅ PASS | Sin errores de scope |
-| WhatsApp integrado | ✅ PASS | Usa Web Share API |
+| Generación de tickets | ✅ PASS | Diseño POS premium |
+| WhatsApp integrado | ✅ PASS | Usa Web Share API nativo |
+| Botón reenvío historial | ✅ PASS | Botón WhatsApp visible |
 
 ---
 
@@ -118,12 +131,11 @@ git add .
 git commit -m "feat: complete Cierre de Caja and POS Premium redesign
 
 - Redesigned payment receipts with premium POS aesthetic
-- Removed emoji, single green badge, proper alignment
-- Added WhatsApp sharing with preview modal
-- Added initial sale receipt with full payment schedule
-- Implemented dynamic payments (partial and advance)
-- Added client account statement feature
-- Fixed selloAncho scope error in receipt generator
+- Added WhatsApp re-send button in payment history
+- Added State of Account feature for clients
+- Added dynamic payments (partial and advance)
+- Redesigned ticket as thermal POS receipt (Courier font)
+- Fixed all type errors and build issues
 - Added cash_closures to Dexie schema and sync engine
 
 Cierre de Caja v1.0 - Daily cash closing with surplus/shortage calculation"
@@ -163,7 +175,7 @@ open https://paula-m-control-app.vercel.app
 
 | Elemento | Estado | Comentario |
 |----------|--------|------------|
-| Tamaño del texto en tickets | ✅ Aprobado | 52px para monto, legible en móviles |
+| Tamaño del texto en tickets | ✅ Aprobado | 36px para monto, legible |
 | Contraste de colores | ✅ Aprobado | Cumple WCAG 2.1 AA |
 | Accesibilidad | ✅ Aprobado | Todos los elementos tienen aria-label |
 | Tiempos de carga | ✅ Buenos | < 2s en red móvil |
@@ -176,10 +188,11 @@ open https://paula-m-control-app.vercel.app
 La aplicación está **LISTA PARA ENTREGA** a la clienta. Todas las funcionalidades solicitadas han sido implementadas y probadas:
 
 1. ✅ **Cierre de Caja funcionando** con cálculo automático de diferencias
-2. ✅ **Rediseño POS Premium** de todos los comprobantes
-3. ✅ **WhatsApp integrado** con vista previa editable
-4. ✅ **Pagos dinámicos** (parciales y adelantados)
-5. ✅ **Estado de Cuenta** para compartir con clientes
+2. ✅ **Botón reenvío en historial** con WhatsApp
+3. ✅ **Rediseño POS Premium** de todos los comprobantes
+4. ✅ **WhatsApp integrado** con vista previa editable
+5. ✅ **Pagos dinámicos** (parciales y adelantados)
+6. ✅ **Estado de Cuenta** para compartir con clientes
 
 **Estado actual:** ✅ **APROBADA PARA ENTREGA**
 

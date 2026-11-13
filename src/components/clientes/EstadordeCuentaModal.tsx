@@ -70,7 +70,7 @@ export function EstadoCuentaModal({
     setGenerando(true);
     try {
       const datos = prepararDatosRecibo();
-      const blob = await generarImagenRecibo(datos, "venta");
+      const blob = await generarImagenRecibo(datos);
       setBlobRecibo(blob);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Error al generar";
@@ -84,7 +84,7 @@ export function EstadoCuentaModal({
     if (!blobRecibo || !cliente) return;
 
     const datos = prepararDatosRecibo();
-    const resultado = await compartirReciboWhatsApp(datos, blobRecibo, "venta");
+    const resultado = await compartirReciboWhatsApp(datos, blobRecibo);
 
     if (resultado === "compartido") {
       toast({ title: "Compartido", description: "Estado de cuenta enviado por WhatsApp", tone: "success" });
@@ -94,7 +94,7 @@ export function EstadoCuentaModal({
   const descargar = () => {
     if (!blobRecibo || !cliente) return;
     const datos = prepararDatosRecibo();
-    descargarRecibo(blobRecibo, datos.comprobanteId, "venta");
+    descargarRecibo(blobRecibo, datos.comprobanteId);
   };
 
   return (

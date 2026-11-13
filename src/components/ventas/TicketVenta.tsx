@@ -50,7 +50,7 @@ export function TicketVenta({ venta, onComprobanteCreado }: TicketVentaProps) {
     setGenerando(true);
     try {
       const datos = prepararDatosRecibo();
-      const blob = await generarImagenRecibo(datos, "venta");
+      const blob = await generarImagenRecibo(datos);
       setBlobRecibo(blob);
       onComprobanteCreado?.(blob);
     } catch (e: unknown) {
@@ -64,7 +64,7 @@ export function TicketVenta({ venta, onComprobanteCreado }: TicketVentaProps) {
     if (!blobRecibo || !venta) return;
 
     const datos = prepararDatosRecibo();
-    const resultado = await compartirReciboWhatsApp(datos, blobRecibo, "venta");
+    const resultado = await compartirReciboWhatsApp(datos, blobRecibo);
 
     if (resultado === "compartido") {
       console.log("Compartido correctamente");
@@ -74,7 +74,7 @@ export function TicketVenta({ venta, onComprobanteCreado }: TicketVentaProps) {
   const descargar = () => {
     if (!blobRecibo || !venta) return;
     const datos = prepararDatosRecibo();
-    descargarRecibo(blobRecibo, venta.id, "venta");
+    descargarRecibo(blobRecibo, venta.id);
   };
 
   return (
@@ -157,7 +157,7 @@ export function TicketVenta({ venta, onComprobanteCreado }: TicketVentaProps) {
             await generarRecibo();
             if (blobRecibo) {
               const datos = prepararDatosRecibo();
-              await compartirReciboWhatsApp(datos, blobRecibo, "venta");
+              await compartirReciboWhatsApp(datos, blobRecibo);
             }
           }}
           disabled={generando}

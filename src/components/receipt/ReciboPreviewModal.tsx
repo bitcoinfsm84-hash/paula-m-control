@@ -52,7 +52,7 @@ export function ReciboPreviewModal({
         notas: (dataEditable as any).notas?.trim() ?? undefined,
       };
 
-      const blob = await generarImagenRecibo(datosFinales, tipo);
+      const blob = await generarImagenRecibo(datosFinales);
       setBlobRecibo(blob);
       onReciboGenerado?.(blob);
     } catch (e: unknown) {
@@ -71,7 +71,7 @@ export function ReciboPreviewModal({
       ...dataEditable,
       clienteNombre: dataEditable.clienteNombre ?? reciboData.clienteNombre ?? "",
       notas: (dataEditable as any).notas?.trim() ?? undefined,
-    }, blobRecibo, tipo);
+    }, blobRecibo);
 
     if (resultado === "compartido") {
       toast({ title: "Compartido", description: "El comprobante se compartió correctamente", tone: "success" });
@@ -80,7 +80,7 @@ export function ReciboPreviewModal({
 
   const descargar = () => {
     if (!blobRecibo || !reciboData) return;
-    descargarRecibo(blobRecibo, reciboData.comprobanteId, tipo);
+    descargarRecibo(blobRecibo, reciboData.comprobanteId);
   };
 
   if (!open || !reciboData) return null;
