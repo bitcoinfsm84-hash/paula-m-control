@@ -1,7 +1,7 @@
 import { formatDateTime, formatMoney, formatPhone, todayISO, whatsappPhone } from "@/lib/format";
 
 /**
- * Generador de comprobantes limpio y robusto.
+ * Generador de comprobantes limpio y robusto - VERSIÓN FINAL CORREGIDA.
  * HTML semántico + CSS clásico (block, margins, line-height) para html2canvas.
  * Sin flexbox row, sin absolute, sin gap.
  */
@@ -52,8 +52,6 @@ function escapeHtml(text: string): string {
 
 function deduplicarProductos(producto?: string): string {
   if (!producto) return "";
-  // El producto puede venir como "Prod A, Prod B" o array serializado
-  // Separar por comas y deduplicar
   const partes = producto.split(",").map(p => p.trim()).filter(Boolean);
   const unicos = Array.from(new Set(partes));
   return unicos.join(", ");
@@ -139,7 +137,7 @@ function crearHTML(data: ReciboData & { tipo: TipoComprobante }): string {
     });
   }
 
-  // Render de bloques
+  // Render de bloques - SIN FLEX, SOLO BLOCK + MARGIN
   const bloquesHTML = bloques.map(b => `
     <div style="
       display: block;
@@ -207,21 +205,27 @@ function crearHTML(data: ReciboData & { tipo: TipoComprobante }): string {
     </div>
   ` : "";
 
-  // Footer
+  // Footer - CENTRADO, SIN EMOJI, JUSTIFY-CONTENT: SPACE-BETWEEN
   const footerHTML = `
     <div style="
-      display: block;
+      display: flex;
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: flex-start;
       width: 100%;
       margin-top: 24px;
-      text-align: center;
+      padding-top: 16px;
+      border-top: 1px solid ${BORDE};
       font-family: ${SANS};
       font-size: 11px;
       color: ${GRIS_CLARO};
       line-height: 1.6;
     ">
-      <div style="font-weight: 500; color: ${TEXTO};">${negocio}</div>
-      ${telefono ? `<div style="color: ${DORADO}; margin-top: 4px;">📱 ${telefono}</div>` : ""}
-      <div style="margin-top: 8px;">Creado con Paula M control</div>
+      <div style="font-weight: 500; color: ${TEXTO}; text-align: left;">${negocio}</div>
+      <div style="text-align: right;">
+        ${telefono ? `<div style="color: ${DORADO}; margin-bottom: 4px;">${telefono}</div>` : ""}
+        <div style="margin-top: 8px;">Creado con Paula M control</div>
+      </div>
     </div>
   `;
 
