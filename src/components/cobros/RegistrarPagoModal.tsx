@@ -147,7 +147,7 @@ function CobroSheet({
 
       setRecibo(datosRecibo);
       setGenerandoRecibo(true);
-      generarImagenRecibo(datosRecibo)
+      generarImagenRecibo(datosRecibo as ReciboData & { tipo: "pago" })
         .then((blob) => setReceiptBlob(blob))
         .catch(() => setReceiptBlob(null))
         .finally(() => setGenerandoRecibo(false));
@@ -171,7 +171,7 @@ function CobroSheet({
   const compartir = async () => {
     if (!recibo) return;
     try {
-      await compartirReciboWhatsApp(recibo, receiptBlob ?? undefined);
+      await compartirReciboWhatsApp(recibo as ReciboData & { tipo: "pago" }, receiptBlob ?? undefined);
     } catch {
       toast({
         title: "No pudimos abrir WhatsApp",
@@ -185,7 +185,7 @@ function CobroSheet({
     if (!recibo) return;
     setDescargando(true);
     try {
-      const blob = receiptBlob ?? (await generarImagenRecibo(recibo));
+      const blob = receiptBlob ?? (await generarImagenRecibo(recibo as ReciboData & { tipo: "pago" }));
       if (!receiptBlob) setReceiptBlob(blob);
       await descargarRecibo(blob, recibo.comprobanteId);
     } catch {

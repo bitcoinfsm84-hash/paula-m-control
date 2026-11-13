@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { generarImagenRecibo, descargarRecibo, compartirReciboWhatsApp, type ReciboData } from "@/lib/receiptGenerator";
+import { generarImagenRecibo, descargarRecibo, compartirReciboWhatsApp, type ReciboData, type TipoComprobante } from "@/lib/receiptGenerator";
 import { Button } from "@/components/ui/button";
 import { Banknote, Send, Download } from "lucide-react";
 
@@ -28,7 +28,7 @@ export function TicketVenta({ venta, onComprobanteCreado }: TicketVentaProps) {
   const totalConInteres = venta.total + totalInteres;
 
   // Preparar datos del recibo
-  const prepararDatosRecibo = (): ReciboData => {
+  const prepararDatosRecibo = (): ReciboData & { tipo: TipoComprobante } => {
     return {
       clienteNombre: venta.clienteNombre,
       clienteTelefono: venta.clienteTelefono,
@@ -41,6 +41,7 @@ export function TicketVenta({ venta, onComprobanteCreado }: TicketVentaProps) {
       notas: undefined,
       numeroCuota: 1,
       totalCuotas: venta.numero_cuotas,
+      tipo: "venta_inicial",
     };
   };
 

@@ -6,14 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/input";
 import { Send, Download, Edit } from "lucide-react";
-import { generarImagenRecibo, descargarRecibo, compartirReciboWhatsApp, type ReciboData } from "@/lib/receiptGenerator";
+import { generarImagenRecibo, descargarRecibo, compartirReciboWhatsApp, type ReciboData, type TipoComprobante } from "@/lib/receiptGenerator";
 import { useToast } from "@/components/ui/toast";
 
 interface ReciboPreviewModalProps {
   open: boolean;
   onClose: () => void;
   reciboData: ReciboData | null;
-  tipo: "pago" | "venta";
+  tipo: TipoComprobante;
   onReciboGenerado?: (blob: Blob) => void;
 }
 
@@ -45,11 +45,12 @@ export function ReciboPreviewModal({
 
     setGenerando(true);
     try {
-      const datosFinales: ReciboData = {
+      const datosFinales: ReciboData & { tipo: TipoComprobante } = {
         ...reciboData,
         ...dataEditable,
         clienteNombre: dataEditable.clienteNombre ?? reciboData.clienteNombre ?? "",
         notas: (dataEditable as any).notas?.trim() ?? undefined,
+        tipo: tipo,
       };
 
       const blob = await generarImagenRecibo(datosFinales);
@@ -71,6 +72,7 @@ export function ReciboPreviewModal({
       ...dataEditable,
       clienteNombre: dataEditable.clienteNombre ?? reciboData.clienteNombre ?? "",
       notas: (dataEditable as any).notas?.trim() ?? undefined,
+      tipo: tipo,
     }, blobRecibo);
 
     if (resultado === "compartido") {

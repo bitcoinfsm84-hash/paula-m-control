@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Send, Download, FileText } from "lucide-react";
-import { generarImagenRecibo, descargarRecibo, compartirReciboWhatsApp, type ReciboData } from "@/lib/receiptGenerator";
+import { generarImagenRecibo, descargarRecibo, compartirReciboWhatsApp, type ReciboData, type TipoComprobante } from "@/lib/receiptGenerator";
 import { useToast } from "@/components/ui/toast";
 
 interface EstadoCuentaCliente {
@@ -70,7 +70,7 @@ export function EstadoCuentaModal({
     setGenerando(true);
     try {
       const datos = prepararDatosRecibo();
-      const blob = await generarImagenRecibo(datos);
+      const blob = await generarImagenRecibo(datos as ReciboData & { tipo: "estado_de_cuenta" });
       setBlobRecibo(blob);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Error al generar";
@@ -84,7 +84,7 @@ export function EstadoCuentaModal({
     if (!blobRecibo || !cliente) return;
 
     const datos = prepararDatosRecibo();
-    const resultado = await compartirReciboWhatsApp(datos, blobRecibo);
+    const resultado = await compartirReciboWhatsApp(datos as ReciboData & { tipo: "estado_de_cuenta" }, blobRecibo);
 
     if (resultado === "compartido") {
       toast({ title: "Compartido", description: "Estado de cuenta enviado por WhatsApp", tone: "success" });

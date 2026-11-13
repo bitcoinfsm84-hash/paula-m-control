@@ -348,7 +348,7 @@ export default function ClienteDetallePage() {
                     const historialText = ventas.slice(0, 3).map(v =>
                       `${v.items?.map(p => p.nombre_producto || "").filter(Boolean).join(", ") || "Sin productos"} - ${formatMoney(v.total)}`
                     ).join(" | ");
-                    const reciboData = {
+                    const reciboData: any = {
                       clienteNombre: cliente.nombre,
                       clienteTelefono: cliente.telefono,
                       montoPagado: 0,
@@ -357,6 +357,7 @@ export default function ClienteDetallePage() {
                       comprobanteId: `estado-${cliente.id}`,
                       totalVenta: deudaTotal,
                       notas: historialText || "Sin compras recientes",
+                      tipo: "estado_de_cuenta",
                     };
                     try {
                       const { generarImagenRecibo, compartirReciboWhatsApp } = await import("@/lib/receiptGenerator");
@@ -452,21 +453,23 @@ export default function ClienteDetallePage() {
                             variant="ghost"
                             size="sm"
                             onClick={async () => {
-                              const reciboData = {
+                              const reciboData: any = {
                                 clienteNombre: cliente.nombre,
                                 clienteTelefono: cliente.telefono,
                                 montoPagado: 0,
                                 fechaPago: new Date().toISOString(),
                                 metodoPago: "CRÉDITO",
                                 comprobanteId: venta.id,
-                                producto: (venta.items?.map(i => i.nombre_producto).filter(Boolean).join(", ") || "Venta a crédito"),
+                                producto: venta.items?.map(i => i.nombre_producto).filter(Boolean).join(", ") || "Venta a crédito",
                                 totalVenta: venta.total,
                                 numeroCuota: 1,
-                                totalCuotas: venta.cuotas.length,
+                                totalCuotas: venta.cuotas?.length || 0,
+                                tipo: "venta_inicial",
                               };
                               try {
-                                const blob = await import("@/lib/receiptGenerator").then(m => m.generarImagenRecibo(reciboData));
-                                await import("@/lib/receiptGenerator").then(m => m.compartirReciboWhatsApp(reciboData, blob));
+                                const { generarImagenRecibo, compartirReciboWhatsApp } = await import("@/lib/receiptGenerator");
+                                const blob = await generarImagenRecibo(reciboData);
+                                await compartirReciboWhatsApp(reciboData, blob);
                               } catch (e) {
                                 console.error("Error al compartir:", e);
                               }
@@ -636,7 +639,7 @@ export default function ClienteDetallePage() {
                             size="sm"
                             onClick={async () => {
                               // Generar y compartir comprobante del pago
-                              const reciboData = {
+                              const reciboData: any = {
                                 clienteNombre: cliente.nombre,
                                 clienteTelefono: cliente.telefono,
                                 montoPagado: pago.monto,
@@ -647,6 +650,7 @@ export default function ClienteDetallePage() {
                                 totalCuotas: fila.totalCuotas,
                                 producto: fila.productoNombre,
                                 totalVenta: pago.monto,
+                                tipo: "pago",
                               };
                               try {
                                 const { generarImagenRecibo, compartirReciboWhatsApp } = await import("@/lib/receiptGenerator");
