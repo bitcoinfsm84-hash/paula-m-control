@@ -1,16 +1,15 @@
 import { formatDateTime, formatMoney, todayISO, whatsappPhone } from "@/lib/format";
 
 /**
- * Comprobante de pago/venta estilo ticket térmico POS.
+ * Comprobante de pago estilo ticket térmico POS ultra-simple.
  * 
- * Estética de ticket de impresora:
- * - Ancho compacto: 600px
- * - Padding mínimo: 30px laterales, 12px verticales
- * - Sin esquinas redondeadas (rectangular)
- * - Líneas punteadas para separar secciones
- * - Fuente monoespaciada para datos
- * - Altura compacta: ~400px máximo
- * - Sin emojis ni elementos no funcionales
+ * Estructura simple y a prueba de errores:
+ * - Ancho: 400px
+ * - Padding: 20px
+ * - Fuente: Courier New monospace
+ * - Sin posición absoluta
+ * - Sin grid complejo
+ * - Altura dinámica basada en contenido
  */
 
 export interface ReciboData {
@@ -38,8 +37,8 @@ const LINEA = "#E0E0E0";
 const ACENTO = "#059669";
 const ACENTO_SUAVE = "#ECFDF5";
 
-const ANCHO = 600;
-const MARGEN = 30;
+const ANCHO = 400;
+const MARGEN = 20;
 const ESCALA = 3; // 3x para máxima nitidez en WhatsApp
 
 /** Familia monoespaciada para ticket de impresora */
@@ -73,7 +72,7 @@ function fechaISO(fecha: string | Date): string {
 }
 
 /**
- * Mide el alto necesario para renderizar todo el contenido (compacto).
+ * Mide el alto necesario para renderizar todo el contenido.
  */
 function calcularAlto(
   ctx: CanvasRenderingContext2D,
@@ -82,21 +81,24 @@ function calcularAlto(
   let alto = MARGEN * 2; // Superior
 
   // Header: nombre del negocio
-  ctx.font = `700 18px ${FAMILIA_MONO}`;
-  alto += 30;
+  ctx.font = `700 16px ${FAMILIA_MONO}`;
+  alto += 25;
 
   // Línea divisoria
   alto += 12;
 
+  // Estado
+  alto += 25;
+
   // Monto abonado
   ctx.font = `400 12px ${FAMILIA_MONO}`;
-  alto += 18;
-  ctx.font = `700 36px ${FAMILIA_MONO}`;
-  alto += 50;
+  alto += 16;
+  ctx.font = `700 28px ${FAMILIA_MONO}`;
+  alto += 35;
 
   // Información adicional
   ctx.font = `500 12px ${FAMILIA_MONO}`;
-  alto += 20;
+  alto += 16;
 
   // Sello
   alto += 20;
@@ -106,29 +108,29 @@ function calcularAlto(
 
   // Detalles en grid
   ctx.font = `500 11px ${FAMILIA_MONO}`;
-  if (data.clienteNombre) alto += 16; // Cliente
-  if (data.producto?.trim()) alto += 16; // Producto
-  if (data.totalVenta && data.totalVenta > 0) alto += 16; // Total
-  alto += 14; // Fecha
-  alto += 14; // Método
-  alto += 14; // Comprobante
+  if (data.clienteNombre) alto += 14; // Cliente
+  if (data.producto?.trim()) alto += 14; // Producto
+  if (data.numeroCuota && data.totalCuotas) alto += 14; // Cuota
+  alto += 12; // Fecha
+  alto += 12; // Método
+  alto += 12; // Comprobante
 
   // Saldo restante
   const haySaldoVentaTotal = data.saldoVentaTotal !== undefined;
-  ctx.font = `600 14px ${FAMILIA_MONO}`;
-  alto += 24;
+  ctx.font = `600 13px ${FAMILIA_MONO}`;
+  alto += 20;
 
   // Notas (si hay)
   if (data.notas?.trim()) {
     const lineas = envolver(ctx, data.notas.trim(), ANCHO - 2 * MARGEN);
-    alto += lineas.length * 16 + 12;
+    alto += lineas.length * 14 + 10;
   }
 
   // Pie
   ctx.font = `400 10px ${FAMILIA_MONO}`;
-  alto += 16;
-  ctx.font = `400 9px ${FAMILIA_MONO}`;
   alto += 12;
+  ctx.font = `400 9px ${FAMILIA_MONO}`;
+  alto += 10;
 
   return alto + MARGEN * 2;
 }
@@ -175,21 +177,21 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
   const negocio = data.nombreNegocio?.trim() || "Paula M control";
   ctx.fillStyle = TINTA;
   ctx.textAlign = "center";
-  ctx.font = `700 18px ${familiaBase}`;
-  ctx.fillText(negocio, 300, y + 15);
+  ctx.font = `700 16px ${familiaBase}`;
+  ctx.fillText(negocio, ANCHO / 2, y + 12);
 
-  y += 30;
+  y += 25;
 
   // ====== ESTADO ======
-  const estadoTexto = data.saldoRestante && data.saldoRestante > 0 ? "PAGO PARCIAL" : "PAGO REGISTRADO";
-  const selloAncho = 140;
-  const selloAlto = 22;
+  const estadoTexto = (data.saldoRestante ?? 0) > 0 ? "PAGO PARCIAL" : "PAGO REGISTRADO";
+  const selloAncho = 120;
+  const selloAlto = 18;
 
   ctx.save();
-  ctx.translate(300, y + 8);
+  ctx.translate(ANCHO / 2, y + 8);
   ctx.rotate((-1.5 * Math.PI) / 180); // -1.5 grados
   ctx.beginPath();
-  ctx.roundRect(-selloAncho / 2 - 10, -11, selloAncho + 20, selloAlto, 4);
+  ctx.roundRect(-selloAncho / 2 - 8, -9, selloAncho + 16, selloAlto, 3);
   ctx.fillStyle = ACENTO_SUAVE;
   ctx.fill();
   ctx.lineWidth = 1;
@@ -201,22 +203,22 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
   ctx.fillText(estadoTexto, 0, 3);
   ctx.restore();
 
-  y += 20;
+  y += 22;
 
   // ====== MONTO ABONADO ======
-  const monto = Number.isFinite(data.montoPagado) ? data.montoPagado : 0;
   ctx.fillStyle = TINTA_2;
   ctx.font = `400 12px ${familiaBase}`;
   ctx.textAlign = "center";
-  ctx.fillText("MONTO ABONADO", 300, y + 8);
+  ctx.fillText("MONTO ABONADO", ANCHO / 2, y + 8);
 
+  const monto = Number.isFinite(data.montoPagado) ? data.montoPagado : 0;
   ctx.fillStyle = TINTA;
-  ctx.font = `700 36px ${familiaBase}`;
-  ctx.fillText(formatMoney(monto), 300, y + 35);
+  ctx.font = `700 28px ${familiaBase}`;
+  ctx.fillText(formatMoney(monto), ANCHO / 2, y + 30);
 
-  y += 60;
+  y += 50;
 
-  // ====== LÍNEA PEQUEÑA ======
+  // ====== LÍNEA DIVISORIA ======
   ctx.strokeStyle = LINEA;
   ctx.lineWidth = 0.5;
   ctx.beginPath();
@@ -226,48 +228,25 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
 
   y += 10;
 
-  // ====== DETALLES ======
-  const col1 = MARGEN + 5;
-  const col2 = (ANCHO - MARGEN) / 2 + MARGEN + 5;
-  const anchoCol = (ANCHO - 2 * MARGEN) / 2 - 5;
+  // ====== FILAS DETALLadas ======
+  const filas = [
+    { label: "CLIENTE:", valor: data.clienteNombre },
+    ...(data.producto?.trim() ? [{ label: "PRODUCTO:", valor: data.producto.trim() }] : []),
+    ...(data.numeroCuota && data.totalCuotas ? [{ label: "CUOTA:", valor: `${data.numeroCuota} de ${data.totalCuotas}` }] : []),
+    { label: "FECHA:", valor: formatDateTime(fechaISO(data.fechaPago)) },
+    { label: "MÉTODO:", valor: data.metodoPago.toUpperCase() },
+    { label: "COMPROBANTE:", valor: data.comprobanteId.slice(0, 12).toUpperCase() },
+  ];
 
-  // Cliente
-  ctx.fillStyle = TINTA_2;
-  ctx.font = `500 11px ${familiaBase}`;
-  ctx.textAlign = "left";
-  ctx.fillText(`Cliente:  ${data.clienteNombre}`, col1, y);
+  for (const fila of filas) {
+    ctx.fillStyle = TINTA_2;
+    ctx.font = `500 11px ${familiaBase}`;
+    ctx.textAlign = "left";
+    ctx.fillText(`${fila.label} ${fila.valor}`, MARGEN, y);
+    y += 14;
+  }
 
-  ctx.fillStyle = TINTA;
-  ctx.font = `500 11px ${familiaBase}`;
-  ctx.textAlign = "right";
-  ctx.fillText(formatMoney(data.montoPagado), col1 + anchoCol, y);
-  y += 16;
-
-  // Fecha
-  ctx.fillStyle = TINTA_2;
-  ctx.font = `500 11px ${familiaBase}`;
-  ctx.textAlign = "left";
-  ctx.fillText(`Fecha:    ${formatDateTime(fechaISO(data.fechaPago))}`, col1, y);
-
-  ctx.fillStyle = TINTA;
-  ctx.font = `500 11px ${familiaBase}`;
-  ctx.textAlign = "right";
-  ctx.fillText(data.metodoPago.toUpperCase(), col1 + anchoCol, y);
-  y += 16;
-
-  // Método
-  ctx.fillStyle = TINTA_2;
-  ctx.font = `500 11px ${familiaBase}`;
-  ctx.textAlign = "left";
-  ctx.fillText(`Método:   ${data.metodoPago.toUpperCase()}`, col1, y);
-
-  ctx.fillStyle = TINTA;
-  ctx.font = `500 11px ${familiaBase}`;
-  ctx.textAlign = "right";
-  ctx.fillText(data.comprobanteId.slice(0, 12).toUpperCase(), col1 + anchoCol, y);
-  y += 16;
-
-  // ====== LÍNEA PEQUEÑA ======
+  // ====== LÍNEA DIVISORIA ======
   ctx.strokeStyle = LINEA;
   ctx.lineWidth = 0.5;
   ctx.beginPath();
@@ -275,38 +254,42 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
   ctx.lineTo(ANCHO - MARGEN, y);
   ctx.stroke();
 
-  y += 12;
+  y += 10;
 
   // ====== SALDO ======
   const saldoTexto = (data.saldoRestante ?? 0) > 0.01 ? formatMoney(data.saldoRestante ?? 0) : "SIN SALDO";
   ctx.fillStyle = (data.saldoRestante ?? 0) > 0.01 ? "#DC2626" : ACENTO;
-  ctx.font = `600 13px ${FAMILIA_MONO}`;
+  ctx.font = `600 13px ${familiaBase}`;
   ctx.textAlign = "center";
-  ctx.fillText(saldoTexto, 300, y + 14);
-  y += 20;
+  ctx.fillText(`SALDO: ${saldoTexto}`, ANCHO / 2, y + 10);
+  y += 18;
 
   // ====== NOTAS ======
   if (data.notas?.trim()) {
     const lineas = envolver(ctx, data.notas.trim(), ANCHO - 2 * MARGEN);
     ctx.fillStyle = TINTA_2;
-    ctx.font = `400 10px ${FAMILIA_MONO}`;
+    ctx.font = `400 10px ${familiaBase}`;
     ctx.textAlign = "center";
     for (const linea of lineas) {
-      ctx.fillText(linea, 300, y);
-      y += 14;
+      ctx.fillText(linea, ANCHO / 2, y);
+      y += 12;
     }
     y += 8;
   }
 
   // ====== PIE ======
   ctx.fillStyle = TINTA_2;
-  ctx.font = `400 9px ${FAMILIA_MONO}`;
+  ctx.font = `400 10px ${familiaBase}`;
   ctx.textAlign = "center";
-  ctx.fillText(`COMPROBANTE ${data.comprobanteId.slice(0, 8).toUpperCase()}`, 300, y);
+  ctx.fillText("Gracias por tu pago", ANCHO / 2, y);
+  y += 14;
+
+  ctx.font = `400 9px ${familiaBase}`;
+  ctx.fillText(`COMPROBANTE ${data.comprobanteId.slice(0, 8).toUpperCase()}`, ANCHO / 2, y);
 
   // Canvas ya tiene la altura correcta (calculada al inicio)
   // Ajustamos el alto si es necesario
-  const altoFinal = Math.max(alto, y + MARGEN + 15);
+  const altoFinal = Math.max(alto, y + MARGEN + 8);
 
   if (canvas.height !== altoFinal * ESCALA) {
     const canvasFinal = document.createElement("canvas");
@@ -326,18 +309,17 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
     // Header
     ctxFinal.fillStyle = TINTA;
     ctxFinal.textAlign = "center";
-    ctxFinal.font = `700 18px ${familiaBase}`;
-    ctxFinal.fillText(negocio, 300, y + 15);
-
-    y += 30;
+    ctxFinal.font = `700 16px ${familiaBase}`;
+    ctxFinal.fillText(negocio, ANCHO / 2, y + 12);
+    y += 25;
 
     // Estado
     const estadoFinal = (data.saldoRestante ?? 0) > 0.01 ? "PAGO PARCIAL" : "PAGO REGISTRADO";
     ctxFinal.save();
-    ctxFinal.translate(300, y + 8);
+    ctxFinal.translate(ANCHO / 2, y + 8);
     ctxFinal.rotate((-1.5 * Math.PI) / 180);
     ctxFinal.beginPath();
-    ctxFinal.roundRect(-selloAncho / 2 - 10, -11, selloAncho + 20, selloAlto, 4);
+    ctxFinal.roundRect(-selloAncho / 2 - 8, -9, selloAncho + 16, selloAlto, 3);
     ctxFinal.fillStyle = ACENTO_SUAVE;
     ctxFinal.fill();
     ctxFinal.strokeStyle = ACENTO;
@@ -347,17 +329,17 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
     ctxFinal.font = `700 9px ${familiaBase}`;
     ctxFinal.fillText(estadoFinal, 0, 3);
     ctxFinal.restore();
-    y += 20;
+    y += 22;
 
     // Monto
     ctxFinal.fillStyle = TINTA_2;
     ctxFinal.font = `400 12px ${familiaBase}`;
     ctxFinal.textAlign = "center";
-    ctxFinal.fillText("MONTO ABONADO", 300, y + 8);
+    ctxFinal.fillText("MONTO ABONADO", ANCHO / 2, y + 8);
     ctxFinal.fillStyle = TINTA;
-    ctxFinal.font = `700 36px ${familiaBase}`;
-    ctxFinal.fillText(formatMoney(monto), 300, y + 35);
-    y += 60;
+    ctxFinal.font = `700 28px ${familiaBase}`;
+    ctxFinal.fillText(formatMoney(monto), ANCHO / 2, y + 30);
+    y += 50;
 
     // Línea divisoria
     ctxFinal.strokeStyle = LINEA;
@@ -368,38 +350,14 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
     ctxFinal.stroke();
     y += 10;
 
-    // Detalles
-    ctxFinal.fillStyle = TINTA_2;
-    ctxFinal.font = `500 11px ${familiaBase}`;
-    ctxFinal.textAlign = "left";
-    ctxFinal.fillText(`Cliente:  ${data.clienteNombre}`, col1, y);
-
-    ctxFinal.fillStyle = TINTA;
-    ctxFinal.font = `500 11px ${familiaBase}`;
-    ctxFinal.textAlign = "right";
-    ctxFinal.fillText(formatMoney(monto), col1 + anchoCol, y);
-    y += 16;
-
-    ctxFinal.fillStyle = TINTA_2;
-    ctxFinal.textAlign = "left";
-    ctxFinal.fillText(`Fecha:    ${formatDateTime(fechaISO(data.fechaPago))}`, col1, y);
-
-    ctxFinal.fillStyle = TINTA;
-    ctxFinal.font = `500 11px ${familiaBase}`;
-    ctxFinal.textAlign = "right";
-    ctxFinal.fillText(data.metodoPago.toUpperCase(), col1 + anchoCol, y);
-    y += 16;
-
-    ctxFinal.fillStyle = TINTA_2;
-    ctxFinal.textAlign = "left";
-    ctxFinal.font = `500 11px ${familiaBase}`;
-    ctxFinal.fillText(`Método:   ${data.metodoPago.toUpperCase()}`, col1, y);
-
-    ctxFinal.fillStyle = TINTA;
-    ctxFinal.font = `500 11px ${familiaBase}`;
-    ctxFinal.textAlign = "right";
-    ctxFinal.fillText(data.comprobanteId.slice(0, 12).toUpperCase(), col1 + anchoCol, y);
-    y += 16;
+    // Filas
+    for (const fila of filas) {
+      ctxFinal.fillStyle = TINTA_2;
+      ctxFinal.font = `500 11px ${familiaBase}`;
+      ctxFinal.textAlign = "left";
+      ctxFinal.fillText(`${fila.label} ${fila.valor}`, MARGEN, y);
+      y += 14;
+    }
 
     // Línea divisoria
     ctxFinal.strokeStyle = LINEA;
@@ -408,34 +366,34 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
     ctxFinal.moveTo(MARGEN, y);
     ctxFinal.lineTo(ANCHO - MARGEN, y);
     ctxFinal.stroke();
-    y += 12;
+    y += 10;
 
     // Saldo
     const saldoFinal = (data.saldoRestante ?? 0) > 0.01 ? formatMoney(data.saldoRestante ?? 0) : "SIN SALDO";
     ctxFinal.fillStyle = (data.saldoRestante ?? 0) > 0.01 ? "#DC2626" : ACENTO;
-    ctxFinal.font = `600 13px ${FAMILIA_MONO}`;
+    ctxFinal.font = `600 13px ${familiaBase}`;
     ctxFinal.textAlign = "center";
-    ctxFinal.fillText(saldoFinal, 300, y + 14);
-    y += 20;
+    ctxFinal.fillText(`SALDO: ${saldoFinal}`, ANCHO / 2, y + 10);
+    y += 18;
 
     // Notas
     if (data.notas?.trim()) {
       const lineas = envolver(ctxFinal, data.notas.trim(), ANCHO - 2 * MARGEN);
       ctxFinal.fillStyle = TINTA_2;
-      ctxFinal.font = `400 10px ${FAMILIA_MONO}`;
+      ctxFinal.font = `400 10px ${familiaBase}`;
       ctxFinal.textAlign = "center";
       for (const linea of lineas) {
-        ctxFinal.fillText(linea, 300, y);
-        y += 14;
+        ctxFinal.fillText(linea, ANCHO / 2, y);
+        y += 12;
       }
       y += 8;
     }
 
     // Pie
     ctxFinal.fillStyle = TINTA_2;
-    ctxFinal.font = `400 9px ${FAMILIA_MONO}`;
+    ctxFinal.font = `400 10px ${familiaBase}`;
     ctxFinal.textAlign = "center";
-    ctxFinal.fillText(`COMPROBANTE ${data.comprobanteId.slice(0, 8).toUpperCase()}`, 300, y);
+    ctxFinal.fillText("Gracias por tu pago", ANCHO / 2, y);
   }
 
   const blob = await new Promise<Blob | null>((resolve) => {
