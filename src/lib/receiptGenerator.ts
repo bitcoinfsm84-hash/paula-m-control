@@ -274,14 +274,14 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
 
   // ====== SELLO PAGO REGISTRADO (en el flujo, no absolute) ======
   // El sello va centrado debajo del monto, antes de la línea divisoria
+  // Usamos un ancho constante para el sello (aproximado para "PAGO REGISTRADO    ")
+  const selloTexto = "PAGO REGISTRADO";
+  const selloAncho = 150; // Valor constante basado en medida promedio
+  const selloAlto = 26;
+
   ctx.save();
   ctx.translate(300, y + 15);
   ctx.rotate((-1.5 * Math.PI) / 180); // -1.5 grados
-  ctx.font = `700 10px ${familiaBase}`;
-  const selloTexto = "PAGO REGISTRADO";
-  const selloAncho = ctx.measureText(selloTexto + "    ").width;
-  const selloAlto = 26;
-
   ctx.beginPath();
   ctx.roundRect(-selloAncho / 2 - 12, -13, selloAncho + 24, selloAlto, 6);
   ctx.fillStyle = ACENTO_SUAVE;
@@ -291,6 +291,7 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
   ctx.stroke();
   ctx.fillStyle = ACENTO;
   ctx.textAlign = "center";
+  ctx.font = `700 10px ${familiaBase}`;
   ctx.fillText(selloTexto, 0, 4);
   ctx.restore();
 
@@ -477,7 +478,7 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
     ctxFinal.rotate((-1.5 * Math.PI) / 180);
     ctxFinal.font = `700 10px ${familiaBase}`;
     ctxFinal.beginPath();
-    ctxFinal.roundRect(-selloAncho / 2 - 12, -13, selloAncho + 24, 26, 6);
+    ctxFinal.roundRect(-selloAncho / 2 - 12, -13, selloAncho + 24, selloAlto, 6);
     ctxFinal.fillStyle = ACENTO_SUAVE;
     ctxFinal.fill();
     ctxFinal.strokeStyle = ACENTO;
@@ -533,7 +534,6 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
     if (haySaldoVentaTotal) {
       const deudaTotal = Math.max(0, Number(data.saldoVentaTotal) || 0);
       const saldoTexto = deudaTotal <= 0.01 ? "Sin deuda pendiente" : formatMoney(deudaTotal);
-      ctxFinal.fillStyle = deudaTotal <= 0.01 ? ACENTO : PELIGRO;
       ctxFinal.fillStyle = deudaTotal <= 0.01 ? ACENTO : PELIGRO;
       ctxFinal.font = `600 16px Georgia, serif`;
       ctxFinal.textAlign = "center";
