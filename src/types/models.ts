@@ -112,3 +112,47 @@ export interface CuotaConRelaciones extends Cuota {
   productoNombre?: string;
   totalCuotas?: number;
 }
+
+/** Cierre de caja / arqueo diario (coincide con schema.sql cash_closures) */
+export interface CashClosure {
+  id: string;
+  user_id: string;
+  fecha: string; // YYYY-MM-DD (fecha del día que se cierra)
+  // Montos del sistema
+  total_cobrado: number;        // Total cobrado (efectivo + transferencia)
+  efectivo_sistema: number;     // Total cobrado en efectivo según el sistema
+  transferencia_sistema: number; // Total cobrado en transferencia según el sistema
+  // Arqueo físico
+  efectivo_real: number;        // Lo que la dueña cuenta en la mano
+  // Diferencia
+  diferencia: number;           // efectivo_real - efectivo_sistema (positivo = sobra, negativo = falta)
+  // Estado y notas
+  estado: "abierto" | "cerrado";
+  notas?: string | null;
+  // Auditoría
+  creado_por: string;           // uid de creación
+  creado_en: string;            // ISO timestamp
+  cerrado_en?: string;          // ISO timestamp del cierre
+  actualizado_en?: string;      // ISO timestamp
+}
+
+/** Tipo para el formulario de cierre */
+export interface CashClosureInput {
+  fecha: string;                // YYYY-MM-DD
+  efectivo_real: number;
+  notas?: string | null;
+}
+
+/** Resultado del cálculo de cierre del día */
+export interface CashClosureCalculado {
+  fecha: string;
+  total_cobrado: number;
+  efectivo_sistema: number;
+  transferencia_sistema: number;
+  // Para que la UI pueda mostrar el desglose antes de guardar
+}
+
+/** Alias para compatibilidad hacia atrás */
+export type CierreCaja = CashClosure;
+export type CierreCajaInput = CashClosureInput;
+export type CierreCajaResultado = CashClosure;

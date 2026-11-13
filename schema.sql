@@ -198,3 +198,31 @@ CREATE POLICY "storage_productos_delete_own" ON storage.objects
     bucket_id = 'productos' AND
     auth.uid() = (storage.foldername(name))[1]::uuid
   );
+
+-- 14. TABLA: cash_closures (Cierre de Caja / Arqueo Diario)
+CREATE TABLE IF NOT EXISTS public.cash_closures (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    fecha DATE NOT NULL,  -- fecha del cierre (día que se cierra)
+    total_cobrado NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+    efectivo_sistema NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+    transferencia_sistema NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+    efectivo_real NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+    diferencia NUMERIC(12, 2) NOT NULL DEFAULT 0.00,  -- efectivo_real - efectivo_sistema
+    notas TEXT,
+    cerrado_por UUID NOT NULL REFERENCES auth.users(id) ON DELETE SET NULL,
+    creado_en TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+    actualizado_en TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+    UNIQUE (user_id, fecha)  -- un solo cierre por día por usuario
+);
+
+-- Índice para consultas por usuario y fecha
+CREATE INDEX IF NOT EXISTS idx_cash_closures_user_fecha ON public.cash_closures(user_id, fecha);
+
+-- RLS
+ALTER TABLE public.cash_closures ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "cash_closures_select_own" ON public.cash_closures FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "cash_closures_insert_own" ON public.cash_closures FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "cash_closures_update_own" ON public.cash_closures FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "cash_closures_delete_own" ON public.cash_closures FOR DELETE USING (auth.uid() = user_id);

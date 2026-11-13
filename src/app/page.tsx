@@ -6,10 +6,12 @@ import {
   AlertTriangle,
   CalendarClock,
   CheckCircle2,
+  DollarSign,
   MessageCircle,
   Phone,
   Plus,
   Wallet,
+  Banknote,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionHeading } from "@/components/ui/section";
@@ -37,6 +39,7 @@ import { saldoCuota, type CuotaRadar } from "@/lib/domain";
 import { useRadarDelDia } from "@/hooks/useData";
 import { seedInitialDataIfNeeded } from "@/db/seedLocalData";
 import { RegistrarPagoModal } from "@/components/cobros/RegistrarPagoModal";
+import { CerrarDiaModal } from "@/components/balance/CerrarDiaModal";
 
 type Tab = "hoy" | "vencidas" | "proximas";
 
@@ -87,6 +90,7 @@ export default function RadarDelDiaPage() {
   const [cuotaSeleccionada, setCuotaSeleccionada] =
     useState<CuotaRadar | null>(null);
   const [fechaLarga, setFechaLarga] = useState("");
+  const [cerrarDiaAbierto, setCerrarDiaAbierto] = useState(false);
 
   useEffect(() => {
     seedInitialDataIfNeeded().catch(() => undefined);
@@ -195,13 +199,23 @@ export default function RadarDelDiaPage() {
         title="Hoy"
         subtitle="Lo que tenés que cobrar, lo vencido y lo que se viene."
         action={
-          <Link
-            href="/ventas/nueva"
-            className="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-md border border-transparent bg-accent px-3 text-sm font-semibold text-surface transition-colors duration-150 hover:bg-accent-ink lg:hidden"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            Nueva venta
-          </Link>
+          <>
+            <Button
+              variant="outline"
+              onClick={() => setCerrarDiaAbierto(true)}
+              className="hidden lg:inline-flex min-h-10 items-center gap-1.5 rounded-md bg-accent px-3 text-sm font-semibold text-surface transition-colors duration-150 hover:bg-accent-ink"
+            >
+              <Banknote className="h-4 w-4" aria-hidden="true" />
+              Cerrar Día
+            </Button>
+            <Link
+              href="/ventas/nueva"
+              className="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-md border border-transparent bg-accent px-3 text-sm font-semibold text-surface transition-colors duration-150 hover:bg-accent-ink"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Nueva venta
+            </Link>
+          </>
         }
       />
 
@@ -449,6 +463,10 @@ export default function RadarDelDiaPage() {
       <RegistrarPagoModal
         cuota={cuotaSeleccionada}
         onClose={() => setCuotaSeleccionada(null)}
+      />
+      <CerrarDiaModal
+        open={cerrarDiaAbierto}
+        onClose={() => setCerrarDiaAbierto(false)}
       />
     </div>
   );

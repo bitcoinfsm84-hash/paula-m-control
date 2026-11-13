@@ -49,6 +49,9 @@ import type {
   Venta,
   VentaConRelaciones,
   VentaItem,
+  CashClosure,
+  CashClosureInput,
+  CashClosureCalculado,
 } from "@/types/models";
 
 /**
@@ -1282,4 +1285,150 @@ export function formatDateLong(fechaISO: string): string {
   } catch {
     return fechaISO;
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Cierre de Caja / Arqueo Diario                                             */
+/* -------------------------------------------------------------------------- */
+
+/** Calcula los totales de cobro del día. */
+async function obtenerResumenDelDia(): Promise<{
+  total_cobrado: number;
+  efectivo_sistema: number;
+  transferencia_sistema: number;
+  fecha: string;
+}> {
+  const hoy = todayISO();
+  const unDia = new Date(hoy + "T23:59:59.999Z");
+  const inicio = new Date(hoy + "T00:00:00.000Z");
+
+  const pagos = await db.pagos
+    .where("fecha_pago")
+    .aboveOrEqual(inicio.toISOString())
+    .and((p) => p.fecha_pago <= unDia.toISOString())
+    .toArray();
+
+  let totalCobrado = 0;
+  let efectivoSistema = 0;
+  let transferenciaSistema = 0;
+
+  for (const pago of pagos) {
+    const monto = Number(pago.monto) || 0;
+    totalCobrado += monto;
+    if (pago.metodo_pago === "efectivo") {
+      efectivoSistema += monto;
+    } else {
+      transferenciaSistema += monto;
+    }
+  }
+
+  return {
+    total_cobrado: totalCobrado,
+    efectivo_sistema: efectivoSistema,
+    transferencia_sistema: transferenciaSistema,
+    fecha: hoy,
+  };
+}
+
+export async function obtenerCierreCajaHoy(): Promise<CashClosure | null> {
+  const result = await db.cash_closures
+    .where("fecha")
+    .equals(todayISO())
+    .first();
+  return result ?? null;
+}
+
+export async function obtenerCierreCaja(fecha: string): Promise<CashClosure | null> {
+  const result = await db.cash_closures
+    .where("fecha")
+    .equals(fecha)
+    .first();
+  return result ?? null;
+}
+
+export async function obtenerHistorialCierres(limit = 30): Promise<CashClosure[]> {
+  return db.cash_closures
+    .orderBy("fecha")
+    .reverse()
+    .limit(limit)
+    .toArray();
+}
+
+export async function calcularCierreDelDia(
+  fecha: string = todayISO(),
+): Promise<CashClosureCalculado | null> {
+  try {
+    const resumen = await obtenerResumenDelDia();
+    const cierreExistente = await db.cash_closures.where("fecha").equals(fecha).first();
+
+    if (cierreExistente) {
+      return {
+        fecha: cierreExistente.fecha,
+        efectivo_sistema: cierreExistente.efectivo_sistema,
+        transferencia_sistema: cierreExistente.transferencia_sistema,
+        total_cobrado: cierreExistente.total_cobrado,
+      };
+    }
+
+    return {
+      fecha: resumen.fecha,
+      efectivo_sistema: resumen.efectivo_sistema,
+      transferencia_sistema: resumen.transferencia_sistema,
+      total_cobrado: resumen.total_cobrado,
+    };
+  } catch (e) {
+    console.error("Error calculando cierre del día:", e);
+    return null;
+  }
+}
+
+export async function cerrarCajaLocal(input: CashClosureInput): Promise<CashClosure> {
+  const ahoraISO = new Date().toISOString();
+  const hoy = todayISO();
+
+  const resumen = await obtenerResumenDelDia();
+  const diferencia = input.efectivo_real - resumen.efectivo_sistema;
+
+  const cierre: CashClosure = {
+    id: crypto.randomUUID(),
+    user_id: USER_ID_LOCAL,
+    fecha: hoy,
+    efectivo_sistema: resumen.efectivo_sistema,
+    transferencia_sistema: resumen.transferencia_sistema,
+    total_cobrado: resumen.total_cobrado,
+    efectivo_real: input.efectivo_real,
+    diferencia,
+    estado: "cerrado",
+    notas: input.notas ?? null,
+    creado_por: USER_ID_LOCAL,
+    creado_en: ahoraISO,
+    cerrado_en: ahoraISO,
+  };
+
+  await db.cash_closures.put(cierre);
+  await encolarOperacion("cash_closures", "INSERT", cierre.id, cierre);
+
+  return cierre;
+}
+
+export function useCierreCajaHoy() {
+  return useLiveQuery(
+    async () => {
+      const result = await db.cash_closures.where("fecha").equals(todayISO()).first();
+      return result ?? null;
+    },
+    [todayISO()],
+  );
+}
+
+export function useCierresCaja(limit = 30) {
+  return useLiveQuery(
+    async () => {
+      return db.cash_closures
+        .orderBy("fecha")
+        .reverse()
+        .limit(limit)
+        .toArray();
+    },
+  );
 }

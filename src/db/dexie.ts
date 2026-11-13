@@ -6,6 +6,7 @@ import type {
   Producto,
   Venta,
   VentaItem,
+  CashClosure,
 } from "@/types/models";
 
 /**
@@ -29,7 +30,8 @@ export type SyncTable =
   | "ventas"
   | "venta_items"
   | "cuotas"
-  | "pagos";
+  | "pagos"
+  | "cash_closures";
 
 export type SyncAction = "INSERT" | "UPDATE" | "DELETE";
 export type SyncStatus = "pending" | "syncing" | "failed" | "synced";
@@ -76,6 +78,7 @@ class CrediControlDatabase extends Dexie {
   venta_items!: EntityTable<VentaItem, "id">;
   cuotas!: EntityTable<Cuota, "id">;
   pagos!: EntityTable<Pago, "id">;
+  cash_closures!: EntityTable<CashClosure, "id">;
   sync_queue!: EntityTable<SyncQueueItem, "id">;
   user_profile!: EntityTable<LocalUserProfile, "id">;
   settings!: EntityTable<SettingsRow, "key">;
@@ -90,6 +93,7 @@ class CrediControlDatabase extends Dexie {
       venta_items: "id, user_id, venta_id, producto_id, created_at",
       cuotas: "id, user_id, venta_id, fecha_vencimiento, estado, created_at",
       pagos: "id, user_id, cuota_id, venta_id, fecha_pago, created_at",
+      cash_closures: "id, user_id, fecha, estado, creado_por, creado_en, cerrado_en",
       sync_queue: "id, table, action, recordId, status, created_at",
       user_profile: "id, email",
     });
@@ -105,6 +109,7 @@ class CrediControlDatabase extends Dexie {
         cuotas:
           "id, user_id, venta_id, fecha_vencimiento, estado, created_at, [venta_id+numero_cuota], [estado+fecha_vencimiento]",
         pagos: "id, user_id, cuota_id, venta_id, fecha_pago, created_at, [venta_id+fecha_pago]",
+        cash_closures: "id, user_id, fecha, estado, creado_por, creado_en, cerrado_en",
         sync_queue:
           "id, table, action, recordId, status, created_at, [status+created_at]",
         user_profile: "id, email",

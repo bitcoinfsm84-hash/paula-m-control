@@ -18,6 +18,14 @@ import {
   Upload,
   Users,
   Wallet,
+  Banknote,
+  Receipt,
+  Calculator,
+  Minus,
+  Plus,
+  CheckCircle2,
+  X,
+  Sheet as SheetIcon,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
@@ -32,6 +40,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { StatSkeleton, ListSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { Sheet } from "@/components/ui/sheet";
 import {
   ThemeColorPicker,
   useTheme,
@@ -56,7 +65,8 @@ import {
   type RespaldoLocal,
 } from "@/lib/exportExcel";
 import { DEFAULT_SETTINGS, VARIABLES_PLANTILLA } from "@/lib/constants";
-import { formatDateShort, formatDateTime, formatMoney, parseISODate } from "@/lib/format";
+import { formatDateShort, formatDateTime, formatMoney, parseISODate, formatPhone } from "@/lib/format";
+import { cerrarCajaLocal, calcularCierreDelDia, obtenerHistorialCierres } from "@/hooks/useData";
 
 const DIAS_CORTOS = ["D", "L", "M", "M", "J", "V", "S"] as const;
 
@@ -95,6 +105,7 @@ function textoFecha(valor: unknown): string {
 
 export default function AdminPage() {
   const [seccion, setSeccion] = useState<Seccion>("balance");
+  const [mostrarCerrarDia, setMostrarCerrarDia] = useState(false);
 
   return (
     <div className="space-y-6 pb-8">
@@ -104,11 +115,21 @@ export default function AdminPage() {
         subtitle="Las cuentas del negocio, los reportes y la configuración del dispositivo."
       />
 
-      <Segmented
-        value={seccion}
-        onChange={(valor) => setSeccion(valor as Seccion)}
-        options={SECCIONES}
-      />
+      <div className="flex items-center justify-between gap-4 mb-4">
+        <Segmented
+          value={seccion}
+          onChange={(valor) => setSeccion(valor as Seccion)}
+          options={SECCIONES}
+        />
+        <Button
+          onClick={() => setMostrarCerrarDia(true)}
+          variant="primary"
+          className="gap-2 min-h-10"
+        >
+          <Calculator className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+          Cerrar Día
+        </Button>
+      </div>
 
       {seccion === "balance" ? <SeccionBalance /> : null}
       {seccion === "reportes" ? <SeccionReportes /> : null}
@@ -236,6 +257,7 @@ function SeccionBalance() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
+
         <Card>
           <div className="p-4 md:p-5 space-y-3">
             <SectionHeading
@@ -820,44 +842,32 @@ function SeccionMensajes() {
                   rows={4}
                   value={plantillaHoy}
                   onChange={(evento) => setPlantillaHoy(evento.target.value)}
-                  onFocus={() => setCampoActivo("hoy")}
+                  placeholder="Hola {nombre}, te recuerdo la cuota {cuota} de {totalCuotas} por {monto}. Vence {fecha}."
+                  disabled={isLoading}
+                  className="font-mono text-sm"
                 />
               </Field>
-
+            </div>
+            <div className="space-y-3">
               <Field
-                label="Aviso de cuota vencida"
+                label="Recordatorio de cuota vencida"
                 htmlFor="plantilla-vencida"
-                hint="Se usa cuando la cuota ya pasó de fecha."
+                hint="Se usa cuando la cuota ya venció."
               >
                 <Textarea
                   id="plantilla-vencida"
                   rows={4}
                   value={plantillaVencida}
                   onChange={(evento) => setPlantillaVencida(evento.target.value)}
-                  onFocus={() => setCampoActivo("vencida")}
+                  placeholder="Hola {nombre}, tu cuota {cuota} de {totalCuotas} por {monto} venció el {fecha}. Por favor avisanos cuando puedas pagar. ¡Gracias!"
+                  disabled={isLoading}
+                  className="font-mono text-sm"
                 />
               </Field>
             </div>
-
-            <div className="space-y-3">
-              <div>
-                <p className="eyebrow mb-1.5">Vista previa · recordatorio del día</p>
-                <p className="whitespace-pre-wrap rounded-md border border-line bg-surface-2/60 px-3 py-3 text-sm text-ink-2">
-                  {previsualizar(plantillaHoy, settings.negocioNombre) ||
-                    "La plantilla está vacía."}
-                </p>
-              </div>
-              <div>
-                <p className="eyebrow mb-1.5">Vista previa · cuota vencida</p>
-                <p className="whitespace-pre-wrap rounded-md border border-line bg-surface-2/60 px-3 py-3 text-sm text-ink-2">
-                  {previsualizar(plantillaVencida, settings.negocioNombre) ||
-                    "La plantilla está vacía."}
-                </p>
-              </div>
-            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button onClick={guardar} loading={guardando} className="gap-2">
               <MessageSquare className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               Guardar plantillas
@@ -991,7 +1001,7 @@ function SeccionCuenta() {
         <div className="p-4 md:p-5 space-y-4">
           <SectionHeading
             title="Datos del negocio"
-            hint="Aparecen en los recibos y en los mensajes a los clientes."
+            hint="Aparecen en los recibos y en los mensajes a las clientas."
           />
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -1144,9 +1154,6 @@ function SeccionCuenta() {
           <p className="text-sm text-ink-2">
             Borra clientes, productos, ventas, cuotas, pagos y la cola de
             sincronización de este navegador. La copia en Supabase no se toca.
-            {sync.pendingCount > 0
-              ? ` Tenés ${sync.pendingCount} operación(es) sin subir: si las borrás, se pierden.`
-              : ""}
           </p>
           <Button
             variant="danger"
