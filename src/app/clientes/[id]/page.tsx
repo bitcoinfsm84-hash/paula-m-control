@@ -52,6 +52,7 @@ type CuotaCobrable = Cuota & {
 type PagoFila = Pago & {
   cuotaNumero?: number;
   productoNombre?: string;
+  totalCuotas?: number;
 };
 
 const METODOS: Record<string, string> = {
@@ -329,7 +330,49 @@ export default function ClienteDetallePage() {
               <p className="mt-1 text-sm text-ink-2">{cliente.notas}</p>
             </div>
           ) : null}
-        </section>
+          </section>
+
+          {deudaTotal > 0 && (
+            <section className="mt-4">
+              <h3 className="text-sm font-medium text-ink-2 mb-2">Resumen</h3>
+              <div className="bg-surface-2 rounded-lg p-3">
+                <div className="flex justify-between items-center mb-3">
+                  <span className="text-ink-3">Deuda pendiente</span>
+                  <span className="font-semibold text-red-600">{formatMoney(deudaTotal)}</span>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full text-green-600"
+                  onClick={async () => {
+                    const historialText = ventas.slice(0, 3).map(v =>
+                      `${v.items?.map(p => p.nombre_producto || "").filter(Boolean).join(", ") || "Sin productos"} - ${formatMoney(v.total)}`
+                    ).join(" | ");
+                    const reciboData = {
+                      clienteNombre: cliente.nombre,
+                      clienteTelefono: cliente.telefono,
+                      montoPagado: 0,
+                      fechaPago: new Date().toISOString(),
+                      metodoPago: "ESTADO DE CUENTA",
+                      comprobanteId: `estado-${cliente.id}`,
+                      totalVenta: deudaTotal,
+                      notas: historialText || "Sin compras recientes",
+                    };
+                    try {
+                      const { generarImagenRecibo, compartirReciboWhatsApp } = await import("@/lib/receiptGenerator");
+                      const blob = await generarImagenRecibo(reciboData);
+                      await compartirReciboWhatsApp(reciboData, blob);
+                    } catch (e) {
+                      console.error("Error al compartir:", e);
+                    }
+                  }}
+                >
+                  <MessageCircle className="h-4 w-4 mr-2" />
+                  Enviar Estado de Cuenta
+                </Button>
+              </div>
+            </section>
+          )}
 
         {/* Panel de historial */}
         <div className="space-y-6 lg:col-span-2">
@@ -405,6 +448,34 @@ export default function ClienteDetallePage() {
                                 ? "Cancelada"
                                 : "Activa"}
                           </Badge>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={async () => {
+                              const reciboData = {
+                                clienteNombre: cliente.nombre,
+                                clienteTelefono: cliente.telefono,
+                                montoPagado: 0,
+                                fechaPago: new Date().toISOString(),
+                                metodoPago: "CRÉDITO",
+                                comprobanteId: venta.id,
+                                producto: (venta.items?.map(i => i.nombre_producto).filter(Boolean).join(", ") || "Venta a crédito"),
+                                totalVenta: venta.total,
+                                numeroCuota: 1,
+                                totalCuotas: venta.cuotas.length,
+                              };
+                              try {
+                                const blob = await import("@/lib/receiptGenerator").then(m => m.generarImagenRecibo(reciboData));
+                                await import("@/lib/receiptGenerator").then(m => m.compartirReciboWhatsApp(reciboData, blob));
+                              } catch (e) {
+                                console.error("Error al compartir:", e);
+                              }
+                            }}
+                            className="ml-2 text-green-600"
+                            aria-label="Enviar plan de cuotas"
+                          >
+                            <MessageCircle className="h-4 w-4" />
+                          </Button>
                         </div>
                       </div>
 
@@ -559,6 +630,36 @@ export default function ClienteDetallePage() {
                             )}`}
                           >
                             Anular
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={async () => {
+                              // Generar y compartir comprobante del pago
+                              const reciboData = {
+                                clienteNombre: cliente.nombre,
+                                clienteTelefono: cliente.telefono,
+                                montoPagado: pago.monto,
+                                fechaPago: pago.fecha_pago,
+                                metodoPago: pago.metodo_pago,
+                                comprobanteId: pago.comprobante_numero || `PAGO-${pago.id.slice(0, 8)}`,
+                                numeroCuota: fila.cuotaNumero,
+                                totalCuotas: fila.totalCuotas,
+                                producto: fila.productoNombre,
+                                totalVenta: pago.monto,
+                              };
+                              try {
+                                const { generarImagenRecibo, compartirReciboWhatsApp } = await import("@/lib/receiptGenerator");
+                                const blob = await generarImagenRecibo(reciboData);
+                                await compartirReciboWhatsApp(reciboData, blob);
+                              } catch (e) {
+                                console.error("Error al compartir:", e);
+                              }
+                            }}
+                            className="min-h-11 text-green-600"
+                            aria-label="Reenviar ticket"
+                          >
+                            <MessageCircle className="h-4 w-4" />
                           </Button>
                         </div>
                       </div>
