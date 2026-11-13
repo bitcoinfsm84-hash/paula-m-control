@@ -1,31 +1,27 @@
 import { formatDateTime, formatMoney, todayISO, whatsappPhone } from "@/lib/format";
 
 /**
- * Comprobante de pago en imagen — estilo POS/terminal de pago.
- *
- * Diseño compacto (600x800px), optimizado para móvil y WhatsApp.
- * Dibujado a mano sobre canvas (sin librerías, 100% offline) a 3x para máxima nitidez.
- * Estética tipo POS/terminal de pago: limpio, compacto, profesional.
- *
- * LAYOUT ROBUSTO:
- * - Contenedor principal con padding: 40px
- * - Fila del monto: "MONTO ABONADO" arriba, valor abajo con margin-bottom
- * - Sello "PAGO REGISTRADO" en el flujo normal (no position: absolute)
- * - Grid 1fr 1fr para filas de datos
- * - Canvas altura autoajustable
+ * Comprobante de pago/venta en imagen — estilo POS Premium.
+ * 
+ * Diseño limpio y profesional:
+ * - Ancho fijo: 600px
+ * - Padding uniforme: 40px
+ * - El "MONTO ABONADO" es protagonista con tipografía grande
+ * - Un solo sello verde "PAGO REGISTRADO" o estado correspondiente
+ * - Sin emojis, solo texto limpio
+ * - Escala 3x para máxima nitidez en WhatsApp
  */
 
 export interface ReciboData {
   nombreNegocio?: string;
   clienteNombre: string;
   clienteTelefono?: string | null;
-  numeroCuota: number;
-  totalCuotas: number;
+  numeroCuota?: number;
+  totalCuotas?: number;
   montoPagado: number;
   fechaPago: string | Date;
   metodoPago: string;
-  /** Saldo real de la venta/cuota después de este pago. */
-  saldoRestante: number;
+  saldoRestante?: number;
   comprobanteId: string;
   producto?: string;
   totalVenta?: number;
@@ -33,7 +29,7 @@ export interface ReciboData {
   notas?: string;
 }
 
-/* Colores — paleta POS moderna */
+/* Colores — paleta POS premium */
 const FONDO = "#FFFFFF";
 const SUPERFICIE = "#F8FAFC";
 const TINTA = "#0F172A";
@@ -42,13 +38,11 @@ const TINTA_3 = "#64748B";
 const LINEA = "#E2E8F0";
 const ACENTO = "#059669";
 const ACENTO_SUAVE = "#ECFDF5";
-const ACENTO_FUERTE = "#047857";
 const PELIGRO = "#DC2626";
-const ACENTO_CLARO = "#D1FAE5";
 
 const ANCHO = 600;
 const MARGEN = 40;
-const ESCALA = 3; // 3x para máxima nitidez en WhatsApp
+const ESCALA = 3; // 3x para máxima nitidez
 
 /** Familia real que next/font cargó, con fallback local. */
 function familia(variable: string, fallback: string): string {
@@ -95,34 +89,34 @@ function calcularAlto(
   ctx: CanvasRenderingContext2D,
   data: ReciboData,
   familiaBase: string,
+  tipo: "pago" | "venta",
 ): number {
   const anchoUtil = ANCHO - 2 * MARGEN;
 
   // Altura acumulada
   let alto = MARGEN * 2; // Superior
 
-  // Header: logo + nombre negocio
-  ctx.font = `700 22px ${familiaBase}`;
-  alto += 60; // Logo y nombre
-  ctx.font = `700 14px ${familiaBase}`;
+  // Header: nombre del negocio
+  ctx.font = `700 20px ${familiaBase}`;
+  alto += 50; // Nombre
 
   // Línea divisoria
   alto += 20;
 
-  // Estado: "✓ PAGO REGISTRADO"
+  // Estado
   alto += 40;
 
-  // Monto abonado: "MONTO ABONADO" + valor
+  // Monto abonado o total
   ctx.font = `400 14px ${familiaBase}`;
   alto += 30;
   ctx.font = `700 52px ${familiaBase}`;
   alto += 60;
 
-  // Cuota info
+  // Información adicional
   ctx.font = `500 14px ${familiaBase}`;
   alto += 30;
 
-  // Sello PAGO REGISTRADO (rotated badge, measured as bounding box)
+  // Sello
   alto += 30;
 
   // Línea divisoria
@@ -132,7 +126,9 @@ function calcularAlto(
   ctx.font = `500 11px ${familiaBase}`;
   alto += 30; // Cliente
   alto += 30; // Producto (si existe)
-  alto += 30; // Total de la venta (si existe)
+  if (tipo === "venta" && (data.totalVenta || data.numeroCuota)) {
+    alto += 30; // Total de la venta / Cuotas
+  }
   alto += 22; // Fecha
   alto += 22; // Método
   alto += 22; // Comprobante
@@ -140,11 +136,15 @@ function calcularAlto(
   // Saldo restante
   const haySaldoVentaTotal = data.saldoVentaTotal !== undefined;
   ctx.font = `600 16px ${familiaBase}`;
-  if (haySaldoVentaTotal) {
-    const deudaTotal = Math.max(0, Number(data.saldoVentaTotal) || 0);
-    alto += 40;
-  } else {
-    alto += 40;
+  alto += 40;
+
+  // Cronograma (solo en ticket de venta)
+  if (tipo === "venta") {
+    const cuotas = data.totalCuotas || 0;
+    for (let i = 1; i <= Math.min(cuotas, 6); i++) {
+      ctx.font = `500 12px ${familiaBase}`;
+      alto += 20;
+    }
   }
 
   // Notas (si hay)
@@ -169,7 +169,7 @@ function calcularAlto(
 /**
  * Genera la imagen PNG del recibo de pago (100% offline).
  */
-export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
+export async function generarImagenRecibo(data: ReciboData, tipo: "pago" | "venta" = "pago"): Promise<Blob> {
   if (typeof document === "undefined") {
     throw new Error("El comprobante solo se puede generar en el navegador.");
   }
@@ -191,7 +191,7 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
   if (!ctx) throw new Error("No pudimos preparar el comprobante.");
 
   // Primero medimos el alto necesario
-  const alto = calcularAlto(ctx, data, familiaBase);
+  const alto = calcularAlto(ctx, data, familiaBase, tipo);
   canvas.width = ANCHO * ESCALA;
   canvas.height = alto * ESCALA;
   ctx.scale(ESCALA, ESCALA);
@@ -215,14 +215,11 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
   let y = MARGEN + 20;
 
   // ====== HEADER ======
-  // Logo + Nombre del negocio (centrados)
   const negocio = data.nombreNegocio?.trim() || "Paula M control";
   ctx.fillStyle = TINTA;
   ctx.textAlign = "center";
-  ctx.font = `700 22px ${familiaBase}`;
-  ctx.fillText("💳", 300, y + 50);
   ctx.font = `700 20px ${familiaBase}`;
-  ctx.fillText(negocio, 300, y + 90);
+  ctx.fillText(negocio, 300, y + 50);
 
   y += 100;
 
@@ -237,21 +234,20 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
   y += 20;
 
   // ====== ESTADO ======
+  const estadoTexto = tipo === "pago" ? "PAGO REGISTRADO" : "VENTA REGISTRADA";
   ctx.fillStyle = ACENTO;
   ctx.font = `600 14px ${familiaBase}`;
   ctx.textAlign = "center";
-  ctx.fillText("✓ PAGO REGISTRADO", 300, y + 15);
+  ctx.fillText(estadoTexto, 300, y + 15);
 
   y += 40;
 
   // ====== MONTO ABONADO ======
-  // Etiqueta "MONTO ABONADO"
   ctx.fillStyle = TINTA_2;
   ctx.font = `400 14px ${familiaBase}`;
   ctx.textAlign = "center";
-  ctx.fillText("MONTO ABONADO", 300, y + 10);
+  ctx.fillText(tipo === "pago" ? "MONTO ABONADO" : "TOTAL DE LA VENTA", 300, y + 10);
 
-  // Valor del monto (más grande, con margin-bottom implícito por espacio)
   const monto = Number.isFinite(data.montoPagado) ? data.montoPagado : 0;
   ctx.fillStyle = TINTA;
   ctx.font = `700 52px ${familiaBase}`;
@@ -259,24 +255,22 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
 
   y += 90;
 
-  // ====== CUOTA INFO ======
-  if (data.totalCuotas > 0) {
+  // ====== INFORMACIÓN ADICIONAL ======
+  if (tipo === "pago" && data.totalCuotas && data.totalCuotas > 0) {
     ctx.fillStyle = TINTA_2;
     ctx.font = `500 14px ${familiaBase}`;
     ctx.textAlign = "center";
     ctx.fillText(
-      `Cuota ${data.numeroCuota} de ${data.totalCuotas}`,
+      `Cuota ${data.numeroCuota || 1} de ${data.totalCuotas}`,
       300,
       y + 20
     );
     y += 40;
   }
 
-  // ====== SELLO PAGO REGISTRADO (en el flujo, no absolute) ======
-  // El sello va centrado debajo del monto, antes de la línea divisoria
-  // Usamos un ancho constante para el sello (aproximado para "PAGO REGISTRADO    ")
-  const selloTexto = "PAGO REGISTRADO";
-  const selloAncho = 150; // Valor constante basado en medida promedio
+  // ====== SELLO PREMIUM ======
+  const selloTexto = estadoTexto;
+  const selloAncho = 150;
   const selloAlto = 26;
 
   ctx.save();
@@ -308,52 +302,54 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
   y += 30;
 
   // ====== DETALLES EN GRID ======
-  // Configuramos grid: 2 columnas, 10px gap
   const col1 = MARGEN + 10;
   const col2 = (ANCHO - MARGEN) / 2 + MARGEN + 10;
   const anchoCol = (ANCHO - 2 * MARGEN) / 2 - 10;
-  let filaActual = y;
-  const espacioFila = 30;
 
-  const filaEtiquetaValor = (label: string, valor: string, destacada = false) => {
+  const dibujarFila = (label: string, valor: string, destacada = false) => {
     // Etiqueta en columna 1
     ctx.fillStyle = TINTA_2;
     ctx.font = "500 11px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(label.toUpperCase(), col1, filaActual);
+    ctx.fillText(label.toUpperCase(), col1, y);
 
     // Valor en columna 2
-    ctx.fillStyle = TINTA;
+    ctx.fillStyle = destacada ? ACENTO : TINTA;
     ctx.font = destacada ? "600 14px Georgia, serif" : "600 15px Georgia, serif";
     ctx.textAlign = "right";
-    ctx.fillText(valor, col1 + anchoCol, filaActual);
+    ctx.fillText(valor, col1 + anchoCol, y);
 
-    return espacioFila;
+    y += 30;
   };
 
   // Cliente
-  filaActual += filaEtiquetaValor("Cliente", data.clienteNombre);
+  dibujarFila("Cliente", data.clienteNombre);
 
   // Producto (si existe)
   if (data.producto?.trim()) {
-    filaActual += filaEtiquetaValor("Producto", data.producto.trim());
+    dibujarFila("Producto", data.producto.trim());
   }
 
-  // Total de la venta (si existe)
-  if (data.totalVenta && data.totalVenta > 0) {
-    filaActual += filaEtiquetaValor("Total del crédito", formatMoney(data.totalVenta));
+  // Total de la venta / Cuotas (solo en ticket de venta o si hay datos)
+  if (tipo === "venta") {
+    if (data.totalVenta && data.totalVenta > 0) {
+      dibujarFila("Total del crédito", formatMoney(data.totalVenta), true);
+    }
+    if (data.totalCuotas && data.totalCuotas > 0) {
+      dibujarFila("Cuotas", `${data.numeroCuota} de ${data.totalCuotas}`, true);
+    }
   }
 
   // Fecha
-  filaActual += filaEtiquetaValor("Fecha", formatDateTime(fechaISO(data.fechaPago)));
+  dibujarFila("Fecha", formatDateTime(fechaISO(data.fechaPago)));
 
   // Método
-  filaActual += filaEtiquetaValor("Método", data.metodoPago.toUpperCase());
+  dibujarFila("Método", data.metodoPago.toUpperCase());
 
   // Comprobante
-  filaActual += filaEtiquetaValor("Comprobante", data.comprobanteId.slice(0, 12).toUpperCase());
+  dibujarFila("Comprobante", data.comprobanteId.slice(0, 12).toUpperCase());
 
-  // ====== SALDO RESTANTES ======
+  // ====== SALDO RESTANTE ======
   const haySaldoVentaTotal = data.saldoVentaTotal !== undefined;
   ctx.font = `600 16px Georgia, serif`;
 
@@ -362,14 +358,32 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
     const saldoTexto = deudaTotal <= 0.01 ? "Sin deuda pendiente" : formatMoney(deudaTotal);
     ctx.fillStyle = deudaTotal <= 0.01 ? ACENTO : PELIGRO;
     ctx.textAlign = "center";
-    ctx.fillText(saldoTexto, 300, filaActual + 30);
-    filaActual += 50;
-  } else {
+    ctx.fillText(saldoTexto, 300, y + 30);
+    y += 50;
+  } else if (data.saldoRestante !== undefined) {
     const saldoTexto = data.saldoRestante > 0.01 ? formatMoney(data.saldoRestante) : "Cuota saldada";
     ctx.fillStyle = data.saldoRestante > 0.01 ? PELIGRO : ACENTO;
     ctx.textAlign = "center";
-    ctx.fillText(saldoTexto, 300, filaActual + 30);
-    filaActual += 50;
+    ctx.fillText(saldoTexto, 300, y + 30);
+    y += 50;
+  }
+
+  // ====== CRONOGRAMA DE CUOTAS ======
+  if (tipo === "venta" && (data.totalCuotas || 0) > 0) {
+    ctx.font = `500 12px system-ui, -apple-system, sans-serif`;
+    const cuotas = data.totalCuotas || 1;
+    y += 10;
+    for (let i = 1; i <= Math.min(cuotas, 6); i++) {
+      ctx.fillStyle = TINTA_2;
+      ctx.textAlign = "center";
+      ctx.fillText(`Cuota ${i} • Fecha: _____`, 300, y);
+      y += 20;
+    }
+    if (cuotas > 6) {
+      ctx.fillStyle = TINTA_3;
+      ctx.fillText(`(+ ${cuotas - 6} cuotas más)`, 300, y + 10);
+      y += 20;
+    }
   }
 
   // ====== NOTAS ======
@@ -379,34 +393,34 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
     ctx.textAlign = "center";
     const lineas = envolver(ctx, data.notas.trim(), ANCHO - 2 * MARGEN, familiaBase);
     for (const linea of lineas) {
-      ctx.fillText(linea, 300, filaActual);
-      filaActual += 22;
+      ctx.fillText(linea, 300, y);
+      y += 22;
     }
-    filaActual += 20;
+    y += 20;
   }
 
   // ====== PIE ======
   ctx.fillStyle = TINTA_2;
   ctx.font = `400 11px ${familiaBase}`;
   ctx.textAlign = "center";
-  ctx.fillText("Gracias por tu pago", 300, filaActual);
-  filaActual += 24;
+  ctx.fillText("Gracias por tu negocio", 300, y);
+  y += 24;
 
   ctx.font = `400 10px ${familiaBase}`;
   ctx.fillText(
     `Comprobante ${data.comprobanteId.slice(0, 8).toUpperCase()} · ${formatDateTime(fechaISO(data.fechaPago))}`,
     300,
-    filaActual
+    y
   );
-  filaActual += 20;
+  y += 20;
 
   ctx.fillStyle = "#94A3B8";
   ctx.font = `400 10px ${familiaBase}`;
-  ctx.fillText("Emitido con Paula M control", 300, filaActual);
+  ctx.fillText("Emitido con Paula M control", 300, y);
 
   // Canvas ya tiene la altura correcta (calculada al inicio)
   // Ajustamos el alto si es necesario
-  const altoFinal = Math.max(alto, filaActual + MARGEN + 20);
+  const altoFinal = Math.max(alto, y + MARGEN + 20);
 
   if (canvas.height !== altoFinal * ESCALA) {
     const canvasFinal = document.createElement("canvas");
@@ -418,6 +432,8 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
     ctxFinal.scale(ESCALA, ESCALA);
 
     // Dibujar todo el contenido en el canvas final
+    y = MARGEN + 20;
+
     ctxFinal.fillStyle = FONDO;
     ctxFinal.fillRect(0, 0, ANCHO, altoFinal);
 
@@ -429,16 +445,11 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
     ctxFinal.roundRect(MARGEN, MARGEN, ANCHO - 2 * MARGEN, altoFinal - 2 * MARGEN, 16);
     ctxFinal.stroke();
 
-    // Redibujamos todo el contenido
-    y = MARGEN + 20;
-
     // Header
     ctxFinal.fillStyle = TINTA;
     ctxFinal.textAlign = "center";
-    ctxFinal.font = `700 22px ${familiaBase}`;
-    ctxFinal.fillText("💳", 300, y + 50);
     ctxFinal.font = `700 20px ${familiaBase}`;
-    ctxFinal.fillText(negocio, 300, y + 90);
+    ctxFinal.fillText(negocio, 300, y + 50);
 
     y += 100;
     ctxFinal.strokeStyle = LINEA;
@@ -450,29 +461,32 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
     y += 20;
 
     // Estado
+    const estadoFinal = tipo === "pago" ? "PAGO REGISTRADO" : "VENTA REGISTRADA";
     ctxFinal.fillStyle = ACENTO;
     ctxFinal.font = `600 14px ${familiaBase}`;
-    ctxFinal.fillText("✓ PAGO REGISTRADO", 300, y + 15);
+    ctxFinal.fillText(estadoFinal, 300, y + 15);
     y += 40;
 
     // Monto
     ctxFinal.fillStyle = TINTA_2;
     ctxFinal.font = `400 14px ${familiaBase}`;
-    ctxFinal.fillText("MONTO ABONADO", 300, y + 10);
+    ctxFinal.textAlign = "center";
+    ctxFinal.fillText(tipo === "pago" ? "MONTO ABONADO" : "TOTAL DE LA VENTA", 300, y + 10);
     ctxFinal.fillStyle = TINTA;
     ctxFinal.font = `700 52px ${familiaBase}`;
     ctxFinal.fillText(formatMoney(monto), 300, y + 65);
     y += 90;
 
-    // Cuota
-    if (data.totalCuotas > 0) {
+    // Información adicional
+    if (tipo === "pago" && data.totalCuotas && data.totalCuotas > 0) {
       ctxFinal.fillStyle = TINTA_2;
       ctxFinal.font = `500 14px ${familiaBase}`;
-      ctxFinal.fillText(`Cuota ${data.numeroCuota} de ${data.totalCuotas}`, 300, y + 20);
+      ctxFinal.textAlign = "center";
+      ctxFinal.fillText(`Cuota ${data.numeroCuota || 1} de ${data.totalCuotas}`, 300, y + 20);
       y += 40;
     }
 
-    // Sello
+    // Sello premium
     ctxFinal.save();
     ctxFinal.translate(300, y + 15);
     ctxFinal.rotate((-1.5 * Math.PI) / 180);
@@ -485,7 +499,7 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
     ctxFinal.stroke();
     ctxFinal.fillStyle = ACENTO;
     ctxFinal.textAlign = "center";
-    ctxFinal.fillText("PAGO REGISTRADO", 0, 4);
+    ctxFinal.fillText(estadoFinal, 0, 4);
     ctxFinal.restore();
     y += 50;
 
@@ -498,38 +512,39 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
     y += 30;
 
     // Detalles en grid
-    const col1 = MARGEN + 10;
-    const col2 = (ANCHO - MARGEN) / 2 + MARGEN + 10;
-    const anchoCol = (ANCHO - 2 * MARGEN) / 2 - 10;
-    let filaActualDetail = y;
+    const col1Final = MARGEN + 10;
+    const anchoColFinal = (ANCHO - 2 * MARGEN) / 2 - 10;
 
-    const dibujarFila = (label: string, valor: string, destacada = false) => {
+    const dibujarFilaFinal = (label: string, valor: string, destacada = false) => {
       ctxFinal.fillStyle = TINTA_2;
       ctxFinal.font = "500 11px system-ui, -apple-system, sans-serif";
       ctxFinal.textAlign = "left";
-      ctxFinal.fillText(label.toUpperCase(), col1, filaActualDetail);
-
-      ctxFinal.fillStyle = TINTA;
+      ctxFinal.fillText(label.toUpperCase(), col1Final, y);
+      ctxFinal.fillStyle = destacada ? ACENTO : TINTA;
       ctxFinal.font = destacada ? "600 14px Georgia, serif" : "600 15px Georgia, serif";
       ctxFinal.textAlign = "right";
-      ctxFinal.fillText(valor, col1 + anchoCol, filaActualDetail);
-
-      return 30;
+      ctxFinal.fillText(valor, col1Final + anchoColFinal, y);
+      y += 30;
     };
 
-    filaActualDetail += dibujarFila("Cliente", data.clienteNombre);
+    dibujarFilaFinal("Cliente", data.clienteNombre);
 
     if (data.producto?.trim()) {
-      filaActualDetail += dibujarFila("Producto", data.producto.trim());
+      dibujarFilaFinal("Producto", data.producto.trim());
     }
 
-    if (data.totalVenta && data.totalVenta > 0) {
-      filaActualDetail += dibujarFila("Total del crédito", formatMoney(data.totalVenta));
+    if (tipo === "venta") {
+      if (data.totalVenta && data.totalVenta > 0) {
+        dibujarFilaFinal("Total del crédito", formatMoney(data.totalVenta), true);
+      }
+      if (data.totalCuotas && data.totalCuotas > 0) {
+        dibujarFilaFinal("Cuotas", `${data.numeroCuota} de ${data.totalCuotas}`, true);
+      }
     }
 
-    filaActualDetail += dibujarFila("Fecha", formatDateTime(fechaISO(data.fechaPago)));
-    filaActualDetail += dibujarFila("Método", data.metodoPago.toUpperCase());
-    filaActualDetail += dibujarFila("Comprobante", data.comprobanteId.slice(0, 12).toUpperCase());
+    dibujarFilaFinal("Fecha", formatDateTime(fechaISO(data.fechaPago)));
+    dibujarFilaFinal("Método", data.metodoPago.toUpperCase());
+    dibujarFilaFinal("Comprobante", data.comprobanteId.slice(0, 12).toUpperCase());
 
     if (haySaldoVentaTotal) {
       const deudaTotal = Math.max(0, Number(data.saldoVentaTotal) || 0);
@@ -537,15 +552,30 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
       ctxFinal.fillStyle = deudaTotal <= 0.01 ? ACENTO : PELIGRO;
       ctxFinal.font = `600 16px Georgia, serif`;
       ctxFinal.textAlign = "center";
-      ctxFinal.fillText(saldoTexto, 300, filaActualDetail + 30);
-      filaActualDetail += 50;
-    } else {
+      ctxFinal.fillText(saldoTexto, 300, y + 30);
+      y += 50;
+    } else if (data.saldoRestante !== undefined) {
       const saldoTexto = data.saldoRestante > 0.01 ? formatMoney(data.saldoRestante) : "Cuota saldada";
       ctxFinal.fillStyle = data.saldoRestante > 0.01 ? PELIGRO : ACENTO;
       ctxFinal.font = `600 16px Georgia, serif`;
       ctxFinal.textAlign = "center";
-      ctxFinal.fillText(saldoTexto, 300, filaActualDetail + 30);
-      filaActualDetail += 50;
+      ctxFinal.fillText(saldoTexto, 300, y + 30);
+      y += 50;
+    }
+
+    if (tipo === "venta" && (data.totalCuotas || 0) > 0) {
+      const cuotas = data.totalCuotas || 1;
+      for (let i = 1; i <= Math.min(cuotas, 6); i++) {
+        ctxFinal.fillStyle = TINTA_2;
+        ctxFinal.textAlign = "center";
+        ctxFinal.fillText(`Cuota ${i} • Fecha: _____`, 300, y);
+        y += 20;
+      }
+      if (cuotas > 6) {
+        ctxFinal.fillStyle = TINTA_3;
+        ctxFinal.fillText(`(+ ${cuotas - 6} cuotas más)`, 300, y + 10);
+        y += 20;
+      }
     }
 
     if (data.notas?.trim()) {
@@ -554,25 +584,16 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
       ctxFinal.textAlign = "center";
       const lineas = envolver(ctxFinal, data.notas.trim(), ANCHO - 2 * MARGEN, familiaBase);
       for (const linea of lineas) {
-        ctxFinal.fillText(linea, 300, filaActualDetail);
-        filaActualDetail += 22;
+        ctxFinal.fillText(linea, 300, y);
+        y += 22;
       }
-      filaActualDetail += 20;
+      y += 20;
     }
 
     ctxFinal.fillStyle = TINTA_2;
     ctxFinal.font = `400 11px ${familiaBase}`;
     ctxFinal.textAlign = "center";
-    ctxFinal.fillText("Gracias por tu pago", 300, filaActualDetail);
-    ctxFinal.font = `400 10px ${familiaBase}`;
-    ctxFinal.fillText(
-      `Comprobante ${data.comprobanteId.slice(0, 8).toUpperCase()} · ${formatDateTime(fechaISO(data.fechaPago))}`,
-      300,
-      filaActualDetail + 24
-    );
-    ctxFinal.fillStyle = "#94A3B8";
-    ctxFinal.font = `400 10px ${familiaBase}`;
-    ctxFinal.fillText("Emitido con Paula M control", 300, filaActualDetail + 44);
+    ctxFinal.fillText("Gracias por tu negocio", 300, y);
   }
 
   const blob = await new Promise<Blob | null>((resolve) => {
@@ -584,11 +605,16 @@ export async function generarImagenRecibo(data: ReciboData): Promise<Blob> {
 }
 
 /** Texto del comprobante para pegar o compartir sin imagen. */
-export function mensajeReciboTexto(data: ReciboData): string {
+export function mensajeReciboTexto(data: ReciboData, tipo: "pago" | "venta" = "pago"): string {
   const monto = Number.isFinite(data.montoPagado) ? data.montoPagado : 0;
   const nombre = data.clienteNombre || "cliente";
 
-  return `¡Hola ${nombre}! Aquí tienes tu comprobante de pago de ${formatMoney(monto)}. ¡Gracias por tu pago! - Paula M control`;
+  if (tipo === "pago") {
+    return `¡Hola ${nombre}! Aquí tienes tu comprobante de pago de ${formatMoney(monto)}. ¡Gracias por tu pago! - Paula M control`;
+  } else {
+    const total = data.totalVenta ? formatMoney(data.totalVenta) : formatMoney(monto);
+    return `¡Hola ${nombre}! Tu compra quedó registrada por ${total}. ¡Gracias por tu negocio! - Paula M control`;
+  }
 }
 
 /**
@@ -597,11 +623,13 @@ export function mensajeReciboTexto(data: ReciboData): string {
 export async function descargarRecibo(
   blob: Blob,
   comprobanteId: string,
+  tipo: "pago" | "venta" = "pago",
 ): Promise<void> {
   const url = URL.createObjectURL(blob);
+  const titulo = tipo === "pago" ? "recibo" : "comprobante-venta";
   const enlace = document.createElement("a");
   enlace.href = url;
-  enlace.download = `recibo_${comprobanteId.slice(0, 8)}_${todayISO()}.png`;
+  enlace.download = `${titulo}_${comprobanteId.slice(0, 8)}_${todayISO()}.png`;
   document.body.appendChild(enlace);
   enlace.click();
   document.body.removeChild(enlace);
@@ -617,14 +645,15 @@ export type ResultadoCompartir = "compartido" | "whatsapp" | "cancelado";
 export async function compartirReciboWhatsApp(
   data: ReciboData,
   blobImage?: Blob,
+  tipo: "pago" | "venta" = "pago",
 ): Promise<"compartido" | "whatsapp" | "cancelado"> {
-  const mensaje = `¡Hola ${data.clienteNombre}! Aquí tienes tu comprobante de pago de ${formatMoney(data.montoPagado)}. ¡Gracias por tu pago! - Paula M control`;
+  const mensaje = mensajeReciboTexto(data, tipo);
   const telefono = whatsappPhone(data.clienteTelefono);
 
   if (blobImage && typeof navigator !== "undefined" && navigator.canShare) {
     const archivo = new File(
       [blobImage],
-      `recibo_${data.comprobanteId.slice(0, 8)}.png`,
+      `comprobante_${data.comprobanteId.slice(0, 8)}.png`,
       { type: "image/png" },
     );
 
@@ -638,8 +667,8 @@ export async function compartirReciboWhatsApp(
     if (puedeCompartirArchivo) {
       try {
         await navigator.share({
-          title: "Comprobante de pago",
-          text: `¡Hola ${data.clienteNombre}! Aquí tienes tu comprobante de pago de ${formatMoney(data.montoPagado)}. ¡Gracias por tu pago! - Paula M control`,
+          title: tipo === "pago" ? "Comprobante de pago" : "Comprobante de venta",
+          text: mensaje,
           files: [archivo],
         });
         return "compartido";
@@ -654,12 +683,8 @@ export async function compartirReciboWhatsApp(
 
   // Fallback a WhatsApp con mensaje corto
   const url = telefono
-    ? `https://wa.me/${telefono}?text=${encodeURIComponent(
-        `¡Hola ${data.clienteNombre}! Aquí tienes tu comprobante de pago de ${formatMoney(data.montoPagado)}. ¡Gracias por tu pago! - Paula M control`
-      )}`
-    : `https://wa.me/?text=${encodeURIComponent(
-        `¡Hola! Aquí tienes tu comprobante de pago de ${formatMoney(data.montoPagado)}. ¡Gracias por tu pago! - Paula M control`
-      )}`;
+    ? `https://wa.me/${telefono}?text=${encodeURIComponent(mensaje)}`
+    : `https://wa.me/?text=${encodeURIComponent(mensaje)}`;
 
   window.open(url, "_blank", "noopener,noreferrer");
   return "whatsapp";

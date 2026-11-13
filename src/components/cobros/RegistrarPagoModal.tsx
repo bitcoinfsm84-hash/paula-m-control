@@ -269,12 +269,12 @@ function CobroSheet({
               <span className="text-sm text-ink-2">Saldo de esta cuota</span>
               <span
                 className={
-                  recibo.saldoRestante > 0
+                  (recibo.saldoRestante ?? 0) > 0
                     ? "amount tabular text-h2 text-amber"
                     : "amount tabular text-h2 text-accent"
                 }
               >
-                {formatMoney(recibo.saldoRestante)}
+                {formatMoney(recibo.saldoRestante ?? 0)}
               </span>
             </div>
             {typeof recibo.saldoVentaTotal === "number" ? (
@@ -294,9 +294,9 @@ function CobroSheet({
             <p className="text-sm text-ink-3">
               {recibo.saldoVentaTotal === 0
                 ? "Crédito saldado por completo."
-                : recibo.saldoRestante > 0
+                : (recibo.saldoRestante ?? 0) > 0
                   ? `Queda un saldo pendiente de ${formatMoney(
-                      recibo.saldoRestante
+                      recibo.saldoRestante ?? 0
                     )}. Podés cobrarlo cuando quieras.`
                   : `Cuota ${cuota.numero_cuota} de ${totalCuotas} completa.`}
             </p>
