@@ -1,17 +1,17 @@
 import { formatDateTime, formatMoney, formatPhone, todayISO, whatsappPhone } from "@/lib/format";
 
 /**
- * Comprobantes premium oscuros estilo tarjeta de confirmación.
+ * Comprobantes premium minimalista estilo tarjeta elegante.
  * 
- * Estética premium:
- * - Fondo verde oscuro profundo (#1C2A24)
- * - Fuente serif elegante para títulos
- * - Fuente sans-serif limpia para datos
- * - Diseño tipo tarjeta con bordes redondeados
- * - Acento dorado/beige (#C2A77A)
+ * Paleta exacta:
+ * - Fondo Exterior: #FAF5EF (Crema claro)
+ * - Fondo Tarjeta: #FFFFFF (Blanco puro)
+ * - Texto Principal: #2D221E (Marrón oscuro)
+ * - Acento Dorado: #B8956A
+ * - Separador: #E8E2DA
  */
 
-export type TipoComprobante = "pago" | "estado_de_cuenta" | "venta_inicial";
+export type TipoComprobante = "pago" | "estado_de_cuenta" | "venta_inicial" | "cta_cancelada";
 
 export interface ReciboData {
   nombreNegocio?: string;
@@ -31,23 +31,21 @@ export interface ReciboData {
   cuotas?: Array<{ numero: number; monto: number; fecha_vencimiento: string; pagada?: boolean }>;
 }
 
-/* Colores Premium Oscuro */
-const FONDO = "#1C2A24";
-const TARJETA = "#24352E";
-const TARJETA_BORDE = "#3A4F46";
-const TINTA = "#F4F1EA";
-const TINTA_2 = "#C2A77A"; // Dorado/beige
-const TINTA_3 = "#A09A8F";
-const ACENTO = "#C2A77A";
+/* Colores EXACTOS de la especificación */
+const FONDO_EXTERIOR = "#FAF5EF"; // Crema claro
+const FONDO_TARJETA = "#FFFFFF";   // Blanco puro
+const TEXTO_PRINCIPAL = "#2D221E"; // Marrón oscuro
+const ACENTO_DORADO = "#B8956A";   // Dorado
+const SEPARADOR = "#E8E2DA";       // Sep sutil
 
 const ANCHO = 600;
 const ALTO = 800;
 const MARGEN = 40;
 const ESCALA = 3; // 3x para máxima nitidez en WhatsApp
 
-/** Fuentes premium */
-const FAMILIA_SERIF = "'Playfair Display', Georgia, serif";
-const FAMILIA_SANS = "'Inter', sans-serif";
+/** Fuentes EXACTAS de la especificación */
+const FAMILIA_SERIF = "'Cormorant Garamond', 'Playfair Display', serif";
+const FAMILIA_SANS = "'Inter', 'Arial', sans-serif";
 
 /** Parte un texto en líneas que entren en el ancho disponible. */
 function envolver(
@@ -91,7 +89,7 @@ function calcularAlto(
   alto += 25;
 
   // Nombre del cliente
-  ctx.font = `700 28px ${FAMILIA_SERIF}`;
+  ctx.font = `700 24px ${FAMILIA_SERIF}`;
   alto += 40;
 
   // Subtítulo
@@ -106,10 +104,15 @@ function calcularAlto(
     alto += 35;
     ctx.font = `700 32px ${FAMILIA_SERIF}`;
     alto += 50;
-    ctx.font = `400 14px ${FAMILIA_SERIF}`;
+    ctx.font = `500 14px ${FAMILIA_SERIF}`;
     alto += 25;
   } else if (data.tipo === "estado_de_cuenta") {
     // Título "Resumen de Deuda"
+    ctx.font = `700 24px ${FAMILIA_SERIF}`;
+    alto += 35;
+    ctx.font = `500 11px ${FAMILIA_SANS}`;
+  } else if (data.tipo === "cta_cancelada") {
+    // Título "Cuenta Cancelada"
     ctx.font = `700 24px ${FAMILIA_SERIF}`;
     alto += 35;
     ctx.font = `500 11px ${FAMILIA_SANS}`;
@@ -125,9 +128,17 @@ function calcularAlto(
   ctx.font = `500 11px ${FAMILIA_SANS}`;
   
   // Datos en columnas verticales
-  const datosARenderizar = [];
+  const datosARenderizar: Array<{ label: string; valor: string }> = [];
+  
+  // Total a pagar o monto
+  if (data.tipo === "estado_de_cuenta") {
+    if (data.totalVenta) datosARenderizar.push({ label: "TOTAL A PAGAR", valor: formatMoney(data.totalVenta) });
+  } else if (data.tipo === "pago" || data.tipo === "venta_inicial" || data.tipo === "cta_cancelada") {
+    if (data.montoPagado > 0) datosARenderizar.push({ label: "MONTO ABONADO", valor: formatMoney(data.montoPagado) });
+  }
+  
   if (data.clienteNombre) datosARenderizar.push({ label: "CLIENTE", valor: data.clienteNombre });
-  if (data.producto?.trim()) datosARenderizar.push({ label: "PRODUCTO", valor: data.producto.trim() });
+  if (data.producto?.trim()) datosARenderizar.push({ label: "PRODUCTO/SERVICIO", valor: data.producto.trim() });
   if (data.tipo === "pago" && data.numeroCuota && data.totalCuotas) {
     datosARenderizar.push({ label: "CUOTA", valor: `${data.numeroCuota} de ${data.totalCuotas}` });
   }
@@ -135,16 +146,14 @@ function calcularAlto(
   if (data.metodoPago) datosARenderizar.push({ label: "MÉTODO", valor: data.metodoPago.toUpperCase() });
   if (data.comprobanteId) datosARenderizar.push({ label: "COMPROBANTE", valor: data.comprobanteId.slice(0, 12).toUpperCase() });
   
-  if (data.tipo === "estado_de_cuenta") {
-    if (data.totalVenta) datosARenderizar.unshift({ label: "TOTAL A PAGAR", valor: formatMoney(data.totalVenta) });
-    if (data.cuotas && data.cuotas.length > 0) {
-      data.cuotas.slice(0, 3).forEach((c, i) => {
-        datosARenderizar.push({ 
-          label: i === 0 ? "PRÓXIMAS CUOTAS" : "", 
-          valor: `Cuota ${c.numero}: ${formatMoney(c.monto)} ${c.pagada ? "(pagada)" : ""}` 
-        });
+  // Próximas cuotas para estado de cuenta
+  if (data.tipo === "estado_de_cuenta" && data.cuotas && data.cuotas.length > 0) {
+    data.cuotas.slice(0, 3).forEach((c, i) => {
+      datosARenderizar.push({ 
+        label: i === 0 ? "PRÓXIMAS CUOTAS" : "", 
+        valor: `Cuota ${c.numero}: ${formatMoney(c.monto)}${c.pagada ? " (pagada)" : ""}` 
       });
-    }
+    });
   }
   
   datosARenderizar.forEach(() => alto += 20);
@@ -167,14 +176,14 @@ function calcularAlto(
   alto += 20;
 
   // Pie
-  ctx.font = `400 10px ${FAMILIA_SANS}`;
+  ctx.font = `400 11px ${FAMILIA_SANS}`;
   alto += 15;
 
   return alto + MARGEN * 2;
 }
 
 /**
- * Genera la imagen PNG del comprobante estilo tarjeta premium oscuro.
+ * Genera la imagen PNG del comprobante estilo tarjeta premium minimalista.
  */
 export async function generarImagenRecibo(data: ReciboData & { tipo: TipoComprobante }): Promise<Blob> {
   if (typeof document === "undefined") {
@@ -200,9 +209,17 @@ export async function generarImagenRecibo(data: ReciboData & { tipo: TipoComprob
   canvas.height = alto * ESCALA;
   ctx.scale(ESCALA, ESCALA);
 
-  // ====== ESTILOS ======
-  ctx.fillStyle = FONDO;
+  // ====== ESTILOS EXACTOS DE LA ESPECIFICACIÓN ======
+  
+  // Fondo exterior (crema claro)
+  ctx.fillStyle = FONDO_EXTERIOR;
   ctx.fillRect(0, 0, ANCHO, alto);
+  
+  // Tarjeta (blanco puro con bordes redondeados)
+  const tarjetaX = MARGEN;
+  const tarjetaY = MARGEN + 80; // Después del header
+  const tarjetaW = ANCHO - 2 * MARGEN;
+  const tarjetaH = alto - 2 * MARGEN - tarjetaY + MARGEN;
 
   // ====== RENDER ======
   let y = MARGEN + 8;
@@ -210,86 +227,93 @@ export async function generarImagenRecibo(data: ReciboData & { tipo: TipoComprob
   const anchoContenido = ANCHO - 2 * MARGEN;
 
   // ====== HEADER PREMIUM ======
-  // Logo PM en círculo
+  // Logo PM en círculo (56x56px)
   ctx.beginPath();
-  ctx.arc(x + 20, y + 20, 20, 0, Math.PI * 2);
-  ctx.fillStyle = TINTA_2;
+  ctx.arc(x + ANCHO / 2 - 28, y + 28, 28, 0, Math.PI * 2);
+  ctx.fillStyle = "#FFFFFF";
   ctx.fill();
-  ctx.strokeStyle = TARJETA_BORDE;
+  ctx.strokeStyle = FONDO_TARJETA;
   ctx.lineWidth = 1;
   ctx.stroke();
   
-  ctx.fillStyle = TINTA;
+  // Texto PM en el círculo
+  ctx.fillStyle = ACENTO_DORADO;
   ctx.textAlign = "center";
-  ctx.font = `700 14px ${FAMILIA_SERIF}`;
-  ctx.fillText("PM", x + 60, y + 28);
+  ctx.font = `700 12px ${FAMILIA_SERIF}`;
+  ctx.fillText("PM", x + ANCHO / 2 - 14, y + 35);
 
   // Saludo
-  y += 45;
-  ctx.font = `700 28px ${FAMILIA_SERIF}`;
-  ctx.fillStyle = TINTA;
+  y += 60;
+  ctx.fillStyle = TEXTO_PRINCIPAL;
+  ctx.textAlign = "center";
+  ctx.font = `700 24px ${FAMILIA_SERIF}`;
   ctx.fillText(`¡Hola ${data.clienteNombre}!`, ANCHO / 2, y + 15);
 
   // Subtítulo
   ctx.font = `400 12px ${FAMILIA_SANS}`;
-  ctx.fillStyle = TINTA_3;
+  ctx.fillStyle = "#6B665F";
   ctx.fillText("Tu comprobante está listo", ANCHO / 2, y + 40);
 
   y += 60;
 
   // ====== TARJETA DE DATOS ======
-  const cardX = x;
-  const cardY = y;
-  const cardW = anchoContenido;
-  const cardH = alto - 2 * MARGEN - y;
-
   // Tarjeta con bordes redondeados
   ctx.save();
-  ctx.translate(cardX, cardY);
+  ctx.translate(tarjetaX, tarjetaY);
   ctx.beginPath();
-  ctx.roundRect(0, 0, cardW, cardH, 12);
-  ctx.fillStyle = TARJETA;
+  ctx.roundRect(0, 0, tarjetaW, tarjetaH, 16);
+  ctx.fillStyle = FONDO_TARJETA;
   ctx.fill();
   ctx.lineWidth = 1;
-  ctx.strokeStyle = TARJETA_BORDE;
+  ctx.strokeStyle = SEPARADOR;
   ctx.stroke();
   ctx.restore();
 
   // Contenido de la tarjeta
-  let cardContentY = cardY + 25;
+  let cardContentY = tarjetaY + 25;
   
-  ctx.fillStyle = TINTA;
+  ctx.fillStyle = TEXTO_PRINCIPAL;
   ctx.textAlign = "left";
   ctx.font = `700 24px ${FAMILIA_SERIF}`;
   
   // Título según tipo
   if (data.tipo === "pago") {
-    ctx.fillText("MONTO ABONADO", x + 25, cardContentY + 10);
+    ctx.fillText("MONTO ABONADO", x + MARGEN, cardContentY + 10);
     ctx.font = `700 32px ${FAMILIA_SERIF}`;
-    ctx.fillText(formatMoney(data.montoPagado), x + 25, cardContentY + 35);
+    ctx.fillText(formatMoney(data.montoPagado), x + MARGEN, cardContentY + 35);
     cardContentY += 75;
   } else if (data.tipo === "estado_de_cuenta") {
     ctx.font = `700 24px ${FAMILIA_SERIF}`;
-    ctx.fillText("Resumen de Deuda", x + 25, cardContentY + 10);
+    ctx.fillText("Resumen de Deuda", x + MARGEN, cardContentY + 10);
+    cardContentY += 45;
+  } else if (data.tipo === "cta_cancelada") {
+    ctx.font = `700 24px ${FAMILIA_SERIF}`;
+    ctx.fillText("Cuenta Cancelada", x + MARGEN, cardContentY + 10);
     cardContentY += 45;
   } else {
     ctx.font = `700 24px ${FAMILIA_SERIF}`;
-    const totalLabel = "TOTAL DE VENTA";
-    ctx.fillText(totalLabel, x + 25, cardContentY + 10);
+    ctx.fillText("TOTAL DE VENTA", x + MARGEN, cardContentY + 10);
     ctx.font = `700 32px ${FAMILIA_SERIF}`;
-    ctx.fillText(formatMoney(data.totalVenta || 0), x + 25, cardContentY + 35);
+    ctx.fillText(formatMoney(data.totalVenta || 0), x + MARGEN, cardContentY + 35);
     cardContentY += 75;
   }
 
   // Datos en columnas verticales
-  ctx.fillStyle = TINTA_3;
+  ctx.fillStyle = "#6B665F";
   ctx.font = `500 11px ${FAMILIA_SANS}`;
   ctx.textAlign = "left";
   
   const datosARenderizar: Array<{ label: string; valor: string }> = [];
   
+  // Total a pagar o monto
+  if (data.tipo === "estado_de_cuenta") {
+    if (data.totalVenta) datosARenderizar.push({ label: "TOTAL A PAGAR", valor: formatMoney(data.totalVenta) });
+  } else if (data.tipo === "pago" || data.tipo === "venta_inicial" || data.tipo === "cta_cancelada") {
+    if (data.montoPagado > 0) datosARenderizar.push({ label: "MONTO ABONADO", valor: formatMoney(data.montoPagado) });
+  }
+  
   if (data.clienteNombre) datosARenderizar.push({ label: "CLIENTE", valor: data.clienteNombre });
-  if (data.producto?.trim()) datosARenderizar.push({ label: "PRODUCTO", valor: data.producto.trim() });
+  if (data.producto?.trim()) datosARenderizar.push({ label: "PRODUCTO/SERVICIO", valor: data.producto.trim() });
   if (data.tipo === "pago" && data.numeroCuota && data.totalCuotas) {
     datosARenderizar.push({ label: "CUOTA", valor: `${data.numeroCuota} de ${data.totalCuotas}` });
   }
@@ -297,29 +321,27 @@ export async function generarImagenRecibo(data: ReciboData & { tipo: TipoComprob
   if (data.metodoPago) datosARenderizar.push({ label: "MÉTODO", valor: data.metodoPago.toUpperCase() });
   if (data.comprobanteId) datosARenderizar.push({ label: "COMPROBANTE", valor: data.comprobanteId.slice(0, 12).toUpperCase() });
   
-  if (data.tipo === "estado_de_cuenta") {
-    if (data.totalVenta) datosARenderizar.unshift({ label: "TOTAL A PAGAR", valor: formatMoney(data.totalVenta) });
-    if (data.cuotas && data.cuotas.length > 0) {
-      data.cuotas.slice(0, 3).forEach((c, i) => {
-        datosARenderizar.push({ 
-          label: i === 0 ? "PRÓXIMAS CUOTAS" : "", 
-          valor: `Cuota ${c.numero}: ${formatMoney(c.monto)}${c.pagada ? " (pagada)" : ""}` 
-        });
+  // Próximas cuotas para estado de cuenta
+  if (data.tipo === "estado_de_cuenta" && data.cuotas && data.cuotas.length > 0) {
+    data.cuotas.slice(0, 3).forEach((c, i) => {
+      datosARenderizar.push({ 
+        label: i === 0 ? "PRÓXIMAS CUOTAS" : "", 
+        valor: `Cuota ${c.numero}: ${formatMoney(c.monto)}${c.pagada ? " (pagada)" : ""}` 
       });
-    }
+    });
   }
   
   let currentY = cardContentY;
   datosARenderizar.forEach((item, index) => {
     if (item.label) {
-      ctx.fillStyle = TINTA_3;
+      ctx.fillStyle = ACENTO_DORADO;
       ctx.font = `500 11px ${FAMILIA_SANS}`;
-      ctx.fillText(item.label, x + 25, currentY + 10);
+      ctx.fillText(item.label, x + MARGEN, currentY + 10);
     }
     if (item.valor) {
-      ctx.fillStyle = TINTA;
-      ctx.font = `500 11px ${FAMILIA_SANS}`;
-      ctx.fillText(item.valor, x + 25, currentY + 28);
+      ctx.fillStyle = TEXTO_PRINCIPAL;
+      ctx.font = `500 16px ${FAMILIA_SERIF}`;
+      ctx.fillText(item.valor, x + MARGEN, currentY + 28);
     }
     currentY += 20;
   });
@@ -335,32 +357,43 @@ export async function generarImagenRecibo(data: ReciboData & { tipo: TipoComprob
     currentY += 25;
   }
 
-  // Pie de página
-  y = currentY + 40;
-  
-  // Línea divisoria
-  ctx.strokeStyle = TARJETA_BORDE;
+  // Notas (si hay)
+  if (data.notas?.trim()) {
+    const lineas = envolver(ctx, data.notas.trim(), ANCHO - 2 * MARGEN, `400 11px ${FAMILIA_SANS}`);
+    ctx.fillStyle = "#6B665F";
+    ctx.textAlign = "center";
+    for (const linea of lineas) {
+      ctx.fillText(linea, ANCHO / 2, currentY);
+      currentY += 14;
+    }
+    currentY += 10;
+  }
+
+  // Borde inferior de tarjeta
+  ctx.strokeStyle = SEPARADOR;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(MARGEN, y);
-  ctx.lineTo(ANCHO - MARGEN, y);
+  ctx.moveTo(tarjetaX, currentY);
+  ctx.lineTo(tarjetaX + tarjetaW, currentY);
   ctx.stroke();
 
-  y += 25;
-  
   // Footer
-  ctx.fillStyle = TINTA_3;
+  const footerY = currentY + 30;
+  
+  ctx.fillStyle = TEXTO_PRINCIPAL;
   ctx.textAlign = "center";
   ctx.font = `500 12px ${FAMILIA_SANS}`;
-  ctx.fillText("Paula M control", ANCHO / 2, y + 10);
+  ctx.fillText(data.nombreNegocio || "Paula M control", ANCHO / 2, footerY + 10);
   
   if (data.clienteTelefono) {
-    ctx.font = `400 10px ${FAMILIA_SANS}`;
-    ctx.fillText(`📱 ${formatPhone(data.clienteTelefono)}`, ANCHO / 2, y + 30);
+    ctx.font = `400 11px ${FAMILIA_SANS}`;
+    ctx.fillStyle = ACENTO_DORADO;
+    ctx.fillText(`📱 ${formatPhone(data.clienteTelefono)}`, ANCHO / 2, footerY + 30);
   }
   
-  ctx.font = `400 10px ${FAMILIA_SANS}`;
-  ctx.fillText("Creado con Paula M control", ANCHO / 2, y + 55);
+  ctx.font = `400 11px ${FAMILIA_SANS}`;
+  ctx.fillStyle = "#6B665F";
+  ctx.fillText("Creado con Paula M control", ANCHO / 2, footerY + 55);
 
   const blob = await new Promise<Blob | null>((resolve) => {
     canvas.toBlob((resultado) => resolve(resultado), "image/png");
@@ -381,6 +414,8 @@ export function mensajeReciboTexto(data: ReciboData & { tipo: TipoComprobante })
   } else if (data.tipo === "estado_de_cuenta") {
     const total = data.totalVenta || 0;
     return `¡Hola ${nombre}! Te envío tu estado de cuenta con total a pagar de ${formatMoney(total)}. Compra(s): ${data.producto}. - Paula M control`;
+  } else if (data.tipo === "cta_cancelada") {
+    return `¡Hola ${nombre}! Tu cuenta ha sido cancelada. Total: ${formatMoney(data.totalVenta || 0)}. - Paula M control`;
   } else {
     const total = data.totalVenta || 0;
     return `¡Hola ${nombre}! Venta registrada por ${formatMoney(total)}. Comprobante: ${data.comprobanteId.slice(0, 8)}. - Paula M control`;
