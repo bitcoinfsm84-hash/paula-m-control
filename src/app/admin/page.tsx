@@ -52,6 +52,7 @@ import {
   useSettings,
   useSyncStatus,
 } from "@/hooks/useData";
+import { useAccesoSuperadmin } from "@/hooks/useUsuarios";
 import { sincronizarAhora } from "@/db/syncEngine";
 import { clearLocalData } from "@/db/seedLocalData";
 import { cerrarSesion } from "@/lib/supabase/client";
@@ -891,6 +892,7 @@ function SeccionCuenta() {
   const { theme, setTheme } = useTheme();
   const sync = useSyncStatus();
   const { toast } = useToast();
+  const accesoSuperadmin = useAccesoSuperadmin();
 
   const [negocioNombre, setNegocioNombre] = useState(settings.negocioNombre);
   const [negocioTelefono, setNegocioTelefono] = useState(settings.negocioTelefono);
@@ -1064,7 +1066,7 @@ function SeccionCuenta() {
         <div className="p-4 md:p-5 space-y-4">
           <SectionHeading
             title="Nube y sincronización"
-            hint="Los datos viven en el dispositivo; la nube es opcional."
+            hint="Tu cuenta de Google guarda la libreta y la abre en otros equipos."
           />
 
           <div className="flex flex-wrap items-center gap-2">
@@ -1112,7 +1114,7 @@ function SeccionCuenta() {
               Sincronizar ahora
             </Button>
 
-            <Link href="/login" className={buttonVariants({ variant: "outline" })}>
+            <Link href="/cuenta" className={buttonVariants({ variant: "outline" })}>
               <LogIn className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               Ir a mi cuenta
             </Link>
@@ -1132,35 +1134,39 @@ function SeccionCuenta() {
 
           {!sync.configured ? (
             <p className="rounded-md border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink-2">
-              La app funciona completa sin cuenta: todo se guarda en este dispositivo.
-              Configurá Supabase solo si querés respaldar en la nube y usar otro
-              teléfono.
+              Esta instalación no tiene Supabase configurado, así que no se puede
+              iniciar sesión con Google. Revisá las variables de entorno.
             </p>
           ) : !sync.authenticated ? (
             <p className="rounded-md border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink-2">
-              Para sincronizar necesitás iniciar sesión. Mientras tanto, los datos
-              siguen seguros en este dispositivo.
+              Iniciá sesión con Google para sincronizar. Mientras tanto, los datos
+              siguen guardados en este dispositivo.
             </p>
           ) : null}
         </div>
       </Card>
 
-      <Card>
-        <div className="p-4 md:p-5 space-y-4">
-          <SectionHeading
-            title="Superadmin"
-            hint="Cuentas, roles y verificación de todos los módulos."
-          />
-          <p className="text-sm text-ink-2">
-            Creá cuentas de prueba, cambiá roles y corré un chequeo funcional de la
-            libreta (clientes, catálogo, ventas, cobros, cierre de caja y recibos).
-          </p>
-          <Link href="/superadmin" className={buttonVariants({ variant: "outline" })}>
-            <Users className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            Abrir panel superadmin
-          </Link>
-        </div>
-      </Card>
+      {accesoSuperadmin.esSuperadmin ? (
+        <Card>
+          <div className="p-4 md:p-5 space-y-4">
+            <SectionHeading
+              title="Superadmin"
+              hint="Cuentas, apps, roles y verificación de todos los módulos."
+            />
+            <p className="text-sm text-ink-2">
+              Creá apps y cuentas, asigná roles y corré un chequeo funcional de la
+              libreta (clientes, catálogo, ventas, cobros, cierre de caja y recibos).
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/superadmin" className={buttonVariants({ variant: "outline" })}>
+                <Users className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                Abrir panel superadmin
+              </Link>
+              <Badge tone="accent">{accesoSuperadmin.fuente === "nube" ? "Nube" : "Local"}</Badge>
+            </div>
+          </div>
+        </Card>
+      ) : null}
 
       <Card>
         <div className="p-4 md:p-5 space-y-4">

@@ -1,27 +1,94 @@
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
-export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
-  const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/";
+import { rutaSegura } from "@/lib/authRoutes";
 
-  if (code) {
-    const cookieStore = await cookies();
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll: () => cookieStore.getAll(),
-          setAll: (cs: { name: string; value: string; options?: { maxAge?: number; domain?: string; path?: string; secure?: boolean; httpOnly?: boolean; sameSite?: "lax" | "strict" | "none" } }[]) => 
-            cs.forEach(c => cookieStore.set(c.name, c.value, c.options)),
-        },
-      }
-    );
-    await supabase.auth.exchangeCodeForSession(code);
+/**
+ * Vuelta del ingreso con Google.
+ *
+ * Canjea el código por una sesión (deja las cookies de Supabase) y devuelve a
+ * la persona a la pantalla que quería abrir. Cualquier error vuelve a /login
+ * con un mensaje entendible, nunca a una pantalla en blanco.
+ */
+
+function volverAlLogin(
+  origin: string,
+  error: string,
+  detalle?: string | null,
+): NextResponse {
+  const destino = new URL("/login", origin);
+  destino.searchParams.set("error", error);
+  if (detalle) destino.searchParams.set("detalle", detalle);
+  return NextResponse.redirect(destino);
+}
+
+export async function GET(request: NextRequest) {
+  const { searchParams, origin } = request.nextUrl;
+
+  const codigo = searchParams.get("code");
+  const next = rutaSegura(searchParams.get("next"), "/");
+  const nextFinal = next.startsWith("/auth/") ? "/" : next;
+
+  const errorProveedor = searchParams.get("error");
+  const descripcion = searchParams.get("error_description");
+
+  if (errorProveedor) {
+    return volverAlLogin(origin, errorProveedor, descripcion);
   }
 
-  return NextResponse.redirect(`${origin}${next}`);
+  if (!codigo) {
+    return volverAlLogin(origin, "sin_codigo");
+  }
+
+  const urlSupabase = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
+  const claveSupabase = (
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ""
+  ).trim();
+
+  if (!urlSupabase || !claveSupabase) {
+    return volverAlLogin(origin, "config");
+  }
+
+  // La respuesta ya apunta al destino; los cookies de sesión se agregan acá.
+  const respuesta = NextResponse.redirect(new URL(nextFinal, origin));
+
+  const supabase = createServerClient(urlSupabase, claveSupabase, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll: (
+        cookiesToSet: Array<{
+          name: string;
+          value: string;
+          options?: {
+            maxAge?: number;
+            domain?: string;
+            path?: string;
+            secure?: boolean;
+            httpOnly?: boolean;
+            sameSite?: "lax" | "strict" | "none";
+          };
+        }>,
+      ) => {
+        cookiesToSet.forEach(({ name, value, options }) => {
+          respuesta.cookies.set(name, value, options);
+        });
+      },
+    },
+  });
+
+  try {
+    const { error } = await supabase.auth.exchangeCodeForSession(codigo);
+
+    if (error) {
+      console.error("[auth/callback] no se pudo canjear el código:", error.message);
+      return volverAlLogin(origin, "intercambio", error.message);
+    }
+  } catch (excepcion) {
+    const mensaje =
+      excepcion instanceof Error ? excepcion.message : "Error desconocido";
+    console.error("[auth/callback]", mensaje);
+    return volverAlLogin(origin, "intercambio", mensaje);
+  }
+
+  return respuesta;
 }

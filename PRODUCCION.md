@@ -1,8 +1,13 @@
 # Pase a producción real — Paula M control
 
-> Estado del código: build de producción limpio (10 rutas), typecheck OK y
-> recorrido local completo probado. El QA contra Supabase real queda pendiente
-> de credenciales/acceso al proyecto (ver el final).
+> **Acceso:** la app ya no tiene modo invitado ni login por correo/teléfono.
+> Todas las personas entran con Google. Antes de desplegar revisá
+> [`AUTENTICACION-GOOGLE.md`](AUTENTICACION-GOOGLE.md): proveedor Google,
+> Redirect URLs y variables de Vercel.
+>
+> Estado del código: build de producción limpio, typecheck OK, tests OK y
+> recorrido local probado. El QA contra Supabase real queda pendiente de
+> credenciales/acceso al proyecto (ver el final).
 
 ---
 

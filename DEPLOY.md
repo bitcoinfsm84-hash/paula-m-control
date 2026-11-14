@@ -1,5 +1,10 @@
 # Guía de despliegue — Paula M control
 
+> **Acceso:** la app ahora exige iniciar sesión con Google. Las instrucciones de
+> Supabase de esta guía siguen sirviendo para las tablas y RLS, pero el alta de
+> cuentas es solo OAuth. Seguí [`AUTENTICACION-GOOGLE.md`](AUTENTICACION-GOOGLE.md)
+> para habilitar Google y configurar las URLs.
+>
 > Para el **pase a producción real** (limpiar Supabase, variables definitivas y
 > QA) usá [`PRODUCCION.md`](PRODUCCION.md). Esta guía queda como referencia de
 > despliegue general.

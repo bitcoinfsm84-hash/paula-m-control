@@ -2,9 +2,12 @@
 
 PWA mobile-first y **offline-first** para reemplazar el cuaderno de cobranzas:
 clientes, catálogo con stock, ventas en cuotas, radar de cobros del día,
-recibos por WhatsApp y balance del negocio. Funciona completa **sin cuenta ni
-conexión**; Supabase es opcional para respaldar en la nube y abrir la libreta
-desde otro dispositivo.
+recibos por WhatsApp y balance del negocio.
+
+**El acceso es solo con una cuenta de Google.** No hay modo invitado ni
+contraseñas: quien entra con Google obtiene su propia libreta, guardada en el
+dispositivo y sincronizada con Supabase. Si ya había datos cargados en el
+dispositivo antes de iniciar sesión, se importan la primera vez.
 
 - Diagnóstico técnico y de producto: [`DIAGNOSTICO.md`](./DIAGNOSTICO.md)
 - Sistema de diseño y rediseño: [`DISENO.md`](./DISENO.md)
@@ -85,7 +88,7 @@ Build de producción y verificación:
 
 ```bash
 npm run typecheck    # tsc --noEmit
-npm test             # 31 tests de dinero, fechas y cuotas
+npm test             # tests de dinero, fechas, cuotas y rutas de acceso
 npm run build        # build de producción
 npm start            # sirve el build (PWA y service worker reales)
 ```
@@ -95,31 +98,40 @@ npm start            # sirve el build (PWA y service worker reales)
 
 ---
 
-## Supabase (opcional)
+## Supabase y acceso con Google
 
-La app funciona sin Supabase. Para habilitar cuentas y sincronización:
+La app **necesita** Supabase para autenticar. Sin esas variables no se puede
+entrar y las pantallas de la libreta quedan cerradas.
 
 1. Creá un proyecto en [Supabase](https://supabase.com/dashboard).
 2. En **SQL Editor**, ejecutá el contenido de [`schema.sql`](./schema.sql) (o la
    migración de [`supabase/migrations`](./supabase/migrations)). Crea las tablas,
-   los índices, las políticas RLS (`auth.uid() = user_id`) y el bucket de fotos.
-3. Copiá `.env.example` a `.env.local` y completá:
+   los índices, las políticas RLS (`auth.uid() = user_id`), la tabla `usuarios` y
+   el bucket de fotos.
+3. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
+   Google Cloud siguiendo [`AUTENTICACION-GOOGLE.md`](./AUTENTICACION-GOOGLE.md).
+4. Copiá `.env.example` a `.env.local` y completá:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
 ```
 
-4. Entrá a **Tu cuenta** (`/login`) y creá la cuenta de la dueña.
+5. En **Authentication → URL Configuration** agregá la URL del sitio y
+   `https://TU-APP.vercel.app/auth/callback` (y `http://localhost:3000/auth/callback`
+   para desarrollo).
 
-Sin esas variables la app muestra "Modo local" y no intenta conectarse.
+Con esas variables, `/` redirige a `/login`: no hay forma de usar la libreta sin
+una sesión de Google. El middleware y `AuthGate` cierran la app; las políticas
+RLS de Supabase son la seguridad real de los datos.
 
 ### Cómo viajan los datos
 
 1. Todo se escribe primero en IndexedDB (la UI nunca espera a la red).
 2. Cada mutación se encola en `sync_queue` con reintentos y backoff.
-3. Al iniciar sesión, los registros locales (`local-user`) se **reclaman** para
-   la cuenta autenticada antes de subirlos.
+3. Al iniciar sesión con Google, los datos que estaban en el modo invitado del
+   dispositivo se importan a la base exclusiva de esa cuenta y después se suben
+   a Supabase.
 4. El pull descarga sólo los datos del usuario y no mezcla cuentas.
 
 Limitaciones conocidas: la sincronización es *last-write-wins*, los ajustes
@@ -146,8 +158,9 @@ npm run build
 ```
 
 En Vercel: importá el repositorio, agregá las variables `NEXT_PUBLIC_SUPABASE_*`
-(si usás Supabase) y desplegá. El build ya no depende de Serwist: el service
-worker es un archivo propio en `public/sw.js`.
+(son obligatorias: sin ellas la app queda cerrada en el login) y desplegá. El
+build ya no depende de Serwist: el service worker es un archivo propio en
+`public/sw.js`.
 
 ---
 

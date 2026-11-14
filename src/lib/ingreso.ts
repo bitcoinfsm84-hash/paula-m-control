@@ -30,10 +30,22 @@ export async function finalizarIngreso(
   return { migrados };
 }
 
-/** Cierra la cuenta activa y vuelve al modo invitado (base distinta). */
+/** Cierra la cuenta activa y vuelve a la pantalla de ingreso. */
 export function finalizarSalida(): void {
+  if (typeof window === "undefined") return;
+
   clearActiveUser();
-  if (typeof window !== "undefined") {
-    window.location.replace("/login");
+
+  try {
+    const clavesSync: string[] = [];
+    for (let i = 0; i < window.sessionStorage.length; i += 1) {
+      const clave = window.sessionStorage.key(i);
+      if (clave?.startsWith("pm.sync.")) clavesSync.push(clave);
+    }
+    clavesSync.forEach((clave) => window.sessionStorage.removeItem(clave));
+  } catch {
+    /* sessionStorage bloqueado */
   }
+
+  window.location.replace("/login");
 }

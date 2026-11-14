@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { sincronizarAhora } from "@/db/syncEngine";
 import {
   ACTIVE_USER_STORAGE_KEY,
@@ -14,6 +16,7 @@ import {
   setActiveUserId,
 } from "@/lib/session";
 import { migrarDatosInvitadoAUsuario } from "@/lib/migracionLocal";
+import { finalizarSalida } from "@/lib/ingreso";
 import {
   getSupabaseClient,
   getSupabaseSessionConTiempo,
@@ -54,6 +57,8 @@ function avisarMigracion(migrados: number): void {
  * - Una vez por pestaña empuja/baja datos para traer cambios de otros equipos.
  */
 export function SessionGuard() {
+  const [errorMigracion, setErrorMigracion] = useState(false);
+
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
 
@@ -70,8 +75,7 @@ export function SessionGuard() {
       if (cancelado) return;
 
       if (evento === "SIGNED_OUT") {
-        clearActiveUser();
-        irAlLogin();
+        finalizarSalida();
         return;
       }
 
@@ -116,6 +120,12 @@ export function SessionGuard() {
           }
         } catch (error) {
           console.error("[sesión] no se pudo preparar la cuenta", error);
+          // No cambiamos de cuenta si la importación falló: los datos siguen
+          // en la base invitada y se pueden reintentar sin perderlos.
+          if (veniaDelModoInvitado) {
+            if (!cancelado) setErrorMigracion(true);
+            return;
+          }
         }
 
         setActiveUserId(uid);
@@ -141,6 +151,34 @@ export function SessionGuard() {
       window.removeEventListener("storage", alCambiarStorage);
     };
   }, []);
+
+  if (errorMigracion) {
+    return (
+      <div className="fixed inset-0 z-[90] grid place-items-center bg-paper px-4">
+        <div className="w-full max-w-md space-y-4 rounded-lg border border-line bg-surface p-6 text-center shadow-sheet">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-md border border-amber/40 bg-amber-soft/60 text-amber">
+            <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <div className="space-y-1.5">
+            <h2 className="text-h2 text-ink">No pudimos importar tus datos</h2>
+            <p className="text-sm text-ink-2">
+              Los datos que estaban en este dispositivo siguen guardados. Para no
+              perderlos, no cierres la app y probá de nuevo.
+            </p>
+          </div>
+          <Button
+            type="button"
+            fullWidth
+            onClick={() => window.location.reload()}
+            className="gap-2"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            Reintentar la importación
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return null;
 }

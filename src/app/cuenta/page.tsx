@@ -1,0 +1,234 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  BadgeCheck,
+  Cloud,
+  HardDrive,
+  LogOut,
+  Mail,
+  RefreshCw,
+  ShieldCheck,
+  Smartphone,
+} from "lucide-react";
+
+import { PageHeader } from "@/components/ui/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { useToast } from "@/components/ui/toast";
+import { sincronizarAhora } from "@/db/syncEngine";
+import { formatDateTime } from "@/lib/format";
+import { finalizarSalida } from "@/lib/ingreso";
+import { getSupabaseClient, getSupabaseSessionConTiempo } from "@/lib/supabase/client";
+import { useSyncStatus } from "@/hooks/useData";
+
+function fecha(valor: string | null | undefined): string {
+  if (!valor) return "Todavía no sincronizaste";
+  const fechaObj = new Date(valor);
+  if (Number.isNaN(fechaObj.getTime())) return "Todavía no sincronizaste";
+  return formatDateTime(fechaObj.toISOString());
+}
+
+/**
+ * Datos de la cuenta con la que se abrió la libreta.
+ *
+ * Sirve para confirmar que la sesión de Google es la correcta, ver el estado de
+ * sincronización y cerrar sesión sin tener que buscar la opción en Administración.
+ */
+export default function CuentaPage() {
+  const { toast } = useToast();
+  const sync = useSyncStatus();
+
+  const [email, setEmail] = useState<string | null>(null);
+  const [nombre, setNombre] = useState<string | null>(null);
+  const [sincronizando, setSincronizando] = useState(false);
+  const [saliendo, setSaliendo] = useState(false);
+
+  useEffect(() => {
+    let activo = true;
+
+    getSupabaseSessionConTiempo(5000).then((sesion) => {
+      if (!activo || !sesion?.user) return;
+      setEmail(sesion.user.email ?? null);
+      const metadatos = (sesion.user.user_metadata ?? {}) as Record<
+        string,
+        unknown
+      >;
+      const nombreMeta =
+        (typeof metadatos.full_name === "string" && metadatos.full_name) ||
+        (typeof metadatos.name === "string" && metadatos.name) ||
+        null;
+      setNombre(nombreMeta);
+    });
+
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  const sincronizar = useCallback(async () => {
+    setSincronizando(true);
+    try {
+      const resultado = await sincronizarAhora();
+      toast({
+        title: "Sincronización terminada",
+        description: `${resultado.successCount} ${
+          resultado.successCount === 1 ? "cambio subido" : "cambios subidos"
+        }${resultado.failedCount > 0 ? ` · ${resultado.failedCount} con error` : ""}.`,
+        tone: resultado.failedCount > 0 ? "error" : "success",
+      });
+    } catch {
+      toast({
+        title: "No pudimos sincronizar",
+        description: "Revisá tu conexión e intentá de nuevo.",
+        tone: "error",
+      });
+    } finally {
+      setSincronizando(false);
+    }
+  }, [toast]);
+
+  const salir = useCallback(async () => {
+    setSaliendo(true);
+    const cliente = getSupabaseClient();
+    try {
+      await cliente?.auth.signOut();
+    } finally {
+      finalizarSalida();
+    }
+  }, []);
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        backHref="/"
+        eyebrow="Cuenta"
+        title="Tu cuenta de Google"
+        subtitle="La libreta está vinculada a esta cuenta. Con ella se respaldan los datos y se abren en otros equipos."
+      />
+
+      <Card>
+        <div className="space-y-4 p-4 md:p-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="accent">
+              <BadgeCheck className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+              Sesión de Google
+            </Badge>
+            {sync.online ? (
+              <Badge tone="accent">Con conexión</Badge>
+            ) : (
+              <Badge tone="neutral">Sin conexión</Badge>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <p className="flex items-center gap-2 break-words text-body font-semibold text-ink">
+              <Mail className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              {email ?? "Cargando tu cuenta…"}
+            </p>
+            {nombre ? (
+              <p className="text-sm text-ink-2">Hola, {nombre}.</p>
+            ) : null}
+          </div>
+
+          <p className="flex items-start gap-2 rounded-md border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink-2">
+            <ShieldCheck
+              className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            Los datos de esta libreta son solo de esta cuenta. Si te equivocaste de
+            cuenta, cerrá sesión y volvé a entrar con la correcta.
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              onClick={sincronizar}
+              loading={sincronizando}
+              disabled={!sync.configured || !sync.authenticated}
+              className="gap-2"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              Sincronizar ahora
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={salir}
+              loading={saliendo}
+              className="gap-2 text-danger"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              Cerrar sesión
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <div className="space-y-3 p-4 md:p-5">
+          <h2 className="text-h2 text-ink">Estado de la nube</h2>
+
+          <dl className="space-y-2 text-sm">
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-ink-3">Última sincronización</dt>
+              <dd className="font-medium text-ink-2">
+                {fecha(sync.lastSyncedAt)}
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-ink-3">Cambios pendientes</dt>
+              <dd className="font-medium text-ink-2 tabular">
+                {sync.pendingCount}
+                {sync.failedCount > 0
+                  ? ` · ${sync.failedCount} con error`
+                  : ""}
+              </dd>
+            </div>
+          </dl>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex items-start gap-2 text-sm text-ink-2">
+              <Cloud
+                className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+                aria-hidden="true"
+              />
+              <p>La nube guarda una copia de tu libreta para abrirla en otro equipo.</p>
+            </div>
+            <div className="flex items-start gap-2 text-sm text-ink-2">
+              <HardDrive
+                className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+                aria-hidden="true"
+              />
+              <p>En este dispositivo también queda una copia para trabajar sin internet.</p>
+            </div>
+            <div className="flex items-start gap-2 text-sm text-ink-2 sm:col-span-2">
+              <Smartphone
+                className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+                aria-hidden="true"
+              />
+              <p>
+                Para usar la libreta en otro teléfono, entrá con esta misma cuenta de
+                Google.
+              </p>
+            </div>
+          </div>
+
+          <p className="text-sm text-ink-3">
+            ¿Necesitás respaldar, restaurar o borrar los datos de este dispositivo?{" "}
+            <Link
+              href="/admin"
+              className="font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              Ir a Administración
+            </Link>
+            .
+          </p>
+        </div>
+      </Card>
+    </div>
+  );
+}

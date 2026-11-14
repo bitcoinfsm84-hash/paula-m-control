@@ -5,12 +5,12 @@
    - Resto (RSC/payloads): red primero con respaldo en caché.
    Los datos viven en IndexedDB; el SW sólo se ocupa del shell de la app. */
 
-const VERSION = "cc-v3";
+const VERSION = "cc-v4";
 const SHELL_CACHE = `credi-shell-${VERSION}`;
 const RUNTIME_CACHE = `credi-runtime-${VERSION}`;
 
 const SHELL_ASSETS = [
-  "/",
+  "/login",
   "/offline.html",
   "/manifest.json",
   "/terminos",
@@ -91,7 +91,11 @@ async function networkFirst(request, fallbackUrl) {
     const preload = await self.registration.navigationPreload?.getState?.();
     const preloaded = preload?.enabled ? await request.preloadResponse : undefined;
     const response = preloaded || (await fetch(request));
-    if (response && response.ok) cache.put(request, response.clone());
+    // No cachear la redirección a /login cuando no hay sesión: si no, `/`
+    // quedaría guardada con el HTML del login.
+    if (response && response.ok && !response.redirected) {
+      cache.put(request, response.clone());
+    }
     return response;
   } catch (_) {
     const cached = await cache.match(request);

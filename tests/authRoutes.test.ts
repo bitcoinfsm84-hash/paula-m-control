@@ -1,0 +1,65 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  esRutaPublica,
+  normalizarRuta,
+  rutaDeIngreso,
+  rutaSegura,
+} from "../src/lib/authRoutes.ts";
+
+test("las rutas públicas se pueden abrir sin sesión", () => {
+  for (const ruta of [
+    "/login",
+    "/login/",
+    "/registro",
+    "/terminos",
+    "/aviso-legal",
+    "/auth/callback",
+    "/icons/icon-192x192.png",
+    "/manifest.json",
+    "/favicon.ico",
+  ]) {
+    assert.equal(esRutaPublica(ruta), true, `esperaba pública: ${ruta}`);
+  }
+});
+
+test("las pantallas de la libreta exigen sesión", () => {
+  for (const ruta of [
+    "/",
+    "/clientes",
+    "/clientes/cebff9aa-fdcd-47eb-93b0-855b6be4220f",
+    "/ventas/nueva",
+    "/admin",
+    "/superadmin",
+    "/cuenta",
+  ]) {
+    assert.equal(esRutaPublica(ruta), false, `esperaba privada: ${ruta}`);
+  }
+});
+
+test("normaliza barras finales y query", () => {
+  assert.equal(normalizarRuta("/clientes/?x=1"), "/clientes");
+  assert.equal(normalizarRuta(""), "/");
+  assert.equal(normalizarRuta("clientes"), "/clientes");
+});
+
+test("rutaSegura solo acepta destinos internos", () => {
+  assert.equal(rutaSegura("/clientes"), "/clientes");
+  assert.equal(rutaSegura("/clientes?filtro=deuda"), "/clientes?filtro=deuda");
+
+  assert.equal(rutaSegura("https://evil.example"), "/");
+  assert.equal(rutaSegura("//evil.example"), "/");
+  assert.equal(rutaSegura("javascript:alert(1)"), "/");
+  assert.equal(rutaSegura("clientes"), "/");
+  assert.equal(rutaSegura(null), "/");
+  assert.equal(rutaSegura(undefined, "/admin"), "/admin");
+});
+
+test("rutaDeIngreso conserva pathname y búsqueda", () => {
+  assert.equal(rutaDeIngreso("/clientes"), "/login?next=%2Fclientes");
+  assert.equal(
+    rutaDeIngreso("/clientes", "?q=ana"),
+    "/login?next=%2Fclientes%3Fq%3Dana",
+  );
+});
