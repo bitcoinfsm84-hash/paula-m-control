@@ -51,6 +51,11 @@ import {
 } from "@/lib/appsNube";
 import { iniciarSesionConGoogle } from "@/lib/supabase/client";
 import {
+  SeccionAuditoria,
+  SeccionSeguridad,
+  SeccionSoporte,
+} from "@/components/superadmin/fase1";
+import {
   resumirVerificacion,
   verificarFunciones,
   type ResultadoChequeo,
@@ -854,6 +859,14 @@ export default function SuperadminPage() {
             </Card>
           )}
         </section>
+      ) : null}
+
+      {acceso.fuente === "nube" ? (
+        <>
+          <SeccionSoporte cuentas={cuentasNube} />
+          <SeccionAuditoria apps={listaApps} />
+          <SeccionSeguridad />
+        </>
       ) : null}
 
       <section className="space-y-4">
