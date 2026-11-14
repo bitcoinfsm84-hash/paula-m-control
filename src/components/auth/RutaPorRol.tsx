@@ -30,7 +30,15 @@ import {
 export function RutaPorRol({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
-  const { acceso, cargando, estado, rol, error, refrescar } = useAcceso();
+  const {
+    acceso,
+    cargando,
+    estado,
+    rol,
+    error,
+    refrescar,
+    reclamandoInvitacion,
+  } = useAcceso();
 
   const sinNegocio = estado === "sin-negocio";
 
@@ -50,6 +58,29 @@ export function RutaPorRol({ children }: { children: React.ReactNode }) {
   }, [destinoRedireccion, router]);
 
   if (sinNegocio) {
+    // Mientras `AccesoProvider` intenta vincular una invitación pendiente no
+    // mostramos el onboarding: sería confuso pedirle que cree un negocio a
+    // alguien que en realidad ya fue invitada.
+    if (reclamandoInvitacion) {
+      return (
+        <div
+          role="status"
+          className="mx-auto flex w-full max-w-md flex-col items-center gap-3 rounded-lg border border-line bg-surface px-6 py-10 text-center shadow-paper"
+        >
+          <LoaderCircle
+            aria-hidden="true"
+            className="h-5 w-5 animate-spin text-accent"
+          />
+          <h1 className="font-display text-h2 font-semibold text-ink">
+            Estamos vinculando tu invitación…
+          </h1>
+          <p className="text-sm text-ink-2">
+            Estamos buscando la invitación de tu correo. En un momento seguimos.
+          </p>
+        </div>
+      );
+    }
+
     // Cuenta logueada sin negocio: es la dueña nueva. Le damos el alta acá
     // mismo en vez de un "sin acceso" sin salida.
     return <OnboardingNegocio />;

@@ -353,9 +353,10 @@ begin
                        and v_v3->>'rol' = 'empleado',
         're-invitar con mayúsculas normaliza y actualiza a empleado');
 
-    -- 2.9 Errores.
-    perform pg_temp.ok(v_v5->>'ok' = 'false' and v_v5->>'motivo' = 'no_existe',
-        'email sin cuenta → no_existe');
+    -- 2.9 Errores. (Fase 6: un correo nuevo con el plan lleno responde límite,
+    -- en vez del viejo "no_existe"; el flujo de link lo cubre el test 80.)
+    perform pg_temp.ok(v_v5->>'ok' = 'false' and v_v5->>'motivo' = 'limite_empleados',
+        'correo nuevo con plan lleno → limite_empleados');
     perform pg_temp.ok(v_v6->>'motivo' = 'es_dueno',
         'invitar a la dueña → es_dueno');
     perform pg_temp.ok(v_v7->>'motivo' = 'email_invalido'
@@ -367,7 +368,7 @@ begin
                        and v_v12->>'motivo' = 'rol_invalido',
         'roles inválidos (admin/jefe/vacío) → rol_invalido');
     select count(*) into v_c from jsonb_object_keys(v_v5);
-    perform pg_temp.ok(v_c = 2, 'respuesta de error: exactamente 2 claves (ok, motivo)');
+    perform pg_temp.ok(v_c = 3, 'respuesta de límite: ok, motivo y detalle');
 
     -- 2.10 Revendedora invitada y el equipo final.
     perform pg_temp.ok(v_v13->>'motivo' = 'invitado'
@@ -557,8 +558,8 @@ begin
                        and v_miembro->>'rol' = 'admin'
                        and (v_miembro->>'es_dueno')::boolean is false,
         'el segundo admin aparece al final, rol admin y es_dueno=false');
-    perform pg_temp.ok(v_inv2->>'motivo' = 'no_existe',
-        'el segundo admin puede intentar invitar (llega a no_existe)');
+    perform pg_temp.ok(v_inv2->>'motivo' = 'limite_empleados',
+        'el segundo admin puede intentar invitar (el plan ya está lleno)');
 
     select count(*) into v_c from public.miembros_negocio where negocio_id = v_nego_paula;
     perform pg_temp.ok(v_c = 4, 'la base tiene 4 membresías en el negocio de Paula');

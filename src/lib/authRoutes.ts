@@ -21,13 +21,16 @@ export const RUTAS_PUBLICAS: readonly string[] = [
   "/robots.txt",
   // Catálogo público: lo abre una clienta desde un link de WhatsApp, sin cuenta.
   "/catalogo",
+  // Invitación por link: la persona que la recibe puede no tener sesión todavía.
+  "/invitacion",
 ];
 
-/** Prefijos públicos (el callback de OAuth, los iconos y el catálogo público). */
+/** Prefijos públicos (el callback de OAuth, los iconos, el catálogo y las invitaciones). */
 const PREFIJOS_PUBLICOS: readonly string[] = [
   "/auth/",
   "/icons/",
   "/catalogo/",
+  "/invitacion/",
 ];
 
 /** Normaliza una ruta de navegación: sin query/hash, con barra inicial. */

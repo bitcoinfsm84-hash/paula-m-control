@@ -28,6 +28,8 @@ import {
   leerAccesoCache,
   sincronizarAcceso,
 } from "@/lib/accesoNube";
+import { reclamarInvitacionPendiente } from "@/lib/negocioNube";
+import { getSupabaseSessionConTiempo } from "@/lib/supabase/client";
 
 /**
  * Contexto de acceso multi-tenant de la app.
@@ -52,6 +54,8 @@ export interface AccesoContextValue {
   error: string | null;
   /** `true` si falta aplicar el SQL multi-tenant en Supabase. */
   sinMigracion: boolean;
+  /** `true` mientras se intenta vincular una invitación pendiente del correo. */
+  reclamandoInvitacion: boolean;
   /** Vuelve a consultar la nube a pedido (ej. tras aceptar una invitación). */
   refrescar: () => Promise<void>;
   /** Identidad del negocio (Fase 5): fuente de cabecera y comprobantes. */
@@ -109,6 +113,7 @@ function calcularValor(
   cargando: boolean,
   error: string | null,
   refrescar: () => Promise<void>,
+  reclamandoInvitacion: boolean,
 ): AccesoContextValue {
   const rol = normalizarRolEfectivo(acceso?.rol ?? null);
   const negocio = negocioDe(acceso);
@@ -119,6 +124,7 @@ function calcularValor(
     cargando,
     error,
     sinMigracion: estado === "sin-migracion",
+    reclamandoInvitacion,
     refrescar,
     negocio,
     logoUrl: negocio.logoUrl,
@@ -150,6 +156,7 @@ function valorSinProvider(): AccesoContextValue {
     false,
     null,
     async () => undefined,
+    false,
   );
 }
 
@@ -164,7 +171,11 @@ export function AccesoProvider({
   const [estado, setEstado] = React.useState<EstadoAcceso>("cargando");
   const [cargando, setCargando] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [reclamandoInvitacion, setReclamandoInvitacion] =
+    React.useState(false);
   const syncDisparado = React.useRef(false);
+  /** Emails para los que ya intentamos reclamar una invitación pendiente. */
+  const invitacionReclamada = React.useRef<string | null>(null);
 
   const aplicarResultado = React.useCallback(
     (resultado: Awaited<ReturnType<typeof consultarAccesoNube>>) => {
@@ -255,9 +266,85 @@ export function AccesoProvider({
     };
   }, [aplicarResultado]);
 
+  /**
+   * Vinculación automática de invitaciones pendientes (Fase 6).
+   *
+   * Cuando la cuenta queda "sin-negocio", puede ser porque la invitaron por
+   * email y todavía no se vinculó. Probamos UNA vez por email; si la RPC
+   * acepta, refrescamos el acceso para que pase a "listo" antes de mostrar el
+   * onboarding. Sin red o sin SQL seguimos con el onboarding de siempre.
+   *
+   * Ojo: en `sin-negocio` el `AccesoProvider` no tiene un `Acceso` (viene null),
+   * así que el email se toma de la sesión de Supabase si hace falta.
+   */
+  React.useEffect(() => {
+    if (estado !== "sin-negocio") return;
+
+    let cancelado = false;
+    const emailConocido = acceso?.email?.trim().toLowerCase() || null;
+
+    const reclamar = async (email: string | null) => {
+      if (!email) return;
+      if (invitacionReclamada.current === email) return;
+
+      invitacionReclamada.current = email;
+      setReclamandoInvitacion(true);
+
+      try {
+        const resultado = await reclamarInvitacionPendiente();
+        // No cancelamos este resultado por el cleanup del efecto: en Strict
+        // Mode el primer montaje arranca la RPC y el segundo ve el ref. Si
+        // descartáramos el resultado, la invitación nunca se vincularía.
+        if (resultado.ok) {
+          await refrescar();
+        }
+      } catch {
+        // Sin red o RPC caída: no frenamos el onboarding.
+      } finally {
+        setReclamandoInvitacion(false);
+      }
+    };
+
+    if (emailConocido) {
+      void reclamar(emailConocido);
+      return () => {
+        cancelado = true;
+      };
+    }
+
+    (async () => {
+      try {
+        const sesion = await getSupabaseSessionConTiempo(6000);
+        if (cancelado) return;
+        await reclamar(sesion?.user?.email ?? null);
+      } catch {
+        /* sin sesión legible: seguimos con el onboarding */
+      }
+    })();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [estado, acceso?.email, refrescar]);
+
   const valor = React.useMemo(
-    () => calcularValor(acceso, estado, cargando, error, refrescar),
-    [acceso, estado, cargando, error, refrescar],
+    () =>
+      calcularValor(
+        acceso,
+        estado,
+        cargando,
+        error,
+        refrescar,
+        reclamandoInvitacion,
+      ),
+    [
+      acceso,
+      estado,
+      cargando,
+      error,
+      refrescar,
+      reclamandoInvitacion,
+    ],
   );
 
   return (

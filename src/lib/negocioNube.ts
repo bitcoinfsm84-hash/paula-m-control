@@ -64,6 +64,11 @@ export interface ResultadoAccionEquipo {
   rol?: RolMiembro | null;
   usuarioId?: string | null;
   error?: string;
+  /** Fase 6: la persona todavía no tiene cuenta → invitación por link. */
+  pendiente?: boolean;
+  token?: string | null;
+  linkInvitacion?: string | null;
+  nombreNegocio?: string | null;
 }
 
 /** Error de PostgREST cuando la función todavía no existe en el esquema. */
@@ -310,10 +315,157 @@ export async function invitarMiembro(
       rol: (texto(cuerpo.rol) as RolMiembro | null) ?? rol,
       usuarioId: texto(cuerpo.usuario_id),
       error: texto(cuerpo.detalle) ?? undefined,
+      pendiente: booleano(cuerpo.pendiente),
+      token: texto(cuerpo.token),
+      linkInvitacion: texto(cuerpo.link_invitacion),
+      nombreNegocio: texto(cuerpo.nombre_negocio),
     };
   } catch (fallo) {
     return {
       ok: false,
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Invitaciones por link (Fase 6)                                             */
+/* -------------------------------------------------------------------------- */
+
+export interface ResultadoAceptarInvitacion {
+  ok: boolean;
+  motivo?: string;
+  error?: string;
+  negocioId?: string | null;
+  nombreNegocio?: string | null;
+  rol?: RolMiembro | null;
+  email?: string | null;
+  /** `true` si la cuenta ya era miembro y solo se marcó la invitación usada. */
+  yaMiembro?: boolean;
+}
+
+/**
+ * Acepta una invitación.
+ *
+ * - Con `token`: valida el link y que el correo de la sesión coincida.
+ * - Sin token: busca la invitación pendiente del correo logueado. Es el modo
+ *   que usa `AccesoProvider` para vincular automáticamente al entrar.
+ */
+export async function aceptarInvitacion(
+  token?: string | null,
+): Promise<ResultadoAceptarInvitacion> {
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return { ok: false, motivo: "sin_sql", error: "Supabase no configurado." };
+  }
+
+  const limpio = token?.trim() || null;
+
+  try {
+    const { data, error } = await cliente.rpc("aceptar_invitacion", {
+      p_token: limpio,
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        motivo: esFuncionInexistente(error) ? "sin_sql" : "error",
+        error: error.message,
+      };
+    }
+
+    const cuerpo = comoObjeto(data);
+    if (!cuerpo) {
+      return { ok: false, motivo: "error", error: "La base no devolvió datos." };
+    }
+
+    return {
+      ok: booleano(cuerpo.ok),
+      motivo: texto(cuerpo.motivo) ?? undefined,
+      error: texto(cuerpo.detalle) ?? undefined,
+      negocioId: texto(cuerpo.negocio_id),
+      nombreNegocio: texto(cuerpo.nombre_negocio),
+      rol: (texto(cuerpo.rol) as RolMiembro | null) ?? null,
+      email: texto(cuerpo.email),
+      yaMiembro: booleano(cuerpo.ya_miembro),
+    };
+  } catch (fallo) {
+    return {
+      ok: false,
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
+/** Vincula automáticamente la invitación pendiente del correo logueado. */
+export function reclamarInvitacionPendiente(): Promise<ResultadoAceptarInvitacion> {
+  return aceptarInvitacion(null);
+}
+
+export interface InvitacionPendiente {
+  id: string;
+  email: string;
+  rol: RolMiembro;
+  token: string;
+  linkInvitacion: string | null;
+  creadoEn: string | null;
+}
+
+export interface ResultadoInvitacionesPendientes {
+  ok: boolean;
+  invitaciones: InvitacionPendiente[];
+  motivo?: string;
+  error?: string;
+}
+
+/** Lista las invitaciones por link sin usar del negocio (solo admin). */
+export async function listarInvitacionesPendientes(): Promise<ResultadoInvitacionesPendientes> {
+  const vacio: ResultadoInvitacionesPendientes = { ok: false, invitaciones: [] };
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return { ...vacio, motivo: "sin_sql", error: "Supabase no configurado." };
+  }
+
+  try {
+    const { data, error } = await cliente.rpc("invitaciones_negocio");
+    if (error) {
+      return {
+        ...vacio,
+        motivo: esFuncionInexistente(error) ? "sin_sql" : "error",
+        error: error.message,
+      };
+    }
+
+    const cuerpo = comoObjeto(data);
+    const lista = Array.isArray(cuerpo?.invitaciones) ? cuerpo?.invitaciones : [];
+
+    return {
+      ok: booleano(cuerpo?.ok),
+      motivo: texto(cuerpo?.motivo) ?? undefined,
+      error: texto(cuerpo?.detalle) ?? undefined,
+      invitaciones: lista
+        .map((item) => {
+          const fila = comoObjeto(item);
+          if (!fila) return null;
+          const rol = texto(fila.rol);
+          const token = texto(fila.token);
+          if (!token || (rol !== "empleado" && rol !== "revendedor")) return null;
+          return {
+            id: texto(fila.id) ?? token,
+            email: texto(fila.email) ?? "",
+            rol: rol as RolMiembro,
+            token,
+            linkInvitacion: texto(fila.link_invitacion),
+            creadoEn: texto(fila.creado_en),
+          } satisfies InvitacionPendiente;
+        })
+        .filter((item): item is InvitacionPendiente => item !== null),
+    };
+  } catch (fallo) {
+    return {
+      ...vacio,
       motivo: "error",
       error: fallo instanceof Error ? fallo.message : "Error inesperado.",
     };

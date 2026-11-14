@@ -5,7 +5,7 @@
    - Resto (RSC/payloads): red primero con respaldo en caché.
    Los datos viven en IndexedDB; el SW sólo se ocupa del shell de la app. */
 
-const VERSION = "cc-v5";
+const VERSION = "cc-v6";
 const SHELL_CACHE = `credi-shell-${VERSION}`;
 const RUNTIME_CACHE = `credi-runtime-${VERSION}`;
 
@@ -134,24 +134,32 @@ self.addEventListener("fetch", (event) => {
     request.mode === "navigate" || request.headers.get("accept")?.includes("text/html");
   const isRsc = request.headers.get("RSC") === "1";
 
-  // Login y registro: SIEMPRE red (nunca caché). Es la garantía de que después
-  // de cerrar sesión no se sirva una copia vieja de la app.
-  const esRutaDeIngreso =
-    url.pathname === "/login" || url.pathname === "/registro";
+  // Login, registro e invitaciones por link: SIEMPRE red (nunca caché). Los
+  // links de invitación llevan un token: no deben quedar guardados en el
+  // dispositivo ni servirse desde una copia vieja a otra cuenta.
+  const esRutaSinCache =
+    url.pathname === "/login" ||
+    url.pathname === "/registro" ||
+    url.pathname === "/invitacion" ||
+    url.pathname.startsWith("/invitacion/");
 
   if (isNavigation) {
     event.respondWith(
-      networkFirst(request, "/offline.html", !esRutaDeIngreso),
+      networkFirst(request, "/offline.html", !esRutaSinCache),
     );
     return;
   }
 
-  if (esRutaDeIngreso) {
+  if (esRutaSinCache) {
     event.respondWith(networkFirst(request, "/offline.html", false));
     return;
   }
 
   if (isRsc) {
-    event.respondWith(networkFirst(request));
+    event.respondWith(
+      esRutaSinCache
+        ? networkFirst(request, "/offline.html", false)
+        : networkFirst(request),
+    );
   }
 });

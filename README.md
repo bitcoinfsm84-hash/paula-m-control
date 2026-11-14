@@ -135,16 +135,21 @@ entrar y las pantallas de la libreta quedan cerradas.
    agrega `negocios.logo_url`, hace backfill con la foto del dueño y verifica
    que solo la dueña pueda editar el negocio. Ver
    [`IDENTIDAD-NEGOCIO.md`](./IDENTIDAD-NEGOCIO.md).
-8. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
+8. Para invitar sin que la persona tenga cuenta, ejecutá
+   [`supabase/sql/fase6-invitaciones-link.sql`](./supabase/sql/fase6-invitaciones-link.sql):
+   crea `invitaciones_pendientes` y las RPC `aceptar_invitacion` e
+   `invitaciones_negocio`; `invitar_miembro` devuelve un link para mandar por
+   WhatsApp. Ver [`INVITACIONES.md`](./INVITACIONES.md).
+9. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
    Google Cloud siguiendo [`AUTENTICACION-GOOGLE.md`](./AUTENTICACION-GOOGLE.md).
-9. Copiá `.env.example` a `.env.local` y completá:
+10. Copiá `.env.example` a `.env.local` y completá:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
 ```
 
-10. En **Authentication → URL Configuration** agregá la URL del sitio y
+11. En **Authentication → URL Configuration** agregá la URL del sitio y
    `https://TU-APP.vercel.app/auth/callback` (y `http://localhost:3000/auth/callback`
    para desarrollo).
 

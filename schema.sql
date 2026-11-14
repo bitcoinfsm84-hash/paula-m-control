@@ -746,3 +746,14 @@ CREATE POLICY "impersonaciones_select_super" ON public.impersonaciones
 -- TODOS los roles; el UPDATE de `negocios` queda restringido al admin/dueño.
 -- Migración formal: supabase/migrations/20261119000000_identidad_negocio.sql
 -- Documentación: IDENTIDAD-NEGOCIO.md
+
+-- ==============================================================================
+-- 25. INVITACIONES POR LINK Y WHATSAPP (FASE 6) - PASO SIGUIENTE
+-- ==============================================================================
+--     supabase/sql/fase6-invitaciones-link.sql
+-- Crea `invitaciones_pendientes` (token único por negocio/email), reemplaza
+-- `invitar_miembro` para devolver un link cuando el correo todavía no tiene
+-- cuenta, y agrega `aceptar_invitacion` e `invitaciones_negocio`. El link se
+-- arma con `app.public_url` (por defecto https://paula-m-control-app.vercel.app).
+-- Migración formal: supabase/migrations/20261120000000_invitaciones_link.sql
+-- Documentación: INVITACIONES.md

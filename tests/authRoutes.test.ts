@@ -24,13 +24,22 @@ test("las rutas públicas se pueden abrir sin sesión", () => {
     "/catalogo/paula-m-control",
     "/catalogo/paula-m-control/",
     "/catalogo/paula-m-control/0f4c2b8e-1111-4111-8111-111111111111",
+    // Invitación por link: puede abrirla alguien que todavía no inició sesión.
+    "/invitacion",
+    "/invitacion/0f4c2b8e-1111-4111-8111-111111111111",
+    "/invitacion/0f4c2b8e-1111-4111-8111-111111111111/",
   ]) {
     assert.equal(esRutaPublica(ruta), true, `esperaba pública: ${ruta}`);
   }
 });
 
-test("una ruta que empieza como el catálogo pero no lo es sigue siendo privada", () => {
-  for (const ruta of ["/catalogos", "/catalogo-privado"]) {
+test("una ruta que empieza como el catálogo o la invitación pero no lo es sigue siendo privada", () => {
+  for (const ruta of [
+    "/catalogos",
+    "/catalogo-privado",
+    "/invitaciones",
+    "/invitacion-privada",
+  ]) {
     assert.equal(esRutaPublica(ruta), false, `esperaba privada: ${ruta}`);
   }
 });
@@ -58,6 +67,11 @@ test("normaliza barras finales y query", () => {
 test("rutaSegura solo acepta destinos internos", () => {
   assert.equal(rutaSegura("/clientes"), "/clientes");
   assert.equal(rutaSegura("/clientes?filtro=deuda"), "/clientes?filtro=deuda");
+  assert.equal(
+    rutaSegura("/invitacion/0f4c2b8e-1111-4111-8111-111111111111"),
+    "/invitacion/0f4c2b8e-1111-4111-8111-111111111111",
+  );
+  assert.equal(rutaSegura("/invitacion/x"), "/invitacion/x");
 
   assert.equal(rutaSegura("https://evil.example"), "/");
   assert.equal(rutaSegura("//evil.example"), "/");

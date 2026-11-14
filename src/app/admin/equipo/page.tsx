@@ -30,6 +30,8 @@ import {
   cambiarEstadoMiembro,
   invitarMiembro,
   listarEquipo,
+  listarInvitacionesPendientes,
+  type InvitacionPendiente,
   type MiembroEquipo,
 } from "@/lib/negocioNube";
 import {
@@ -48,6 +50,12 @@ import {
   tonoMensajeInvitacion,
   type TonoMensajeEquipo,
 } from "./equipoPanel";
+import { InvitacionCreadaSheet } from "./invitacion-creada-sheet";
+import {
+  datosInvitacionCreada,
+  type DatosInvitacionCreada,
+} from "./invitacionesUi";
+import { InvitacionesPendientesCard } from "./invitaciones-pendientes-card";
 
 /**
  * Panel "Mi equipo" (`/admin/equipo`): invitar empleadas/revendedoras y dar de
@@ -162,6 +170,11 @@ function EquipoContenido() {
     texto: string;
   } | null>(null);
 
+  const [invitacionCreada, setInvitacionCreada] =
+    useState<DatosInvitacionCreada | null>(null);
+  const [pendientes, setPendientes] = useState<InvitacionPendiente[]>([]);
+  const [cargandoPendientes, setCargandoPendientes] = useState(false);
+
   const cargar = useCallback(async () => {
     setCargando(true);
     setErrorCarga(null);
@@ -203,6 +216,46 @@ function EquipoContenido() {
   useEffect(() => {
     void cargar();
   }, [cargar]);
+
+  /**
+   * Invitaciones por link sin usar (Fase 6).
+   *
+   * Si falta el SQL de la Fase 6 (`motivo === "sin_sql"`) no se muestra la
+   * sección. Cualquier otro fallo se registra y se oculta: la pantalla de equipo
+   * sigue funcionando como antes.
+   */
+  const cargarPendientes = useCallback(async () => {
+    setCargandoPendientes(true);
+
+    try {
+      const resultado = await listarInvitacionesPendientes();
+
+      if (!resultado.ok) {
+        if (resultado.motivo !== "sin_sql" && resultado.error) {
+          console.warn(
+            "[equipo] no se pudieron leer las invitaciones pendientes:",
+            resultado.error,
+          );
+        }
+        setPendientes([]);
+        return;
+      }
+
+      setPendientes(resultado.invitaciones);
+    } catch (fallo) {
+      console.warn(
+        "[equipo] error inesperado leyendo invitaciones pendientes:",
+        fallo,
+      );
+      setPendientes([]);
+    } finally {
+      setCargandoPendientes(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void cargarPendientes();
+  }, [cargarPendientes]);
 
   const resumen = resumenEquipo(miembros);
   const nombreDelNegocio = nombreNegocioNube ?? nombreNegocio;
@@ -262,6 +315,46 @@ function EquipoContenido() {
           ? "aviso"
           : tonoBase;
 
+      // Fase 6: si el correo todavía no tiene cuenta, la invitación queda
+      // pendiente y se comparte por link/WhatsApp desde el modal.
+      const creada = datosInvitacionCreada({
+        resultado,
+        correoPedido: correo,
+        rolPedido: rol,
+        origen: typeof window !== "undefined" ? window.location.origin : "",
+      });
+
+      if (creada) {
+        setInvitacionCreada(creada);
+        setAvisoInvitacion(null);
+        setEmail("");
+        // El alta puede haber consumido el último lugar del plan: refrescamos
+        // el equipo, las pendientes y la suscripción.
+        await Promise.all([
+          cargar(),
+          cargarPendientes(),
+          refrescarSuscripcion().catch(() => undefined),
+        ]);
+        return;
+      }
+
+      if (resultado.ok && resultado.pendiente) {
+        // La RPC creó la invitación pendiente pero no devolvió un link que
+        // podamos compartir: avisamos y dejamos copiarlo desde la lista.
+        setAvisoInvitacion({
+          tono: "aviso",
+          texto:
+            "La invitación quedó pendiente, pero no pudimos armar el link para compartir. Recargá la página y copialo desde “Invitaciones por link sin usar”.",
+        });
+        setEmail("");
+        await Promise.all([
+          cargar(),
+          cargarPendientes(),
+          refrescarSuscripcion().catch(() => undefined),
+        ]);
+        return;
+      }
+
       setAvisoInvitacion({ tono, texto });
 
       if (resultado.ok) {
@@ -275,6 +368,7 @@ function EquipoContenido() {
         // el equipo y también la suscripción para actualizar uso/límites.
         await Promise.all([
           cargar(),
+          cargarPendientes(),
           refrescarSuscripcion().catch(() => undefined),
         ]);
       } else if (motivo === "sin_sql") {
@@ -328,9 +422,11 @@ function EquipoContenido() {
       setADesactivar(null);
       setAccionando(null);
       // La lista vuelve a la verdad del servidor (revierte el optimista si falló)
-      // y el uso del plan puede haber cambiado.
+      // y el uso del plan puede haber cambiado. También refrescamos pendientes:
+      // un alta exitosa puede liberar/ocupar lugares del plan.
       await Promise.all([
         cargar(),
+        cargarPendientes(),
         refrescarSuscripcion().catch(() => undefined),
       ]);
     }
@@ -483,6 +579,14 @@ function EquipoContenido() {
 
       {avisoAccion ? (
         <AvisoPanel tono={avisoAccion.tono} texto={avisoAccion.texto} />
+      ) : null}
+
+      {pendientes.length > 0 ? (
+        <InvitacionesPendientesCard
+          invitaciones={pendientes}
+          nombreNegocio={nombreDelNegocio}
+          cargando={cargandoPendientes}
+        />
       ) : null}
 
       {sinSql ? (
@@ -674,6 +778,11 @@ function EquipoContenido() {
         onClose={() => {
           if (!accionando) setADesactivar(null);
         }}
+      />
+
+      <InvitacionCreadaSheet
+        invitacion={invitacionCreada}
+        onClose={() => setInvitacionCreada(null)}
       />
     </div>
   );
