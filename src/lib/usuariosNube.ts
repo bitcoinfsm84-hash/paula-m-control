@@ -97,6 +97,64 @@ export async function listarUsuariosNube(): Promise<ResultadoUsuariosNube> {
   }
 }
 
+/**
+ * Se asegura de que la cuenta que acaba de entrar con Google tenga su fila en
+ * `public.usuarios`. No cambia roles: si la fila existe, no toca nada.
+ *
+ * Es best-effort: si la tabla todavía no está creada o RLS rechaza, la app
+ * sigue funcionando como usuario común (`sin-fila` => rol "user").
+ */
+export async function asegurarUsuarioNube(): Promise<{
+  ok: boolean;
+  error?: string;
+}> {
+  const { cliente, userId } = await contexto();
+  if (!cliente || !userId) return { ok: false };
+
+  try {
+    const sesion = await getSupabaseSession();
+    const metadatos = (sesion?.user?.user_metadata ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const nombre =
+      (typeof metadatos.full_name === "string" && metadatos.full_name) ||
+      (typeof metadatos.nombre === "string" && metadatos.nombre) ||
+      null;
+
+    const { data, error } = await cliente
+      .from("usuarios")
+      .select("user_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (error) return { ok: false, error: error.message };
+    if (data) return { ok: true };
+
+    const { error: errorAlta } = await cliente.from("usuarios").insert({
+      user_id: userId,
+      email: sesion?.user?.email ?? null,
+      nombre,
+      rol: "user",
+    });
+
+    // 23505 = carrera con otra pestaña que ya creó la fila. No es un problema.
+    if (errorAlta && errorAlta.code !== "23505") {
+      return { ok: false, error: errorAlta.message };
+    }
+
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "No pudimos preparar tu cuenta en la nube.",
+    };
+  }
+}
+
 /** Cambia el rol de una cuenta (requiere ser superadmin por RLS). */
 export async function cambiarRolNube(
   userId: string,

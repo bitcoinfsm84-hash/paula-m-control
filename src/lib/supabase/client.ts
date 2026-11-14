@@ -89,6 +89,51 @@ export async function getSupabaseSession(): Promise<Session | null> {
   }
 }
 
+/**
+ * Igual que `getSupabaseSession` pero con un límite de tiempo.
+ *
+ * Si el navegador está sin red o Supabase no responde, la UI no puede quedar
+ * colgada en "Revisando la sesión…": devolvemos `null` y que decida el llamador.
+ */
+export async function getSupabaseSessionConTiempo(
+  ms = 5000,
+): Promise<Session | null> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return null;
+
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+
+  try {
+    return await Promise.race([
+      getSupabaseSession(),
+      new Promise<null>((resolver) => {
+        temporizador = setTimeout(() => resolver(null), ms);
+      }),
+    ]);
+  } finally {
+    if (temporizador) clearTimeout(temporizador);
+  }
+}
+
+/**
+ * ¿El navegador tiene la cookie de sesión de Supabase?
+ *
+ * Sirve como señal rápida y offline: el middleware usa la misma regla del lado
+ * del servidor. No valida el token (eso lo hace RLS); solo evita expulsar a
+ * alguien que ya inició sesión cuando la red todavía no respondió.
+ *
+ * Incluye las cookies trozadas que usa @supabase/ssr (`...-auth-token.0`, etc.).
+ */
+export function tieneCookieDeSesionSupabase(): boolean {
+  if (typeof document === "undefined") return false;
+
+  return document.cookie.split(";").some((parte) => {
+    const nombre = parte.split("=")[0]?.trim() ?? "";
+    if (!nombre.startsWith("sb-")) return false;
+    return nombre.endsWith("-auth-token") || nombre.includes("-auth-token.");
+  });
+}
+
 function mensajeDeError(error: AuthError): string {
   const codigo = (error.code ?? "").toLowerCase();
   const mensaje = error.message.toLowerCase();

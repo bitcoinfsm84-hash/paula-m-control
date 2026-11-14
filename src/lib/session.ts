@@ -19,6 +19,12 @@ const GUEST_CLAIMED_KEY = "pm.guest.claimed.by";
 /** Exportada para escuchar cambios entre pestañas. */
 export const ACTIVE_USER_STORAGE_KEY = ACTIVE_USER_KEY;
 
+/**
+ * Aviso pendiente de "importamos los datos del modo invitado a tu cuenta".
+ * Se escribe antes de recargar y `MigrationNotice` lo muestra una sola vez.
+ */
+export const MIGRACION_PENDIENTE_KEY = "pm.migracion.pendiente";
+
 /** uid activo (o el invitado si no hay sesión). */
 export function getActiveUserId(): string {
   if (typeof window === "undefined") return GUEST_USER_ID;

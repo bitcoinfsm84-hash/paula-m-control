@@ -1,6 +1,13 @@
+"use client";
+
 import * as React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+import { AuthGate } from "@/components/auth/AuthGate";
+import { MigrationNotice } from "@/components/auth/MigrationNotice";
 import { SessionGuard } from "@/components/auth/SessionGuard";
+import { esRutaPublica } from "@/lib/authRoutes";
 import { AppHeader } from "./app-header";
 import { BottomNav } from "./bottom-nav";
 import { RailNav } from "./rail-nav";
@@ -9,14 +16,44 @@ export interface AppShellProps {
   children: React.ReactNode;
 }
 
+function FooterLegal() {
+  return (
+    <footer className="mt-10 border-t border-line pt-4 text-center text-xs text-ink-3">
+      <Link href="/terminos" className="hover:text-ink hover:underline">
+        Términos y condiciones
+      </Link>
+      <span aria-hidden="true">{" · "}</span>
+      <Link href="/aviso-legal" className="hover:text-ink hover:underline">
+        Aviso legal y privacidad
+      </Link>
+    </footer>
+  );
+}
+
+/** Pantallas que se pueden ver sin cuenta (login, legales, PWA). */
+function PublicShell({ children }: AppShellProps) {
+  return (
+    <div className="min-h-dvh bg-paper">
+      <main
+        id="contenido"
+        className="mx-auto w-full max-w-content px-3 pb-10 pt-6 sm:px-4 lg:px-6"
+      >
+        {children}
+        <FooterLegal />
+      </main>
+    </div>
+  );
+}
+
 /**
- * Shell responsivo de CrediControl.
+ * Shell de la libreta autenticada.
+ *
  * Móvil: cabecera compacta sticky + contenido en una columna + barra inferior.
  * Escritorio (≥lg): riel fijo de 248px + main centrado de 1200px con padding 32.
  * El `<main>` lo provee el shell: las pantallas nunca declaran sus propios
  * contenedores de ancho ni barras de navegación.
  */
-export function AppShell({ children }: AppShellProps) {
+function ProtectedShell({ children }: AppShellProps) {
   return (
     <div className="min-h-dvh bg-paper">
       <a
@@ -36,20 +73,33 @@ export function AppShell({ children }: AppShellProps) {
           className="mx-auto w-full max-w-content flex-1 px-3 pb-24 pt-4 sm:px-4 lg:px-6 lg:pb-8 lg:pt-6 safe-b"
         >
           <SessionGuard />
+          <MigrationNotice />
           {children}
-          <footer className="mt-10 border-t border-line pt-4 text-center text-xs text-ink-3">
-            <Link href="/terminos" className="hover:text-ink hover:underline">
-              Términos y condiciones
-            </Link>
-            <span aria-hidden="true">{" · "}</span>
-            <Link href="/aviso-legal" className="hover:text-ink hover:underline">
-              Aviso legal y privacidad
-            </Link>
-          </footer>
+          <FooterLegal />
         </main>
       </div>
 
       <BottomNav />
     </div>
+  );
+}
+
+/**
+ * Shell de la app.
+ *
+ * La libreta solo se monta dentro de `AuthGate` (sesión de Google). Las rutas
+ * públicas usan un shell mínimo, sin navegación ni datos de la cuenta.
+ */
+export function AppShell({ children }: AppShellProps) {
+  const pathname = usePathname() ?? "/";
+
+  if (esRutaPublica(pathname)) {
+    return <PublicShell>{children}</PublicShell>;
+  }
+
+  return (
+    <AuthGate>
+      <ProtectedShell>{children}</ProtectedShell>
+    </AuthGate>
   );
 }

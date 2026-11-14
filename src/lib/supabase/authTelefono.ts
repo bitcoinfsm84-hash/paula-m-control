@@ -46,6 +46,9 @@ function traducir(mensaje: string): string {
   if (texto.includes("rate limit") || texto.includes("too many")) {
     return "Hubo demasiados intentos seguidos. Esperá un minuto y probá otra vez.";
   }
+  if (texto.includes("signup_disabled") || texto.includes("signups not allowed")) {
+    return "El registro está desactivado en el proyecto de Supabase. Un administrador debe habilitar «Allow new users to sign up».";
+  }
   if (
     texto.includes("failed to fetch") ||
     texto.includes("network") ||
