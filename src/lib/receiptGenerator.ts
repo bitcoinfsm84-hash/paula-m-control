@@ -246,7 +246,11 @@ function crearHTML(
   const negocioEmail = data.negocioEmail ? escapeHtml(data.negocioEmail) : "";
   const negocioDireccion = data.negocioDireccion ? escapeHtml(data.negocioDireccion) : "";
   const vendedor = data.vendedorNombre ? escapeHtml(data.vendedorNombre) : "";
-  const fotoPerfil = data.negocioFoto ? escapeHtml(data.negocioFoto) : "";
+  // Solo data URLs o URLs http(s); si viene basura, se usa el monograma PM.
+  const fotoPerfil =
+    data.negocioFoto && /^(data:image\/|https?:\/\/)/i.test(data.negocioFoto)
+      ? escapeHtml(data.negocioFoto)
+      : "";
 
   // Título y monto principal según tipo de comprobante.
   let tituloTarjeta: string;
@@ -416,7 +420,7 @@ function crearHTML(
         ${negocioTelefono ? `<div style="color:${DORADO};margin-bottom:2px;">${negocioTelefono}</div>` : ""}
         ${negocioEmail ? `<div>${negocioEmail}</div>` : ""}
         ${negocioDireccion ? `<div>${negocioDireccion}</div>` : ""}
-        <div style="margin-top:6px;">Creado con Paula M control</div>
+        <div style="margin-top:8px;font-size:10px;color:${GRIS_CLARO};opacity:0.75;letter-spacing:0.04em;">Creado por @Jacinto.cards</div>
       </div>
     </div>`;
 
@@ -437,10 +441,14 @@ function crearHTML(
   return `
     <div id="${RECEIPT_ID}" style="width:${ANCHO}px;box-sizing:border-box;padding:40px;background:${FONDO};font-family:${SANS};color:${TEXTO};-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;">
       <div style="text-align:center;margin-bottom:20px;">
-        <div style="width:56px;height:56px;border-radius:50%;background:${estilo.acentoSuave};border:1px solid ${BORDE};display:inline-flex;align-items:center;justify-content:center;margin:0 auto 16px auto;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.05);">
+        <div style="width:56px;height:56px;border-radius:50%;background-color:${estilo.acentoSuave};border:1px solid ${BORDE};margin:0 auto 16px auto;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.05);${
+          fotoPerfil
+            ? `background-image:url('${fotoPerfil}');background-size:cover;background-position:center;background-repeat:no-repeat;`
+            : `display:inline-flex;align-items:center;justify-content:center;`
+        }">
           ${
             fotoPerfil
-              ? `<img src="${fotoPerfil}" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover;display:block;" />`
+              ? ""
               : `<span style="font-family:${SERIF};font-size:14px;font-weight:700;color:${DORADO};">PM</span>`
           }
         </div>
@@ -549,7 +557,19 @@ export async function generarImagenRecibo(
       throw new Error("No se pudo construir el comprobante (nodo raíz ausente).");
     }
 
-    // La foto de perfil debe estar decodificada antes de capturar.
+    // La foto de perfil se usa como background-image: hay que decodificarla
+    // antes de capturar o html2canvas puede dibujar el círculo vacío.
+    if (data.negocioFoto && /^data:image\//i.test(data.negocioFoto)) {
+      await new Promise<void>((resolve) => {
+        const imagen = new Image();
+        imagen.onload = () => resolve();
+        imagen.onerror = () => resolve();
+        imagen.src = data.negocioFoto as string;
+        if (imagen.complete) resolve();
+      });
+    }
+
+    // Cualquier otra <img> del comprobante también debe estar lista.
     await Promise.all(
       Array.from(nodo.querySelectorAll("img")).map((img) =>
         img.complete

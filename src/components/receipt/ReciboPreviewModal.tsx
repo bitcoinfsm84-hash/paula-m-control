@@ -43,7 +43,7 @@ export function ReciboPreviewModal({
   onReciboGenerado,
 }: ReciboPreviewModalProps) {
   const { toast } = useToast();
-  const { settings } = useSettings();
+  const { settings, isLoading: cargandoPerfil } = useSettings();
   const perfilRef = useRef(settings);
   perfilRef.current = settings;
   const [generando, setGenerando] = useState(false);
@@ -94,11 +94,11 @@ export function ReciboPreviewModal({
         perfil.negocioNombre ||
         perfil.perfilNombre ||
         "Paula M control",
-      negocioTelefono: datos.negocioTelefono ?? perfil.negocioTelefono,
-      negocioEmail: datos.negocioEmail ?? perfil.perfilEmail,
-      negocioDireccion: datos.negocioDireccion ?? perfil.perfilDireccion,
-      negocioFoto: datos.negocioFoto ?? perfil.perfilFoto,
-      vendedorNombre: datos.vendedorNombre ?? perfil.perfilNombre,
+      negocioTelefono: datos.negocioTelefono || perfil.negocioTelefono,
+      negocioEmail: datos.negocioEmail || perfil.perfilEmail,
+      negocioDireccion: datos.negocioDireccion || perfil.perfilDireccion,
+      negocioFoto: datos.negocioFoto || perfil.perfilFoto,
+      vendedorNombre: datos.vendedorNombre || perfil.perfilNombre,
     };
   }, []);
 
@@ -132,14 +132,14 @@ export function ReciboPreviewModal({
   // Genera al abrir con los datos originales y el último diseño guardado.
   // Lee el tema directo de storage para no depender del orden de los efectos.
   useEffect(() => {
-    if (!open || !recibo) return;
+    if (!open || !recibo || cargandoPerfil) return;
     const temaGuardado = leerTemaRecibo();
     setTema(temaGuardado);
     setBlob(null);
     setError(null);
     void generarCon(recibo, temaGuardado);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, recibo?.comprobanteId]);
+  }, [open, recibo?.comprobanteId, cargandoPerfil]);
 
   const aplicarTema = (nuevo: TemaRecibo) => {
     setTema(nuevo);

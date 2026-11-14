@@ -24,6 +24,9 @@ export async function comprimirFoto(
   canvas.height = alto;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("No pudimos procesar la foto.");
+  // Fondo blanco: evita que un PNG con transparencia salga negro en JPEG.
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, ancho, alto);
   ctx.drawImage(bitmap, 0, 0, ancho, alto);
 
   return canvas.toDataURL("image/jpeg", calidad);
