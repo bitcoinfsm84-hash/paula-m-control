@@ -131,15 +131,21 @@ export function intentarSincronizarEnSegundoPlano(): void {
 }
 
 async function reapropiarTabla<
-  T extends { id: string; user_id: string; updated_at?: string },
->(tabla: EntityTable<T, "id">, userId: string, ahora: string): Promise<number> {
+  T extends { id: string; user_id: string },
+>(
+  tabla: EntityTable<T, "id">,
+  userId: string,
+  ahora: string,
+  campo: CampoVersion = "updated_at",
+): Promise<number> {
   const filas = await tabla
     .filter((fila) => fila.user_id === USER_ID_LOCAL)
     .toArray();
 
   for (const fila of filas) {
-    fila.user_id = userId;
-    fila.updated_at = ahora;
+    const registro = fila as Record<string, unknown>;
+    registro.user_id = userId;
+    registro[campo] = ahora;
     await tabla.put(fila);
   }
 
@@ -167,6 +173,7 @@ export async function claimLocalData(userId: string): Promise<number> {
       db.venta_items,
       db.cuotas,
       db.pagos,
+      db.cash_closures,
       db.sync_queue,
     ],
     async () => {
@@ -176,6 +183,18 @@ export async function claimLocalData(userId: string): Promise<number> {
       total += await reapropiarTabla(db.venta_items, userId, ahora);
       total += await reapropiarTabla(db.cuotas, userId, ahora);
       total += await reapropiarTabla(db.pagos, userId, ahora);
+      // Los cierres usan `actualizado_en` como marca de versión.
+      total += await reapropiarTabla(
+        db.cash_closures,
+        userId,
+        ahora,
+        "actualizado_en",
+      );
+
+      // `creado_por` es UUID en Supabase: "local-user" haría fallar el insert.
+      await db.cash_closures
+        .filter((fila) => String(fila.creado_por) === USER_ID_LOCAL)
+        .modify({ creado_por: userId } as never);
 
       const pendientes = await db.sync_queue
         .where("status")
@@ -184,9 +203,19 @@ export async function claimLocalData(userId: string): Promise<number> {
 
       for (const item of pendientes) {
         const registro = comoRegistro(item.payload);
-        if (registro.user_id !== USER_ID_LOCAL) continue;
+        const esLocal = registro.user_id === USER_ID_LOCAL;
+        const cierreLocal =
+          item.table === "cash_closures" &&
+          registro.creado_por === USER_ID_LOCAL;
+
+        if (!esLocal && !cierreLocal) continue;
+
         await db.sync_queue.update(item.id, {
-          payload: { ...registro, user_id: userId },
+          payload: {
+            ...registro,
+            ...(esLocal ? { user_id: userId } : {}),
+            ...(cierreLocal ? { creado_por: userId } : {}),
+          },
           updated_at: ahora,
         });
       }
@@ -389,31 +418,117 @@ export async function getSyncState(): Promise<SyncState> {
   };
 }
 
-async function reemplazarTabla<T extends { id: string; user_id: string; updated_at?: string }>(
+/** Campo de versión de cada tabla: la mayoría usa `updated_at`. */
+type CampoVersion = "updated_at" | "actualizado_en";
+
+const VERSION_POR_TABLA: Record<string, CampoVersion> = {
+  clientes: "updated_at",
+  productos: "updated_at",
+  ventas: "updated_at",
+  venta_items: "updated_at",
+  cuotas: "updated_at",
+  pagos: "updated_at",
+  cash_closures: "actualizado_en",
+};
+
+interface ContextoMezcla {
+  userId: string;
+  campo: CampoVersion;
+  /** ids con cambios sin subir: no se pisan ni se borran. */
+  protegidos: Set<string>;
+  /** Marca de inicio del pull: lo editado después no se toca. */
+  desdeISO: string;
+  tabla: SyncTable;
+}
+
+function versionDe(fila: unknown, campo: CampoVersion): string {
+  if (typeof fila !== "object" || fila === null) return "";
+  const valor = (fila as Record<string, unknown>)[campo];
+  return typeof valor === "string" ? valor : "";
+}
+
+/**
+ * Mezcla lo remoto con lo local sin perder cambios.
+ *
+ * Reglas:
+ * 1. Nunca se tocan filas con operaciones pendientes en la cola.
+ * 2. Si la local es más nueva, gana la local y se encola para subirla.
+ * 3. Si la remota es más nueva (o no hay local), se aplica la remota.
+ * 4. Se borran las locales que ya no existen arriba, salvo las protegidas o
+ *    editadas después de empezar el pull. Si arriba no hay nada, no se borra.
+ */
+async function mezclarTabla<T extends { id: string; user_id: string }>(
   tabla: EntityTable<T, "id">,
-  filas: unknown[],
-  userId: string,
-): Promise<void> {
-  // Borra lo que sea de otra cuenta real; lo local sin reclamar se conserva.
+  filasRemotas: unknown[],
+  contexto: ContextoMezcla,
+): Promise<{ aplicadas: number; conservadas: number; borradas: number }> {
+  const { userId, campo, protegidos, desdeISO, tabla: nombre } = contexto;
+
+  // Nunca mezclamos cuentas: lo de otra cuenta real se descarta.
   await tabla
     .filter((fila) => fila.user_id !== userId && fila.user_id !== USER_ID_LOCAL)
     .delete();
 
-  // Doble seguro contra un RLS mal configurado: solo se guardan filas propias.
-  const propias = filas.filter((fila): fila is T => {
+  const locales = await tabla.toArray();
+  const localesPorId = new Map(locales.map((fila) => [fila.id, fila]));
+
+  const propias = filasRemotas.filter((fila): fila is T => {
     if (typeof fila !== "object" || fila === null) return false;
     return (fila as { user_id?: unknown }).user_id === userId;
   });
 
-  if (propias.length > 0) {
-    await tabla.bulkPut(propias);
+  let aplicadas = 0;
+  let conservadas = 0;
+  const idsRemotos = new Set<string>();
+
+  for (const remota of propias) {
+    idsRemotos.add(remota.id);
+
+    if (protegidos.has(remota.id)) {
+      conservadas += 1;
+      continue;
+    }
+
+    const local = localesPorId.get(remota.id);
+    if (local && versionDe(local, campo) > versionDe(remota, campo)) {
+      // La local es más nueva: se respeta y se encola para que suba.
+      conservadas += 1;
+      await encolarOperacion(nombre, "UPDATE", remota.id, local);
+      continue;
+    }
+
+    await tabla.put(remota);
+    aplicadas += 1;
   }
+
+  // Propagación de borrados: si arriba no hay ninguna fila, no se borra nada
+  // (protege el primer sync y los datos cargados sin conexión).
+  let borradas = 0;
+
+  if (propias.length > 0) {
+    // `id` es string en todas estas tablas; el cast evita pelear con el genérico.
+    const tablaCruda = tabla as unknown as EntityTable<
+      { id: string; user_id: string },
+      "id"
+    >;
+
+    for (const local of locales) {
+      if (local.user_id !== userId) continue;
+      if (idsRemotos.has(local.id)) continue;
+      if (protegidos.has(local.id)) continue;
+      if (versionDe(local, campo) >= desdeISO) continue;
+
+      await tablaCruda.delete(local.id);
+      borradas += 1;
+    }
+  }
+
+  return { aplicadas, conservadas, borradas };
 }
 
 /**
- * Baja los datos del usuario logueado y los deja como fuente local.
- * Devuelve `false` si no hay configuración/sesión/conexión o si falla la red:
- * el estado no se toca a medias porque se escribe en una sola transacción.
+ * Baja los datos del usuario logueado y los mezcla con lo local.
+ * Devuelve `false` si no hay configuración/sesión/conexión o si falla la red.
  */
 export async function pullDataFromSupabase(): Promise<boolean> {
   if (!esOnline() || !isSupabaseConfigured()) return false;
@@ -431,6 +546,8 @@ export async function pullDataFromSupabase(): Promise<boolean> {
     return false;
   }
 
+  const desdeISO = new Date().toISOString();
+
   const resultados = await Promise.all(
     TABLAS_SYNC.map((tabla) => cliente.from(tabla).select("*")),
   );
@@ -441,6 +558,27 @@ export async function pullDataFromSupabase(): Promise<boolean> {
     datos.set(TABLAS_SYNC[indice], resultado.data ?? []);
   }
 
+  // ids con cambios sin subir: no se pisan ni se borran en este pull.
+  const enCola = await db.sync_queue.toArray();
+  const protegidos = new Set(
+    enCola
+      .filter(
+        (item) =>
+          item.status === "pending" ||
+          item.status === "syncing" ||
+          item.status === "failed",
+      )
+      .map((item) => item.recordId),
+  );
+
+  const contexto = (tabla: SyncTable): ContextoMezcla => ({
+    userId,
+    campo: VERSION_POR_TABLA[tabla] ?? "updated_at",
+    protegidos,
+    desdeISO,
+    tabla,
+  });
+
   await db.transaction(
     "rw",
     [
@@ -450,18 +588,17 @@ export async function pullDataFromSupabase(): Promise<boolean> {
       db.venta_items,
       db.cuotas,
       db.pagos,
+      db.cash_closures,
+      db.sync_queue,
     ],
     async () => {
-      await reemplazarTabla(db.clientes, datos.get("clientes") ?? [], userId);
-      await reemplazarTabla(db.productos, datos.get("productos") ?? [], userId);
-      await reemplazarTabla(db.ventas, datos.get("ventas") ?? [], userId);
-      await reemplazarTabla(
-        db.venta_items,
-        datos.get("venta_items") ?? [],
-        userId,
-      );
-      await reemplazarTabla(db.cuotas, datos.get("cuotas") ?? [], userId);
-      await reemplazarTabla(db.pagos, datos.get("pagos") ?? [], userId);
+      await mezclarTabla(db.clientes, datos.get("clientes") ?? [], contexto("clientes"));
+      await mezclarTabla(db.productos, datos.get("productos") ?? [], contexto("productos"));
+      await mezclarTabla(db.ventas, datos.get("ventas") ?? [], contexto("ventas"));
+      await mezclarTabla(db.venta_items, datos.get("venta_items") ?? [], contexto("venta_items"));
+      await mezclarTabla(db.cuotas, datos.get("cuotas") ?? [], contexto("cuotas"));
+      await mezclarTabla(db.pagos, datos.get("pagos") ?? [], contexto("pagos"));
+      await mezclarTabla(db.cash_closures, datos.get("cash_closures") ?? [], contexto("cash_closures"));
     },
   );
 

@@ -120,7 +120,7 @@ function CobroSheet({
         metodoPago,
       });
 
-      const aplicado = Math.max(0, saldo - resultado.saldoRestante);
+      const aplicado = resultado.aplicadoTotal;
       const saldoVentaTotal = resultado.ventaCompletada
         ? 0
         : typeof cuota.saldoVenta === "number"
@@ -143,7 +143,7 @@ function CobroSheet({
         clienteTelefono: cuota.clienteTelefono,
         numeroCuota: cuota.numero_cuota,
         totalCuotas,
-        montoPagado: valorIngresado,
+        montoPagado: resultado.aplicadoTotal,
         fechaPago: new Date(),
         metodoPago,
         saldoRestante: resultado.saldoRestante,
@@ -172,9 +172,20 @@ function CobroSheet({
         .finally(() => setGenerandoRecibo(false));
       toast({
         title: "Cobro registrado",
-        description: `${formatMoney(valorIngresado)} de ${clienteNombre}.`,
+        description: `${formatMoney(resultado.aplicadoTotal)} de ${clienteNombre}.`,
         tone: "success",
       });
+
+      // Si entregó más de lo que debía, se avisa: no se inventa saldo a favor.
+      if (resultado.restante > 0.01) {
+        toast({
+          title: "Sobró dinero",
+          description: `Se imputaron ${formatMoney(resultado.aplicadoTotal)}. Devolvé ${formatMoney(resultado.restante)} al cliente: la venta ya no tiene saldo.`,
+          tone: "info",
+          duration: 9000,
+        });
+      }
+
       onSuccess?.();
     } catch (error) {
       setErrorRegistro(

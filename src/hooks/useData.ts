@@ -21,10 +21,11 @@ import {
 } from "@/lib/constants";
 import { subirPerfilNube } from "@/lib/perfilNube";
 import { decodificarSettings } from "@/lib/settingsLocal";
+import { getActiveUserId } from "@/lib/session";
 import {
   TOLERANCIA_MONTO,
-  aplicarPago,
   calcularRadar,
+  planificarPago,
   redondear2,
   saldoCuota,
   type RadarDelDia,
@@ -1081,62 +1082,121 @@ export async function registrarPagoCuotaLocal(params: {
       const venta = await db.ventas.get(cuota.venta_id);
       if (!venta) throw new Error("Venta no encontrada");
 
-      const nuevoMontoPagado = Math.min(
-        cuota.monto,
-        (cuota.monto_pagado ?? 0) + monto
-      );
-      const saldoRestante = cuota.monto - nuevoMontoPagado;
-
-      const nuevaCuota: Partial<Cuota> = {
-        monto_pagado: nuevoMontoPagado,
-        estado: saldoRestante <= TOLERANCIA_MONTO ? "pagada" : "pendiente",
-        fecha_pago: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-
-      await db.cuotas.update(cuotaId, nuevaCuota);
-      await encolarOperacion("cuotas", "UPDATE", cuotaId, { ...cuota, ...nuevaCuota });
-
-      const pago: Pago = {
-        id: crypto.randomUUID(),
-        user_id: cuota.user_id,
-        cuota_id: cuotaId,
-        venta_id: cuota.venta_id,
-        monto,
-        fecha_pago: new Date().toISOString(),
-        metodo_pago: metodoPago,
-        comprobante_numero: comprobanteNumero,
-        notas,
-        created_at: new Date().toISOString(),
-      };
-      await db.pagos.put(pago);
-      await encolarOperacion("pagos", "INSERT", pago.id, pago);
-
-      // Verificar si la venta se completó
+      // Todas las cuotas de la venta: el pago se reparte en orden de cuota.
       const cuotasDeLaVenta = await db.cuotas
         .where("venta_id")
         .equals(cuota.venta_id)
         .toArray();
-      const todasPagadas = cuotasDeLaVenta.every(
-        (c) => c.id === cuotaId ? c.monto - nuevoMontoPagado <= TOLERANCIA_MONTO : c.estado === "pagada"
+
+      const plan = planificarPago(
+        cuotasDeLaVenta.map((fila) => ({
+          id: fila.id,
+          numero_cuota: fila.numero_cuota,
+          monto: fila.monto,
+          monto_pagado: fila.monto_pagado ?? 0,
+          estado: fila.estado,
+        })),
+        monto,
       );
 
-      if (todasPagadas && venta.estado === "activa") {
+      if (!plan.ok) {
+        throw new Error(plan.error ?? "No se pudo registrar el pago.");
+      }
+
+      const ahoraISO = new Date().toISOString();
+      const pagos: Pago[] = [];
+      const cuotasActualizadas: Cuota[] = [];
+
+      // Regla de caja: cada fila de `pagos` guarda SOLO lo imputado a su cuota.
+      for (const aplicacion of plan.aplicaciones) {
+        const original = cuotasDeLaVenta.find(
+          (fila) => fila.id === aplicacion.cuotaId,
+        );
+        if (!original) continue;
+
+        const cambios: Partial<Cuota> = {
+          monto_pagado: aplicacion.nuevoMontoPagado,
+          estado: aplicacion.estado,
+          fecha_pago:
+            aplicacion.estado === "pagada" ? ahoraISO : original.fecha_pago,
+          updated_at: ahoraISO,
+        };
+
+        await db.cuotas.update(aplicacion.cuotaId, cambios);
+        const actualizada: Cuota = { ...original, ...cambios };
+        cuotasActualizadas.push(actualizada);
+        await encolarOperacion(
+          "cuotas",
+          "UPDATE",
+          aplicacion.cuotaId,
+          actualizada,
+        );
+
+        const pago: Pago = {
+          id: crypto.randomUUID(),
+          user_id: original.user_id,
+          cuota_id: aplicacion.cuotaId,
+          venta_id: original.venta_id,
+          monto: aplicacion.aplicado,
+          fecha_pago: ahoraISO,
+          metodo_pago: metodoPago,
+          comprobante_numero: comprobanteNumero,
+          notas,
+          created_at: ahoraISO,
+        };
+
+        await db.pagos.put(pago);
+        await encolarOperacion("pagos", "INSERT", pago.id, pago);
+        pagos.push(pago);
+      }
+
+      if (pagos.length === 0) {
+        throw new Error("No se pudo registrar ningún pago.");
+      }
+
+      // La venta se completa solo si no queda saldo en ninguna cuota.
+      const saldoVenta = redondear2(
+        cuotasDeLaVenta.reduce((suma, fila) => {
+          const actualizada = cuotasActualizadas.find(
+            (otra) => otra.id === fila.id,
+          );
+          return suma + Math.max(0, saldoCuota(actualizada ?? fila));
+        }, 0),
+      );
+
+      const ventaCompletada = saldoVenta <= TOLERANCIA_MONTO;
+
+      if (ventaCompletada && venta.estado === "activa") {
         await db.ventas.update(cuota.venta_id, {
           estado: "completada",
-          updated_at: new Date().toISOString(),
+          updated_at: ahoraISO,
         });
         await encolarOperacion("ventas", "UPDATE", cuota.venta_id, {
           ...venta,
           estado: "completada",
+          updated_at: ahoraISO,
         });
       }
 
+      // Compatibilidad: `cuota`/`pago` apuntan a la cuota elegida (o a la primera).
+      const principal =
+        cuotasActualizadas.find((fila) => fila.id === cuotaId) ??
+        cuotasActualizadas[0];
+      const pagoPrincipal =
+        pagos.find(
+          (fila) => fila.cuota_id === (principal?.id ?? cuotaId),
+        ) ?? pagos[0];
+
       return {
-        cuota: { ...cuota, ...nuevaCuota },
-        pago,
-        saldoRestante,
-        ventaCompletada: todasPagadas,
+        cuota: principal ?? cuota,
+        pago: pagoPrincipal,
+        pagos,
+        cuotasActualizadas,
+        aplicadoTotal: plan.aplicadoTotal,
+        restante: plan.restante,
+        saldoRestante: principal ? saldoCuota(principal) : 0,
+        saldoVenta,
+        ventaCompletada,
       };
     });
   }
@@ -1425,12 +1485,22 @@ export async function cerrarCajaLocal(input: CashClosureInput): Promise<CashClos
   const ahoraISO = new Date().toISOString();
   const hoy = todayISO();
 
+  // La cuenta activa manda: con sesión es el uid real (para que RLS lo acepte);
+  // sin sesión queda "local-user" y `claimLocalData` lo reclama al entrar.
+  const userId = getActiveUserId();
+
+  // Guarda de negocio: un cierre por día, en los datos y no solo en la UI.
+  const yaExiste = await db.cash_closures.where("fecha").equals(hoy).first();
+  if (yaExiste) {
+    throw new Error("La caja de hoy ya está cerrada. Reabrirla requiere un ajuste manual.");
+  }
+
   const resumen = await obtenerResumenDelDia();
   const diferencia = input.efectivo_real - resumen.efectivo_sistema;
 
   const cierre: CashClosure = {
     id: crypto.randomUUID(),
-    user_id: USER_ID_LOCAL,
+    user_id: userId,
     fecha: hoy,
     efectivo_sistema: resumen.efectivo_sistema,
     transferencia_sistema: resumen.transferencia_sistema,
@@ -1439,7 +1509,7 @@ export async function cerrarCajaLocal(input: CashClosureInput): Promise<CashClos
     diferencia,
     estado: "cerrado",
     notas: input.notas ?? null,
-    creado_por: USER_ID_LOCAL,
+    creado_por: userId,
     creado_en: ahoraISO,
     cerrado_en: ahoraISO,
   };

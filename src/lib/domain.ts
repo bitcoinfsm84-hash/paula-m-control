@@ -187,6 +187,113 @@ export function aplicarPago(
   return { ok: true, nuevoMontoPagado, estado, saldoRestante };
 }
 
+/** Cuota mínima que necesita la planificación de un pago. */
+export interface CuotaParaPago {
+  id: string;
+  numero_cuota: number;
+  monto: number;
+  monto_pagado: number;
+  estado: Cuota["estado"];
+}
+
+export interface AplicacionPago {
+  cuotaId: string;
+  numeroCuota: number;
+  /** Monto imputado a esa cuota (nunca más que su saldo). */
+  aplicado: number;
+  nuevoMontoPagado: number;
+  estado: "pagada" | "pendiente";
+  saldoRestante: number;
+}
+
+export interface PlanPago {
+  ok: boolean;
+  aplicaciones: AplicacionPago[];
+  /** Suma de lo imputado a cuotas. */
+  aplicadoTotal: number;
+  /** Sobrante que no tenía dónde imputarse. */
+  restante: number;
+  error?: string;
+}
+
+/**
+ * Reparte un pago entre las cuotas impagas de una venta, en orden.
+ *
+ * Regla de oro: a cada cuota se le imputa como máximo su saldo, así que la suma
+ * de los registros de `pagos` nunca supera lo que la clienta debe. El sobrante
+ * vuelve en `restante` para que la UI avise (no se inventa saldo a favor).
+ */
+export function planificarPago(
+  cuotas: ReadonlyArray<CuotaParaPago>,
+  monto: number,
+): PlanPago {
+  if (!Number.isFinite(monto) || monto <= 0) {
+    return {
+      ok: false,
+      aplicaciones: [],
+      aplicadoTotal: 0,
+      restante: 0,
+      error: "El monto tiene que ser mayor a cero.",
+    };
+  }
+
+  const conSaldo = [...cuotas]
+    .filter((cuota) => saldoCuota(cuota) > TOLERANCIA_MONTO)
+    .sort((a, b) => a.numero_cuota - b.numero_cuota);
+
+  if (conSaldo.length === 0) {
+    return {
+      ok: false,
+      aplicaciones: [],
+      aplicadoTotal: 0,
+      restante: 0,
+      error: "La venta no tiene saldo pendiente.",
+    };
+  }
+
+  const aplicaciones: AplicacionPago[] = [];
+  let restante = redondear2(monto);
+
+  for (const cuota of conSaldo) {
+    if (restante <= TOLERANCIA_MONTO) break;
+
+    const saldo = saldoCuota(cuota);
+    const aAplicar = redondear2(Math.min(restante, saldo));
+    if (aAplicar <= TOLERANCIA_MONTO) continue;
+
+    const resultado = aplicarPago(cuota, aAplicar);
+    if (!resultado.ok) continue;
+
+    const pagadoPrevio = redondear2(cuota.monto_pagado ?? 0);
+    const aplicado = redondear2(resultado.nuevoMontoPagado - pagadoPrevio);
+
+    aplicaciones.push({
+      cuotaId: cuota.id,
+      numeroCuota: cuota.numero_cuota,
+      aplicado,
+      nuevoMontoPagado: resultado.nuevoMontoPagado,
+      estado: resultado.estado,
+      saldoRestante: resultado.saldoRestante,
+    });
+
+    restante = redondear2(restante - aplicado);
+  }
+
+  const aplicadoTotal = redondear2(
+    aplicaciones.reduce((suma, aplicacion) => suma + aplicacion.aplicado, 0),
+  );
+
+  return {
+    ok: aplicaciones.length > 0,
+    aplicaciones,
+    aplicadoTotal,
+    restante: restante > TOLERANCIA_MONTO ? restante : 0,
+    ...(aplicaciones.length > 0
+      ? {}
+      : { error: "No se pudo imputar el pago a ninguna cuota." }),
+  };
+}
+
 /** Resumen de cobro de una venta a partir de sus cuotas. */
 export function resumenVenta(
   cuotas: Pick<Cuota, "monto" | "monto_pagado" | "estado">[],
