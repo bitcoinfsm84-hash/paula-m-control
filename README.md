@@ -119,16 +119,21 @@ entrar y las pantallas de la libreta quedan cerradas.
    agrega `slug`/`telefono` a `negocios`, `descripcion` a `productos` y las RPC
    públicas del catálogo (`/catalogo/<slug>`, sin login). Ver
    [`CATALOGO-PUBLICO.md`](./CATALOGO-PUBLICO.md).
-5. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
+5. Por último
+   [`supabase/sql/fase3-equipo-invitaciones.sql`](./supabase/sql/fase3-equipo-invitaciones.sql):
+   crea las RPC del panel de equipo (invitar personas, listar miembros y
+   activar/desactivar accesos) y habilita el onboarding de negocios nuevos. Ver
+   [`ONBOARDING-Y-EQUIPO.md`](./ONBOARDING-Y-EQUIPO.md).
+6. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
    Google Cloud siguiendo [`AUTENTICACION-GOOGLE.md`](./AUTENTICACION-GOOGLE.md).
-6. Copiá `.env.example` a `.env.local` y completá:
+7. Copiá `.env.example` a `.env.local` y completá:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
 ```
 
-7. En **Authentication → URL Configuration** agregá la URL del sitio y
+8. En **Authentication → URL Configuration** agregá la URL del sitio y
    `https://TU-APP.vercel.app/auth/callback` (y `http://localhost:3000/auth/callback`
    para desarrollo).
 

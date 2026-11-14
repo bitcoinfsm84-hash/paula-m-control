@@ -6,9 +6,8 @@ import { Lock } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { useAcceso } from "@/components/auth/AccesoProvider";
-import { finalizarSalida } from "@/lib/ingreso";
 import { rutaInicioPara } from "@/lib/navAcceso";
-import { cerrarSesion } from "@/lib/supabase/client";
+import { cerrarSesionCompleta } from "@/lib/sesionSalida";
 import { cn } from "@/lib/utils";
 
 export interface SinPermisoProps {
@@ -43,12 +42,8 @@ export function SinPermiso({
 
   async function salir() {
     setSaliendo(true);
-    try {
-      await cerrarSesion();
-    } catch {
-      /* sin red igual cerramos la sesión local */
-    }
-    finalizarSalida();
+    // Cierra sesión remota + limpia caché del rol y recarga en /login.
+    await cerrarSesionCompleta();
   }
 
   return (

@@ -1,0 +1,108 @@
+import { limpiarAccesoActual } from "@/lib/accesoActual";
+import { limpiarAccesoCache } from "@/lib/accesoNube";
+import { clearActiveUser } from "@/lib/session";
+import {
+  cerrarSesion,
+  getSupabaseClient,
+  getSupabaseSessionConTiempo,
+} from "@/lib/supabase/client";
+
+/**
+ * Cierre de sesión completo (Fase 3).
+ *
+ * Es el único camino que deben usar los botones "Cerrar sesión". Hace, en este
+ * orden:
+ *
+ *   1. `supabase.auth.signOut()` con un tope de tiempo: si no hay red, no se
+ *      puede colgar la salida.
+ *   2. Si después de eso la sesión local sigue viva (cookie vieja / PWA), se
+ *      fuerza `signOut({ scope: "local" })` para no volver a entrar sin querer.
+ *   3. Limpia el estado local: acceso en memoria, cache del rol/negocio en
+ *      IndexedDB, cuenta activa del dispositivo y marcas de sincronización.
+ *   4. Recarga completa con `window.location.href = "/login?salida=1"`.
+ *      La recarga es intencional: el middleware y los service worker de la PWA
+ *      no pueden reutilizar el documento/sesión anterior. El parámetro `salida`
+ *      le dice a `/login` que no rebote a la app aunque quede una cookie vieja
+ *      (el login normal sigue redirigiendo solo si hay sesión real).
+ */
+
+/** Tope para el signOut remoto: sin red igual hay que poder salir. */
+const TOPE_SIGNOUT_MS = 4_000;
+
+/** Ruta final de salida. La marca evita el rebote del login en la PWA. */
+export const RUTA_SALIDA = "/login?salida=1";
+
+function conTope<T>(promesa: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([
+    promesa.catch(() => null),
+    new Promise<null>((resolver) => setTimeout(() => resolver(null), ms)),
+  ]);
+}
+
+/** Borra las marcas de "ya sincronicé" para que el próximo ingreso baje todo. */
+function limpiarClavesDeSincronizacion(): void {
+  try {
+    const claves: string[] = [];
+    for (let i = 0; i < window.sessionStorage.length; i += 1) {
+      const clave = window.sessionStorage.key(i);
+      if (clave?.startsWith("pm.sync.")) claves.push(clave);
+    }
+    claves.forEach((clave) => window.sessionStorage.removeItem(clave));
+  } catch {
+    /* sessionStorage bloqueado */
+  }
+}
+
+/**
+ * Tras un signOut remoto fallido, fuerza la limpieza local de la sesión.
+ * `scope: "local"` no llama al servidor: solo borra la sesión del navegador.
+ */
+async function asegurarSinSesionLocal(): Promise<void> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return;
+
+  try {
+    const sesion = await getSupabaseSessionConTiempo(1_500);
+    if (!sesion) return;
+  } catch {
+    /* sin timeout de sesión: igual intentamos limpiar */
+  }
+
+  try {
+    await cliente.auth.signOut({ scope: "local" });
+  } catch {
+    /* si tampoco se puede, el middleware decide con la cookie que quede */
+  }
+}
+
+/** Cierra la sesión y recarga en `/login` (ver comentario del módulo). */
+export async function cerrarSesionCompleta(): Promise<void> {
+  // 1. signOut remoto, sin poder colgar la UI.
+  try {
+    await conTope(cerrarSesion(), TOPE_SIGNOUT_MS);
+  } catch {
+    /* `cerrarSesion` ya es best-effort */
+  }
+
+  // 2. Si quedó sesión local, la borramos sin red.
+  await asegurarSinSesionLocal();
+
+  // 3. Estado local y caches de acceso.
+  limpiarAccesoActual();
+  try {
+    await limpiarAccesoCache();
+  } catch {
+    /* IndexedDB bloqueada: el cache es solo una ayuda */
+  }
+  try {
+    clearActiveUser();
+  } catch {
+    /* localStorage bloqueado */
+  }
+  limpiarClavesDeSincronizacion();
+
+  // 4. Recarga completa: la PWA/middleware no pueden reusar la sesión vieja.
+  if (typeof window !== "undefined") {
+    window.location.href = RUTA_SALIDA;
+  }
+}

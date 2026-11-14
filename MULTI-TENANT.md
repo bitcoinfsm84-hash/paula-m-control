@@ -107,11 +107,11 @@ ella (con un aviso en pantalla).
    cada cuenta sigue viendo lo suyo como antes y aparece un aviso ámbar para
    aplicar el SQL. RLS sigue siendo la red de seguridad; el modo legado **no**
    aísla negocios (no lo uses en producción más de lo necesario).
-4. Si la cuenta **no tiene negocio**, la app no le muestra datos: pantalla "Sin
-   acceso" con la opción de cerrar sesión. No se auto-crea un negocio (si no,
-   una persona que se registra antes de ser invitada quedaría como dueña de un
-   negocio propio y después no vería el de Paula). El alta de negocio inicial se
-   hace con el SQL de la migración o con el snippet de [§6](#6-alta-de-miembros-empleadas-y-revendedoras).
+4. Si la cuenta **no tiene negocio**, la app le muestra el formulario **"Crear mi
+   negocio"** (Fase 3): nombre, teléfono público y slug. Al enviarlo se inserta
+   en `negocios` (`dueno_id = auth.uid()`) y el trigger la deja como `admin`; no
+   se auto-crea nada a sus espaldas. Ver
+   [`ONBOARDING-Y-EQUIPO.md`](./ONBOARDING-Y-EQUIPO.md).
 5. La capa de datos estampa `negocio_id` (y `creado_por` en clientes) en cada
    alta y filtra por rol en la UI; la sincronización deja de separar por
    `user_id` y pasa a separar por negocio, para que las ventas de todas lleguen
@@ -151,14 +151,20 @@ y te paso el script puntual.
 
 ## 6. Alta de miembros (empleadas y revendedoras)
 
-> **Recomendado:** invitá a la persona antes (o inmediatamente después) de que
-> entre por primera vez. Si entra antes, la app le muestra "Sin acceso" (no le
-> crea un negocio propio), así que no hay riesgo de que quede desvinculada.
+> **Desde la Fase 3, lo normal es invitar desde la app:** `/admin` → "Mi equipo"
+> → `/admin/equipo` (correo + rol). Ver
+> [`ONBOARDING-Y-EQUIPO.md`](./ONBOARDING-Y-EQUIPO.md). El SQL de abajo queda
+> como alternativa de soporte o para scripts.
+>
+> La persona tiene que haber entrado **al menos una vez con Google** para que
+> exista su cuenta; si todavía no entró, el panel avisa "Pídele que ingrese a
+> la app con Google primero y avisame".
 
 ### Instalación nueva sin datos (primer negocio)
 
-Si la base no tiene ningún dato viejo, la migración no crea negocios. Creá el
-negocio de Paula una vez (el trigger la deja como `admin`):
+La primera persona que entra con Google ya puede crearlo desde el formulario
+**"Crear mi negocio"** (Fase 3). Si preferís hacerlo por SQL (el trigger la deja
+como `admin`):
 
 ```sql
 insert into public.negocios (nombre_negocio, dueno_id)

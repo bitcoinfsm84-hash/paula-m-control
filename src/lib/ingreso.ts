@@ -1,3 +1,5 @@
+import { limpiarAccesoActual } from "@/lib/accesoActual";
+import { limpiarAccesoCache } from "@/lib/accesoNube";
 import {
   clearActiveUser,
   getActiveUserId,
@@ -30,9 +32,24 @@ export async function finalizarIngreso(
   return { migrados };
 }
 
-/** Cierra la cuenta activa y vuelve a la pantalla de ingreso. */
+/**
+ * Salida local (sesión ya cerrada o a punto de cerrarse).
+ *
+ * - Borra el acceso en memoria y el cache offline del rol/negocio.
+ * - Limpia la cuenta activa y las marcas de sincronización.
+ * - Recarga completa en `/login` (el middleware y la PWA no reutilizan el
+ *   documento anterior).
+ *
+ * Los botones "Cerrar sesión" usan `cerrarSesionCompleta()` (que llama al
+ * servidor y después a esta función). `SessionGuard` la llama cuando Supabase
+ * ya avisó `SIGNED_OUT`.
+ */
 export function finalizarSalida(): void {
   if (typeof window === "undefined") return;
+
+  limpiarAccesoActual();
+  // El cache vive en IndexedDB; si falla, la recarga igual limpia la memoria.
+  void limpiarAccesoCache().catch(() => undefined);
 
   clearActiveUser();
 
@@ -47,5 +64,7 @@ export function finalizarSalida(): void {
     /* sessionStorage bloqueado */
   }
 
-  window.location.replace("/login");
+  // Recarga completa: `href` (no router) para que no quede ninguna capa de la
+  // PWA sirviendo la app con la sesión vieja.
+  window.location.href = "/login?salida=1";
 }

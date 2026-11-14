@@ -119,20 +119,29 @@ function AdminContenido() {
         subtitle="Las cuentas del negocio, los reportes y la configuración del dispositivo."
       />
 
-      <div className="flex items-center justify-between gap-4 mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <Segmented
           value={seccion}
           onChange={(valor) => setSeccion(valor as Seccion)}
           options={SECCIONES}
         />
-        <Button
-          onClick={() => setMostrarCerrarDia(true)}
-          variant="primary"
-          className="gap-2 min-h-10"
-        >
-          <Calculator className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-          Cerrar Día
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/equipo"
+            className={buttonVariants({ variant: "outline", size: "md" })}
+          >
+            <Users className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            Mi equipo
+          </Link>
+          <Button
+            onClick={() => setMostrarCerrarDia(true)}
+            variant="primary"
+            className="gap-2 min-h-10"
+          >
+            <Calculator className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            Cerrar Día
+          </Button>
+        </div>
       </div>
 
       {seccion === "balance" ? <SeccionBalance /> : null}

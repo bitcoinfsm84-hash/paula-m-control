@@ -1,0 +1,574 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  RefreshCw,
+  RotateCcw,
+  UserPlus,
+  UserX,
+} from "lucide-react";
+
+import { useAcceso } from "@/components/auth/AccesoProvider";
+import { SinPermiso } from "@/components/auth/SinPermiso";
+import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Field, Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
+import { Segmented } from "@/components/ui/segmented";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
+import { formatDateShort } from "@/lib/format";
+import {
+  cambiarEstadoMiembro,
+  invitarMiembro,
+  listarEquipo,
+  type MiembroEquipo,
+} from "@/lib/negocioNube";
+import {
+  esEmailValido,
+  etiquetaEstado,
+  etiquetaRol,
+  mensajeInvitacion,
+  nombreDesdeEmail,
+} from "@/lib/negocio";
+import { cn } from "@/lib/utils";
+import {
+  accionMiembro,
+  ordenarMiembros,
+  resumenEquipo,
+  tonoMensajeAccion,
+  tonoMensajeInvitacion,
+  type TonoMensajeEquipo,
+} from "./equipoPanel";
+
+/**
+ * Panel "Mi equipo" (`/admin/equipo`): invitar empleadas/revendedoras y dar de
+ * alta o de baja su acceso al negocio.
+ *
+ * - Solo la dueña entra (el superadmin tampoco: no tiene negocio).
+ * - Las RPC de la Fase 3 pueden no existir todavía: se muestra un aviso ámbar
+ *   con el SQL a aplicar, sin romper la pantalla.
+ * - Dar de baja es lógico: la persona deja de ver los datos, su historial queda.
+ */
+
+const OPCIONES_ROL: Array<{ value: "empleado" | "revendedor"; label: string }> = [
+  { value: "empleado", label: "Empleada" },
+  { value: "revendedor", label: "Revendedora" },
+];
+
+const ESTILOS_TONO: Record<TonoMensajeEquipo, string> = {
+  success: "border-accent/30 bg-accent-soft/60 text-accent",
+  aviso: "border-amber/40 bg-amber-soft/60 text-amber",
+  error: "border-danger/40 bg-danger-soft/60 text-danger",
+};
+
+const SQL_FASE_3 = "supabase/sql/fase3-equipo-invitaciones.sql";
+
+function nombreVisible(miembro: MiembroEquipo): string {
+  const nombre = miembro.nombre?.trim();
+  if (nombre) return nombre;
+  return nombreDesdeEmail(miembro.email);
+}
+
+function AvisoPanel({
+  tono,
+  texto,
+}: {
+  tono: TonoMensajeEquipo;
+  texto: string;
+}) {
+  const Icono = tono === "success" ? CheckCircle2 : AlertTriangle;
+  return (
+    <p
+      role={tono === "error" ? "alert" : "status"}
+      className={cn(
+        "flex items-start gap-2 rounded-md border px-3 py-2 text-sm",
+        ESTILOS_TONO[tono],
+      )}
+    >
+      <Icono
+        className="mt-0.5 h-4 w-4 shrink-0"
+        strokeWidth={1.75}
+        aria-hidden="true"
+      />
+      <span className="min-w-0">{texto}</span>
+    </p>
+  );
+}
+
+/** La regla de rol se resuelve antes de montar la pantalla con datos. */
+export default function EquipoPage() {
+  const { cargando, esAdmin } = useAcceso();
+
+  if (cargando) {
+    return (
+      <div className="space-y-5 pb-8" aria-busy="true">
+        <PageHeader
+          backHref="/admin"
+          eyebrow="Administración"
+          title="Mi equipo"
+          subtitle="Verificando tu acceso…"
+        />
+        <ListSkeleton rows={3} />
+      </div>
+    );
+  }
+
+  // Empleadas, revendedoras y superadmin (sin negocio) no entran.
+  if (!esAdmin) {
+    return <SinPermiso motivo="El equipo es solo para la dueña." />;
+  }
+
+  return <EquipoContenido />;
+}
+
+function EquipoContenido() {
+  const { toast } = useToast();
+  const { nombreNegocio } = useAcceso();
+
+  const [miembros, setMiembros] = useState<MiembroEquipo[]>([]);
+  const [nombreNegocioNube, setNombreNegocioNube] = useState<string | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  const [sinSql, setSinSql] = useState(false);
+
+  const [email, setEmail] = useState("");
+  const [rol, setRol] = useState<"empleado" | "revendedor">("empleado");
+  const [invitando, setInvitando] = useState(false);
+  const [avisoInvitacion, setAvisoInvitacion] = useState<{
+    tono: TonoMensajeEquipo;
+    texto: string;
+  } | null>(null);
+
+  const [aDesactivar, setADesactivar] = useState<MiembroEquipo | null>(null);
+  const [accionando, setAccionando] = useState<string | null>(null);
+  const [avisoAccion, setAvisoAccion] = useState<{
+    tono: TonoMensajeEquipo;
+    texto: string;
+  } | null>(null);
+
+  const cargar = useCallback(async () => {
+    setCargando(true);
+    setErrorCarga(null);
+
+    try {
+      const resultado = await listarEquipo();
+
+      if (resultado.motivo === "sin_sql") {
+        setSinSql(true);
+        setMiembros([]);
+        return;
+      }
+
+      if (!resultado.ok) {
+        setSinSql(false);
+        setMiembros([]);
+        console.warn("[equipo] no se pudo listar:", resultado.error);
+        setErrorCarga(
+          resultado.motivo && resultado.motivo !== "error"
+            ? mensajeInvitacion(resultado.motivo)
+            : "No pudimos cargar el equipo. Revisá la conexión y probá de nuevo.",
+        );
+        return;
+      }
+
+      setSinSql(false);
+      setMiembros(ordenarMiembros(resultado.miembros));
+      setNombreNegocioNube(resultado.nombreNegocio ?? null);
+    } catch (fallo) {
+      console.warn("[equipo] error inesperado:", fallo);
+      setErrorCarga(
+        "No pudimos cargar el equipo. Revisá la conexión y probá de nuevo.",
+      );
+    } finally {
+      setCargando(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+
+  const resumen = resumenEquipo(miembros);
+  const nombreDelNegocio = nombreNegocioNube ?? nombreNegocio;
+  const activosTexto = `${resumen.activos} ${
+    resumen.activos === 1 ? "miembro activo" : "miembros activos"
+  }`;
+  const subtitulo =
+    cargando && miembros.length === 0
+      ? "Cargando el equipo del negocio…"
+      : `${nombreDelNegocio ? `${nombreDelNegocio} · ` : ""}${activosTexto}`;
+
+  const invitar = async (evento: FormEvent<HTMLFormElement>) => {
+    evento.preventDefault();
+
+    const correo = email.trim();
+    if (!esEmailValido(correo)) {
+      setAvisoInvitacion({
+        tono: tonoMensajeInvitacion(false, "email_invalido"),
+        texto: mensajeInvitacion("email_invalido"),
+      });
+      return;
+    }
+
+    setInvitando(true);
+    setAvisoInvitacion(null);
+
+    try {
+      const resultado = await invitarMiembro(correo, rol);
+      const motivo = resultado.motivo ?? (resultado.ok ? "invitado" : "error");
+      const texto = mensajeInvitacion(motivo);
+
+      setAvisoInvitacion({
+        tono: tonoMensajeInvitacion(resultado.ok, motivo),
+        texto,
+      });
+
+      if (resultado.ok) {
+        setEmail("");
+        toast({
+          title: "Invitación lista",
+          description: texto,
+          tone: "success",
+        });
+        await cargar();
+      } else if (motivo === "sin_sql") {
+        setSinSql(true);
+      }
+    } catch {
+      setAvisoInvitacion({
+        tono: "error",
+        texto: mensajeInvitacion("error"),
+      });
+    } finally {
+      setInvitando(false);
+    }
+  };
+
+  const cambiarEstado = async (miembro: MiembroEquipo) => {
+    const activo = !miembro.activo;
+
+    setAccionando(miembro.usuarioId);
+    setAvisoAccion(null);
+
+    // Optimista: la fila muestra el estado nuevo mientras contesta la RPC.
+    setMiembros((actual) =>
+      actual.map((fila) =>
+        fila.usuarioId === miembro.usuarioId ? { ...fila, activo } : fila,
+      ),
+    );
+
+    try {
+      const resultado = await cambiarEstadoMiembro(miembro.usuarioId, activo);
+
+      if (resultado.ok) {
+        toast({
+          title: activo ? "Acceso reactivado" : "Acceso desactivado",
+          description: activo
+            ? `${nombreVisible(miembro)} vuelve a ver la libreta del negocio.`
+            : `${nombreVisible(miembro)} deja de ver los datos; su historial queda intacto.`,
+          tone: "success",
+        });
+      } else {
+        const motivo = resultado.motivo ?? "error";
+        setAvisoAccion({
+          tono: tonoMensajeAccion(false, motivo),
+          texto: mensajeInvitacion(motivo),
+        });
+        if (motivo === "sin_sql") setSinSql(true);
+      }
+    } catch {
+      setAvisoAccion({ tono: "error", texto: mensajeInvitacion("error") });
+    } finally {
+      setADesactivar(null);
+      setAccionando(null);
+      // La lista vuelve a la verdad del servidor (revierte el optimista si falló).
+      await cargar();
+    }
+  };
+
+  return (
+    <div className="space-y-5 pb-8">
+      <PageHeader
+        backHref="/admin"
+        eyebrow="Administración"
+        title="Mi equipo"
+        subtitle={subtitulo}
+      />
+
+      <Card>
+        <div className="space-y-4 p-4 md:p-5">
+          <div className="flex items-start gap-2">
+            <UserPlus
+              className="mt-0.5 h-5 w-5 shrink-0 text-accent"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <h2 className="text-h2 text-ink">Invitar a mi equipo</h2>
+              <p className="mt-0.5 text-sm text-ink-2">
+                Entra con su propia cuenta de Google y comparte la libreta del
+                negocio. La empleada cobra y carga ventas; la revendedora solo ve
+                los clientes que cargó ella.
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={invitar} className="space-y-3">
+            <Field
+              label="Correo de Google"
+              htmlFor="equipo-email"
+              hint="Tiene que ser el mismo correo con el que ya entró a la app."
+            >
+              <Input
+                id="equipo-email"
+                type="email"
+                value={email}
+                onChange={(evento) => setEmail(evento.target.value)}
+                placeholder="nombre@gmail.com"
+                autoComplete="email"
+                inputMode="email"
+                disabled={invitando}
+                required
+              />
+            </Field>
+
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium text-ink-2">Rol</p>
+              <Segmented
+                value={rol}
+                onChange={(valor) =>
+                  setRol(valor === "revendedor" ? "revendedor" : "empleado")
+                }
+                options={OPCIONES_ROL}
+                ariaLabel="Rol para la invitación"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <Button type="submit" loading={invitando} className="gap-2">
+                <UserPlus
+                  className="h-4 w-4"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+                Invitar
+              </Button>
+              <p className="text-xs text-ink-3">
+                No se puede invitar a otra administradora: ese rol queda solo
+                para la dueña.
+              </p>
+            </div>
+          </form>
+
+          {avisoInvitacion ? (
+            <AvisoPanel
+              tono={avisoInvitacion.tono}
+              texto={avisoInvitacion.texto}
+            />
+          ) : null}
+        </div>
+      </Card>
+
+      {avisoAccion ? (
+        <AvisoPanel tono={avisoAccion.tono} texto={avisoAccion.texto} />
+      ) : null}
+
+      {sinSql ? (
+        <Card tone="amber">
+          <div className="space-y-3 p-4 md:p-5">
+            <div className="flex items-start gap-2">
+              <AlertTriangle
+                className="mt-0.5 h-5 w-5 shrink-0 text-amber"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <div className="min-w-0 space-y-1">
+                <h2 className="font-display text-h2 text-ink">
+                  Falta aplicar el SQL de la Fase 3
+                </h2>
+                <p className="text-sm text-ink-2">
+                  Corré{" "}
+                  <code className="rounded-xs bg-surface px-1 py-0.5 font-mono text-xs">
+                    {SQL_FASE_3}
+                  </code>{" "}
+                  en el SQL Editor de Supabase y recargá esta página. Mientras
+                  tanto, podés invitar a tu equipo directamente por SQL: la
+                  libreta sigue funcionando igual.
+                </p>
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              onClick={() => void cargar()}
+              loading={cargando}
+              className="gap-2"
+            >
+              <RefreshCw
+                className="h-4 w-4"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              Reintentar
+            </Button>
+          </div>
+        </Card>
+      ) : errorCarga ? (
+        <Card tone="danger">
+          <div className="space-y-3 p-4 md:p-5">
+            <div className="flex items-start gap-2">
+              <AlertTriangle
+                className="mt-0.5 h-5 w-5 shrink-0 text-danger"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <div className="min-w-0 space-y-1">
+                <h2 className="font-display text-h2 text-ink">
+                  No pudimos cargar el equipo
+                </h2>
+                <p className="text-sm text-ink-2">{errorCarga}</p>
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              onClick={() => void cargar()}
+              loading={cargando}
+              className="gap-2"
+            >
+              <RefreshCw
+                className="h-4 w-4"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              Reintentar
+            </Button>
+          </div>
+        </Card>
+      ) : (
+        <Card>
+          <div className="border-b border-line p-4 md:p-5">
+            <h2 className="text-h2 text-ink">Miembros del equipo</h2>
+            <p className="mt-0.5 text-sm text-ink-3 tabular">
+              {resumen.total} en total · {activosTexto}
+            </p>
+          </div>
+
+          {cargando ? (
+            <ListSkeleton rows={3} className="rounded-none border-0" />
+          ) : (
+            <ul className="divide-y divide-line">
+              {miembros.map((miembro) => {
+                const accion = accionMiembro(miembro);
+                const nombre = nombreVisible(miembro);
+                const ocupada = accionando === miembro.usuarioId;
+
+                return (
+                  <li
+                    key={miembro.usuarioId}
+                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between md:p-5"
+                  >
+                    <div className="flex min-w-0 items-start gap-3">
+                      <Avatar name={nombre} size="md" />
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <p className="min-w-0 truncate font-semibold text-ink">
+                            {nombre}
+                          </p>
+                          <Badge
+                            tone={miembro.rol === "admin" ? "accent" : "neutral"}
+                          >
+                            {etiquetaRol(miembro.rol)}
+                          </Badge>
+                          <Badge tone={miembro.activo ? "accent" : "danger"}>
+                            {etiquetaEstado(miembro.activo)}
+                          </Badge>
+                        </div>
+                        <p className="truncate text-sm text-ink-2">
+                          {miembro.email ?? "Sin correo"}
+                        </p>
+                        {miembro.creadoEn ? (
+                          <p className="text-xs text-ink-3">
+                            Se unió el {formatDateShort(miembro.creadoEn)}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {accion !== "ninguna" ? (
+                      <div className="flex shrink-0 sm:pl-3">
+                        {accion === "desactivar" ? (
+                          <Button
+                            variant="ghost"
+                            onClick={() => setADesactivar(miembro)}
+                            disabled={ocupada}
+                            aria-label={`Desactivar el acceso de ${nombre}`}
+                            className="w-full gap-2 text-danger sm:w-auto"
+                          >
+                            <UserX
+                              className="h-4 w-4"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            Desactivar acceso
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            onClick={() => void cambiarEstado(miembro)}
+                            loading={ocupada}
+                            aria-label={`Reactivar el acceso de ${nombre}`}
+                            className="w-full gap-2 sm:w-auto"
+                          >
+                            <RotateCcw
+                              className="h-4 w-4"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            Reactivar
+                          </Button>
+                        )}
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {!cargando && resumen.invitados === 0 ? (
+            <p className="border-t border-line px-4 py-3 text-sm text-ink-3 md:px-5">
+              Todavía no invitaste a nadie. Empezá con el formulario de arriba.
+            </p>
+          ) : null}
+        </Card>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(aDesactivar)}
+        title={
+          aDesactivar
+            ? `¿Desactivar el acceso de ${nombreVisible(aDesactivar)}?`
+            : "¿Desactivar el acceso?"
+        }
+        description="Deja de ver los datos del negocio enseguida, pero su historial de ventas y cobros queda intacto. Podés reactivarla cuando quieras."
+        confirmLabel="Desactivar acceso"
+        cancelLabel="Cancelar"
+        tone="danger"
+        loading={
+          Boolean(aDesactivar) && accionando === aDesactivar?.usuarioId
+        }
+        onConfirm={() => {
+          if (aDesactivar) void cambiarEstado(aDesactivar);
+        }}
+        onClose={() => {
+          if (!accionando) setADesactivar(null);
+        }}
+      />
+    </div>
+  );
+}

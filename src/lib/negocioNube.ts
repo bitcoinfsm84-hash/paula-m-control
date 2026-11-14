@@ -1,0 +1,415 @@
+import {
+  esEmailValido,
+  limpiarSlug,
+  rolInvitables,
+  sugerirSlug,
+  slugValido,
+  type RolMiembro,
+} from "@/lib/negocio";
+import {
+  getSupabaseClient,
+  getSupabaseSessionConTiempo,
+} from "@/lib/supabase/client";
+
+/**
+ * Acciones de la Fase 3 contra Supabase: crear el negocio (onboarding) y
+ * gestionar el equipo (invitaciones / altas-bajas).
+ *
+ * - El alta de negocio es un INSERT con RLS (`dueno_id = auth.uid()`); el
+ *   trigger de la base deja a la persona como admin y el slug se normaliza solo.
+ * - Las invitaciones y la lista del equipo pasan por RPC SECURITY DEFINER
+ *   (`invitar_miembro`, `equipo_negocio`, `cambiar_estado_miembro`) porque el
+ *   cliente no puede leer `auth.users` de otras cuentas.
+ *
+ * Todo devuelve un resultado tipado y **nunca lanza**: la UI decide qué mostrar.
+ * Si las RPC no existen todavía (SQL sin aplicar) se informa `motivo: "sin_sql"`
+ * para que el panel lo explique en vez de mostrar un error crudo.
+ */
+
+export interface ResultadoCrearNegocio {
+  ok: boolean;
+  negocioId?: string;
+  slug?: string | null;
+  /** `true` si el SQL de la Fase 2.1 (slug/teléfono) todavía no está aplicado. */
+  sinCatalogo?: boolean;
+  error?: string;
+  motivo?: "sin_sql" | "sin_sesion" | "slug_duplicado" | "error";
+}
+
+export interface MiembroEquipo {
+  usuarioId: string;
+  email: string | null;
+  nombre: string | null;
+  rol: RolMiembro;
+  activo: boolean;
+  creadoEn: string | null;
+  esDueno: boolean;
+}
+
+export interface ResultadoEquipo {
+  ok: boolean;
+  negocioId?: string;
+  nombreNegocio?: string | null;
+  duenoId?: string | null;
+  miembros: MiembroEquipo[];
+  motivo?: string;
+  error?: string;
+}
+
+export interface ResultadoAccionEquipo {
+  ok: boolean;
+  motivo?: string;
+  email?: string | null;
+  rol?: RolMiembro | null;
+  usuarioId?: string | null;
+  error?: string;
+}
+
+/** Error de PostgREST cuando la función todavía no existe en el esquema. */
+function esFuncionInexistente(error: {
+  code?: string | null;
+  message?: string | null;
+} | null | undefined): boolean {
+  if (!error) return false;
+  const codigo = (error.code ?? "").toUpperCase();
+  const mensaje = (error.message ?? "").toLowerCase();
+  return (
+    codigo === "PGRST202" ||
+    codigo === "42883" ||
+    mensaje.includes("could not find the function") ||
+    mensaje.includes("function public.invitar_miembro") ||
+    mensaje.includes("function public.equipo_negocio") ||
+    mensaje.includes("function public.cambiar_estado_miembro")
+  );
+}
+
+/** Error de PostgreSQL cuando falta una columna (Fase 2.1 sin aplicar). */
+function esColumnaInexistente(error: {
+  code?: string | null;
+  message?: string | null;
+} | null | undefined): boolean {
+  if (!error) return false;
+  if (error.code === "42703") return true;
+  const mensaje = (error.message ?? "").toLowerCase();
+  return mensaje.includes("column") && mensaje.includes("does not exist");
+}
+
+/** Error de tabla inexistente (Fase 1 sin aplicar). */
+function esTablaInexistente(error: {
+  code?: string | null;
+  message?: string | null;
+} | null | undefined): boolean {
+  if (!error) return false;
+  if (error.code === "42P01") return true;
+  const mensaje = (error.message ?? "").toLowerCase();
+  return mensaje.includes("does not exist") && mensaje.includes("relation");
+}
+
+/** Objeto JSON defensivo (PostgREST devuelve `unknown` en las RPC). */
+function comoObjeto(valor: unknown): Record<string, unknown> | null {
+  if (Array.isArray(valor)) return comoObjeto(valor[0]);
+  if (typeof valor === "object" && valor !== null) {
+    return valor as Record<string, unknown>;
+  }
+  return null;
+}
+
+function texto(valor: unknown): string | null {
+  return typeof valor === "string" && valor.trim() ? valor.trim() : null;
+}
+
+function booleano(valor: unknown): boolean {
+  return valor === true || valor === "true";
+}
+
+function rolDe(valor: unknown): RolMiembro {
+  if (valor === "admin" || valor === "empleado" || valor === "revendedor") {
+    return valor;
+  }
+  return "empleado";
+}
+
+function parseMiembro(valor: unknown): MiembroEquipo | null {
+  const fila = comoObjeto(valor);
+  if (!fila) return null;
+  const usuarioId = texto(fila.usuario_id);
+  if (!usuarioId) return null;
+
+  return {
+    usuarioId,
+    email: texto(fila.email),
+    nombre: texto(fila.nombre),
+    rol: rolDe(fila.rol),
+    activo: fila.activo !== false,
+    creadoEn: texto(fila.creado_en),
+    esDueno: booleano(fila.es_dueno),
+  };
+}
+
+async function usuarioActual(): Promise<string | null> {
+  try {
+    const sesion = await getSupabaseSessionConTiempo(6000);
+    return sesion?.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Crea el negocio de la cuenta logueada (onboarding).
+ *
+ * Si la base no tiene todavía las columnas `slug`/`telefono` (Fase 2.1), hace
+ * un segundo intento solo con el nombre para no bloquear el alta: la app queda
+ * usable y el catálogo público se activa cuando se aplique ese SQL.
+ */
+export async function crearMiNegocio(input: {
+  nombre: string;
+  telefono?: string;
+  slug?: string;
+}): Promise<ResultadoCrearNegocio> {
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return {
+      ok: false,
+      motivo: "sin_sql",
+      error: "Supabase no está configurado en esta instalación.",
+    };
+  }
+
+  const usuarioId = await usuarioActual();
+  if (!usuarioId) {
+    return {
+      ok: false,
+      motivo: "sin_sesion",
+      error: "Se venció la sesión: volvé a iniciar sesión.",
+    };
+  }
+
+  const nombre = input.nombre.trim();
+  if (!nombre) {
+    return { ok: false, motivo: "error", error: "Poné el nombre del negocio." };
+  }
+
+  const slugPedido = (input.slug ?? "").trim();
+  const slug = slugPedido ? limpiarSlug(slugPedido) : sugerirSlug(nombre);
+  if (!slugValido(slug)) {
+    return {
+      ok: false,
+      motivo: "error",
+      error: "El link solo puede tener minúsculas, números y guiones (máx. 60).",
+    };
+  }
+
+  const telefono = (input.telefono ?? "").trim() || null;
+
+  const alta = await cliente
+    .from("negocios")
+    .insert({
+      nombre_negocio: nombre,
+      telefono,
+      slug,
+      dueno_id: usuarioId,
+    })
+    .select("id, slug")
+    .maybeSingle();
+
+  if (alta.error && esColumnaInexistente(alta.error)) {
+    // Base con Fase 1 pero sin Fase 2.1: creamos igual sin slug/teléfono.
+    const sinCatalogo = await cliente
+      .from("negocios")
+      .insert({ nombre_negocio: nombre, dueno_id: usuarioId })
+      .select("id")
+      .maybeSingle();
+
+    if (sinCatalogo.error) {
+      return {
+        ok: false,
+        motivo: esTablaInexistente(sinCatalogo.error) ? "sin_sql" : "error",
+        error: sinCatalogo.error.message,
+      };
+    }
+
+    return {
+      ok: true,
+      negocioId: texto((sinCatalogo.data as Record<string, unknown>)?.id) ?? undefined,
+      slug: null,
+      sinCatalogo: true,
+    };
+  }
+
+  if (alta.error) {
+    const codigo = alta.error.code ?? "";
+    if (esTablaInexistente(alta.error)) {
+      return {
+        ok: false,
+        motivo: "sin_sql",
+        error:
+          "Falta aplicar el SQL multi-tenant (negocios y miembros) en Supabase.",
+      };
+    }
+    if (codigo === "23505") {
+      return {
+        ok: false,
+        motivo: "slug_duplicado",
+        error: "Ese link ya está en uso. Probá con otro.",
+      };
+    }
+    return { ok: false, motivo: "error", error: alta.error.message };
+  }
+
+  const fila = (alta.data ?? {}) as Record<string, unknown>;
+
+  return {
+    ok: true,
+    negocioId: texto(fila.id) ?? undefined,
+    slug: texto(fila.slug),
+    sinCatalogo: false,
+  };
+}
+
+/** Invita (o actualiza el rol de) una persona del equipo. Solo admin. */
+export async function invitarMiembro(
+  email: string,
+  rol: "empleado" | "revendedor",
+): Promise<ResultadoAccionEquipo> {
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return { ok: false, motivo: "sin_sql", error: "Supabase no configurado." };
+  }
+  if (!esEmailValido(email)) {
+    return { ok: false, motivo: "email_invalido", error: "Correo inválido." };
+  }
+  if (!rolInvitables(rol)) {
+    return { ok: false, motivo: "rol_invalido", error: "Rol inválido." };
+  }
+
+  try {
+    const { data, error } = await cliente.rpc("invitar_miembro", {
+      p_email: email.trim().toLowerCase(),
+      p_rol: rol,
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        motivo: esFuncionInexistente(error) ? "sin_sql" : "error",
+        error: error.message,
+      };
+    }
+
+    const cuerpo = comoObjeto(data);
+    if (!cuerpo) {
+      return { ok: false, motivo: "error", error: "La base no devolvió datos." };
+    }
+
+    return {
+      ok: booleano(cuerpo.ok),
+      motivo: texto(cuerpo.motivo) ?? undefined,
+      email: texto(cuerpo.email),
+      rol: (texto(cuerpo.rol) as RolMiembro | null) ?? rol,
+      usuarioId: texto(cuerpo.usuario_id),
+      error: texto(cuerpo.detalle) ?? undefined,
+    };
+  } catch (fallo) {
+    return {
+      ok: false,
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
+/** Lista el equipo del negocio del admin logueado. */
+export async function listarEquipo(): Promise<ResultadoEquipo> {
+  const vacio: ResultadoEquipo = { ok: false, miembros: [] };
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return { ...vacio, motivo: "sin_sql", error: "Supabase no configurado." };
+  }
+
+  try {
+    const { data, error } = await cliente.rpc("equipo_negocio");
+
+    if (error) {
+      return {
+        ...vacio,
+        motivo: esFuncionInexistente(error) ? "sin_sql" : "error",
+        error: error.message,
+      };
+    }
+
+    const cuerpo = comoObjeto(data);
+    if (!cuerpo) {
+      return { ...vacio, motivo: "error", error: "La base no devolvió datos." };
+    }
+
+    const miembros = Array.isArray(cuerpo.miembros)
+      ? cuerpo.miembros
+          .map((fila) => parseMiembro(fila))
+          .filter((fila): fila is MiembroEquipo => fila !== null)
+      : [];
+
+    return {
+      ok: booleano(cuerpo.ok),
+      negocioId: texto(cuerpo.negocio_id) ?? undefined,
+      nombreNegocio: texto(cuerpo.nombre_negocio),
+      duenoId: texto(cuerpo.dueno_id),
+      motivo: texto(cuerpo.motivo) ?? undefined,
+      miembros,
+      error: texto(cuerpo.detalle) ?? undefined,
+    };
+  } catch (fallo) {
+    return {
+      ...vacio,
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
+/** Activa o desactiva el acceso de un miembro (no borra historial). */
+export async function cambiarEstadoMiembro(
+  usuarioId: string,
+  activo: boolean,
+): Promise<ResultadoAccionEquipo> {
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return { ok: false, motivo: "sin_sql", error: "Supabase no configurado." };
+  }
+  if (!usuarioId) {
+    return { ok: false, motivo: "no_miembro", error: "Falta la persona." };
+  }
+
+  try {
+    const { data, error } = await cliente.rpc("cambiar_estado_miembro", {
+      p_usuario_id: usuarioId,
+      p_activo: activo,
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        motivo: esFuncionInexistente(error) ? "sin_sql" : "error",
+        error: error.message,
+      };
+    }
+
+    const cuerpo = comoObjeto(data);
+    if (!cuerpo) {
+      return { ok: false, motivo: "error", error: "La base no devolvió datos." };
+    }
+
+    return {
+      ok: booleano(cuerpo.ok),
+      motivo: texto(cuerpo.motivo) ?? undefined,
+      usuarioId,
+      error: texto(cuerpo.detalle) ?? undefined,
+    };
+  } catch (fallo) {
+    return {
+      ok: false,
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}

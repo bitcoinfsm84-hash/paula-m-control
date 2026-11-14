@@ -24,7 +24,7 @@ import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import { sincronizarAhora } from "@/db/syncEngine";
 import { rutaSegura } from "@/lib/authRoutes";
-import { finalizarSalida } from "@/lib/ingreso";
+import { cerrarSesionCompleta } from "@/lib/sesionSalida";
 import {
   getSupabaseClient,
   getSupabaseSessionConTiempo,
@@ -129,12 +129,19 @@ export default function LoginPage() {
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState("");
   const [detalleTecnico, setDetalleTecnico] = useState("");
+  /**
+   * `?salida=1` lo pone el cierre de sesión. Sirve para que este login NO
+   * rebote a la app si quedó una cookie vieja de la PWA: la persona ve el
+   * formulario y elige con qué cuenta entrar.
+   */
+  const [salidaForzada, setSalidaForzada] = useState(false);
 
   // Lee el destino y los errores que devuelve el callback de OAuth.
   useEffect(() => {
     const parametros = new URLSearchParams(window.location.search);
     const next = rutaSegura(parametros.get("next"), "/");
     setDestino(next.startsWith("/login") ? "/" : next);
+    setSalidaForzada(parametros.get("salida") === "1");
 
     const codigo = parametros.get("error");
     const detalle =
@@ -179,9 +186,16 @@ export default function LoginPage() {
   }, [configurado]);
 
   useEffect(() => {
-    if (!emailSesion) return;
+    // Con `?salida=1` no rebotamos: venimos de cerrar sesión a propósito.
+    // Se revisa la URL además del estado para que no haya carrera con la
+    // lectura asíncrona de la sesión en la PWA.
+    const esSalida =
+      salidaForzada ||
+      (typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("salida") === "1");
+    if (!emailSesion || esSalida) return;
     window.location.replace(destino);
-  }, [emailSesion, destino]);
+  }, [emailSesion, destino, salidaForzada]);
 
   const iniciarConGoogle = useCallback(async () => {
     const cliente = getSupabaseClient();
@@ -246,18 +260,12 @@ export default function LoginPage() {
   }, [toast]);
 
   const salir = useCallback(async () => {
-    const cliente = getSupabaseClient();
-    if (!cliente) return;
-
     setProcesando(true);
-    try {
-      await cliente.auth.signOut();
-    } finally {
-      finalizarSalida();
-    }
+    // signOut remoto con tope + limpieza local + recarga en /login?salida=1.
+    await cerrarSesionCompleta();
   }, []);
 
-  const sesionActiva = Boolean(emailSesion);
+  const sesionActiva = Boolean(emailSesion) && !salidaForzada;
 
   return (
     <div className="space-y-8 py-6 sm:py-10">
@@ -281,6 +289,16 @@ export default function LoginPage() {
           </p>
         </div>
       </header>
+
+      {salidaForzada ? (
+        <p
+          role="status"
+          className="max-w-prose rounded-md border border-accent/30 bg-accent-soft/40 px-3 py-2 text-sm text-accent"
+        >
+          Cerraste sesión en este dispositivo. Si querés, entrá con otra cuenta
+          de Google.
+        </p>
+      ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-start">
         <Card className="order-2 lg:order-1">

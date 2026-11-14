@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { LoaderCircle } from "lucide-react";
 
 import { useAcceso } from "./AccesoProvider";
-import { SinPermiso } from "./SinPermiso";
+import { OnboardingNegocio } from "./OnboardingNegocio";
 import { Button } from "@/components/ui/button";
 import {
   esRutaSuperadmin,
@@ -17,8 +17,8 @@ import {
 /**
  * Guard de navegación por rol, montado dentro de `AccesoProvider`.
  *
- * - Cuenta sin negocio: corta el render y muestra "Sin acceso" (no monta la
- *   pantalla protegida ni dispara sus datos).
+ * - Cuenta sin negocio: corta el render y muestra el onboarding "Crear mi
+ *   negocio" (no monta la pantalla protegida ni dispara sus datos).
  * - Superadmin: solo el panel de soporte (y perfil/legales). Cualquier ruta de
  *   negocio lo devuelve a `/superadmin`.
  * - Cualquier otro rol: el panel de soporte lo devuelve a su inicio.
@@ -50,13 +50,9 @@ export function RutaPorRol({ children }: { children: React.ReactNode }) {
   }, [destinoRedireccion, router]);
 
   if (sinNegocio) {
-    return (
-      <SinPermiso
-        titulo="Sin acceso"
-        motivo="Tu cuenta no está asociada a un negocio. Pedile a la dueña que te invite."
-        mostrarInicio={false}
-      />
-    );
+    // Cuenta logueada sin negocio: es la dueña nueva. Le damos el alta acá
+    // mismo en vez de un "sin acceso" sin salida.
+    return <OnboardingNegocio />;
   }
 
   // Sin red y sin acceso cacheado no hay rol: mejor decir la verdad y ofrecer

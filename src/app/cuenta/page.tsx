@@ -28,8 +28,8 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { sincronizarAhora } from "@/db/syncEngine";
 import { formatDateTime } from "@/lib/format";
-import { finalizarSalida } from "@/lib/ingreso";
-import { getSupabaseClient, getSupabaseSessionConTiempo } from "@/lib/supabase/client";
+import { getSupabaseSessionConTiempo } from "@/lib/supabase/client";
+import { cerrarSesionCompleta } from "@/lib/sesionSalida";
 import { useSyncStatus } from "@/hooks/useData";
 
 function fecha(valor: string | null | undefined): string {
@@ -107,12 +107,8 @@ export default function CuentaPage() {
 
   const salir = useCallback(async () => {
     setSaliendo(true);
-    const cliente = getSupabaseClient();
-    try {
-      await cliente?.auth.signOut();
-    } finally {
-      finalizarSalida();
-    }
+    // signOut con tope + limpieza de cache del rol/negocio + recarga completa.
+    await cerrarSesionCompleta();
   }, []);
 
   return (

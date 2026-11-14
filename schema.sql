@@ -723,3 +723,22 @@ CREATE POLICY "impersonaciones_select_super" ON public.impersonaciones
 --
 -- Migración formal: supabase/migrations/20261116000000_catalogo_publico.sql
 -- Documentación: CATALOGO-PUBLICO.md
+
+-- ==============================================================================
+-- 22. EQUIPO E INVITACIONES (FASE 3) — PASO SIGUIENTE
+-- ==============================================================================
+-- Para el onboarding de negocios nuevos y el panel de equipo de la dueña
+-- (invitar empleadas/revendedoras, listar miembros, activar/desactivar acceso)
+-- ejecutá después, en el mismo SQL Editor:
+--
+--     supabase/sql/fase3-equipo-invitaciones.sql
+--
+-- Crea las RPC `invitar_miembro`, `equipo_negocio` y `cambiar_estado_miembro`
+-- (SECURITY DEFINER, solo `authenticated`). Hacen falta porque el cliente no
+-- puede leer `auth.users` de otras cuentas: así el admin invita por email sin
+-- exponer datos de terceros. El alta de negocio del onboarding es un INSERT
+-- normal en `negocios` (RLS: dueno_id = auth.uid(); el trigger de Fase 1 deja
+-- a la persona como admin).
+--
+-- Migración formal: supabase/migrations/20261117000000_equipo_invitaciones.sql
+-- Documentación: ONBOARDING-Y-EQUIPO.md

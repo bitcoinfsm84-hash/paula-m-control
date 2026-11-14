@@ -5,12 +5,15 @@
    - Resto (RSC/payloads): red primero con respaldo en caché.
    Los datos viven en IndexedDB; el SW sólo se ocupa del shell de la app. */
 
-const VERSION = "cc-v4";
+const VERSION = "cc-v5";
 const SHELL_CACHE = `credi-shell-${VERSION}`;
 const RUNTIME_CACHE = `credi-runtime-${VERSION}`;
 
+/* OJO: `/login` NO va acá. Después de cerrar sesión tiene que pedirse siempre
+   a la red: si se sirviera una copia vieja, la PWA podría mostrar la app o
+   rebotar al usuario con la sesión anterior. Las rutas de login se manejan
+   con `networkFirst(..., usarCache = false)` más abajo. */
 const SHELL_ASSETS = [
-  "/login",
   "/offline.html",
   "/manifest.json",
   "/terminos",
@@ -85,7 +88,7 @@ async function cacheFirst(request) {
   return response;
 }
 
-async function networkFirst(request, fallbackUrl) {
+async function networkFirst(request, fallbackUrl, usarCache = true) {
   const cache = await caches.open(RUNTIME_CACHE);
   try {
     const preload = await self.registration.navigationPreload?.getState?.();
@@ -93,13 +96,15 @@ async function networkFirst(request, fallbackUrl) {
     const response = preloaded || (await fetch(request));
     // No cachear la redirección a /login cuando no hay sesión: si no, `/`
     // quedaría guardada con el HTML del login.
-    if (response && response.ok && !response.redirected) {
+    if (usarCache && response && response.ok && !response.redirected) {
       cache.put(request, response.clone());
     }
     return response;
   } catch (_) {
-    const cached = await cache.match(request);
-    if (cached) return cached;
+    if (usarCache) {
+      const cached = await cache.match(request);
+      if (cached) return cached;
+    }
     if (fallbackUrl) {
       const shell = await caches.open(SHELL_CACHE);
       const offline = await shell.match(fallbackUrl);
@@ -129,8 +134,20 @@ self.addEventListener("fetch", (event) => {
     request.mode === "navigate" || request.headers.get("accept")?.includes("text/html");
   const isRsc = request.headers.get("RSC") === "1";
 
+  // Login y registro: SIEMPRE red (nunca caché). Es la garantía de que después
+  // de cerrar sesión no se sirva una copia vieja de la app.
+  const esRutaDeIngreso =
+    url.pathname === "/login" || url.pathname === "/registro";
+
   if (isNavigation) {
-    event.respondWith(networkFirst(request, "/offline.html"));
+    event.respondWith(
+      networkFirst(request, "/offline.html", !esRutaDeIngreso),
+    );
+    return;
+  }
+
+  if (esRutaDeIngreso) {
+    event.respondWith(networkFirst(request, "/offline.html", false));
     return;
   }
 
