@@ -30,6 +30,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { formatDateTime, formatDateShort, formatMoney, formatPhone, whatsappPhone } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import {
   estadoEfectivoCuota,
   resumenVenta,
@@ -133,14 +134,22 @@ export default function ClienteDetallePage() {
 
   // Lo realmente cobrado por cuota, según la tabla de pagos. Es más confiable
   // que `monto_pagado` en datos viejos importados (cuota "pagada" con 0).
+  // Los pagos anulados NO suman: siguen en la lista, pero no en el saldo.
   const pagadoPorCuota = useMemo(() => {
     const mapa = new Map<string, number>();
     pagos.forEach((pago) => {
       if (!pago.cuota_id) return;
+      if (pago.anulado_en) return;
       mapa.set(pago.cuota_id, (mapa.get(pago.cuota_id) ?? 0) + pago.monto);
     });
     return mapa;
   }, [pagos]);
+
+  /** Pagos que cuentan: se usan para "Enviar pagos" y los totales de la ficha. */
+  const pagosVigentes = useMemo(
+    () => pagos.filter((pago) => !pago.anulado_en),
+    [pagos],
+  );
 
   const hoyISO = useMemo(() => {
     const ahora = new Date();
@@ -226,8 +235,9 @@ export default function ClienteDetallePage() {
   };
 
   const enviarPagos = () => {
-    if (pagos.length === 0) return;
-    const lista = pagos.map((pago) => {
+    // Solo los pagos vigentes: un anulado no se le informa a la clienta.
+    if (pagosVigentes.length === 0) return;
+    const lista = pagosVigentes.map((pago) => {
       const fila = pago as PagoFila;
       return {
         fecha: pago.fecha_pago,
@@ -717,9 +727,17 @@ export default function ClienteDetallePage() {
           <section className="space-y-3">
             <SectionHeading
               title="Historial de pagos"
-              hint={pagos.length === 1 ? "1 pago" : `${pagos.length} pagos`}
+              hint={
+                pagos.length === 1
+                  ? "1 pago"
+                  : `${pagos.length} pagos${
+                      pagos.length - pagosVigentes.length > 0
+                        ? ` · ${pagos.length - pagosVigentes.length} anulados`
+                        : ""
+                    }`
+              }
               action={
-                pagos.length > 0 ? (
+                pagosVigentes.length > 0 ? (
                   <Button
                     variant="outline"
                     size="sm"
@@ -743,11 +761,20 @@ export default function ClienteDetallePage() {
               <ul className="surface overflow-hidden">
                 {pagos.map((pago) => {
                   const fila = pago as PagoFila;
+                  const anulado = Boolean(pago.anulado_en);
                   return (
-                    <li key={pago.id} className="ledger-row">
+                    <li
+                      key={pago.id}
+                      className={cn("ledger-row", anulado && "opacity-70")}
+                    >
                       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold tabular text-ink">
+                          <p
+                            className={cn(
+                              "text-sm font-semibold tabular text-ink",
+                              anulado && "line-through decoration-danger/70",
+                            )}
+                          >
                             {formatMoney(pago.monto)}
                           </p>
                           <p className="text-sm text-ink-3">
@@ -761,20 +788,31 @@ export default function ClienteDetallePage() {
                               ? ` · ${pago.comprobante_numero}`
                               : ""}
                           </p>
+                          {anulado && pago.anulado_en ? (
+                            <p className="mt-0.5 text-xs text-danger">
+                              Anulado {formatDateTime(pago.anulado_en)}
+                            </p>
+                          ) : null}
                         </div>
                         <div className="flex items-center gap-2">
-                          <Badge tone="accent">Registrado</Badge>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setPagoAAnular(fila)}
-                            className="min-h-11 text-danger"
-                            aria-label={`Anular pago de ${formatMoney(
-                              pago.monto
-                            )}`}
-                          >
-                            Anular
-                          </Button>
+                          {anulado ? (
+                            <Badge tone="danger">ANULADO</Badge>
+                          ) : (
+                            <>
+                              <Badge tone="accent">Registrado</Badge>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setPagoAAnular(fila)}
+                                className="min-h-11 text-danger"
+                                aria-label={`Anular pago de ${formatMoney(
+                                  pago.monto
+                                )}`}
+                              >
+                                Anular
+                              </Button>
+                            </>
+                          )}
                           <Button
                             variant="ghost"
                             size="sm"
@@ -850,7 +888,7 @@ export default function ClienteDetallePage() {
           pagoAAnular
             ? `Se va a revertir el pago de ${formatMoney(
                 pagoAAnular.monto
-              )}. La cuota vuelve a quedar pendiente y la venta se reabre si hacía falta.`
+              )}. La cuota vuelve a quedar pendiente y la venta se reabre si hacía falta. El pago NO se borra: queda en el historial marcado como ANULADO.`
             : ""
         }
         confirmLabel="Anular pago"

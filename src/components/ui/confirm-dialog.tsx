@@ -12,6 +12,8 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   tone?: "default" | "danger";
   loading?: boolean;
+  /** Deshabilita la acción hasta que se cumpla una condición extra. */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onClose: () => void;
   children?: React.ReactNode;
@@ -20,6 +22,8 @@ export interface ConfirmDialogProps {
 /**
  * Confirmación destructiva o de cierre: hoja pequeña, foco inicial en
  * "Cancelar" (el primer control del pie) y acción de confirmar explícita.
+ * `confirmDisabled` permite exigir una confirmación extra (por ejemplo, tipear
+ * una palabra) antes de habilitar el botón rojo.
  */
 export function ConfirmDialog({
   open,
@@ -29,6 +33,7 @@ export function ConfirmDialog({
   cancelLabel = "Cancelar",
   tone = "default",
   loading = false,
+  confirmDisabled = false,
   onConfirm,
   onClose,
   children,
@@ -49,6 +54,7 @@ export function ConfirmDialog({
             variant={tone === "danger" ? "danger" : "primary"}
             onClick={onConfirm}
             loading={loading}
+            disabled={confirmDisabled}
           >
             {confirmLabel}
           </Button>

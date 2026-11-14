@@ -294,6 +294,28 @@ export function planificarPago(
   };
 }
 
+/**
+ * ¿El pago cuenta para saldos y caja?
+ *
+ * Los pagos anulados se conservan en la base (borrado lógico) pero no suman en
+ * ningún cálculo. Esta es la única fuente de verdad de esa regla.
+ */
+export function esPagoVigente(pago: { anulado_en?: string | null }): boolean {
+  return !pago.anulado_en;
+}
+
+/** Suma solo los pagos vigentes (ignora anulados). */
+export function sumaPagosVigentes(
+  pagos: ReadonlyArray<{ monto: number; anulado_en?: string | null }>,
+): number {
+  return redondear2(
+    pagos.reduce(
+      (suma, pago) => (esPagoVigente(pago) ? suma + Number(pago.monto || 0) : suma),
+      0,
+    ),
+  );
+}
+
 /** Resumen de cobro de una venta a partir de sus cuotas. */
 export function resumenVenta(
   cuotas: Pick<Cuota, "monto" | "monto_pagado" | "estado">[],
@@ -466,6 +488,8 @@ export function calcularRadar(entrada: EntradaRadar): RadarDelDia {
   const lunes = lunesDeLaSemana(hoy);
 
   for (const pago of pagos) {
+    // Un pago anulado no cuenta como cobrado.
+    if (!esPagoVigente(pago)) continue;
     const fecha = fechaLocalDeRegistro(pago.fecha_pago);
     if (!fecha) continue;
     if (fecha === hoy) cobradoHoy += pago.monto;

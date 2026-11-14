@@ -100,6 +100,13 @@ export interface Pago {
   metodo_pago: MetodoPago;
   comprobante_numero?: string;
   notas?: string;
+  /**
+   * Anulación (borrado lógico). Si tiene fecha, el pago NO cuenta en saldos,
+   * totales ni cierre de caja, pero se conserva para auditoría.
+   */
+  anulado_en?: string | null;
+  /** Quién anuló (uid). */
+  anulado_por?: string | null;
   created_at: string;
 }
 

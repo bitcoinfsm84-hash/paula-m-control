@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 
 import {
   aplicarPago,
+  esPagoVigente,
   planificarPago,
   saldoCuota,
+  sumaPagosVigentes,
   type CuotaParaPago,
 } from "../src/lib/domain.ts";
 
@@ -137,4 +139,28 @@ test("aplicarPago rechaza sobrepago y montos inválidos", () => {
 test("saldoCuota nunca baja de cero", () => {
   assert.equal(saldoCuota({ monto: 1000, monto_pagado: 1500 }), 0);
   assert.equal(saldoCuota({ monto: 1000, monto_pagado: 400 }), 600);
+});
+
+test("un pago anulado no cuenta en los totales", () => {
+  const pagos = [
+    { monto: 1000 },
+    { monto: 500, anulado_en: "2026-01-01T00:00:00.000Z" },
+    { monto: 250, anulado_en: null },
+  ];
+
+  assert.equal(esPagoVigente(pagos[0]), true);
+  assert.equal(esPagoVigente(pagos[1]), false);
+  assert.equal(esPagoVigente(pagos[2]), true);
+
+  // 1000 + 250: el anulado queda afuera.
+  assert.equal(sumaPagosVigentes(pagos), 1250);
+});
+
+test("si todos los pagos están anulados, el total es cero", () => {
+  const pagos = [
+    { monto: 800, anulado_en: "2026-02-01T00:00:00.000Z" },
+    { monto: 200, anulado_en: "2026-02-02T00:00:00.000Z" },
+  ];
+
+  assert.equal(sumaPagosVigentes(pagos), 0);
 });

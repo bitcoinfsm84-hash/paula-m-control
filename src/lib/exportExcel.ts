@@ -185,6 +185,8 @@ export async function exportarCobrosExcel(): Promise<string> {
         numero(pago.monto),
         texto(pago.metodo_pago),
         texto(pago.comprobante_numero ?? pago.id.slice(0, 8)),
+        // Los anulados se conservan en el archivo, marcados, para poder auditar.
+        texto(pago.anulado_en ? "ANULADO" : "Vigente"),
       ];
     });
 
@@ -198,6 +200,7 @@ export async function exportarCobrosExcel(): Promise<string> {
       "Monto_Cobrado",
       "Metodo_Pago",
       "Comprobante",
+      "Estado",
     ],
     filas,
   );

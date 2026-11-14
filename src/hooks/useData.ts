@@ -25,6 +25,7 @@ import { getActiveUserId } from "@/lib/session";
 import {
   TOLERANCIA_MONTO,
   calcularRadar,
+  esPagoVigente,
   planificarPago,
   redondear2,
   saldoCuota,
@@ -629,6 +630,8 @@ export function useAdminMetrics(): {
       let cobradoMesAnterior = 0;
 
       for (const pago of pagos) {
+        // Los pagos anulados no cuentan como cobrado en ningún período.
+        if (!esPagoVigente(pago)) continue;
         const fecha = fechaLocalDeRegistro(pago.fecha_pago);
         if (!fecha) continue;
         if (fecha === hoy) cobradoHoy += pago.monto;
@@ -1245,54 +1248,100 @@ export async function eliminarProductoLocal(productoId: string) {
   });
 }
 
+/**
+ * Anula un pago con **borrado lógico**.
+ *
+ * Nunca se elimina la fila: se marca `anulado_en` y se recalcula la cuota con
+ * los pagos vigentes. El registro queda visible (con cartel ANULADO) y se puede
+ * auditar. Así “anular” deja de destruir datos de dinero en producción.
+ */
 export async function anularPagoLocal({ pagoId }: { pagoId: string }) {
   return db.transaction(
     "rw",
     [db.pagos, db.cuotas, db.ventas, db.sync_queue],
     async () => {
       const pago = await db.pagos.get(pagoId);
-      if (!pago) return { ok: false };
+      if (!pago) return { ok: false, motivo: "no-existe" as const };
+
+      // Idempotente: si ya estaba anulado, no se vuelve a tocar.
+      if (pago.anulado_en) return { ok: true, yaAnulado: true };
+
       const cuota = await db.cuotas.get(pago.cuota_id);
-      if (!cuota) return { ok: false };
+      if (!cuota) return { ok: false, motivo: "cuota-inexistente" as const };
 
-      await db.pagos.delete(pagoId);
-      await encolarOperacion("pagos", "DELETE", pagoId, pago);
+      const actor = getActiveUserId();
+      const actorEsUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        actor,
+      );
 
-      const pagosRestantes = await db.pagos
+      const anulado: Pago = {
+        ...pago,
+        anulado_en: ahoraISO(),
+        // `anulado_por` es UUID en Supabase: en modo invitado va null.
+        anulado_por: actorEsUuid ? actor : null,
+      };
+
+      // UPDATE, no DELETE: la fila se conserva y se sincroniza como cambio.
+      await db.pagos.put(anulado);
+      await encolarOperacion("pagos", "UPDATE", pago.id, anulado);
+
+      // Solo los pagos vigentes cuentan para el saldo de la cuota.
+      const pagosDeLaCuota = await db.pagos
         .where("cuota_id")
         .equals(cuota.id)
         .toArray();
-      const montoPagado = pagosRestantes.reduce(
-        (total, item) => total + Number(item.monto || 0),
-        0,
+      const vigentes = pagosDeLaCuota.filter(esPagoVigente);
+      const montoPagado = redondear2(
+        vigentes.reduce((total, item) => total + Number(item.monto || 0), 0),
       );
+
       const estado =
         montoPagado >= cuota.monto - TOLERANCIA_MONTO ? "pagada" : "pendiente";
-      const ultimoPago = [...pagosRestantes].sort((a, b) =>
+      const ultimoPagoVigente = [...vigentes].sort((a, b) =>
         a.fecha_pago < b.fecha_pago ? 1 : -1,
       )[0];
+
       const actualizada: Cuota = {
         ...cuota,
         monto_pagado: Math.min(cuota.monto, montoPagado),
         estado,
-        fecha_pago: ultimoPago?.fecha_pago ?? null,
+        fecha_pago: estado === "pagada" ? ultimoPagoVigente?.fecha_pago ?? null : null,
         updated_at: ahoraISO(),
       };
       await db.cuotas.put(actualizada);
       await encolarOperacion("cuotas", "UPDATE", cuota.id, actualizada);
 
+      // Si la venta estaba completada y ahora debe plata, vuelve a activa.
       const venta = await db.ventas.get(cuota.venta_id);
-      if (venta?.estado === "completada" && estado !== "pagada") {
-        const reabierta: Venta = {
-          ...venta,
-          estado: "activa",
-          updated_at: ahoraISO(),
-        };
-        await db.ventas.put(reabierta);
-        await encolarOperacion("ventas", "UPDATE", venta.id, reabierta);
+      if (venta && venta.estado !== "cancelada") {
+        const cuotasDeLaVenta = await db.cuotas
+          .where("venta_id")
+          .equals(venta.id)
+          .toArray();
+
+        const saldoVenta = redondear2(
+          cuotasDeLaVenta.reduce((suma, fila) => suma + saldoCuota(fila), 0),
+        );
+
+        const estadoVenta = saldoVenta <= TOLERANCIA_MONTO ? "completada" : "activa";
+
+        if (estadoVenta !== venta.estado) {
+          const actualizadaVenta: Venta = {
+            ...venta,
+            estado: estadoVenta,
+            updated_at: ahoraISO(),
+          };
+          await db.ventas.put(actualizadaVenta);
+          await encolarOperacion(
+            "ventas",
+            "UPDATE",
+            venta.id,
+            actualizadaVenta,
+          );
+        }
       }
 
-      return { ok: true };
+      return { ok: true, yaAnulado: false };
     },
   );
 }
@@ -1412,6 +1461,8 @@ async function obtenerResumenDelDia(): Promise<{
   let transferenciaSistema = 0;
 
   for (const pago of pagos) {
+    // Un pago anulado no entra en el arqueo del día.
+    if (!esPagoVigente(pago)) continue;
     const monto = Number(pago.monto) || 0;
     totalCobrado += monto;
     if (pago.metodo_pago === "efectivo") {

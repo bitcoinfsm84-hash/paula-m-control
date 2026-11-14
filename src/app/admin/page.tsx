@@ -900,6 +900,7 @@ function SeccionCuenta() {
   const [sincronizando, setSincronizando] = useState(false);
   const [cerrandoSesion, setCerrandoSesion] = useState(false);
   const [confirmandoBorrado, setConfirmandoBorrado] = useState(false);
+  const [textoBorrado, setTextoBorrado] = useState("");
   const [borrandoLocal, setBorrandoLocal] = useState(false);
 
   useEffect(() => {
@@ -954,6 +955,17 @@ function SeccionCuenta() {
   };
 
   const borrarDatosLocales = async () => {
+    // Doble guarda: aunque el botón se habilite por error, la función no corre
+    // si no se escribió la palabra exacta.
+    if (textoBorrado.trim().toUpperCase() !== "BORRAR") {
+      toast({
+        title: "Falta la confirmación",
+        description: 'Escribí la palabra BORRAR para continuar.',
+        tone: "error",
+      });
+      return;
+    }
+
     setBorrandoLocal(true);
     try {
       await clearLocalData();
@@ -964,6 +976,7 @@ function SeccionCuenta() {
         tone: "success",
       });
       setConfirmandoBorrado(false);
+      setTextoBorrado("");
       // Recargamos para que todas las pantallas vuelvan a leer la base vacía.
       setTimeout(() => window.location.reload(), 500);
     } catch (error) {
@@ -1218,15 +1231,42 @@ function SeccionCuenta() {
         open={confirmandoBorrado}
         title="¿Borrar los datos de este dispositivo?"
         description="Esto deja la libreta local en cero. No borra la copia en Supabase. No se puede deshacer."
-        confirmLabel="Sí, borrar"
+        confirmLabel="Sí, borrar todo"
         cancelLabel="Cancelar"
         tone="danger"
         loading={borrandoLocal}
+        confirmDisabled={textoBorrado.trim().toUpperCase() !== "BORRAR"}
         onConfirm={borrarDatosLocales}
         onClose={() => {
-          if (!borrandoLocal) setConfirmandoBorrado(false);
+          if (!borrandoLocal) {
+            setConfirmandoBorrado(false);
+            setTextoBorrado("");
+          }
         }}
-      />
+      >
+        <div className="space-y-3">
+          <div className="rounded-md border border-danger/30 bg-danger-soft/40 px-3 py-2 text-sm text-ink">
+            <p className="font-semibold text-danger">Confirmación obligatoria</p>
+            <p className="mt-1 text-ink-2">
+              Escribí <strong className="font-mono">BORRAR</strong> para habilitar
+              el botón rojo. Después no hay forma de recuperar estos datos desde
+              este dispositivo.
+            </p>
+          </div>
+
+          <Field label="Escribí BORRAR" htmlFor="confirmar-borrado">
+            <Input
+              id="confirmar-borrado"
+              value={textoBorrado}
+              onChange={(evento) => setTextoBorrado(evento.target.value)}
+              placeholder="BORRAR"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+            />
+          </Field>
+        </div>
+      </ConfirmDialog>
     </div>
   );
 }
