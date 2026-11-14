@@ -1,215 +1,282 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Field } from "@/components/ui/input";
-import { Send, Download, Edit } from "lucide-react";
-import { generarImagenRecibo, descargarRecibo, compartirReciboWhatsApp, type ReciboData, type TipoComprobante } from "@/lib/receiptGenerator";
+import { Input, Field } from "@/components/ui/input";
+import { Download, MessageCircle, PencilLine, RefreshCw } from "lucide-react";
+import {
+  compartirReciboWhatsApp,
+  descargarRecibo,
+  generarImagenRecibo,
+  type ReciboData,
+  type TipoComprobante,
+} from "@/lib/receiptGenerator";
 import { useToast } from "@/components/ui/toast";
+
+export type ReciboConTipo = ReciboData & { tipo: TipoComprobante };
 
 interface ReciboPreviewModalProps {
   open: boolean;
   onClose: () => void;
-  reciboData: ReciboData | null;
-  tipo: TipoComprobante;
+  recibo: ReciboConTipo | null;
   onReciboGenerado?: (blob: Blob) => void;
 }
 
+/**
+ * Único componente de comprobantes de la app.
+ *
+ * Genera la imagen apenas se abre, permite editar nombre/notas/método y ofrece
+ * WhatsApp + descarga. Se usa para pagos, venta inicial, estado de cuenta y
+ * cuenta cancelada, evitando lógica duplicada en las pantallas.
+ */
 export function ReciboPreviewModal({
   open,
   onClose,
-  reciboData,
-  tipo,
+  recibo,
   onReciboGenerado,
 }: ReciboPreviewModalProps) {
   const { toast } = useToast();
   const [generando, setGenerando] = useState(false);
-  const [blobRecibo, setBlobRecibo] = useState<Blob | null>(null);
-  const [mostrarPreview, setMostrarPreview] = useState(false);
-  const [dataEditable, setDataEditable] = useState<Partial<Omit<ReciboData, 'notas'>> & {notas?: string}>({});
+  const [error, setError] = useState<string | null>(null);
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [editando, setEditando] = useState(false);
+  const [clienteNombre, setClienteNombre] = useState("");
+  const [notas, setNotas] = useState("");
+  const [metodoPago, setMetodoPago] = useState("efectivo");
 
-  // Cargar datos editables cuando cambie reciboData
+  // Sincroniza el formulario con el comprobante entrante.
   useEffect(() => {
-    if (reciboData) {
-      setDataEditable({ ...reciboData, notas: reciboData.notas ?? "" });
-      setMostrarPreview(false);
-      setBlobRecibo(null);
-    }
-  }, [reciboData]);
+    if (!recibo) return;
+    setClienteNombre(recibo.clienteNombre ?? "");
+    setNotas(recibo.notas ?? "");
+    setMetodoPago(recibo.metodoPago ?? "efectivo");
+    setEditando(false);
+  }, [recibo]);
 
-  // Generar el recibo cuando se aceptan los cambios
-  const generarRecibo = async () => {
-    if (!reciboData) return;
+  // URL del blob controlada para no filtrar memoria.
+  const previewUrl = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob]);
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
-    setGenerando(true);
-    try {
-      const datosFinales: ReciboData & { tipo: TipoComprobante } = {
-        ...reciboData,
-        ...dataEditable,
-        clienteNombre: dataEditable.clienteNombre ?? reciboData.clienteNombre ?? "",
-        notas: (dataEditable as any).notas?.trim() ?? undefined,
-        tipo: tipo,
-      };
+  const datosFinales = useCallback((): ReciboConTipo | null => {
+    if (!recibo) return null;
+    return {
+      ...recibo,
+      clienteNombre: clienteNombre.trim() || recibo.clienteNombre || "Cliente",
+      notas: notas.trim() || undefined,
+      metodoPago: metodoPago || recibo.metodoPago,
+    };
+  }, [recibo, clienteNombre, notas, metodoPago]);
 
-      const blob = await generarImagenRecibo(datosFinales);
-      setBlobRecibo(blob);
-      onReciboGenerado?.(blob);
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : "Error al generar el recibo";
-      toast({ title: "Error", description: msg, tone: "error" });
-    } finally {
-      setGenerando(false);
-    }
+  const generarCon = useCallback(
+    async (datos: ReciboConTipo) => {
+      setGenerando(true);
+      setError(null);
+      try {
+        const resultado = await generarImagenRecibo(datos);
+        setBlob(resultado);
+        onReciboGenerado?.(resultado);
+      } catch (e: unknown) {
+        console.error("[recibo] generación falló", e);
+        setError(e instanceof Error ? e.message : "No pudimos generar el comprobante.");
+      } finally {
+        setGenerando(false);
+      }
+    },
+    [onReciboGenerado],
+  );
+
+  const generar = useCallback(async () => {
+    const datos = datosFinales();
+    if (datos) await generarCon(datos);
+  }, [datosFinales, generarCon]);
+
+  // Genera automáticamente al abrir con los datos ORIGINALES del comprobante.
+  // No depende del formulario: evita usar el método por defecto antes de que
+  // el useEffect de sincronización aplique los cambios.
+  useEffect(() => {
+    if (!open || !recibo) return;
+    setBlob(null);
+    setError(null);
+    void generarCon(recibo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, recibo?.comprobanteId]);
+
+  const aplicarCambios = async () => {
+    setEditando(false);
+    setBlob(null);
+    await generar();
   };
 
   const compartir = async () => {
-    if (!blobRecibo || !reciboData) return;
-
-    const resultado = await compartirReciboWhatsApp({
-      ...reciboData,
-      ...dataEditable,
-      clienteNombre: dataEditable.clienteNombre ?? reciboData.clienteNombre ?? "",
-      notas: (dataEditable as any).notas?.trim() ?? undefined,
-      tipo: tipo,
-    }, blobRecibo);
-
-    if (resultado === "compartido") {
-      toast({ title: "Compartido", description: "El comprobante se compartió correctamente", tone: "success" });
+    const datos = datosFinales();
+    if (!datos || !blob) return;
+    try {
+      const resultado = await compartirReciboWhatsApp(datos, blob);
+      if (resultado === "compartido") {
+        toast({ title: "Compartido", description: "El comprobante se compartió.", tone: "success" });
+      } else if (resultado === "whatsapp") {
+        toast({
+          title: "Abriendo WhatsApp",
+          description: "La imagen no se adjunta automáticamente en este navegador.",
+          tone: "info",
+        });
+      }
+    } catch {
+      toast({
+        title: "No pudimos compartir",
+        description: "Probá de nuevo o descargá el comprobante.",
+        tone: "error",
+      });
     }
   };
 
-  const descargar = () => {
-    if (!blobRecibo || !reciboData) return;
-    descargarRecibo(blobRecibo, reciboData.comprobanteId);
+  const descargar = async () => {
+    const datos = datosFinales();
+    if (!datos) return;
+    try {
+      const archivo = blob ?? (await generarImagenRecibo(datos));
+      if (!blob) setBlob(archivo);
+      await descargarRecibo(archivo, datos.comprobanteId);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "No pudimos descargar el comprobante.");
+    }
   };
 
-  if (!open || !reciboData) return null;
+  if (!open || !recibo) return null;
 
   return (
-    <Sheet open={open} onClose={onClose} title="Vista previa del comprobante" description="Editá y enviá el comprobante antes de enviarlo.">
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Comprobante"
+      description="Revisá, editá y enviá el comprobante."
+      size="md"
+    >
       <div className="space-y-4">
-        {/* Formulario de edición */}
-        <div className="space-y-3">
-          <Field label="Nombre del cliente" htmlFor="cliente-editable">
-            <Input
-              id="cliente-editable"
-              value={dataEditable.clienteNombre ?? reciboData.clienteNombre ?? ""}
-              onChange={(e) => setDataEditable({ ...dataEditable, clienteNombre: e.target.value })}
-              placeholder="Nombre del cliente"
+        {/* Vista previa */}
+        <div className="rounded-lg border border-line bg-surface-2/60 p-2 sm:p-3">
+          {generando ? (
+            <div
+              className="flex min-h-[240px] w-full items-center justify-center gap-2 text-sm text-ink-3"
+              role="status"
+            >
+              <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
+              Generando comprobante…
+            </div>
+          ) : error ? (
+            <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 px-3 text-center">
+              <p className="text-sm text-danger" role="alert">
+                {error}
+              </p>
+              <Button variant="outline" size="sm" onClick={generar} loading={generando}>
+                Reintentar
+              </Button>
+            </div>
+          ) : previewUrl ? (
+            <img
+              src={previewUrl}
+              alt="Vista previa del comprobante"
+              className="mx-auto block max-h-[52vh] w-auto max-w-full object-contain"
             />
-          </Field>
-
-          <div>
-            <label className="block text-sm font-medium text-ink mb-1" htmlFor="notas-editable">
-              Notas (opcional)
-            </label>
-            <textarea
-              id="notas-editable"
-              rows={2}
-              className="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus:ring-2 focus:ring-accent focus:border-accent resize-none"
-              value={(dataEditable as any).notas ?? reciboData.notas ?? ""}
-              onChange={(e) => setDataEditable({ ...dataEditable, notas: e.target.value })}
-              placeholder="Observaciones..."
-            />
-          </div>
-
-          {tipo === "pago" && reciboData.totalCuotas && reciboData.totalCuotas > 1 && (
-            <div>
-              <label className="block text-sm font-medium text-ink mb-1" htmlFor="estado-pago">
-                Estado del pago
-              </label>
-              <select
-                id="estado-pago"
-                className="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink"
-                value={dataEditable.metodoPago ?? "efectivo"}
-                onChange={(e) => setDataEditable({ ...dataEditable, metodoPago: e.target.value })}
-              >
-                <option value="efectivo">Efectivo</option>
-                <option value="transferencia">Transferencia</option>
-                <option value="regular">Regular</option>
-                <option value="adelantado">Adelantado</option>
-                <option value="parcial">Pago parcial</option>
-              </select>
+          ) : (
+            <div className="flex min-h-[200px] items-center justify-center text-sm text-ink-3">
+              Preparando vista previa…
             </div>
           )}
         </div>
 
-        {/* Botones de acción */}
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            onClick={() => {
-              setMostrarPreview(false);
-            }}
-            disabled={generando}
-          >
-            <Edit className="h-4 w-4 mr-2" />
-            Generar vista previa
-          </Button>
+        {/* Edición opcional */}
+        {editando ? (
+          <div className="space-y-3 rounded-lg border border-line p-3">
+            <Field label="Nombre del cliente" htmlFor="recibo-cliente">
+              <Input
+                id="recibo-cliente"
+                value={clienteNombre}
+                onChange={(e) => setClienteNombre(e.target.value)}
+                placeholder="Nombre del cliente"
+              />
+            </Field>
 
-          <Button
-            variant="outline"
-            onClick={generarRecibo}
-            disabled={generando || mostrarPreview}
-          >
-            <Download className="h-4 w-4 mr-2" />
-            Generar imagen
-          </Button>
-
-          <Button
-            onClick={onClose}
-            variant="ghost"
-            disabled={generando}
-          >
-            Cancelar
-          </Button>
-        </div>
-
-        {/* Preview de la imagen */}
-        {mostrarPreview && blobRecibo && (
-          <div className="space-y-3">
-            <h3 className="font-medium text-ink">Vista previa del comprobante</h3>
-            <div className="relative aspect-[4/5] w-full max-w-sm overflow-hidden rounded-lg border border-line bg-surface">
-              <img
-                src={URL.createObjectURL(blobRecibo)}
-                alt="Vista previa del comprobante"
-                className="h-full w-full object-contain p-4"
+            <div>
+              <label className="mb-1 block text-sm font-medium text-ink" htmlFor="recibo-notas">
+                Notas (opcional)
+              </label>
+              <textarea
+                id="recibo-notas"
+                rows={2}
+                className="focus-ring w-full resize-none rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-3"
+                value={notas}
+                onChange={(e) => setNotas(e.target.value)}
+                placeholder="Observaciones…"
               />
             </div>
 
-            <div className="flex gap-2">
-              <Button
-                onClick={compartir}
-                className="flex-1"
-                disabled={generando}
-              >
-                <Send className="h-4 w-4 mr-2" />
-                Enviar por WhatsApp
+            {recibo.tipo === "pago" ? (
+              <div>
+                <label className="mb-1 block text-sm font-medium text-ink" htmlFor="recibo-metodo">
+                  Método de pago
+                </label>
+                <select
+                  id="recibo-metodo"
+                  className="focus-ring w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink"
+                  value={metodoPago}
+                  onChange={(e) => setMetodoPago(e.target.value)}
+                >
+                  <option value="efectivo">Efectivo</option>
+                  <option value="transferencia">Transferencia</option>
+                </select>
+              </div>
+            ) : null}
+
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button variant="primary" onClick={aplicarCambios} loading={generando} className="sm:flex-1">
+                Aplicar y generar
               </Button>
-              <Button
-                onClick={descargar}
-                variant="outline"
-                className="flex-1"
-                disabled={generando}
-              >
-                <Download className="h-4 w-4 mr-2" />
-                Descargar
+              <Button variant="ghost" onClick={() => setEditando(false)} className="sm:w-auto">
+                Cancelar
               </Button>
             </div>
           </div>
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setEditando(true)}
+            iconLeft={<PencilLine className="h-4 w-4" aria-hidden="true" />}
+            className="w-full sm:w-auto"
+          >
+            Editar datos
+          </Button>
         )}
 
-        {/* Vista previa instantánea */}
-        {!mostrarPreview && !blobRecibo && open && (
-          <div className="flex items-center justify-center py-8 text-center">
-            <div className="text-ink-3">
-              <Edit className="h-8 w-8 mx-auto mb-2" />
-              <p>Completa los datos y generá el comprobante para ver la vista previa</p>
-            </div>
-          </div>
-        )}
+        {/* Acciones principales */}
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button
+            variant="primary"
+            fullWidth
+            onClick={compartir}
+            disabled={!blob || generando}
+            iconLeft={<MessageCircle className="h-4 w-4" aria-hidden="true" />}
+            className="min-h-12"
+          >
+            Enviar por WhatsApp
+          </Button>
+          <Button
+            variant="outline"
+            fullWidth
+            onClick={descargar}
+            disabled={generando}
+            iconLeft={<Download className="h-4 w-4" aria-hidden="true" />}
+            className="min-h-12"
+          >
+            Descargar
+          </Button>
+        </div>
       </div>
     </Sheet>
   );

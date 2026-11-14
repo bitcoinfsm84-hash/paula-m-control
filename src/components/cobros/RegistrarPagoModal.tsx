@@ -71,9 +71,10 @@ function CobroSheet({
   const [metodoPago, setMetodoPago] = useState<MetodoPago>("efectivo");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorRegistro, setErrorRegistro] = useState<string | null>(null);
-  const [recibo, setRecibo] = useState<ReciboData | null>(null);
+  const [recibo, setRecibo] = useState<ReciboData & { tipo: "pago" } | null>(null);
   const [receiptBlob, setReceiptBlob] = useState<Blob | null>(null);
   const [generandoRecibo, setGenerandoRecibo] = useState(false);
+  const [errorRecibo, setErrorRecibo] = useState<string | null>(null);
   const [descargando, setDescargando] = useState(false);
 
   const vencimiento = dueLabel(cuota.fecha_vencimiento);
@@ -128,7 +129,9 @@ function CobroSheet({
             )
           : undefined;
 
-      const datosRecibo: ReciboData = {
+      // `tipo` debe existir en runtime: un cast no agrega la propiedad.
+      const datosRecibo: ReciboData & { tipo: "pago" } = {
+        tipo: "pago",
         nombreNegocio: "Paula M control",
         clienteNombre,
         clienteTelefono: cuota.clienteTelefono,
@@ -147,9 +150,19 @@ function CobroSheet({
 
       setRecibo(datosRecibo);
       setGenerandoRecibo(true);
-      generarImagenRecibo(datosRecibo as ReciboData & { tipo: "pago" })
+      setErrorRecibo(null);
+      generarImagenRecibo(datosRecibo)
         .then((blob) => setReceiptBlob(blob))
-        .catch(() => setReceiptBlob(null))
+        .catch((error: unknown) => {
+          // Nunca más silencioso: dejamos rastro y avisamos al usuario.
+          console.error("[cobro] no se pudo generar el comprobante", error);
+          setReceiptBlob(null);
+          setErrorRecibo(
+            error instanceof Error
+              ? error.message
+              : "No pudimos generar la imagen del comprobante."
+          );
+        })
         .finally(() => setGenerandoRecibo(false));
       toast({
         title: "Cobro registrado",
@@ -171,7 +184,14 @@ function CobroSheet({
   const compartir = async () => {
     if (!recibo) return;
     try {
-      await compartirReciboWhatsApp(recibo as ReciboData & { tipo: "pago" }, receiptBlob ?? undefined);
+      const resultado = await compartirReciboWhatsApp(recibo, receiptBlob ?? undefined);
+      if (resultado === "whatsapp") {
+        toast({
+          title: "Abriendo WhatsApp",
+          description: "La imagen no se adjunta automáticamente en este navegador.",
+          tone: "info",
+        });
+      }
     } catch {
       toast({
         title: "No pudimos abrir WhatsApp",
@@ -185,10 +205,14 @@ function CobroSheet({
     if (!recibo) return;
     setDescargando(true);
     try {
-      const blob = receiptBlob ?? (await generarImagenRecibo(recibo as ReciboData & { tipo: "pago" }));
+      const blob = receiptBlob ?? (await generarImagenRecibo(recibo));
       if (!receiptBlob) setReceiptBlob(blob);
       await descargarRecibo(blob, recibo.comprobanteId);
-    } catch {
+    } catch (error) {
+      console.error("[cobro] descarga del comprobante falló", error);
+      setErrorRecibo(
+        error instanceof Error ? error.message : "No pudimos generar el comprobante."
+      );
       toast({
         title: "No pudimos generar el comprobante",
         description: "Intentá de nuevo en unos segundos.",
@@ -312,6 +336,13 @@ function CobroSheet({
           {generandoRecibo ? (
             <p className="text-sm text-ink-3" role="status">
               Preparando el comprobante…
+            </p>
+          ) : null}
+
+          {errorRecibo && !generandoRecibo ? (
+            <p className="text-sm text-danger" role="alert">
+              No se pudo generar la imagen: {errorRecibo}. Podés enviar el texto del comprobante por
+              WhatsApp o reintentar con “Descargar comprobante”.
             </p>
           ) : null}
 

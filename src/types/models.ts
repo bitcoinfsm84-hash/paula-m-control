@@ -3,15 +3,18 @@ export type FrecuenciaCuota = 'diario' | 'semanal' | 'quincenal' | 'mensual' | '
 export type EstadoCuota = 'pendiente' | 'pagada' | 'atrasada';
 export type EstadoVenta = 'activa' | 'completada' | 'cancelada';
 export type MetodoPago = 'efectivo' | 'transferencia' | 'otro';
+export type RolUsuario = 'superadmin' | 'admin' | 'user';
 
 export interface Profile {
   id: string;
+  user_id: string;
   email: string | null;
   nombre: string | null;
   negocio_nombre?: string;
   telefono?: string;
-  created_at: string;
-  updated_at: string;
+  rol: RolUsuario;
+  creado_en: string;
+  actualizado_en?: string;
 }
 
 export interface Cliente {
@@ -156,3 +159,16 @@ export interface CashClosureCalculado {
 export type CierreCaja = CashClosure;
 export type CierreCajaInput = CashClosureInput;
 export type CierreCajaResultado = CashClosure;
+
+/** Usuario con rol de superadmin, admin o user (para panel de superadmin) */
+export interface Usuario {
+  id: string;
+  user_id: string;
+  email: string | null;
+  nombre: string | null;
+  negocio_nombre?: string;
+  telefono?: string;
+  rol: RolUsuario;
+  creado_en: string;
+  actualizado_en?: string;
+}

@@ -36,6 +36,10 @@ import {
 } from "@/lib/domain";
 import { anularPagoLocal, useClienteDetalle } from "@/hooks/useData";
 import { RegistrarPagoModal } from "@/components/cobros/RegistrarPagoModal";
+import {
+  ReciboPreviewModal,
+  type ReciboConTipo,
+} from "@/components/receipt/ReciboPreviewModal";
 import type { Cuota, Pago } from "@/types/models";
 
 type EstadoCuota = ReturnType<typeof estadoEfectivoCuota>;
@@ -111,6 +115,18 @@ export default function ClienteDetallePage() {
     useState<CuotaCobrable | null>(null);
   const [pagoAAnular, setPagoAAnular] = useState<PagoFila | null>(null);
   const [anulando, setAnulando] = useState(false);
+  const [reciboAbierto, setReciboAbierto] = useState<ReciboConTipo | null>(null);
+
+  // Índices para reconstruir comprobantes históricos con datos completos.
+  const ventasPorId = useMemo(
+    () => new Map(ventas.map((venta) => [venta.id, venta])),
+    [ventas],
+  );
+  const cuotasPorId = useMemo(() => {
+    const mapa = new Map<string, Cuota>();
+    ventas.forEach((venta) => venta.cuotas?.forEach((cuota) => mapa.set(cuota.id, cuota)));
+    return mapa;
+  }, [ventas]);
 
   const hoyISO = useMemo(() => {
     const ahora = new Date();
@@ -344,28 +360,52 @@ export default function ClienteDetallePage() {
                   variant="outline"
                   size="sm"
                   className="w-full text-green-600"
-                  onClick={async () => {
-                    const historialText = ventas.slice(0, 3).map(v =>
-                      `${v.items?.map(p => p.nombre_producto || "").filter(Boolean).join(", ") || "Sin productos"} - ${formatMoney(v.total)}`
-                    ).join(" | ");
-                    const reciboData: any = {
+                  onClick={() => {
+                    const pendientes = ventas
+                      .flatMap((venta) =>
+                        (venta.cuotas ?? []).map((cuota) => ({ cuota, venta }))
+                      )
+                      .filter(
+                        ({ cuota }) =>
+                          estadoEfectivoCuota(cuota, hoyISO) !== "pagada"
+                      )
+                      .sort((a, b) =>
+                        a.cuota.fecha_vencimiento.localeCompare(
+                          b.cuota.fecha_vencimiento
+                        )
+                      )
+                      .slice(0, 6)
+                      .map(({ cuota, venta }) => ({
+                        numero: cuota.numero_cuota,
+                        monto: Math.max(0, saldoCuota(cuota)),
+                        fecha_vencimiento: cuota.fecha_vencimiento,
+                        producto:
+                          (venta.items ?? [])
+                            .map((item) => item.nombre_producto)
+                            .filter(Boolean)
+                            .join(", ") || undefined,
+                      }));
+
+                    const productos = Array.from(
+                      new Set(
+                        ventas.flatMap((venta) =>
+                          (venta.items ?? []).map((item) => item.nombre_producto)
+                        )
+                      )
+                    ).join(", ");
+
+                    setReciboAbierto({
+                      tipo: "estado_de_cuenta",
                       clienteNombre: cliente.nombre,
                       clienteTelefono: cliente.telefono,
                       montoPagado: 0,
-                      fechaPago: new Date().toISOString(),
+                      fechaPago: new Date(),
                       metodoPago: "ESTADO DE CUENTA",
-                      comprobanteId: `estado-${cliente.id}`,
+                      comprobanteId: `ESTADO-${cliente.id.slice(0, 8)}`,
                       totalVenta: deudaTotal,
-                      notas: historialText || "Sin compras recientes",
-                      tipo: "estado_de_cuenta",
-                    };
-                    try {
-                      const { generarImagenRecibo, compartirReciboWhatsApp } = await import("@/lib/receiptGenerator");
-                      const blob = await generarImagenRecibo(reciboData);
-                      await compartirReciboWhatsApp(reciboData, blob);
-                    } catch (e) {
-                      console.error("Error al compartir:", e);
-                    }
+                      producto: productos || undefined,
+                      cuotas: pendientes,
+                    });
                   }}
                 >
                   <MessageCircle className="h-4 w-4 mr-2" />
@@ -452,27 +492,34 @@ export default function ClienteDetallePage() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={async () => {
-                              const reciboData: any = {
+                            onClick={() => {
+                              const detalle =
+                                (venta.items ?? [])
+                                  .map((item) => item.nombre_producto)
+                                  .filter(Boolean)
+                                  .join(", ") || producto;
+
+                              setReciboAbierto({
+                                tipo: "venta_inicial",
                                 clienteNombre: cliente.nombre,
                                 clienteTelefono: cliente.telefono,
                                 montoPagado: 0,
-                                fechaPago: new Date().toISOString(),
-                                metodoPago: "CRÉDITO",
+                                fechaPago: venta.fecha,
+                                metodoPago: /\bpr[eé]stamo\b/i.test(detalle)
+                                  ? "PRÉSTAMO"
+                                  : "CRÉDITO",
                                 comprobanteId: venta.id,
-                                producto: venta.items?.map(i => i.nombre_producto).filter(Boolean).join(", ") || "Venta a crédito",
+                                producto: detalle,
                                 totalVenta: venta.total,
                                 numeroCuota: 1,
                                 totalCuotas: venta.cuotas?.length || 0,
-                                tipo: "venta_inicial",
-                              };
-                              try {
-                                const { generarImagenRecibo, compartirReciboWhatsApp } = await import("@/lib/receiptGenerator");
-                                const blob = await generarImagenRecibo(reciboData);
-                                await compartirReciboWhatsApp(reciboData, blob);
-                              } catch (e) {
-                                console.error("Error al compartir:", e);
-                              }
+                                cuotas: (venta.cuotas ?? []).map((cuota) => ({
+                                  numero: cuota.numero_cuota,
+                                  monto: cuota.monto,
+                                  fecha_vencimiento: cuota.fecha_vencimiento,
+                                  pagada: cuota.estado === "pagada",
+                                })),
+                              });
                             }}
                             className="ml-2 text-green-600"
                             aria-label="Enviar plan de cuotas"
@@ -637,28 +684,38 @@ export default function ClienteDetallePage() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={async () => {
-                              // Generar y compartir comprobante del pago
-                              const reciboData: any = {
+                            onClick={() => {
+                              const ventaDelPago = ventasPorId.get(pago.venta_id);
+                              const cuotaDelPago = pago.cuota_id
+                                ? cuotasPorId.get(pago.cuota_id)
+                                : undefined;
+                              const detalle =
+                                (ventaDelPago?.items ?? [])
+                                  .map((item) => item.nombre_producto)
+                                  .filter(Boolean)
+                                  .join(", ") ||
+                                fila.productoNombre ||
+                                "Venta a crédito";
+
+                              setReciboAbierto({
+                                tipo: "pago",
                                 clienteNombre: cliente.nombre,
                                 clienteTelefono: cliente.telefono,
                                 montoPagado: pago.monto,
                                 fechaPago: pago.fecha_pago,
                                 metodoPago: pago.metodo_pago,
-                                comprobanteId: pago.comprobante_numero || `PAGO-${pago.id.slice(0, 8)}`,
-                                numeroCuota: fila.cuotaNumero,
-                                totalCuotas: fila.totalCuotas,
-                                producto: fila.productoNombre,
-                                totalVenta: pago.monto,
-                                tipo: "pago",
-                              };
-                              try {
-                                const { generarImagenRecibo, compartirReciboWhatsApp } = await import("@/lib/receiptGenerator");
-                                const blob = await generarImagenRecibo(reciboData);
-                                await compartirReciboWhatsApp(reciboData, blob);
-                              } catch (e) {
-                                console.error("Error al compartir:", e);
-                              }
+                                comprobanteId:
+                                  pago.comprobante_numero ||
+                                  `PAGO-${pago.id.slice(0, 8)}`,
+                                numeroCuota:
+                                  cuotaDelPago?.numero_cuota ?? fila.cuotaNumero,
+                                totalCuotas: ventaDelPago?.cuotas?.length,
+                                producto: detalle,
+                                totalVenta: ventaDelPago?.total,
+                                saldoRestante: cuotaDelPago
+                                  ? Math.max(0, saldoCuota(cuotaDelPago))
+                                  : undefined,
+                              });
                             }}
                             className="min-h-11 text-green-600"
                             aria-label="Reenviar ticket"
@@ -679,6 +736,12 @@ export default function ClienteDetallePage() {
       <RegistrarPagoModal
         cuota={cuotaSeleccionada}
         onClose={() => setCuotaSeleccionada(null)}
+      />
+
+      <ReciboPreviewModal
+        open={Boolean(reciboAbierto)}
+        recibo={reciboAbierto}
+        onClose={() => setReciboAbierto(null)}
       />
 
       <ConfirmDialog

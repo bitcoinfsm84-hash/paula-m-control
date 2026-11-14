@@ -32,6 +32,10 @@ import { Avatar } from "@/components/ui/avatar";
 import { Monograma } from "@/components/productos/Monograma";
 import { ProductoRapidoModal } from "@/components/productos/ProductoRapidoModal";
 import {
+  ReciboPreviewModal,
+  type ReciboConTipo,
+} from "@/components/receipt/ReciboPreviewModal";
+import {
   crearVentaACreditoLocal,
   useClientes,
   useProductos,
@@ -109,6 +113,9 @@ export default function NuevaVentaPage() {
   const [enviando, setEnviando] = useState(false);
   const [productoRapidoAbierto, setProductoRapidoAbierto] = useState(false);
   const [fechaInicio] = useState(() => new Date());
+
+  // Comprobante de la venta recién creada (boleta inicial).
+  const [reciboVenta, setReciboVenta] = useState<ReciboConTipo | null>(null);
 
   const esPrestamo = modo === "prestamo";
   const interesNumero = Math.min(999, Math.max(0, numeroDe(interes)));
@@ -327,7 +334,29 @@ export default function NuevaVentaPage() {
         tone: "success",
       });
 
-      router.push("/ventas");
+      // Boleta inicial: se genera en el momento y se ofrece compartir.
+      const detalle = conceptos.map((c) => c.nombreProducto).join(", ");
+      const datosBoleta: ReciboConTipo = {
+        tipo: "venta_inicial",
+        nombreNegocio: "Paula M control",
+        clienteNombre: cliente?.nombre ?? "Cliente",
+        clienteTelefono: cliente?.telefono ?? null,
+        comprobanteId: `VENTA-${Date.now().toString(36).toUpperCase()}`,
+        montoPagado: 0,
+        fechaPago: new Date(),
+        metodoPago: esPrestamo ? "PRÉSTAMO" : "CRÉDITO",
+        producto: detalle || PRESTAMO_NOMBRE,
+        totalVenta: total,
+        numeroCuota: 1,
+        totalCuotas: cantidadCuotas,
+        cuotas: cuotas.map((cuota) => ({
+          numero: cuota.numeroCuota,
+          monto: cuota.monto,
+          fecha_vencimiento: cuota.fechaVencimiento,
+        })),
+      };
+
+      setReciboVenta(datosBoleta);
     } catch (error) {
       toast({
         title: esPrestamo
@@ -343,6 +372,11 @@ export default function NuevaVentaPage() {
 
   const etiquetaCuotas =
     cantidadCuotas === 1 ? "cuota" : "cuotas";
+
+  const cerrarBoleta = () => {
+    setReciboVenta(null);
+    router.push("/ventas");
+  };
 
   return (
     <div className="space-y-6 pb-8">
@@ -1264,6 +1298,12 @@ export default function NuevaVentaPage() {
         open={productoRapidoAbierto}
         onClose={() => setProductoRapidoAbierto(false)}
         onCreado={alCrearProducto}
+      />
+
+      <ReciboPreviewModal
+        open={Boolean(reciboVenta)}
+        recibo={reciboVenta}
+        onClose={cerrarBoleta}
       />
     </div>
   );

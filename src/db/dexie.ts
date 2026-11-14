@@ -7,6 +7,7 @@ import type {
   Venta,
   VentaItem,
   CashClosure,
+  Usuario,
 } from "@/types/models";
 
 /**
@@ -31,7 +32,8 @@ export type SyncTable =
   | "venta_items"
   | "cuotas"
   | "pagos"
-  | "cash_closures";
+  | "cash_closures"
+  | "usuarios";
 
 export type SyncAction = "INSERT" | "UPDATE" | "DELETE";
 export type SyncStatus = "pending" | "syncing" | "failed" | "synced";
@@ -79,6 +81,7 @@ class CrediControlDatabase extends Dexie {
   cuotas!: EntityTable<Cuota, "id">;
   pagos!: EntityTable<Pago, "id">;
   cash_closures!: EntityTable<CashClosure, "id">;
+  usuarios!: EntityTable<Usuario, "id">;
   sync_queue!: EntityTable<SyncQueueItem, "id">;
   user_profile!: EntityTable<LocalUserProfile, "id">;
   settings!: EntityTable<SettingsRow, "key">;
