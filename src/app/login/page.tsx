@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Cloud,
   Eye,
@@ -31,6 +32,7 @@ import {
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
 import { sincronizarAhora } from "@/db/syncEngine";
+import { finalizarIngreso, finalizarSalida } from "@/lib/ingreso";
 import { formatDateTime } from "@/lib/format";
 
 type Modo = "ingresar" | "registrar";
@@ -193,6 +195,21 @@ export default function LoginPage() {
         return;
       }
 
+      const uid = data.user?.id;
+      if (uid) {
+        const { migrados } = await finalizarIngreso(uid);
+        toast({
+          title: "Sesión iniciada",
+          description:
+            migrados > 0
+              ? `Importamos ${migrados} registros de este dispositivo a tu cuenta.`
+              : "Abriendo tu libreta…",
+          tone: "success",
+        });
+        window.location.replace("/");
+        return;
+      }
+
       setUsuario(data.user?.email ?? null);
       toast({
         title: "Sesión iniciada",
@@ -245,6 +262,20 @@ export default function LoginPage() {
       }
 
       if (data.session) {
+        const uid = data.user?.id;
+        if (uid) {
+          const { migrados } = await finalizarIngreso(uid);
+          toast({
+            title: "Cuenta creada",
+            description:
+              migrados > 0
+                ? `Importamos ${migrados} registros de este dispositivo a tu cuenta.`
+                : "Ya podés usar la nube de Paula M control.",
+            tone: "success",
+          });
+          window.location.replace("/");
+          return;
+        }
         setUsuario(data.user?.email ?? null);
         toast({
           title: "Cuenta creada",
@@ -276,13 +307,8 @@ export default function LoginPage() {
     setProcesando(true);
     try {
       await supabase.auth.signOut();
-      setUsuario(null);
-      setPassword("");
-      toast({
-        title: "Sesión cerrada",
-        description: "Los datos siguen disponibles en este dispositivo.",
-        tone: "success",
-      });
+      // Vuelve al modo invitado con su propia base local y recarga.
+      finalizarSalida();
     } catch (excepcion) {
       toast({
         title: "No pudimos cerrar la sesión",
@@ -329,6 +355,14 @@ export default function LoginPage() {
         title="Tu cuenta"
         subtitle="La cuenta es opcional: sin ella, todo funciona y se guarda en este dispositivo."
       />
+
+      <Link
+        href="/registro"
+        className="focus-ring flex items-center justify-between gap-3 rounded-lg border border-accent/30 bg-accent-soft/50 px-4 py-3 text-sm font-semibold text-accent transition-colors hover:bg-accent-soft"
+      >
+        <span>¿Sos cliente? Entrá o creá tu cuenta con tu teléfono</span>
+        <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+      </Link>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:items-start">
         <div className="order-2 space-y-4 lg:order-1">

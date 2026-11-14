@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input, Field } from "@/components/ui/input";
@@ -9,10 +9,15 @@ import {
   compartirReciboWhatsApp,
   descargarRecibo,
   generarImagenRecibo,
+  guardarTemaRecibo,
+  leerTemaRecibo,
+  TEMAS_RECIBO,
   type ReciboData,
+  type TemaRecibo,
   type TipoComprobante,
 } from "@/lib/receiptGenerator";
 import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/utils";
 
 export type ReciboConTipo = ReciboData & { tipo: TipoComprobante };
 
@@ -44,6 +49,9 @@ export function ReciboPreviewModal({
   const [clienteNombre, setClienteNombre] = useState("");
   const [notas, setNotas] = useState("");
   const [metodoPago, setMetodoPago] = useState("efectivo");
+  const [tema, setTema] = useState<TemaRecibo>("elegante");
+  // Descarta resultados viejos si el usuario cambia de tema muy rápido.
+  const solicitudRef = useRef(0);
 
   // Sincroniza el formulario con el comprobante entrante.
   useEffect(() => {
@@ -73,18 +81,22 @@ export function ReciboPreviewModal({
   }, [recibo, clienteNombre, notas, metodoPago]);
 
   const generarCon = useCallback(
-    async (datos: ReciboConTipo) => {
+    async (datos: ReciboConTipo, temaElegido: TemaRecibo) => {
+      const solicitud = ++solicitudRef.current;
       setGenerando(true);
       setError(null);
       try {
-        const resultado = await generarImagenRecibo(datos);
+        const resultado = await generarImagenRecibo(datos, temaElegido);
+        // Si mientras tanto se pidió otro tema, ignoramos este resultado.
+        if (solicitud !== solicitudRef.current) return;
         setBlob(resultado);
         onReciboGenerado?.(resultado);
       } catch (e: unknown) {
+        if (solicitud !== solicitudRef.current) return;
         console.error("[recibo] generación falló", e);
         setError(e instanceof Error ? e.message : "No pudimos generar el comprobante.");
       } finally {
-        setGenerando(false);
+        if (solicitud === solicitudRef.current) setGenerando(false);
       }
     },
     [onReciboGenerado],
@@ -92,19 +104,28 @@ export function ReciboPreviewModal({
 
   const generar = useCallback(async () => {
     const datos = datosFinales();
-    if (datos) await generarCon(datos);
-  }, [datosFinales, generarCon]);
+    if (datos) await generarCon(datos, tema);
+  }, [datosFinales, generarCon, tema]);
 
-  // Genera automáticamente al abrir con los datos ORIGINALES del comprobante.
-  // No depende del formulario: evita usar el método por defecto antes de que
-  // el useEffect de sincronización aplique los cambios.
+  // Genera al abrir con los datos originales y el último diseño guardado.
+  // Lee el tema directo de storage para no depender del orden de los efectos.
   useEffect(() => {
     if (!open || !recibo) return;
+    const temaGuardado = leerTemaRecibo();
+    setTema(temaGuardado);
     setBlob(null);
     setError(null);
-    void generarCon(recibo);
+    void generarCon(recibo, temaGuardado);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, recibo?.comprobanteId]);
+
+  const aplicarTema = (nuevo: TemaRecibo) => {
+    setTema(nuevo);
+    guardarTemaRecibo(nuevo);
+    if (!recibo) return;
+    setBlob(null);
+    void generarCon(recibo, nuevo);
+  };
 
   const aplicarCambios = async () => {
     setEditando(false);
@@ -139,7 +160,7 @@ export function ReciboPreviewModal({
     const datos = datosFinales();
     if (!datos) return;
     try {
-      const archivo = blob ?? (await generarImagenRecibo(datos));
+      const archivo = blob ?? (await generarImagenRecibo(datos, tema));
       if (!blob) setBlob(archivo);
       await descargarRecibo(archivo, datos.comprobanteId);
     } catch (e: unknown) {
@@ -158,6 +179,59 @@ export function ReciboPreviewModal({
       size="md"
     >
       <div className="space-y-4">
+        {/* Selector de diseño */}
+        <div>
+          <p className="eyebrow mb-2">Diseño del comprobante</p>
+          <div
+            role="radiogroup"
+            aria-label="Diseño del comprobante"
+            className="grid grid-cols-3 gap-2"
+          >
+            {TEMAS_RECIBO.map((opcion) => {
+              const activo = tema === opcion.id;
+              return (
+                <button
+                  key={opcion.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={activo}
+                  aria-label={`${opcion.nombre}: ${opcion.descripcion}`}
+                  onClick={() => aplicarTema(opcion.id)}
+                  className={cn(
+                    "focus-ring rounded-lg border p-2 text-left transition-colors duration-[var(--dur)] ease-paper",
+                    activo
+                      ? "border-accent bg-accent-soft/60"
+                      : "border-line hover:bg-surface-2",
+                  )}
+                >
+                  <span className="flex gap-1" aria-hidden="true">
+                    <span
+                      className="h-4 w-4 rounded-full border border-black/10"
+                      style={{ background: opcion.fondo }}
+                    />
+                    <span
+                      className="h-4 w-4 rounded-full border border-black/10"
+                      style={{ background: opcion.tarjeta }}
+                    />
+                    <span
+                      className="h-4 w-4 rounded-full border border-black/10"
+                      style={{ background: opcion.acento }}
+                    />
+                  </span>
+                  <span
+                    className={cn(
+                      "mt-2 block text-xs font-semibold",
+                      activo ? "text-accent" : "text-ink",
+                    )}
+                  >
+                    {opcion.nombre}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Vista previa */}
         <div className="rounded-lg border border-line bg-surface-2/60 p-2 sm:p-3">
           {generando ? (

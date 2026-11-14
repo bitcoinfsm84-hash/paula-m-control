@@ -5,7 +5,7 @@
    - Resto (RSC/payloads): red primero con respaldo en caché.
    Los datos viven en IndexedDB; el SW sólo se ocupa del shell de la app. */
 
-const VERSION = "cc-v2";
+const VERSION = "cc-v3";
 const SHELL_CACHE = `credi-shell-${VERSION}`;
 const RUNTIME_CACHE = `credi-runtime-${VERSION}`;
 
@@ -13,6 +13,8 @@ const SHELL_ASSETS = [
   "/",
   "/offline.html",
   "/manifest.json",
+  "/terminos",
+  "/aviso-legal",
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",
   "/icons/apple-touch-icon.png",

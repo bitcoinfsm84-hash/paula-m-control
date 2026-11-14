@@ -1,5 +1,6 @@
 import { db, openDatabase } from "@/db/dexie";
 import { USER_ID_LOCAL } from "@/lib/constants";
+import { hayUsuarioActivo } from "@/lib/session";
 import { parseISODate, toISODate, todayISO } from "@/lib/format";
 import { getSupabaseSession, isSupabaseConfigured } from "@/lib/supabase/client";
 import type {
@@ -64,6 +65,9 @@ async function haySesionSupabase(): Promise<boolean> {
 }
 
 async function sembrar(): Promise<boolean> {
+  // La demo es solo para el modo invitado/local: nunca dentro de la cuenta de
+  // una persona real (evita mezclar datos de prueba con su libreta).
+  if (hayUsuarioActivo()) return false;
   await openDatabase();
   if (!(await baseVacia())) return false;
   if (await haySesionSupabase()) return false;

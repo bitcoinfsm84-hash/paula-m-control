@@ -36,7 +36,7 @@ import {
   whatsappPhone,
 } from "@/lib/format";
 import { saldoCuota, type CuotaRadar } from "@/lib/domain";
-import { useRadarDelDia } from "@/hooks/useData";
+import { useCierreCajaHoy, useRadarDelDia } from "@/hooks/useData";
 import { seedInitialDataIfNeeded } from "@/db/seedLocalData";
 import { RegistrarPagoModal } from "@/components/cobros/RegistrarPagoModal";
 import { CerrarDiaModal } from "@/components/balance/CerrarDiaModal";
@@ -86,11 +86,13 @@ const VACIO: Record<
 
 export default function RadarDelDiaPage() {
   const { radar, isLoading } = useRadarDelDia();
+  const cierreDeHoy = useCierreCajaHoy();
   const [tab, setTab] = useState<Tab>("hoy");
   const [cuotaSeleccionada, setCuotaSeleccionada] =
     useState<CuotaRadar | null>(null);
   const [fechaLarga, setFechaLarga] = useState("");
   const [cerrarDiaAbierto, setCerrarDiaAbierto] = useState(false);
+  const yaCerrado = Boolean(cierreDeHoy);
 
   useEffect(() => {
     seedInitialDataIfNeeded().catch(() => undefined);
@@ -203,10 +205,16 @@ export default function RadarDelDiaPage() {
             <Button
               variant="outline"
               onClick={() => setCerrarDiaAbierto(true)}
-              className="hidden lg:inline-flex min-h-10 items-center gap-1.5 rounded-md bg-accent px-3 text-sm font-semibold text-surface transition-colors duration-150 hover:bg-accent-ink"
+              disabled={yaCerrado}
+              title={
+                yaCerrado
+                  ? "La caja de hoy ya está cerrada"
+                  : "Registrá el arqueo y cerrá el día"
+              }
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-accent px-3 text-sm font-semibold text-surface transition-colors duration-150 hover:bg-accent-ink disabled:bg-surface-2 disabled:text-ink-2"
             >
               <Banknote className="h-4 w-4" aria-hidden="true" />
-              Cerrar Día
+              {yaCerrado ? "Caja cerrada" : "Cerrar Día"}
             </Button>
             <Link
               href="/ventas/nueva"

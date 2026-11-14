@@ -1,0 +1,126 @@
+"use client";
+
+import { getSupabaseClient, getSupabaseSession } from "@/lib/supabase/client";
+import type { RolUsuario } from "@/types/models";
+
+/**
+ * Lectura y administración de cuentas en `public.usuarios` (Supabase).
+ *
+ * Solo tiene sentido con sesión activa y rol superadmin: las políticas RLS
+ * (`usuarios_select_own_or_super`, `usuarios_update_own_or_super`) son las que
+ * realmente autorizan. Acá no se valida nada de seguridad, solo se llama.
+ */
+
+const ROLES_VALIDOS: readonly RolUsuario[] = ["superadmin", "admin", "user"];
+
+function normalizarRol(valor: unknown): RolUsuario {
+  return ROLES_VALIDOS.includes(valor as RolUsuario)
+    ? (valor as RolUsuario)
+    : "user";
+}
+
+export interface UsuarioNube {
+  user_id: string;
+  email: string | null;
+  nombre: string | null;
+  negocio_nombre: string | null;
+  telefono: string | null;
+  rol: RolUsuario;
+  creado_en: string | null;
+}
+
+export interface ResultadoUsuariosNube {
+  ok: boolean;
+  usuarios: UsuarioNube[];
+  error?: string;
+}
+
+/** ¿Hay con qué consultar? (Supabase configurado + sesión). */
+async function contexto(): Promise<{
+  cliente: NonNullable<ReturnType<typeof getSupabaseClient>> | null;
+  userId: string | null;
+}> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { cliente: null, userId: null };
+
+  try {
+    const sesion = await getSupabaseSession();
+    return { cliente, userId: sesion?.user?.id ?? null };
+  } catch {
+    return { cliente, userId: null };
+  }
+}
+
+/** Lista todas las cuentas visibles según RLS. */
+export async function listarUsuariosNube(): Promise<ResultadoUsuariosNube> {
+  const { cliente, userId } = await contexto();
+  if (!cliente) {
+    return { ok: false, usuarios: [], error: "Supabase no está configurado." };
+  }
+  if (!userId) {
+    return { ok: false, usuarios: [], error: "No hay sesión activa." };
+  }
+
+  try {
+    const { data, error } = await cliente
+      .from("usuarios")
+      .select("user_id, email, nombre, negocio_nombre, telefono, rol, creado_en")
+      .order("creado_en", { ascending: true });
+
+    if (error) {
+      return { ok: false, usuarios: [], error: error.message };
+    }
+
+    const filas = (data ?? []) as Array<Record<string, unknown>>;
+
+    return {
+      ok: true,
+      usuarios: filas.map((fila) => ({
+        user_id: String(fila.user_id),
+        email: (fila.email as string | null) ?? null,
+        nombre: (fila.nombre as string | null) ?? null,
+        negocio_nombre: (fila.negocio_nombre as string | null) ?? null,
+        telefono: (fila.telefono as string | null) ?? null,
+        rol: normalizarRol(fila.rol),
+        creado_en: (fila.creado_en as string | null) ?? null,
+      })),
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      usuarios: [],
+      error:
+        error instanceof Error
+          ? error.message
+          : "No pudimos leer las cuentas de la nube.",
+    };
+  }
+}
+
+/** Cambia el rol de una cuenta (requiere ser superadmin por RLS). */
+export async function cambiarRolNube(
+  userId: string,
+  rol: RolUsuario,
+): Promise<{ ok: boolean; error?: string }> {
+  const { cliente, userId: sesionId } = await contexto();
+  if (!cliente) return { ok: false, error: "Supabase no está configurado." };
+  if (!sesionId) return { ok: false, error: "No hay sesión activa." };
+
+  try {
+    const { error } = await cliente
+      .from("usuarios")
+      .update({ rol, actualizado_en: new Date().toISOString() })
+      .eq("user_id", userId);
+
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "No pudimos cambiar el rol en la nube.",
+    };
+  }
+}

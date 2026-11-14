@@ -1,4 +1,6 @@
 import * as React from "react";
+import Link from "next/link";
+import { SessionGuard } from "@/components/auth/SessionGuard";
 import { AppHeader } from "./app-header";
 import { BottomNav } from "./bottom-nav";
 import { RailNav } from "./rail-nav";
@@ -33,7 +35,17 @@ export function AppShell({ children }: AppShellProps) {
           id="contenido"
           className="mx-auto w-full max-w-content flex-1 px-3 pb-24 pt-4 sm:px-4 lg:px-6 lg:pb-8 lg:pt-6 safe-b"
         >
+          <SessionGuard />
           {children}
+          <footer className="mt-10 border-t border-line pt-4 text-center text-xs text-ink-3">
+            <Link href="/terminos" className="hover:text-ink hover:underline">
+              Términos y condiciones
+            </Link>
+            <span aria-hidden="true">{" · "}</span>
+            <Link href="/aviso-legal" className="hover:text-ink hover:underline">
+              Aviso legal y privacidad
+            </Link>
+          </footer>
         </main>
       </div>
 

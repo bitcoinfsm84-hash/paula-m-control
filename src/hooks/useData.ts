@@ -1412,23 +1412,26 @@ export async function cerrarCajaLocal(input: CashClosureInput): Promise<CashClos
 }
 
 export function useCierreCajaHoy() {
-  return useLiveQuery(
+  const { data } = useDexieLiveQueryWithTimeout(
     async () => {
-      const result = await db.cash_closures.where("fecha").equals(todayISO()).first();
+      const result = await db.cash_closures
+        .where("fecha")
+        .equals(todayISO())
+        .first();
       return result ?? null;
     },
     [todayISO()],
   );
+
+  return data;
 }
 
 export function useCierresCaja(limit = 30) {
-  return useLiveQuery(
-    async () => {
-      return db.cash_closures
-        .orderBy("fecha")
-        .reverse()
-        .limit(limit)
-        .toArray();
-    },
+  const { data } = useDexieLiveQueryWithTimeout(
+    async () =>
+      db.cash_closures.orderBy("fecha").reverse().limit(limit).toArray(),
+    [limit],
   );
+
+  return data;
 }

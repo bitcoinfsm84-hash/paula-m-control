@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
+import { getDbNameForUser } from "@/lib/session";
 import type {
   Cliente,
   Cuota,
@@ -86,8 +87,8 @@ class CrediControlDatabase extends Dexie {
   user_profile!: EntityTable<LocalUserProfile, "id">;
   settings!: EntityTable<SettingsRow, "key">;
 
-  constructor() {
-    super("CrediControlDB");
+  constructor(nombre: string = getDbNameForUser()) {
+    super(nombre);
 
     this.version(1).stores({
       clientes: "id, user_id, nombre, telefono, activo, created_at",
@@ -171,10 +172,24 @@ class CrediControlDatabase extends Dexie {
           .equals("synced")
           .delete();
       });
+
+    // v3: tabla de usuarios con rol (superadmin / admin / user) para el panel
+    // de superadmin. No toca datos existentes.
+    this.version(3).stores({
+      usuarios: "id, user_id, email, rol, creado_en",
+    });
   }
 }
 
 export const db = new CrediControlDatabase();
+
+/**
+ * Abre una base con un nombre explícito. Se usa para migrar los datos del modo
+ * invitado a la base de una cuenta sin tocar la conexión activa.
+ */
+export function crearConexionDb(nombre: string): CrediControlDatabase {
+  return new CrediControlDatabase(nombre);
+}
 
 /* -------------------------------------------------------------------------- */
 /* Estado de apertura y bloqueo entre pestañas                                */

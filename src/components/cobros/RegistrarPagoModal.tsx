@@ -21,6 +21,7 @@ import {
   compartirReciboWhatsApp,
   descargarRecibo,
   generarImagenRecibo,
+  leerTemaRecibo,
   type ReciboData,
 } from "@/lib/receiptGenerator";
 import type { Cuota, MetodoPago } from "@/types/models";
@@ -151,7 +152,7 @@ function CobroSheet({
       setRecibo(datosRecibo);
       setGenerandoRecibo(true);
       setErrorRecibo(null);
-      generarImagenRecibo(datosRecibo)
+      generarImagenRecibo(datosRecibo, leerTemaRecibo())
         .then((blob) => setReceiptBlob(blob))
         .catch((error: unknown) => {
           // Nunca más silencioso: dejamos rastro y avisamos al usuario.
@@ -205,7 +206,7 @@ function CobroSheet({
     if (!recibo) return;
     setDescargando(true);
     try {
-      const blob = receiptBlob ?? (await generarImagenRecibo(recibo));
+      const blob = receiptBlob ?? (await generarImagenRecibo(recibo, leerTemaRecibo()));
       if (!receiptBlob) setReceiptBlob(blob);
       await descargarRecibo(blob, recibo.comprobanteId);
     } catch (error) {

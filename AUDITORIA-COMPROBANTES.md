@@ -191,3 +191,103 @@ git commit -m "feat(receipts): unify receipt UI, complete data, fix generation
 git push origin main
 ```
 
+---
+
+## 9. Temas de comprobante
+
+Tres diseÃ±os seleccionables desde el modal de comprobante, persistidos en `localStorage` (`pm-recibo-tema`):
+
+| Tema | Paleta | TipografÃ­a |
+|------|--------|------------|
+| **Elegante** | crema, blanco y dorado | serif |
+| **Noir** | verde profundo y oro | serif |
+| **Tinta** | papel, blanco y verde | sans |
+
+- Definidos en `TEMAS_RECIBO` dentro de `src/lib/receiptGenerator.ts`, con `obtenerTemaRecibo()`, `leerTemaRecibo()` y `guardarTemaRecibo()`.
+- Selector accesible (`role="radiogroup"`) en `ReciboPreviewModal`; regenera la vista previa al instante.
+- El tema elegido se aplica a **pagos, venta inicial, estado de cuenta y cuenta cancelada**; `RegistrarPagoModal` usa el Ãºltimo tema guardado.
+- ProtecciÃ³n contra carreras: si se cambia de tema rÃ¡pido, solo se muestra el Ãºltimo resultado.
+- Evidencia visual: `auditoria/temas-comprobante.png`.
+
+```bash
+git add src/lib/receiptGenerator.ts src/components/receipt/ReciboPreviewModal.tsx src/components/cobros/RegistrarPagoModal.tsx auditoria/temas-comprobante.png AUDITORIA-COMPROBANTES.md
+git commit -m "feat(receipts): add 3 selectable receipt themes
+
+- Elegante, Noir and Tinta palettes with serif/sans typography
+- Theme selector in ReciboPreviewModal with localStorage persistence
+- Applies to payments, initial sale, account statement and cancellation
+- Guard against stale previews on rapid theme changes"
+git push origin main
+```
+
+
+
+---
+
+## 10. Multiusuario, registro por teléfono y legal
+
+### Arquitectura de aislamiento
+
+Cada cuenta usa **su propia base IndexedDB**:
+
+| Situación | Base local | `user_id` de los datos |
+|-----------|------------|------------------------|
+| Sin sesión (invitado) | `CrediControlDB` | `local-user` |
+| Con sesión | `CrediControlDB_<uid>` | uid de Supabase |
+
+- `src/lib/session.ts`: cuenta activa, nombre de base y bandera de reclamo del modo invitado.
+- `src/lib/constants.ts`: `USER_ID_LOCAL` se resuelve al cargar el módulo (uid o invitado).
+- `src/db/dexie.ts`: la conexión toma el nombre según la cuenta; `crearConexionDb()` permite migrar.
+- `src/components/auth/SessionGuard.tsx`: alinea la sesión de Supabase con la base local, recarga al cambiar de cuenta, escucha cambios entre pestañas y sincroniza una vez por pestaña.
+- `src/lib/migracionLocal.ts`: al primer inicio de sesión copia los datos invitados a la cuenta, reescribe `user_id` y vacía la base invitada para que otra cuenta no los vea.
+- `src/lib/ingreso.ts`: `finalizarIngreso()` (migra + activa + recarga) y `finalizarSalida()`.
+
+### Registro por teléfono
+
+- `src/app/registro/page.tsx`: alta e ingreso con teléfono, contraseña, nombre, negocio y aceptación de términos.
+- `src/lib/telefono.ts`: normaliza números argentinos y genera un email interno determinístico.
+- `src/lib/supabase/authTelefono.ts`: alta/ingreso con Supabase Auth usando ese email.
+
+**Requisito de Supabase:** Authentication ? Providers ? Email ? desactivar **«Confirm email»**. Sin eso, el alta queda pendiente de un correo interno que no existe. Si más adelante se quiere código SMS, hay que configurar un proveedor (Twilio/MessageBird) y cambiar el flujo a OTP.
+
+### Legal
+
+- `src/app/terminos/page.tsx` y `src/app/aviso-legal/page.tsx`.
+- Checkbox obligatorio en el alta; la versión aceptada y la fecha se guardan en `user_metadata`.
+- Links en el pie de la app (todas las pantallas) y en `/login`.
+- `src/lib/legal.ts` centraliza versión y datos del titular. **Completar domicilio, CUIT y correo reales antes de publicar.** Son borradores: conviene revisión profesional.
+
+### Prueba de aislamiento ejecutada
+
+| Paso | Base | Clientes |
+|------|------|----------|
+| Invitado | `CrediControlDB` | 1 (Juan Pérez) |
+| Cuenta A | `CrediControlDB_test-a` | 0 ? 1 (cliente creado) |
+| Cuenta B | `CrediControlDB_test-b` | 0 (no ve el de A) |
+| Cuenta A de nuevo | `CrediControlDB_test-a` | 1 (persiste) |
+| Invitado | `CrediControlDB` | 1 (intacto) |
+
+### Comandos Git sugeridos (dos commits)
+
+```bash
+# 1) Temas de comprobante (quedaron sin commitear)
+git add src/lib/receiptGenerator.ts \
+        src/components/receipt/ReciboPreviewModal.tsx \
+        src/components/cobros/RegistrarPagoModal.tsx \
+        auditoria/temas-comprobante.png
+git commit -m "feat(receipts): add 3 selectable receipt themes"
+
+# 2) Multiusuario + legal
+git add src/lib/session.ts src/lib/telefono.ts src/lib/legal.ts \
+        src/lib/ingreso.ts src/lib/migracionLocal.ts \
+        src/lib/supabase/authTelefono.ts src/lib/constants.ts \
+        src/db/dexie.ts src/db/seedLocalData.ts \
+        src/components/auth src/components/legal \
+        src/components/layout/app-shell.tsx \
+        src/app/registro src/app/terminos src/app/aviso-legal \
+        src/app/login/page.tsx public/sw.js AUDITORIA-COMPROBANTES.md
+git commit -m "feat(auth): per-account data isolation, phone signup and legal pages"
+git push origin main
+```
+
+> `src/db/dexie.ts` también contiene la tabla `usuarios` de otro trabajo en curso. No se incluyen `superadmin/`, `useUsuarios`, `verificacion` ni `rolRemoto`.

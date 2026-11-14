@@ -1,9 +1,16 @@
 import type { FrecuenciaCuota, MetodoPago } from "@/types/models";
+import { getActiveUserId } from "@/lib/session";
 
 export { TOLERANCIA_MONTO } from "@/lib/domain";
 
-/** Identificador local mientras no hay sesión de Supabase. */
-export const USER_ID_LOCAL = "local-user";
+/**
+ * Identificador del dueño de los datos en este dispositivo.
+ *
+ * Con sesión es el uid de Supabase; sin sesión, el invitado local. Se resuelve
+ * al cargar el módulo: al iniciar/cerrar sesión la app se recarga para abrir la
+ * base IndexedDB correcta (ver `lib/session.ts`).
+ */
+export const USER_ID_LOCAL = getActiveUserId();
 
 /** Clave de la fila única de ajustes en IndexedDB. */
 export const SETTINGS_KEY = "app.settings";

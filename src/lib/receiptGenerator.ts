@@ -45,20 +45,115 @@ export interface ReciboData {
   }>;
 }
 
-/* Paleta GADU exacta */
-const FONDO = "#FAF5EF";
-const BLANCO = "#FFFFFF";
-const TEXTO = "#2D221E";
-const DORADO = "#B8956A";
-const BORDE = "#E8E2DA";
-const GRIS_CLARO = "#6B665F";
+/* -------------------------------------------------------------------------- */
+/* Temas del comprobante                                                       */
+/* -------------------------------------------------------------------------- */
+
+export type TemaRecibo = "elegante" | "noir" | "tinta";
+
+export interface TemaReciboInfo {
+  id: TemaRecibo;
+  nombre: string;
+  descripcion: string;
+  fondo: string;
+  tarjeta: string;
+  borde: string;
+  texto: string;
+  textoSuave: string;
+  acento: string;
+  acentoSuave: string;
+  sombra: string;
+  radio: number;
+  /** Serif para títulos/valores; en "tinta" es la misma sans. */
+  fuenteTitulo: string;
+}
+
+const FUENTE_SERIF = "Georgia, 'Times New Roman', serif";
+const FUENTE_SANS =
+  "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+
+export const TEMAS_RECIBO: readonly TemaReciboInfo[] = [
+  {
+    id: "elegante",
+    nombre: "Elegante",
+    descripcion: "Crema, blanco y dorado",
+    fondo: "#FAF5EF",
+    tarjeta: "#FFFFFF",
+    borde: "#E8E2DA",
+    texto: "#2D221E",
+    textoSuave: "#6B665F",
+    acento: "#B8956A",
+    acentoSuave: "#F3EADF",
+    sombra: "0 6px 20px rgba(45,34,30,0.07)",
+    radio: 16,
+    fuenteTitulo: FUENTE_SERIF,
+  },
+  {
+    id: "noir",
+    nombre: "Noir",
+    descripcion: "Verde profundo y oro",
+    fondo: "#16211C",
+    tarjeta: "#1F2D27",
+    borde: "#3A4F46",
+    texto: "#F4F1EA",
+    textoSuave: "#B9B3A6",
+    acento: "#C2A77A",
+    acentoSuave: "#2A3A33",
+    sombra: "0 8px 28px rgba(0,0,0,0.35)",
+    radio: 16,
+    fuenteTitulo: FUENTE_SERIF,
+  },
+  {
+    id: "tinta",
+    nombre: "Tinta",
+    descripcion: "Papel, verde y sans",
+    fondo: "#F4F1E9",
+    tarjeta: "#FFFFFF",
+    borde: "#DDD6C7",
+    texto: "#191712",
+    textoSuave: "#57534A",
+    acento: "#0C5C46",
+    acentoSuave: "#E4EEE7",
+    sombra: "0 6px 20px rgba(25,23,18,0.06)",
+    radio: 12,
+    fuenteTitulo: FUENTE_SANS,
+  },
+] as const;
+
+export const TEMA_RECIBO_STORAGE_KEY = "pm-recibo-tema";
+export const TEMA_RECIBO_DEFAULT: TemaRecibo = "elegante";
+
+export function obtenerTemaRecibo(tema?: TemaRecibo | null): TemaReciboInfo {
+  return TEMAS_RECIBO.find((t) => t.id === tema) ?? TEMAS_RECIBO[0];
+}
+
+/** Lee el último diseño elegido; tolera modo incógnito o storage bloqueado. */
+export function leerTemaRecibo(): TemaRecibo {
+  if (typeof window === "undefined") return TEMA_RECIBO_DEFAULT;
+  try {
+    const guardado = window.localStorage.getItem(TEMA_RECIBO_STORAGE_KEY);
+    if (guardado && TEMAS_RECIBO.some((t) => t.id === guardado)) {
+      return guardado as TemaRecibo;
+    }
+  } catch {
+    /* localStorage no disponible */
+  }
+  return TEMA_RECIBO_DEFAULT;
+}
+
+/** Persiste el diseño elegido para los próximos comprobantes. */
+export function guardarTemaRecibo(tema: TemaRecibo): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(TEMA_RECIBO_STORAGE_KEY, tema);
+  } catch {
+    /* localStorage no disponible */
+  }
+}
 
 const ANCHO = 500;
 const ESCALA = 3;
 const RECEIPT_ID = "pm-receipt";
-
-const SERIF = "Georgia, 'Times New Roman', serif";
-const SANS = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
 
 /** id del nodo raíz que html2canvas debe capturar. */
 export const RECEIPT_ELEMENT_ID = RECEIPT_ID;
@@ -98,7 +193,20 @@ function deduplicarProductos(producto?: string): string {
 }
 
 /** Construye SOLO el fragmento visible del comprobante (sin html/head/body). */
-function crearHTML(data: ReciboData & { tipo: TipoComprobante }): string {
+function crearHTML(
+  data: ReciboData & { tipo: TipoComprobante },
+  tema: TemaRecibo = TEMA_RECIBO_DEFAULT,
+): string {
+  const estilo = obtenerTemaRecibo(tema);
+  const FONDO = estilo.fondo;
+  const BLANCO = estilo.tarjeta;
+  const TEXTO = estilo.texto;
+  const DORADO = estilo.acento;
+  const BORDE = estilo.borde;
+  const GRIS_CLARO = estilo.textoSuave;
+  const SERIF = estilo.fuenteTitulo;
+  const SANS = FUENTE_SANS;
+
   const nombre = escapeHtml(data.clienteNombre || "Cliente");
   const telefono = data.clienteTelefono ? escapeHtml(formatPhone(data.clienteTelefono)) : "";
   const negocio = escapeHtml(data.nombreNegocio || "Paula M control");
@@ -237,14 +345,14 @@ function crearHTML(data: ReciboData & { tipo: TipoComprobante }): string {
   return `
     <div id="${RECEIPT_ID}" style="width:${ANCHO}px;box-sizing:border-box;padding:40px;background:${FONDO};font-family:${SANS};color:${TEXTO};-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;">
       <div style="text-align:center;margin-bottom:20px;">
-        <div style="width:56px;height:56px;border-radius:50%;background:${BLANCO};border:1px solid ${BORDE};display:inline-flex;align-items:center;justify-content:center;margin:0 auto 16px auto;box-shadow:0 2px 8px rgba(0,0,0,0.05);">
+        <div style="width:56px;height:56px;border-radius:50%;background:${estilo.acentoSuave};border:1px solid ${BORDE};display:inline-flex;align-items:center;justify-content:center;margin:0 auto 16px auto;box-shadow:0 2px 8px rgba(0,0,0,0.05);">
           <span style="font-family:${SERIF};font-size:14px;font-weight:700;color:${DORADO};">PM</span>
         </div>
         <h1 style="font-family:${SERIF};font-size:24px;font-weight:700;color:${TEXTO};margin:0 0 8px 0;line-height:1.3;word-break:break-word;">¡Hola ${nombre}!</h1>
         <p style="font-family:${SANS};font-size:13px;color:${GRIS_CLARO};margin:0;line-height:1.4;">Tu comprobante está listo</p>
       </div>
 
-      <div style="background:${BLANCO};border-radius:16px;padding:30px;box-shadow:0 4px 12px rgba(0,0,0,0.05);border:1px solid ${BORDE};">
+      <div style="background:${BLANCO};border-radius:${estilo.radio}px;padding:30px;box-shadow:${estilo.sombra};border:1px solid ${BORDE};">
         <div style="font-family:${SERIF};font-size:20px;font-weight:700;color:${TEXTO};margin-bottom:22px;line-height:1.3;text-align:left;">${tituloTarjeta}</div>
         <div style="width:100%;">${bloquesHTML}</div>
         ${saldoHTML}
@@ -270,9 +378,30 @@ type Html2CanvasFn = (
   }
 ) => Promise<HTMLCanvasElement>;
 
+/**
+ * Carga html2canvas con un reintento.
+ *
+ * En la primera visita el service worker todavía se está instalando y el
+ * `import()` dinámico puede fallar con "Loading chunk N failed". Reintentar una
+ * vez, dejando pasar un tick, evita que el usuario pierda el comprobante por una
+ * carrera del precache.
+ */
 async function cargarHtml2Canvas(): Promise<Html2CanvasFn> {
-  const modulo = await import("html2canvas");
-  return (modulo.default ?? modulo) as unknown as Html2CanvasFn;
+  const importar = async (): Promise<Html2CanvasFn> => {
+    const modulo = await import("html2canvas");
+    return (modulo.default ?? modulo) as unknown as Html2CanvasFn;
+  };
+
+  try {
+    return await importar();
+  } catch (error) {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    try {
+      return await importar();
+    } catch {
+      throw error;
+    }
+  }
 }
 
 /**
@@ -285,11 +414,14 @@ async function cargarHtml2Canvas(): Promise<Html2CanvasFn> {
  * 4) Limpia siempre el contenedor.
  */
 export async function generarImagenRecibo(
-  data: ReciboData & { tipo: TipoComprobante }
+  data: ReciboData & { tipo: TipoComprobante },
+  tema: TemaRecibo = TEMA_RECIBO_DEFAULT,
 ): Promise<Blob> {
   if (typeof document === "undefined") {
     throw new Error("El comprobante solo se puede generar en el navegador.");
   }
+
+  const estilo = obtenerTemaRecibo(tema);
 
   // Aseguramos que las fuentes del sistema estén resueltas.
   if (document.fonts?.ready) {
@@ -310,9 +442,9 @@ export async function generarImagenRecibo(
     width: `${ANCHO}px`,
     pointerEvents: "none",
     zIndex: "-1",
-    background: FONDO,
+    background: estilo.fondo,
   } satisfies Partial<CSSStyleDeclaration>);
-  contenedor.innerHTML = crearHTML(data);
+  contenedor.innerHTML = crearHTML(data, tema);
   document.body.appendChild(contenedor);
 
   try {
@@ -332,7 +464,7 @@ export async function generarImagenRecibo(
       useCORS: true,
       allowTaint: false,
       logging: false,
-      backgroundColor: FONDO,
+      backgroundColor: estilo.fondo,
       imageTimeout: 15000,
       width: ANCHO,
     });

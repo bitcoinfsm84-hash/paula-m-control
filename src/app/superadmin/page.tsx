@@ -1,0 +1,825 @@
+"use client";
+
+import { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  BadgeCheck,
+  CircleAlert,
+  CircleCheck,
+  Crown,
+  FlaskConical,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+  UserRound,
+  Users,
+  X,
+} from "lucide-react";
+
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionHeading } from "@/components/ui/section";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Field, Input, Select } from "@/components/ui/input";
+import { Stat } from "@/components/ui/stat";
+import { useToast } from "@/components/ui/toast";
+import { formatDateTime } from "@/lib/format";
+import type { RolUsuario, Usuario } from "@/types/models";
+import {
+  USUARIO_SUPERADMIN_DEMO,
+  activarUsuario,
+  actualizarUsuario,
+  crearUsuario,
+  eliminarUsuario,
+  sembrarUsuariosDemo,
+  useAccesoSuperadmin,
+  useUsuarioActivo,
+  useUsuarios,
+  useUsuariosNube,
+  type UsuarioInput,
+} from "@/hooks/useUsuarios";
+import { cambiarRolNube } from "@/lib/usuariosNube";
+import {
+  resumirVerificacion,
+  verificarFunciones,
+  type ResultadoChequeo,
+} from "@/lib/verificacion";
+
+const ROLES: ReadonlyArray<{ value: RolUsuario; label: string }> = [
+  { value: "superadmin", label: "Superadmin" },
+  { value: "admin", label: "Admin" },
+  { value: "user", label: "Usuario" },
+];
+
+function tonoRol(rol: RolUsuario): BadgeTone {
+  if (rol === "superadmin") return "accent";
+  if (rol === "admin") return "amber";
+  return "neutral";
+}
+
+function etiquetaRol(rol: RolUsuario): string {
+  return ROLES.find((opcion) => opcion.value === rol)?.label ?? "Usuario";
+}
+
+const FORM_VACIO: UsuarioInput = {
+  email: "",
+  nombre: "",
+  negocio_nombre: "",
+  telefono: "",
+  rol: "user",
+};
+
+export default function SuperadminPage() {
+  const { toast } = useToast();
+  const usuarios = useUsuarios();
+  const activo = useUsuarioActivo();
+  const acceso = useAccesoSuperadmin();
+  const esSuperadmin = acceso.esSuperadmin;
+
+  const [formulario, setFormulario] = useState<UsuarioInput>(FORM_VACIO);
+  const [creando, setCreando] = useState(false);
+  const [sembrando, setSembrando] = useState(false);
+  const [aBorrar, setABorrar] = useState<string | null>(null);
+  const [verificando, setVerificando] = useState(false);
+  const [resultados, setResultados] = useState<ResultadoChequeo[] | null>(null);
+
+  const lista = useMemo(() => usuarios ?? [], [usuarios]);
+  const nube = useUsuariosNube(acceso.fuente === "nube");
+  const cuentasNube = nube.resultado?.usuarios ?? [];
+  const resumen = useMemo(
+    () => ({
+      total: lista.length,
+      superadmins: lista.filter((u) => u.rol === "superadmin").length,
+      admins: lista.filter((u) => u.rol === "admin").length,
+      comunes: lista.filter((u) => u.rol === "user").length,
+    }),
+    [lista],
+  );
+
+  const resumenChequeos = resultados ? resumirVerificacion(resultados) : null;
+
+  const activarDemo = useCallback(async () => {
+    setSembrando(true);
+    try {
+      const { creados } = await sembrarUsuariosDemo();
+      await activarUsuario(USUARIO_SUPERADMIN_DEMO.id);
+      toast({
+        title: "Modo superadmin activado",
+        description:
+          creados > 0
+            ? `Se crearon ${creados} usuario(s) de prueba.`
+            : "Los usuarios de prueba ya existían.",
+        tone: "success",
+      });
+    } catch (error) {
+      toast({
+        title: "No pudimos activar el modo superadmin",
+        description:
+          error instanceof Error ? error.message : "Probá de nuevo en unos segundos.",
+        tone: "error",
+      });
+    } finally {
+      setSembrando(false);
+    }
+  }, [toast]);
+
+  const enviarFormulario = useCallback(
+    async (evento: React.FormEvent<HTMLFormElement>) => {
+      evento.preventDefault();
+
+      if (!formulario.email.trim() && !formulario.nombre.trim()) {
+        toast({
+          title: "Falta un dato",
+          description: "Cargá al menos un nombre o un email para la cuenta.",
+          tone: "error",
+        });
+        return;
+      }
+
+      setCreando(true);
+      try {
+        await crearUsuario(formulario);
+        setFormulario(FORM_VACIO);
+        toast({ title: "Cuenta creada", tone: "success" });
+      } catch (error) {
+        toast({
+          title: "No pudimos crear la cuenta",
+          description:
+            error instanceof Error ? error.message : "Probá de nuevo en unos segundos.",
+          tone: "error",
+        });
+      } finally {
+        setCreando(false);
+      }
+    },
+    [formulario, toast],
+  );
+
+  const cambiarRol = useCallback(
+    async (usuario: Usuario, rol: RolUsuario) => {
+      if (usuario.rol === rol) return;
+      try {
+        await actualizarUsuario(usuario.id, { rol });
+        toast({
+          title: "Rol actualizado",
+          description: `${usuario.nombre ?? usuario.email ?? "Cuenta"} ahora es ${etiquetaRol(rol)}.`,
+          tone: "success",
+        });
+      } catch (error) {
+        toast({
+          title: "No pudimos cambiar el rol",
+          description:
+            error instanceof Error ? error.message : "Probá de nuevo en unos segundos.",
+          tone: "error",
+        });
+      }
+    },
+    [toast],
+  );
+
+  const usarCuenta = useCallback(
+    async (usuario: Usuario) => {
+      const listo = await activarUsuario(usuario.id);
+      toast({
+        title: listo ? "Cuenta activa" : "No encontramos la cuenta",
+        description: listo
+          ? `Ahora estás operando como ${usuario.nombre ?? usuario.email ?? "esta cuenta"}.`
+          : undefined,
+        tone: listo ? "success" : "error",
+      });
+    },
+    [toast],
+  );
+
+  /** Cambia el rol de una cuenta real en Supabase (requiere ser superadmin). */
+  const cambiarRolEnNube = useCallback(
+    async (userId: string, email: string | null, rol: RolUsuario) => {
+      const { ok, error } = await cambiarRolNube(userId, rol);
+
+      if (!ok) {
+        toast({
+          title: "Supabase rechazó el cambio",
+          description: error ?? "Revisá las políticas de la tabla usuarios.",
+          tone: "error",
+        });
+        return;
+      }
+
+      toast({
+        title: "Rol actualizado en la nube",
+        description: `${email ?? "La cuenta"} ahora es ${etiquetaRol(rol)}.`,
+        tone: "success",
+      });
+
+      await nube.recargar();
+      // Si me cambié el rol a mí mismo, el panel tiene que releer el suyo.
+      await acceso.refrescar();
+    },
+    [acceso, nube, toast],
+  );
+
+  const borrarCuenta = useCallback(
+    async (usuario: Usuario) => {
+      if (usuario.id === USUARIO_SUPERADMIN_DEMO.id) {
+        toast({
+          title: "No se puede borrar",
+          description: "El superadmin de prueba es la llave de respaldo del panel.",
+          tone: "error",
+        });
+        return;
+      }
+
+      try {
+        await eliminarUsuario(usuario.id);
+        setABorrar(null);
+        toast({ title: "Cuenta eliminada", tone: "success" });
+      } catch (error) {
+        toast({
+          title: "No pudimos eliminar la cuenta",
+          description:
+            error instanceof Error ? error.message : "Probá de nuevo en unos segundos.",
+          tone: "error",
+        });
+      }
+    },
+    [toast],
+  );
+
+  const revisarTodo = useCallback(async () => {
+    setVerificando(true);
+    try {
+      const chequeos = await verificarFunciones();
+      setResultados(chequeos);
+      const { fallos } = resumirVerificacion(chequeos);
+      toast({
+        title: fallos === 0 ? "Todo funciona" : `${fallos} chequeo(s) con problemas`,
+        description:
+          fallos === 0
+            ? "Se revisaron todos los módulos de la libreta."
+            : "Mirá el detalle abajo para ver qué falló.",
+        tone: fallos === 0 ? "success" : "error",
+      });
+    } catch (error) {
+      toast({
+        title: "La verificación no terminó",
+        description:
+          error instanceof Error ? error.message : "Probá de nuevo en unos segundos.",
+        tone: "error",
+      });
+    } finally {
+      setVerificando(false);
+    }
+  }, [toast]);
+
+  /* ---------------------------------------------------------------- gate */
+  if (esSuperadmin === undefined) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          backHref="/admin"
+          eyebrow="Gestión"
+          title="Superadmin"
+          subtitle="Este panel administra las cuentas y los roles de la app."
+        />
+        <Card className="p-6">
+          <p className="text-sm text-ink-2">Abriendo la libreta de cuentas…</p>
+        </Card>
+      </div>
+    );
+  }
+
+  if (esSuperadmin === false) {
+    // Con sesión activa el rol lo manda Supabase: activar el demo local no sirve.
+    const conSesion = acceso.fuente === "nube";
+    const falloRemoto = acceso.remoto?.estado === "error";
+    const sinFila = acceso.remoto?.estado === "sin-fila";
+
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          backHref="/admin"
+          eyebrow="Gestión"
+          title="Superadmin"
+          subtitle="Este panel administra las cuentas y los roles de la app."
+        />
+
+        <Card className="space-y-4 p-6">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-md bg-accent-soft text-accent">
+              <ShieldCheck aria-hidden="true" className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-h2 text-ink">
+                {falloRemoto
+                  ? "No pudimos verificar tu rol"
+                  : "Necesitás permisos de superadmin"}
+              </h2>
+              {falloRemoto ? (
+                <p className="mt-1 max-w-prose text-sm text-ink-2">
+                  Falló la consulta a Supabase
+                  {acceso.remoto?.error ? ` (${acceso.remoto.error})` : ""}. Por
+                  seguridad el panel queda cerrado: reintentá con conexión.
+                </p>
+              ) : conSesion ? (
+                <p className="mt-1 max-w-prose text-sm text-ink-2">
+                  {acceso.cuenta ? `La cuenta ${acceso.cuenta}` : "Tu cuenta"} inició
+                  sesión pero{" "}
+                  {sinFila
+                    ? "no tiene fila en public.usuarios"
+                    : `su rol en la nube es ${acceso.rol ? etiquetaRol(acceso.rol) : "sin asignar"}`}
+                  . Pedile a un superadmin que te lo cambie en{" "}
+                  <code className="font-mono">public.usuarios</code>, o corré el UPDATE
+                  desde el SQL Editor de Supabase.
+                </p>
+              ) : (
+                <p className="mt-1 max-w-prose text-sm text-ink-2">
+                  La cuenta activa
+                  {activo ? ` (${activo.nombre ?? activo.email ?? activo.id})` : ""} no
+                  tiene rol superadmin. Podés activar el usuario de prueba para entrar
+                  al panel sin tocar datos reales.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {conSesion ? (
+              <Button
+                variant="outline"
+                onClick={() => void acceso.refrescar()}
+                loading={acceso.refrescando}
+                iconLeft={<RefreshCw className="h-4 w-4" />}
+              >
+                Volver a leer mi rol
+              </Button>
+            ) : (
+              <Button
+                onClick={activarDemo}
+                loading={sembrando}
+                iconLeft={<FlaskConical className="h-4 w-4" />}
+              >
+                Activar superadmin de prueba
+              </Button>
+            )}
+            <Button variant="outline" onClick={revisarTodo} loading={verificando}>
+              Revisar funciones
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  /* --------------------------------------------------------------- panel */
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        backHref="/admin"
+        eyebrow="Gestión"
+        title="Superadmin"
+        subtitle="Cuentas, roles y verificación funcional de la app."
+        action={
+          <Badge tone="accent" className="max-w-full shrink-0">
+            <Crown aria-hidden="true" className="h-3.5 w-3.5" />
+            <span className="truncate">
+              {acceso.cuenta ?? activo?.nombre ?? "Superadmin"}
+            </span>
+          </Badge>
+        }
+      />
+
+      {/* Resumen */}
+      <Card className="grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-4">
+        <Stat label="Cuentas" value={resumen.total} icon={Users} />
+        <Stat label="Superadmin" value={resumen.superadmins} tone="accent" icon={Crown} />
+        <Stat label="Admin" value={resumen.admins} tone="amber" icon={ShieldCheck} />
+        <Stat label="Usuario" value={resumen.comunes} icon={UserRound} />
+      </Card>
+
+      {/* Cuenta de la nube: de dónde sale el rol que habilita este panel */}
+      <section className="space-y-4">
+        <SectionHeading
+          title="Tu cuenta"
+          hint="El rol real se lee de Supabase al iniciar sesión."
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void acceso.refrescar()}
+              loading={acceso.refrescando}
+              iconLeft={<RefreshCw className="h-4 w-4" />}
+            >
+              Actualizar rol
+            </Button>
+          }
+        />
+
+        <Card className="space-y-3 p-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={acceso.fuente === "nube" ? "accent" : "neutral"}>
+              {acceso.fuente === "nube" ? "Rol en la nube" : "Modo local"}
+            </Badge>
+            {acceso.rol ? (
+              <Badge tone={tonoRol(acceso.rol)}>{etiquetaRol(acceso.rol)}</Badge>
+            ) : null}
+            {acceso.fuente === "nube" && acceso.remoto?.rol?.consultado_en ? (
+              <span className="text-sm text-ink-3">
+                leído {formatDateTime(acceso.remoto.rol.consultado_en)}
+              </span>
+            ) : null}
+          </div>
+
+          <p className="text-sm text-ink-2">
+            {acceso.remoto?.estado === "ok" && acceso.cuenta
+              ? `Sesión activa: ${acceso.cuenta}. El rol que ves viene de la tabla usuarios de Supabase.`
+              : acceso.remoto?.estado === "sin-sesion"
+                ? "No hay sesión de Supabase: estás operando con las cuentas locales de este dispositivo."
+                : acceso.remoto?.estado === "sin-fila"
+                  ? "Tu cuenta inició sesión pero no tiene fila en public.usuarios, así que no tiene rol asignado."
+                  : acceso.remoto?.estado === "sin-configurar"
+                    ? "Supabase no está configurado: todo se resuelve con las cuentas locales."
+                    : acceso.remoto?.estado === "error"
+                      ? `No pudimos leer el rol en la nube: ${acceso.remoto.error ?? "error de red"}.`
+                      : "Consultando tu rol en la nube…"}
+          </p>
+
+          {acceso.remoto?.estado === "sin-fila" ? (
+            <p className="rounded-md border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink-2">
+              Para habilitarlo, corré en el SQL Editor de Supabase el INSERT que
+              asigna rol <code className="font-mono">superadmin</code> a tu email en{" "}
+              <code className="font-mono">public.usuarios</code>.
+            </p>
+          ) : null}
+
+          {acceso.fuente === "local" ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={activarDemo}
+                loading={sembrando}
+                iconLeft={<FlaskConical className="h-4 w-4" />}
+              >
+                Sembrar usuarios de prueba
+              </Button>
+            </div>
+          ) : null}
+        </Card>
+      </section>
+
+      {/* Verificación funcional */}
+      <section className="space-y-4">
+        <SectionHeading
+          title="Verificación de funciones"
+          hint="Revisa cada módulo con el usuario de prueba: base local, tablas y comprobante."
+          action={
+            <Button
+              onClick={revisarTodo}
+              loading={verificando}
+              iconLeft={<BadgeCheck className="h-4 w-4" />}
+            >
+              Revisar ahora
+            </Button>
+          }
+        />
+
+        {resumenChequeos ? (
+          <Card className="space-y-3 p-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={resumenChequeos.fallos === 0 ? "accent" : "danger"}>
+                {resumenChequeos.ok}/{resumenChequeos.total} OK
+              </Badge>
+              <span className="text-sm text-ink-2">
+                {resumenChequeos.fallos === 0
+                  ? "Todos los módulos respondieron."
+                  : `${resumenChequeos.fallos} módulo(s) con problemas.`}
+              </span>
+            </div>
+
+            <ul className="divide-y divide-line">
+              {resultados?.map((chequeo) => (
+                <li
+                  key={`${chequeo.modulo}-${chequeo.nombre}`}
+                  className="flex items-start gap-3 py-2.5"
+                >
+                  {chequeo.ok ? (
+                    <CircleCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                  ) : (
+                    <CircleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-ink">
+                      {chequeo.nombre}
+                      <span className="ml-2 text-micro uppercase tracking-[0.1em] text-ink-3">
+                        {chequeo.modulo}
+                      </span>
+                    </p>
+                    <p className={chequeo.ok ? "text-sm text-ink-2" : "text-sm text-danger"}>
+                      {chequeo.detalle}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : (
+          <Card className="p-5">
+            <p className="text-sm text-ink-2">
+              Todavía no corriste la verificación. Con “Revisar ahora” se cuentan los
+              registros de cada módulo y se genera un comprobante de prueba en memoria
+              (no se guarda nada).
+            </p>
+          </Card>
+        )}
+      </section>
+
+      {/* Cuentas */}
+      {/* Cuentas reales en Supabase */}
+      {acceso.fuente === "nube" ? (
+        <section className="space-y-4">
+          <SectionHeading
+            title="Cuentas en la nube"
+            hint="Se leen de public.usuarios. El rol se guarda en Supabase."
+            action={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void nube.recargar()}
+                loading={nube.cargando}
+                iconLeft={<RefreshCw className="h-4 w-4" />}
+              >
+                Recargar
+              </Button>
+            }
+          />
+
+          {nube.resultado && !nube.resultado.ok ? (
+            <Card className="space-y-2 p-5">
+              <p className="text-sm font-medium text-danger">
+                No pudimos leer las cuentas de la nube
+              </p>
+              <p className="text-sm text-ink-2">{nube.resultado.error}</p>
+              <p className="text-sm text-ink-3">
+                Revisá que hayas corrido el SQL de la tabla usuarios y sus políticas.
+              </p>
+            </Card>
+          ) : cuentasNube.length === 0 ? (
+            <Card className="p-5">
+              <p className="text-sm text-ink-2">
+                {nube.cargando
+                  ? "Leyendo cuentas…"
+                  : "Todavía no hay filas en public.usuarios."}
+              </p>
+            </Card>
+          ) : (
+            <Card className="divide-y divide-line">
+              {cuentasNube.map((cuenta) => (
+                <div
+                  key={cuenta.user_id}
+                  className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate text-body font-semibold text-ink">
+                        {cuenta.nombre ?? cuenta.email ?? "Sin nombre"}
+                      </p>
+                      <Badge tone={tonoRol(cuenta.rol)}>{etiquetaRol(cuenta.rol)}</Badge>
+                      {cuenta.email && cuenta.email === acceso.cuenta ? (
+                        <Badge tone="outline">Vos</Badge>
+                      ) : null}
+                    </div>
+                    <p className="mt-0.5 truncate text-sm text-ink-2">
+                      {cuenta.email ?? "sin email"}
+                      {cuenta.negocio_nombre ? ` · ${cuenta.negocio_nombre}` : ""}
+                    </p>
+                    {cuenta.creado_en ? (
+                      <p className="mt-0.5 text-sm text-ink-3">
+                        Alta {formatDateTime(cuenta.creado_en)}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Select
+                      aria-label={`Rol de ${cuenta.email ?? cuenta.user_id}`}
+                      value={cuenta.rol}
+                      onChange={(evento) =>
+                        void cambiarRolEnNube(
+                          cuenta.user_id,
+                          cuenta.email,
+                          evento.target.value as RolUsuario,
+                        )
+                      }
+                      className="h-9 w-[140px] text-sm"
+                    >
+                      {ROLES.map((rol) => (
+                        <option key={rol.value} value={rol.value}>
+                          {rol.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                </div>
+              ))}
+            </Card>
+          )}
+        </section>
+      ) : null}
+
+      <section className="space-y-4">
+        <SectionHeading
+          title="Cuentas de prueba en este dispositivo"
+          hint="Viven en IndexedDB y solo existen en este navegador."
+        />
+
+        {lista.length === 0 ? (
+          <Card className="flex flex-col items-start gap-3 p-6">
+            <p className="text-sm text-ink-2">
+              No hay cuentas cargadas. Creá el usuario de prueba para empezar.
+            </p>
+            <Button onClick={activarDemo} loading={sembrando} iconLeft={<FlaskConical className="h-4 w-4" />}>
+              Sembrar usuarios de prueba
+            </Button>
+          </Card>
+        ) : (
+          <Card className="divide-y divide-line">
+            {lista.map((usuario) => {
+              const esActivo = activo?.id === usuario.id;
+              const esDemo = usuario.id === USUARIO_SUPERADMIN_DEMO.id;
+
+              return (
+                <div key={usuario.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate text-body font-semibold text-ink">
+                        {usuario.nombre ?? "Sin nombre"}
+                      </p>
+                      <Badge tone={tonoRol(usuario.rol)}>{etiquetaRol(usuario.rol)}</Badge>
+                      {esActivo ? <Badge tone="outline">Activa</Badge> : null}
+                    </div>
+                    <p className="mt-0.5 truncate text-sm text-ink-2">
+                      {usuario.email ?? "sin email"}
+                      {usuario.negocio_nombre ? ` · ${usuario.negocio_nombre}` : ""}
+                    </p>
+                    <p className="mt-0.5 text-sm text-ink-3">
+                      Alta {formatDateTime(usuario.creado_en)}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Select
+                      aria-label={`Rol de ${usuario.nombre ?? usuario.email ?? "la cuenta"}`}
+                      value={usuario.rol}
+                      onChange={(evento) =>
+                        void cambiarRol(usuario, evento.target.value as RolUsuario)
+                      }
+                      className="h-9 w-[140px] text-sm"
+                    >
+                      {ROLES.map((rol) => (
+                        <option key={rol.value} value={rol.value}>
+                          {rol.label}
+                        </option>
+                      ))}
+                    </Select>
+
+                    <Button
+                      size="sm"
+                      variant={esActivo ? "success" : "outline"}
+                      disabled={esActivo}
+                      onClick={() => void usarCuenta(usuario)}
+                    >
+                      {esActivo ? "En uso" : "Usar"}
+                    </Button>
+
+                    {aBorrar === usuario.id ? (
+                      <span className="flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => void borrarCuenta(usuario)}
+                        >
+                          Confirmar
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setABorrar(null)}
+                          iconLeft={<X className="h-4 w-4" />}
+                        >
+                          Cancelar
+                        </Button>
+                      </span>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={esDemo}
+                        title={esDemo ? "El superadmin de prueba no se puede borrar" : "Eliminar cuenta"}
+                        onClick={() => setABorrar(usuario.id)}
+                        iconLeft={<Trash2 className="h-4 w-4" />}
+                      >
+                        Eliminar
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </Card>
+        )}
+      </section>
+
+      {/* Nueva cuenta */}
+      <section className="space-y-4">
+        <SectionHeading
+          title="Nueva cuenta local"
+          hint="Alta de prueba en este dispositivo. No crea un usuario en Supabase."
+        />
+
+        <Card className="p-5">
+          <form onSubmit={enviarFormulario} className="grid gap-4 sm:grid-cols-2">
+            <Field label="Nombre" htmlFor="usuario-nombre">
+              <Input
+                id="usuario-nombre"
+                value={formulario.nombre}
+                onChange={(evento) =>
+                  setFormulario((previo) => ({ ...previo, nombre: evento.target.value }))
+                }
+                placeholder="Nombre y apellido"
+                autoComplete="name"
+              />
+            </Field>
+
+            <Field label="Email" htmlFor="usuario-email">
+              <Input
+                id="usuario-email"
+                type="email"
+                value={formulario.email}
+                onChange={(evento) =>
+                  setFormulario((previo) => ({ ...previo, email: evento.target.value }))
+                }
+                placeholder="cuenta@correo.com"
+                autoComplete="email"
+              />
+            </Field>
+
+            <Field label="Negocio" htmlFor="usuario-negocio">
+              <Input
+                id="usuario-negocio"
+                value={formulario.negocio_nombre ?? ""}
+                onChange={(evento) =>
+                  setFormulario((previo) => ({ ...previo, negocio_nombre: evento.target.value }))
+                }
+                placeholder="Nombre del local"
+              />
+            </Field>
+
+            <Field label="Teléfono" htmlFor="usuario-telefono">
+              <Input
+                id="usuario-telefono"
+                value={formulario.telefono ?? ""}
+                onChange={(evento) =>
+                  setFormulario((previo) => ({ ...previo, telefono: evento.target.value }))
+                }
+                placeholder="5491122334455"
+                inputMode="tel"
+              />
+            </Field>
+
+            <Field label="Rol" htmlFor="usuario-rol">
+              <Select
+                id="usuario-rol"
+                value={formulario.rol}
+                onChange={(evento) =>
+                  setFormulario((previo) => ({ ...previo, rol: evento.target.value as RolUsuario }))
+                }
+              >
+                {ROLES.map((rol) => (
+                  <option key={rol.value} value={rol.value}>
+                    {rol.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+
+            <div className="flex items-end sm:col-span-2">
+              <Button type="submit" loading={creando} iconLeft={<Plus className="h-4 w-4" />}>
+                Crear cuenta
+              </Button>
+            </div>
+          </form>
+        </Card>
+      </section>
+
+      <p className="text-sm text-ink-3">
+        ¿Buscás los datos del negocio?{" "}
+        <Link href="/admin" className="font-medium text-accent underline-offset-2 hover:underline">
+          Ir a Balance
+        </Link>
+        .
+      </p>
+    </div>
+  );
+}

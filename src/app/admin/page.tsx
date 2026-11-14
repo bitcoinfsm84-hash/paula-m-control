@@ -1148,6 +1148,23 @@ function SeccionCuenta() {
       <Card>
         <div className="p-4 md:p-5 space-y-4">
           <SectionHeading
+            title="Superadmin"
+            hint="Cuentas, roles y verificación de todos los módulos."
+          />
+          <p className="text-sm text-ink-2">
+            Creá cuentas de prueba, cambiá roles y corré un chequeo funcional de la
+            libreta (clientes, catálogo, ventas, cobros, cierre de caja y recibos).
+          </p>
+          <Link href="/superadmin" className={buttonVariants({ variant: "outline" })}>
+            <Users className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            Abrir panel superadmin
+          </Link>
+        </div>
+      </Card>
+
+      <Card>
+        <div className="p-4 md:p-5 space-y-4">
+          <SectionHeading
             title="Datos de este dispositivo"
             hint="Limpiar la libreta local sin tocar la nube."
           />
