@@ -1,0 +1,242 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  Bell,
+  CalendarClock,
+  CheckCheck,
+  Package,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
+
+import { cn } from "@/lib/utils";
+import {
+  limpiarLeidas,
+  marcarLeida,
+  marcarTodasLeidas,
+} from "@/lib/notificaciones";
+import {
+  useNotificaciones,
+  useNotificacionesSinLeer,
+  useSonidoNotificaciones,
+} from "@/hooks/useNotificaciones";
+import type { Notificacion } from "@/types/models";
+
+/** "hace 5 min", "hace 2 h", "hace 3 d". */
+function hace(iso: string): string {
+  const fecha = new Date(iso);
+  if (Number.isNaN(fecha.getTime())) return "";
+
+  const minutos = Math.max(0, Math.round((Date.now() - fecha.getTime()) / 60000));
+  if (minutos < 1) return "recién";
+  if (minutos < 60) return `hace ${minutos} min`;
+
+  const horas = Math.round(minutos / 60);
+  if (horas < 24) return `hace ${horas} h`;
+
+  const dias = Math.round(horas / 24);
+  return `hace ${dias} d`;
+}
+
+function IconoAviso({ aviso }: { aviso: Notificacion }) {
+  const Icono = aviso.tipo === "stock_bajo" || aviso.tipo === "sin_stock"
+    ? Package
+    : CalendarClock;
+
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-md",
+        aviso.severidad === "alta"
+          ? "bg-danger-soft text-danger"
+          : "bg-amber-soft text-amber",
+      )}
+    >
+      <Icono className="h-4 w-4" />
+    </span>
+  );
+}
+
+export function CampanaNotificaciones({
+  className,
+  alineacion = "derecha",
+}: {
+  className?: string;
+  alineacion?: "derecha" | "izquierda";
+}) {
+  const avisos = useNotificaciones();
+  const sinLeer = useNotificacionesSinLeer();
+  const sonido = useSonidoNotificaciones();
+
+  const [abierto, setAbierto] = useState(false);
+  const contenedor = useRef<HTMLDivElement>(null);
+
+  const cerrar = useCallback(() => setAbierto(false), []);
+
+  useEffect(() => {
+    if (!abierto) return;
+
+    const alClicFuera = (evento: MouseEvent) => {
+      if (!contenedor.current?.contains(evento.target as Node)) cerrar();
+    };
+    const alEscape = (evento: KeyboardEvent) => {
+      if (evento.key === "Escape") cerrar();
+    };
+
+    document.addEventListener("mousedown", alClicFuera);
+    document.addEventListener("keydown", alEscape);
+    return () => {
+      document.removeEventListener("mousedown", alClicFuera);
+      document.removeEventListener("keydown", alEscape);
+    };
+  }, [abierto, cerrar]);
+
+  const lista = avisos ?? [];
+  const leidas = lista.filter((aviso) => aviso.leida_en).length;
+
+  return (
+    <div ref={contenedor} className={cn("relative", className)}>
+      <button
+        type="button"
+        onClick={() => setAbierto((previo) => !previo)}
+        aria-label={
+          sinLeer > 0
+            ? `Notificaciones: ${sinLeer} sin leer`
+            : "Notificaciones"
+        }
+        aria-expanded={abierto}
+        aria-haspopup="dialog"
+        className="focus-ring relative inline-flex h-11 w-11 items-center justify-center rounded-md text-ink-2 transition-colors duration-[var(--dur)] ease-paper hover:bg-surface-2 hover:text-ink"
+      >
+        <Bell aria-hidden="true" className="h-[18px] w-[18px]" />
+        {sinLeer > 0 ? (
+          <span
+            aria-hidden="true"
+            className="tabular absolute right-1.5 top-1.5 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-danger px-1 text-[10px] font-bold leading-none text-surface"
+          >
+            {sinLeer > 99 ? "99+" : sinLeer}
+          </span>
+        ) : null}
+      </button>
+
+      {abierto ? (
+        <div
+          role="dialog"
+          aria-label="Notificaciones"
+          className={cn(
+            "absolute top-[calc(100%+8px)] z-50 w-[min(360px,calc(100vw-24px))] overflow-hidden rounded-lg border border-line bg-surface shadow-sheet",
+            alineacion === "derecha" ? "right-0" : "left-0",
+          )}
+        >
+          <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
+            <p className="flex-1 text-sm font-semibold text-ink">
+              Notificaciones
+              {sinLeer > 0 ? (
+                <span className="ml-1.5 text-ink-3">({sinLeer})</span>
+              ) : null}
+            </p>
+
+            <button
+              type="button"
+              onClick={() => void sonido.cambiar(!sonido.activo)}
+              aria-label={sonido.activo ? "Silenciar avisos" : "Activar sonido"}
+              title={sonido.activo ? "Sonido activado" : "Sonido silenciado"}
+              className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+            >
+              {sonido.activo ? (
+                <Volume2 aria-hidden="true" className="h-4 w-4" />
+              ) : (
+                <VolumeX aria-hidden="true" className="h-4 w-4" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void marcarTodasLeidas()}
+              disabled={sinLeer === 0}
+              aria-label="Marcar todas como leídas"
+              title="Marcar todas como leídas"
+              className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink disabled:opacity-40"
+            >
+              <CheckCheck aria-hidden="true" className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={cerrar}
+              aria-label="Cerrar notificaciones"
+              className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+            >
+              <X aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </div>
+
+          <ul className="max-h-[60vh] divide-y divide-line overflow-y-auto">
+            {lista.length === 0 ? (
+              <li className="px-4 py-8 text-center">
+                <p className="text-sm font-medium text-ink">Todo al día</p>
+                <p className="mt-1 text-sm text-ink-2">
+                  No hay deudas vencidas ni stock bajo.
+                </p>
+              </li>
+            ) : (
+              lista.map((aviso) => (
+                <li key={aviso.id}>
+                  <Link
+                    href={aviso.href}
+                    onClick={() => {
+                      void marcarLeida(aviso.id);
+                      cerrar();
+                    }}
+                    className={cn(
+                      "focus-ring flex items-start gap-3 px-3 py-3 transition-colors hover:bg-surface-2/70",
+                      !aviso.leida_en && "bg-accent-soft/25",
+                    )}
+                  >
+                    <IconoAviso aviso={aviso} />
+
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline gap-2">
+                        <span className="truncate text-sm font-semibold text-ink">
+                          {aviso.titulo}
+                        </span>
+                        {!aviso.leida_en ? (
+                          <span
+                            aria-label="Sin leer"
+                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
+                          />
+                        ) : null}
+                      </span>
+                      <span className="mt-0.5 block text-sm text-ink-2">
+                        {aviso.detalle}
+                      </span>
+                      <span className="mt-1 block text-xs text-ink-3">
+                        {hace(aviso.creada_en)}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))
+            )}
+          </ul>
+
+          {leidas > 0 ? (
+            <div className="border-t border-line px-3 py-2 text-right">
+              <button
+                type="button"
+                onClick={() => void limpiarLeidas()}
+                className="focus-ring rounded-md px-2 py-1 text-xs font-medium text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+              >
+                Limpiar leídas
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

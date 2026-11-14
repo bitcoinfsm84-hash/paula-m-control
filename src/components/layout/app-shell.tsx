@@ -9,6 +9,7 @@ import { MigrationNotice } from "@/components/auth/MigrationNotice";
 import { SessionGuard } from "@/components/auth/SessionGuard";
 import { PerfilSync } from "@/components/perfil/PerfilSync";
 import { BannerSoporte } from "@/components/superadmin/banner-soporte";
+import { MotorNotificaciones } from "@/components/notificaciones/motor";
 import { esRutaPublica } from "@/lib/authRoutes";
 import { AppHeader } from "./app-header";
 import { BottomNav } from "./bottom-nav";
@@ -79,6 +80,7 @@ function ProtectedShell({ children }: AppShellProps) {
         >
           <SessionGuard />
           <PerfilSync />
+          <MotorNotificaciones />
           <MigrationNotice />
           <BannerSoporte />
           {children}

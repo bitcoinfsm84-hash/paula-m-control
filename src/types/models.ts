@@ -178,3 +178,30 @@ export interface Usuario {
   creado_en: string;
   actualizado_en?: string;
 }
+
+/** Tipo de aviso del centro de notificaciones. */
+export type TipoNotificacion =
+  | "deuda_vencida"
+  | "vence_hoy"
+  | "stock_bajo"
+  | "sin_stock";
+
+/**
+ * Aviso local (campanita de la app).
+ *
+ * `clave` es estable por evento (cuota o producto) para no duplicar avisos en
+ * cada barrido: si ya existe, se actualiza; si el evento desaparece (se cobró o
+ * se repuso stock), se borra.
+ */
+export interface Notificacion {
+  id: string;
+  user_id: string;
+  clave: string;
+  tipo: TipoNotificacion;
+  titulo: string;
+  detalle: string;
+  href: string;
+  severidad: "alta" | "media";
+  creada_en: string;
+  leida_en: string | null;
+}

@@ -9,6 +9,7 @@ import type {
   VentaItem,
   CashClosure,
   Usuario,
+  Notificacion,
 } from "@/types/models";
 
 /**
@@ -83,6 +84,7 @@ class CrediControlDatabase extends Dexie {
   pagos!: EntityTable<Pago, "id">;
   cash_closures!: EntityTable<CashClosure, "id">;
   usuarios!: EntityTable<Usuario, "id">;
+  notificaciones!: EntityTable<Notificacion, "id">;
   sync_queue!: EntityTable<SyncQueueItem, "id">;
   user_profile!: EntityTable<LocalUserProfile, "id">;
   settings!: EntityTable<SettingsRow, "key">;
@@ -177,6 +179,12 @@ class CrediControlDatabase extends Dexie {
     // de superadmin. No toca datos existentes.
     this.version(3).stores({
       usuarios: "id, user_id, email, rol, creado_en",
+    });
+
+    // v4: centro de notificaciones (campanita). Se borra y se regenera sola a
+    // partir de los datos, así que no necesita sincronizarse.
+    this.version(4).stores({
+      notificaciones: "id, clave, tipo, leida_en, creada_en",
     });
   }
 }

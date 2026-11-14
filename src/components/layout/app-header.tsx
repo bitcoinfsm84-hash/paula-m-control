@@ -2,6 +2,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { CampanaNotificaciones } from "@/components/notificaciones/campana";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./brand-mark";
 import { ProfileButton } from "./profile-link";
@@ -74,6 +75,7 @@ export function AppHeader({
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {title ? null : <SyncBadge className="mr-1" />}
           {action}
+          <CampanaNotificaciones />
           <ProfileButton />
           <ThemeToggle />
         </div>

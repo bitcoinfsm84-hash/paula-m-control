@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Plus } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { CampanaNotificaciones } from "@/components/notificaciones/campana";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./brand-mark";
 import { isNavActive, NAV_ITEMS } from "./nav-items";
@@ -112,7 +113,10 @@ export function RailNav({ overdueCount }: RailNavProps) {
 
         <div className="flex items-center justify-between gap-2 px-1">
           <SyncBadge />
-          <ThemeToggle />
+          <div className="flex items-center gap-1.5">
+            <CampanaNotificaciones alineacion="izquierda" />
+            <ThemeToggle />
+          </div>
         </div>
       </div>
     </aside>
