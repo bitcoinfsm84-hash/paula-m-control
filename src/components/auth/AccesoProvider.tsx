@@ -1,0 +1,254 @@
+"use client";
+
+import * as React from "react";
+
+import { sincronizarAhora } from "@/db/syncEngine";
+import {
+  esAdmin,
+  esEmpleado,
+  esRevendedor,
+  esSuperadmin,
+  getAccesoActual,
+  limpiarAccesoActual,
+  normalizarRolEfectivo,
+  puedeCrearClientes,
+  puedeCobrar,
+  puedeEditarProductos,
+  puedeVerBalance,
+  puedeVerContabilidad,
+  setAccesoActual,
+  soloClientesPropios,
+  subscribeAcceso,
+  tieneAcceso,
+  type Acceso,
+  type EstadoAcceso,
+} from "@/lib/accesoActual";
+import {
+  consultarAccesoNube,
+  leerAccesoCache,
+  sincronizarAcceso,
+} from "@/lib/accesoNube";
+
+/**
+ * Contexto de acceso multi-tenant de la app.
+ *
+ * `AccesoProvider` se monta UNA vez dentro del shell autenticado. Al abrir la
+ * app:
+ *
+ * 1. Pinta con el último acceso guardado en este dispositivo (offline-first).
+ * 2. Consulta Supabase (`miembros_negocio` + `negocios`) y corrige el rol.
+ * 3. Publica el resultado en `accesoActual` (lo lee la capa de datos) y en el
+ *    contexto de React (lo leen la navegación y las pantallas).
+ *
+ * `useAcceso()` nunca lanza aunque se use fuera del provider (login, tests):
+ * devuelve el acceso global y los permisos calculados.
+ */
+
+export interface AccesoContextValue {
+  /** Acceso vigente; `null` mientras se resuelve o si la cuenta no tiene rol. */
+  acceso: Acceso | null;
+  estado: EstadoAcceso;
+  cargando: boolean;
+  error: string | null;
+  /** `true` si falta aplicar el SQL multi-tenant en Supabase. */
+  sinMigracion: boolean;
+  /** Vuelve a consultar la nube a pedido (ej. tras aceptar una invitación). */
+  refrescar: () => Promise<void>;
+  /** ¿Tiene un rol activo que le permite usar la libreta? */
+  habilitado: boolean;
+  /** Rol efectivo o `null`. */
+  rol: Acceso["rol"] | null;
+  negocioId: string | null;
+  nombreNegocio: string | null;
+  /** Slug del catálogo público (`/catalogo/<slug>`), si la Fase 2.1 está aplicada. */
+  slug: string | null;
+  /** Teléfono del negocio para los links de WhatsApp. */
+  telefono: string | null;
+  userId: string | null;
+  // Atajos de permisos, para no repetir `puedeVerBalance(acceso?.rol)`.
+  esAdmin: boolean;
+  esEmpleado: boolean;
+  esRevendedor: boolean;
+  esSuperadmin: boolean;
+  verBalance: boolean;
+  verContabilidad: boolean;
+  editarProductos: boolean;
+  crearClientes: boolean;
+  cobrar: boolean;
+  soloPropios: boolean;
+}
+
+const AccesoContext = React.createContext<AccesoContextValue | null>(null);
+
+function calcularValor(
+  acceso: Acceso | null,
+  estado: EstadoAcceso,
+  cargando: boolean,
+  error: string | null,
+  refrescar: () => Promise<void>,
+): AccesoContextValue {
+  const rol = normalizarRolEfectivo(acceso?.rol ?? null);
+
+  return {
+    acceso,
+    estado,
+    cargando,
+    error,
+    sinMigracion: estado === "sin-migracion",
+    refrescar,
+    habilitado: tieneAcceso(acceso),
+    rol,
+    negocioId: acceso?.negocioId ?? null,
+    nombreNegocio: acceso?.nombreNegocio ?? null,
+    slug: acceso?.slug ?? null,
+    telefono: acceso?.telefono ?? null,
+    userId: acceso?.userId ?? null,
+    esAdmin: esAdmin(rol),
+    esEmpleado: esEmpleado(rol),
+    esRevendedor: esRevendedor(rol),
+    esSuperadmin: esSuperadmin(rol),
+    verBalance: puedeVerBalance(rol),
+    verContabilidad: puedeVerContabilidad(rol),
+    editarProductos: puedeEditarProductos(rol),
+    crearClientes: puedeCrearClientes(rol),
+    cobrar: puedeCobrar(rol),
+    soloPropios: soloClientesPropios(rol),
+  };
+}
+
+/** Valor por defecto cuando no hay provider montado (login, tests, Storybook). */
+function valorSinProvider(): AccesoContextValue {
+  return calcularValor(
+    getAccesoActual(),
+    "cargando",
+    false,
+    null,
+    async () => undefined,
+  );
+}
+
+export function AccesoProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}): React.ReactElement {
+  const [acceso, setAcceso] = React.useState<Acceso | null>(
+    () => getAccesoActual(),
+  );
+  const [estado, setEstado] = React.useState<EstadoAcceso>("cargando");
+  const [cargando, setCargando] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const syncDisparado = React.useRef(false);
+
+  const aplicarResultado = React.useCallback(
+    (resultado: Awaited<ReturnType<typeof consultarAccesoNube>>) => {
+      setEstado(resultado.estado);
+      setError(resultado.error ?? null);
+      setAcceso(getAccesoActual());
+      setCargando(false);
+    },
+    [],
+  );
+
+  const refrescar = React.useCallback(async () => {
+    setCargando(true);
+    try {
+      aplicarResultado(await sincronizarAcceso());
+    } catch (fallo) {
+      setError(
+        fallo instanceof Error ? fallo.message : "No pudimos leer tu acceso.",
+      );
+      setEstado("error");
+      setCargando(false);
+    }
+  }, [aplicarResultado]);
+
+  React.useEffect(() => {
+    let cancelado = false;
+
+    const desuscribir = subscribeAcceso((siguiente) => {
+      if (!cancelado) setAcceso(siguiente);
+    });
+
+    (async () => {
+      // 1. Pintar rápido con el cache del dispositivo (si hay).
+      try {
+        const cache = await leerAccesoCache();
+        if (!cancelado && cache) {
+          setAccesoActual(cache);
+          setAcceso(cache);
+          setEstado("listo");
+        }
+      } catch {
+        /* sin cache: seguimos */
+      }
+
+      if (cancelado) return;
+
+      // 2. Resolver contra Supabase (rol real).
+      try {
+        const resultado = await sincronizarAcceso();
+        if (cancelado) return;
+        aplicarResultado(resultado);
+
+        // Con el negocio ya resuelto, empujamos y bajamos datos una vez: el
+        // sync que dispara `SessionGuard` puede haber corrido antes de que el
+        // acceso estuviera listo (y entonces trató al equipo como "legado").
+        if (!syncDisparado.current && resultado.acceso) {
+          syncDisparado.current = true;
+          void sincronizarAhora().catch(() => undefined);
+        }
+      } catch (fallo) {
+        if (cancelado) return;
+        const cache = await leerAccesoCache().catch(() => null);
+        if (cache) {
+          setAcceso(cache);
+          setEstado("listo");
+          setError(
+            fallo instanceof Error
+              ? fallo.message
+              : "No pudimos leer tu acceso en la nube.",
+          );
+        } else {
+          limpiarAccesoActual();
+          setAcceso(null);
+          setEstado("error");
+          setError(
+            fallo instanceof Error
+              ? fallo.message
+              : "No pudimos leer tu acceso en la nube.",
+          );
+        }
+        setCargando(false);
+      }
+    })();
+
+    return () => {
+      cancelado = true;
+      desuscribir();
+    };
+  }, [aplicarResultado]);
+
+  const valor = React.useMemo(
+    () => calcularValor(acceso, estado, cargando, error, refrescar),
+    [acceso, estado, cargando, error, refrescar],
+  );
+
+  return (
+    <AccesoContext.Provider value={valor}>{children}</AccesoContext.Provider>
+  );
+}
+
+/** Acceso vigente + permisos. Seguro fuera del provider. */
+export function useAcceso(): AccesoContextValue {
+  return React.useContext(AccesoContext) ?? valorSinProvider();
+}
+
+/**
+ * ¿El acceso ya está resuelto? Útil para no mostrar la navegación vacía
+ * durante el primer instante (los layouts la usan para evitar parpadeos).
+ */
+export function useAccesoResuelto(): boolean {
+  const { cargando, acceso } = useAcceso();
+  return !cargando && acceso !== null;
+}

@@ -1,0 +1,196 @@
+import { whatsappPhone } from "@/lib/format";
+
+/**
+ * Helpers puros del catálogo público.
+ *
+ * Este módulo no toca Supabase ni React: lo comparten las páginas del catálogo,
+ * el panel privado (links y botones de compartir) y los tests con `node --test`.
+ *
+ * Regla de oro: **nunca** se arma un link de WhatsApp sin teléfono válido ni un
+ * mensaje sin el nombre del producto. Ante la duda, se devuelve `null` y la UI
+ * oculta el botón.
+ */
+
+export const RUTA_CATALOGO = "/catalogo";
+
+/** Negocio tal como lo devuelve la RPC pública. */
+export interface NegocioCatalogo {
+  id: string;
+  nombre_negocio: string;
+  slug: string;
+  telefono: string | null;
+  /** Foto de perfil del dueño (data URL o URL de Storage). */
+  logo_url: string | null;
+}
+
+/** Producto tal como lo devuelve la RPC pública (sin costos ni user_id). */
+export interface ProductoCatalogo {
+  id: string;
+  nombre: string;
+  categoria: string | null;
+  descripcion: string | null;
+  precio_venta: number;
+  stock_actual: number;
+  imagen_url: string | null;
+}
+
+export interface CatalogoPublico {
+  negocio: NegocioCatalogo;
+  productos: ProductoCatalogo[];
+}
+
+export interface ProductoCatalogoDetalle {
+  negocio: NegocioCatalogo;
+  producto: ProductoCatalogo;
+}
+
+/** Slug aceptado en la URL: minúsculas, números y guiones simples. */
+const SLUG_VALIDO = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Normaliza el slug que llega por la URL (decode + minúsculas + trim). */
+export function normalizarSlug(valor: string | null | undefined): string {
+  if (!valor) return "";
+  try {
+    return decodeURIComponent(valor).trim().toLowerCase();
+  } catch {
+    return valor.trim().toLowerCase();
+  }
+}
+
+/** ¿Es un slug con forma válida? (evita pegarle a la base por URLs basura). */
+export function esSlugValido(slug: string | null | undefined): boolean {
+  const normalizado = normalizarSlug(slug);
+  return normalizado.length > 0 && normalizado.length <= 80 && SLUG_VALIDO.test(normalizado);
+}
+
+/** `/catalogo/<slug>` */
+export function urlCatalogo(slug: string): string {
+  return `${RUTA_CATALOGO}/${encodeURIComponent(normalizarSlug(slug))}`;
+}
+
+/** `/catalogo/<slug>/<productoId>` */
+export function urlProducto(slug: string, productoId: string): string {
+  return `${urlCatalogo(slug)}/${encodeURIComponent(productoId)}`;
+}
+
+/**
+ * Convierte una ruta interna en URL absoluta para compartir.
+ * `origen` se toma de `window.location.origin` en el cliente.
+ */
+export function urlAbsoluta(ruta: string, origen: string): string {
+  const base = (origen ?? "").replace(/\/+$/, "");
+  const limpia = ruta.startsWith("/") ? ruta : `/${ruta}`;
+  return `${base}${limpia}`;
+}
+
+/** Mensaje exacto pedido para "Consultar" en un producto. */
+export function mensajeProducto(nombreProducto: string): string {
+  return `¡Hola! Vi el producto ${nombreProducto.trim()} en tu catálogo y me interesa.`;
+}
+
+/** Mensaje para el botón general del encabezado. */
+export function mensajeCatalogo(nombreNegocio?: string | null): string {
+  const negocio = nombreNegocio?.trim();
+  return negocio
+    ? `¡Hola! Vi tu catálogo de ${negocio} y quería consultarte.`
+    : "¡Hola! Vi tu catálogo y quería consultarte.";
+}
+
+/** Link de `wa.me` con destinatario y texto. `null` si no hay teléfono. */
+export function linkWhatsapp(
+  telefono: string | null | undefined,
+  mensaje: string,
+): string | null {
+  const numero = whatsappPhone(telefono);
+  if (!numero) return null;
+  return `https://wa.me/${numero}?text=${encodeURIComponent(mensaje.trim())}`;
+}
+
+/** "Consultar" de un producto del catálogo. */
+export function linkWhatsappProducto(
+  telefono: string | null | undefined,
+  nombreProducto: string,
+): string | null {
+  return linkWhatsapp(telefono, mensajeProducto(nombreProducto));
+}
+
+/** Botón general "Contactar por WhatsApp" del encabezado. */
+export function linkWhatsappNegocio(
+  telefono: string | null | undefined,
+  nombreNegocio?: string | null,
+): string | null {
+  return linkWhatsapp(telefono, mensajeCatalogo(nombreNegocio));
+}
+
+/**
+ * Compartir un link SIN destinatario fijo: WhatsApp abre la lista de contactos.
+ * Es lo que usa la dueña/revendedora para mandarle el catálogo a una clienta.
+ */
+export function linkWhatsappCompartir(texto: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(texto.trim())}`;
+}
+
+/** Texto para compartir un producto desde la app privada. */
+export function mensajeCompartirProducto(
+  nombreNegocio: string | null | undefined,
+  nombreProducto: string,
+  url: string,
+): string {
+  const negocio = nombreNegocio?.trim();
+  const firma = negocio ? ` de ${negocio}` : "";
+  return `¡Hola! Mirá ${nombreProducto.trim()}${firma}:\n${url}\nSi te gusta, te lo reservo.`;
+}
+
+/** Texto para compartir el catálogo completo desde la app privada. */
+export function mensajeCompartirCatalogo(
+  nombreNegocio: string | null | undefined,
+  url: string,
+): string {
+  const negocio = nombreNegocio?.trim();
+  return negocio
+    ? `¡Hola! Te comparto el catálogo de ${negocio}:\n${url}`
+    : `¡Hola! Te comparto mi catálogo:\n${url}`;
+}
+
+/** Descripción para la ficha pública: la cargada o un fallback honesto. */
+export function descripcionProducto(producto: ProductoCatalogo): string {
+  const propia = producto.descripcion?.trim();
+  if (propia) return propia;
+
+  const categoria = producto.categoria?.trim();
+  if (categoria) {
+    return `Un producto de ${categoria} de la colección. Consultanos por talles, colores y disponibilidad.`;
+  }
+  return "Consultanos por talles, colores y disponibilidad.";
+}
+
+/** Iniciales para el logo cuando el negocio no cargó una foto. */
+export function inicialesNegocio(nombre: string | null | undefined): string {
+  const palabras = (nombre ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2);
+  if (palabras.length === 0) return "PM";
+  return palabras.map((palabra) => palabra.charAt(0).toUpperCase()).join("");
+}
+
+/** Aviso de stock bajo en la vidriera (null si hay stock holgado). */
+export function etiquetaDisponibilidad(stock: number): string | null {
+  const unidades = Number.isFinite(stock) ? Math.max(0, Math.trunc(stock)) : 0;
+  if (unidades === 0) return "Agotado";
+  if (unidades === 1) return "Última unidad";
+  if (unidades <= 3) return `Últimas ${unidades} unidades`;
+  return null;
+}
+
+/** Precio para mostrar en la vidriera. */
+export function precioCatalogo(precio: number): string {
+  const valor = Number.isFinite(precio) ? Math.max(0, precio) : 0;
+  return valor.toLocaleString("es-AR", {
+    style: "currency",
+    currency: "ARS",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  });
+}

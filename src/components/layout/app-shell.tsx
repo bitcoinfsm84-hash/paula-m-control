@@ -5,7 +5,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { AuthGate } from "@/components/auth/AuthGate";
+import { AccesoProvider } from "@/components/auth/AccesoProvider";
+import { AvisoMultitenant } from "@/components/auth/AvisoMultitenant";
 import { MigrationNotice } from "@/components/auth/MigrationNotice";
+import { RutaPorRol } from "@/components/auth/RutaPorRol";
 import { SessionGuard } from "@/components/auth/SessionGuard";
 import { PerfilSync } from "@/components/perfil/PerfilSync";
 import { BannerSoporte } from "@/components/superadmin/banner-soporte";
@@ -61,35 +64,38 @@ function PublicShell({
  */
 function ProtectedShell({ children }: AppShellProps) {
   return (
-    <div className="min-h-dvh bg-paper">
-      <a
-        href="#contenido"
-        className="fixed left-4 top-4 z-[80] -translate-y-24 rounded-md bg-accent px-4 py-3 text-sm font-semibold text-surface shadow-sheet transition-transform duration-[var(--dur)] ease-paper focus:translate-y-0 focus-ring"
-      >
-        Saltar al contenido
-      </a>
-
-      <RailNav />
-
-      <div className="flex min-h-dvh flex-col lg:pl-[248px]">
-        <AppHeader className="lg:hidden" />
-
-        <main
-          id="contenido"
-          className="mx-auto w-full max-w-content flex-1 px-3 pb-24 pt-4 sm:px-4 lg:px-6 lg:pb-8 lg:pt-6 safe-b"
+    <AccesoProvider>
+      <div className="min-h-dvh bg-paper">
+        <a
+          href="#contenido"
+          className="fixed left-4 top-4 z-[80] -translate-y-24 rounded-md bg-accent px-4 py-3 text-sm font-semibold text-surface shadow-sheet transition-transform duration-[var(--dur)] ease-paper focus:translate-y-0 focus-ring"
         >
-          <SessionGuard />
-          <PerfilSync />
-          <MotorNotificaciones />
-          <MigrationNotice />
-          <BannerSoporte />
-          {children}
-          <FooterLegal />
-        </main>
-      </div>
+          Saltar al contenido
+        </a>
 
-      <BottomNav />
-    </div>
+        <RailNav />
+
+        <div className="flex min-h-dvh flex-col lg:pl-[248px]">
+          <AppHeader className="lg:hidden" />
+
+          <main
+            id="contenido"
+            className="mx-auto w-full max-w-content flex-1 px-3 pb-24 pt-4 sm:px-4 lg:px-6 lg:pb-8 lg:pt-6 safe-b"
+          >
+            <SessionGuard />
+            <PerfilSync />
+            <MotorNotificaciones />
+            <MigrationNotice />
+            <AvisoMultitenant />
+            <BannerSoporte />
+            <RutaPorRol>{children}</RutaPorRol>
+            <FooterLegal />
+          </main>
+        </div>
+
+        <BottomNav />
+      </div>
+    </AccesoProvider>
   );
 }
 

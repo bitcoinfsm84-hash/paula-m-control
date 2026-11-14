@@ -690,3 +690,21 @@ ALTER TABLE public.impersonaciones ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "impersonaciones_select_super" ON public.impersonaciones;
 CREATE POLICY "impersonaciones_select_super" ON public.impersonaciones
     FOR SELECT USING (public.es_superadmin());
+
+-- ==============================================================================
+-- 20. MULTI-TENANT (FASE 1) — PASO SIGUIENTE OBLIGATORIO
+-- ==============================================================================
+-- Este script crea la base "de un solo dueño". Para el modelo multi-tenant
+-- (dueña + empleadas + revendedoras, cada negocio con sus datos y RLS por rol)
+-- hay que ejecutar DESPUÉS, en el mismo SQL Editor:
+--
+--     supabase/sql/multi-tenant-fase1.sql
+--
+-- Ese script es idempotente: agrega `negocios`, `miembros_negocio`,
+-- `negocio_id` en las tablas de datos y reemplaza las políticas RLS por las
+-- de multi-tenant. Sin él, la app funciona en "modo legado" (una cuenta por
+-- dispositivo) y la UI avisa que falta la migración.
+--
+-- La migración formal equivalente está en:
+--     supabase/migrations/20261115000000_multi_tenant.sql
+-- Documentación: MULTI-TENANT.md

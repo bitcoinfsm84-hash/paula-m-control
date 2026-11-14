@@ -19,8 +19,19 @@ test("las rutas públicas se pueden abrir sin sesión", () => {
     "/icons/icon-192x192.png",
     "/manifest.json",
     "/favicon.ico",
+    // Catálogo público (lo comparte la dueña por WhatsApp, sin login).
+    "/catalogo",
+    "/catalogo/paula-m-control",
+    "/catalogo/paula-m-control/",
+    "/catalogo/paula-m-control/0f4c2b8e-1111-4111-8111-111111111111",
   ]) {
     assert.equal(esRutaPublica(ruta), true, `esperaba pública: ${ruta}`);
+  }
+});
+
+test("una ruta que empieza como el catálogo pero no lo es sigue siendo privada", () => {
+  for (const ruta of ["/catalogos", "/catalogo-privado"]) {
+    assert.equal(esRutaPublica(ruta), false, `esperaba privada: ${ruta}`);
   }
 });
 

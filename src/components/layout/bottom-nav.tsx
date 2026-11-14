@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useAcceso } from "@/components/auth/AccesoProvider";
 import { cn } from "@/lib/utils";
-import { isNavActive, NAV_ITEMS, PERFIL_ITEM } from "./nav-items";
+import { isNavActive, navItemsVisibles, PERFIL_ITEM } from "./nav-items";
 import { useOverdueCount } from "./use-overdue-count";
 
 export interface BottomNavProps {
@@ -12,21 +13,34 @@ export interface BottomNavProps {
 }
 
 /**
- * Barra inferior móvil con 6 destinos (incluye Mi perfil). El activo se marca
- * con barra de tinta y color de acento. Zona táctil de 56px + safe area.
+ * Barra inferior móvil: destinos de la libreta (según el rol) + Mi perfil.
+ * El activo se marca con barra de tinta y color de acento. Zona táctil de 56px
+ * + safe area. La grilla se arma con la cantidad real de destinos: 6 para la
+ * dueña, 5 para empleada/revendedora y 2 para el superadmin.
  */
 export function BottomNav({ overdueCount }: BottomNavProps) {
   const pathname = usePathname() ?? "/";
   const liveOverdue = useOverdueCount();
   const overdue = overdueCount ?? liveOverdue;
-  const items = [...NAV_ITEMS, PERFIL_ITEM];
+  const { cargando, rol } = useAcceso();
+  // Mientras el rol se resuelve mostramos la nav de admin: nunca una barra
+  // vacía. Si ya hay rol (por ejemplo del cache offline), manda ese.
+  const items = [
+    ...navItemsVisibles(rol ?? (cargando ? "admin" : null)),
+    PERFIL_ITEM,
+  ];
 
   return (
     <nav
       aria-label="Navegación principal"
       className="safe-pb fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface lg:hidden"
     >
-      <div className="mx-auto grid w-full max-w-content grid-cols-6 px-1">
+      <div
+        className="mx-auto grid w-full max-w-content px-1"
+        style={{
+          gridTemplateColumns: `repeat(${Math.max(items.length, 1)}, minmax(0, 1fr))`,
+        }}
+      >
         {items.map((item) => {
           const active = isNavActive(pathname, item.href);
           const Icon = item.icon;

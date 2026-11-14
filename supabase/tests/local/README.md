@@ -1,0 +1,86 @@
+# Tests locales del SQL multi-tenant
+
+Estos archivos **NO se ejecutan en Supabase**: son para verificar el SQL contra un
+PostgreSQL 17 aislado (puerto 55432) que administra el harness `.pgtest\pg.ps1`.
+No tocan el PostgreSQL del usuario ni la base real.
+
+## Requisitos
+
+- Windows + PowerShell (5.1 o superior).
+- PostgreSQL 17 instalado en `C:\Program Files\PostgreSQL\17\bin`.
+- Correr **desde la raíz del proyecto** (`...\app de deudas`).
+
+## Secuencia canónica (base `mt`, 2 negocios: Paula + Otra Dueña)
+
+```powershell
+.\.pgtest\pg.ps1 reset -Name mt
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\00_bootstrap.sql -Name mt
+.\.pgtest\pg.ps1 exec -File schema.sql -Name mt
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\01_seed_datos.sql -Name mt
+.\.pgtest\pg.ps1 exec -File supabase\sql\multi-tenant-fase1.sql -Name mt   # 1ª
+.\.pgtest\pg.ps1 exec -File supabase\sql\multi-tenant-fase1.sql -Name mt   # 2ª = idempotencia
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\20_rls_verificacion.sql -Name mt
+.\.pgtest\pg.ps1 exec -File supabase\sql\verificar-multitenant.sql -Name mt
+```
+
+Resultado esperado: **exit code 0** en cada paso. La matriz RLS imprime
+`TODO OK — matriz RLS multi-tenant verificada (155 aserciones)`.
+
+## Archivos
+
+| Archivo | Para qué sirve |
+| --- | --- |
+| `00_bootstrap.sql` | Simula auth/storage de Supabase + 6 cuentas de prueba con UUID fijos. No modificar. |
+| `01_seed_datos.sql` | Estado "producción actual": datos de Paula y de la Otra Dueña, SIN multi-tenant. |
+| `20_rls_verificacion.sql` | Matriz de RLS con impersonación (`set local role authenticated`). Falla con `RAISE EXCEPTION`; termina en "TODO OK". |
+| `30_backfill_modos.ps1` | Evidencia de los 3 modos de backfill (ver abajo). |
+
+## Los 3 modos del backfill (script automático)
+
+```powershell
+.\supabase\tests\local\30_backfill_modos.ps1
+```
+
+Crea y verifica **tres bases separadas** en el mismo harness (no toca `mt`):
+
+| Modo | Base | Configuración | Resultado esperado |
+| --- | --- | --- | --- |
+| A | `mt_auto` | `v_email_dueno = ''` (default) + **solo Paula tiene datos** | 1 negocio (Paula) con TODOS los datos de la base |
+| B | `mt_b` | `v_email_dueno = ''` (default) + **dos cuentas con datos** | 2 negocios separados y aislados (uno por cuenta) |
+| C | `mt_consol` | `v_email_dueno = 'paula@test.local'` (modo consolidado) | 1 negocio (Paula) con TODOS los datos; la Otra Dueña queda `admin` activa |
+
+Termina con `MODOS DE BACKFILL: TODO OK`.
+
+Notas:
+
+- El modo A simula la instalación real de Paula (una sola cuenta con datos).
+- El modo B es el de la base de prueba: sirve para verificar el aislamiento.
+- El modo C es el que pidió el usuario ("asignar el negocio de Paula a TODOS los
+  datos existentes"). El script NO modifica el archivo entregable: copia la
+  migración a un temporal y cambia **solamente** la línea `v_email_dueno`.
+- En el modo C no se corre `20_rls_verificacion.sql` completo porque la matriz
+  asume 2 negocios (el aislamiento deja de aplicar cuando se consolida todo).
+  El propio script corre consultas de verificación (1 negocio, 0 filas nulas,
+  todas las filas en ese negocio, Otra Dueña `admin` activa).
+
+## Comando manual para el modo consolidado (sin el script)
+
+```powershell
+.\.pgtest\pg.ps1 reset -Name mt_consol
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\00_bootstrap.sql -Name mt_consol
+.\.pgtest\pg.ps1 exec -File schema.sql -Name mt_consol
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\01_seed_datos.sql -Name mt_consol
+# Antes de la migración, poner el email de Paula en v_email_dueno (bloque 6)
+# del archivo supabase\sql\multi-tenant-fase1.sql, o usar el script de arriba.
+.\.pgtest\pg.ps1 exec -File supabase\sql\multi-tenant-fase1.sql -Name mt_consol
+.\.pgtest\pg.ps1 exec -File supabase\sql\verificar-multitenant.sql -Name mt_consol
+# Esperado: 1 negocio, "OK: todos los datos quedaron en un solo negocio".
+```
+
+## Limpieza
+
+El cluster queda arriba en `127.0.0.1:55432`. Para apagarlo:
+
+```powershell
+.\.pgtest\pg.ps1 stop
+```

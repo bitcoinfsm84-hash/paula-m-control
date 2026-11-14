@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Plus } from "lucide-react";
+import { useAcceso } from "@/components/auth/AccesoProvider";
 import { buttonVariants } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { CampanaNotificaciones } from "@/components/notificaciones/campana";
+import { ETIQUETA_ROL } from "@/lib/accesoActual";
+import { rutaInicioPara } from "@/lib/navAcceso";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./brand-mark";
-import { isNavActive, NAV_ITEMS } from "./nav-items";
+import { isNavActive, navItemsVisibles } from "./nav-items";
 import { RailProfileLink } from "./profile-link";
 import { SyncBadge } from "./sync-badge";
 import { useOverdueCount } from "./use-overdue-count";
@@ -21,16 +24,29 @@ export interface RailNavProps {
 /**
  * Riel de escritorio (≥1024px): marca, acción primaria, navegación y cuenta.
  * Fijo a la izquierda, 248px, con barra de tinta en el destino activo.
+ * Los destinos se filtran por rol; el superadmin solo ve su panel.
  */
 export function RailNav({ overdueCount }: RailNavProps) {
   const pathname = usePathname() ?? "/";
   const liveOverdue = useOverdueCount();
   const overdue = overdueCount ?? liveOverdue;
+  const { cargando, rol, nombreNegocio } = useAcceso();
+  // Si ya hay rol (por ejemplo del cache offline) manda ese; si todavía no,
+  // mostramos la nav de admin para no dejar la barra vacía.
+  const items = navItemsVisibles(rol ?? (cargando ? "admin" : null));
+  const inicio = rutaInicioPara(rol);
+  const puedeCrearVenta = rol !== "superadmin";
+
+  const subtitulo = nombreNegocio?.trim()
+    ? `${nombreNegocio.trim()} · ${ETIQUETA_ROL[rol ?? "admin"]}`
+    : rol === "superadmin"
+      ? "Panel de soporte · Superadmin"
+      : "Libreta de cobros";
 
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col overflow-y-auto border-r border-line bg-paper px-4 py-6 lg:flex">
       <Link
-        href="/"
+        href={inicio}
         aria-label="Paula M control, ir al inicio"
         className="focus-ring flex items-center gap-2.5 rounded-md px-2"
       >
@@ -39,26 +55,30 @@ export function RailNav({ overdueCount }: RailNavProps) {
           <span className="block truncate font-display text-[1.0625rem] font-semibold leading-none tracking-tight text-ink">
             Paula M control
           </span>
-          <span className="eyebrow mt-1.5 block text-ink-2">Libreta de cobros</span>
+          <span className="eyebrow mt-1.5 block truncate text-ink-2">
+            {subtitulo}
+          </span>
         </span>
       </Link>
 
-      <Link
-        href="/ventas/nueva"
-        className={cn(
-          buttonVariants({ variant: "primary", size: "md" }),
-          "mt-6 w-full",
-        )}
-      >
-        <Plus aria-hidden="true" className="h-4 w-4" />
-        Nueva venta
-      </Link>
+      {puedeCrearVenta ? (
+        <Link
+          href="/ventas/nueva"
+          className={cn(
+            buttonVariants({ variant: "primary", size: "md" }),
+            "mt-6 w-full",
+          )}
+        >
+          <Plus aria-hidden="true" className="h-4 w-4" />
+          Nueva venta
+        </Link>
+      ) : null}
 
       <nav
         aria-label="Navegación principal"
         className="mt-6 flex flex-col gap-0.5"
       >
-        {NAV_ITEMS.map((item) => {
+        {items.map((item) => {
           const active = isNavActive(pathname, item.href);
           const Icon = item.icon;
           const showBadge = item.href === "/" && overdue > 0;

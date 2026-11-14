@@ -9,14 +9,19 @@ import {
   encolarOperacion,
   intentarSincronizarEnSegundoPlano,
 } from "@/db/syncEngine";
+import { useAcceso } from "@/components/auth/AccesoProvider";
 import { useDbStatus } from "@/hooks/useDbStatus";
 import { useDexieLiveQueryWithTimeout } from "@/hooks/useLiveQueryWithTimeout";
+import {
+  getAccesoActual,
+  puedeVerContabilidad,
+  type Acceso,
+} from "@/lib/accesoActual";
 import {
   DIAS_PREVISION,
   LAST_SYNC_KEY,
   SETTINGS_KEY,
   STOCK_BAJO_UMBRAL,
-  USER_ID_LOCAL,
   type Settings,
 } from "@/lib/constants";
 import { subirPerfilNube } from "@/lib/perfilNube";
@@ -31,6 +36,14 @@ import {
   saldoCuota,
   type RadarDelDia,
 } from "@/lib/domain";
+import {
+  clientesVisibles,
+  esClienteVisible,
+  estamparTenencia,
+  filtrarPorClientes,
+  idsVisibles,
+  negocioParaEscritura,
+} from "@/lib/tenencia";
 import {
   DIAS_SEMANA_CORTOS,
   toISODate,
@@ -148,6 +161,42 @@ export interface SyncStatus {
 
 const ahoraISO = () => new Date().toISOString();
 
+/* -------------------------------------------------------------------------- */
+/* Pertenencia multi-tenant                                                   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * uid con el que se escriben las filas.
+ *
+ * Manda el `userId` explícito (compatibilidad con llamadores viejos); si no,
+ * el acceso real; y si todavía no se resolvió, el uid del dispositivo (que en
+ * modo invitado es `local-user` y `claimLocalData` lo reclama al entrar).
+ */
+function userIdDeEscritura(userIdForzado?: string): string {
+  return userIdForzado ?? getAccesoActual()?.userId ?? getActiveUserId();
+}
+
+/**
+ * Estampa `negocio_id`, `user_id` y (en clientes) `creado_por` con el acceso
+ * vigente. Sin acceso (app local sin Supabase) la fila queda como antes.
+ */
+function estamparEscritura<T extends object>(
+  registro: T,
+  userIdForzado?: string,
+  extra?: { negocio_id?: string | null },
+): T {
+  const acceso = getAccesoActual();
+  if (!acceso) return registro;
+
+  // Si un llamador viejo fuerza otro uid, se respeta la autoría pedida.
+  const efectivo: Acceso =
+    userIdForzado && userIdForzado !== acceso.userId
+      ? { ...acceso, userId: userIdForzado }
+      : acceso;
+
+  return estamparTenencia(registro, efectivo, extra ?? {});
+}
+
 const CAMPOS_PERFIL: ReadonlyArray<keyof Settings> = [
   "perfilNombre",
   "perfilEmail",
@@ -208,6 +257,7 @@ export function useRadarDelDia(): {
   error: string | null;
 } {
   const dbStatus = useDbStatus();
+  const { acceso, soloPropios } = useAcceso();
   const { data: radar, isLoading, error } = useDexieLiveQueryWithTimeout<RadarDelDia>(
     async () => {
       const [cuotas, ventas, clientes, pagos, items] = await Promise.all([
@@ -218,16 +268,52 @@ export function useRadarDelDia(): {
         db.venta_items.toArray(),
       ]);
 
+      const hoy = todayISO();
+
+      // Sin acceso resuelto (o siendo soporte) no se muestran totales: es
+      // preferible un radar vacío un instante antes que filtrar mal y sumar
+      // deuda de clientes que este rol no puede ver.
+      if (!acceso || acceso.rol === "superadmin") {
+        return calcularRadar({
+          cuotas: [],
+          ventas: [],
+          clientes: [],
+          pagos: [],
+          items: [],
+          hoy,
+        });
+      }
+
+      // Admin y empleada ven todo el negocio, igual que antes.
+      if (!soloPropios) {
+        return calcularRadar({ cuotas, ventas, clientes, pagos, items, hoy });
+      }
+
+      // Revendedora: el radar solo cuenta SUS clientes (ventas, cuotas y pagos
+      // de esos clientes). Los clientes de otras no existen para ella.
+      const visibles = clientesVisibles(clientes, acceso);
+      const idsClientes = new Set(visibles.map((cliente) => cliente.id));
+      const ventaACliente = new Map(
+        ventas.map((venta) => [venta.id, venta.cliente_id]),
+      );
+      const ventasVisibles = filtrarPorClientes(ventas, idsClientes);
+      const idsVentas = new Set(ventasVisibles.map((venta) => venta.id));
+
       return calcularRadar({
-        cuotas,
-        ventas,
-        clientes,
-        pagos,
-        items,
-        hoy: todayISO(),
+        cuotas: filtrarPorClientes(cuotas, idsClientes, ventaACliente),
+        ventas: ventasVisibles,
+        clientes: visibles,
+        pagos: filtrarPorClientes(pagos, idsClientes, ventaACliente),
+        items: items.filter((item) => idsVentas.has(item.venta_id)),
+        hoy,
       });
     },
-    [],
+    [
+      acceso?.userId ?? null,
+      acceso?.rol ?? null,
+      acceso?.negocioId ?? null,
+      soloPropios,
+    ],
     {
       timeoutMs: 10_000,
       maxRetries: 2,
@@ -249,6 +335,7 @@ export function useClientes(filtro: FiltroClientes = "todas"): {
   error: string | null;
 } {
   const dbStatus = useDbStatus();
+  const { acceso } = useAcceso();
   const { data: datos, isLoading, error } = useDexieLiveQueryWithTimeout<
     ClienteConDeudaDetallado[]
   >(
@@ -258,6 +345,10 @@ export function useClientes(filtro: FiltroClientes = "todas"): {
         db.ventas.toArray(),
         db.cuotas.toArray(),
       ]);
+
+      // Aislamiento por negocio (y por autor para la revendedora). Sin acceso
+      // resuelto la lista queda vacía: nunca mostramos clientes "por las dudas".
+      const visibles = clientesVisibles(clientes, acceso);
 
       const hoy = todayISO();
       const ventaPorId = new Map(ventas.map((venta) => [venta.id, venta]));
@@ -289,7 +380,7 @@ export function useClientes(filtro: FiltroClientes = "todas"): {
         acumulados.set(venta.cliente_id, acumulado);
       }
 
-      let lista: ClienteConDeudaDetallado[] = clientes.map((cliente) => {
+      let lista: ClienteConDeudaDetallado[] = visibles.map((cliente) => {
         const acumulado = acumulados.get(cliente.id);
         return {
           ...cliente,
@@ -313,7 +404,12 @@ export function useClientes(filtro: FiltroClientes = "todas"): {
           a.nombre.localeCompare(b.nombre, "es"),
       );
     },
-    [filtro],
+    [
+      filtro,
+      acceso?.userId ?? null,
+      acceso?.rol ?? null,
+      acceso?.negocioId ?? null,
+    ],
     {
       timeoutMs: 10_000,
       maxRetries: 2,
@@ -325,6 +421,27 @@ export function useClientes(filtro: FiltroClientes = "todas"): {
     clientes: datos ?? [],
     isLoading: isLoading,
     error: error?.message ?? dbStatus.error,
+  };
+}
+
+/** Resultado "no hay nada que mostrar" de la ficha de cliente. */
+function detalleClienteVacio(): {
+  cliente: Cliente | null;
+  ventas: VentaConRelacionesDetallada[];
+  pagos: PagoConRelaciones[];
+  deudaTotal: number;
+  totalComprado: number;
+  cuotasVencidas: number;
+  notFound: boolean;
+} {
+  return {
+    cliente: null,
+    ventas: [],
+    pagos: [],
+    deudaTotal: 0,
+    totalComprado: 0,
+    cuotasVencidas: 0,
+    notFound: true,
   };
 }
 
@@ -341,6 +458,7 @@ export function useClienteDetalle(id: string | null | undefined): {
   error: string | null;
 } {
   const dbStatus = useDbStatus();
+  const { acceso } = useAcceso();
   const { data: datos, isLoading, error } = useDexieLiveQueryWithTimeout<{
     cliente: Cliente | null;
     ventas: VentaConRelacionesDetallada[];
@@ -351,29 +469,15 @@ export function useClienteDetalle(id: string | null | undefined): {
     notFound: boolean;
   }>(
     async () => {
-      if (!id) {
-        return {
-          cliente: null,
-          ventas: [] as VentaConRelacionesDetallada[],
-          pagos: [] as PagoConRelaciones[],
-          deudaTotal: 0,
-          totalComprado: 0,
-          cuotasVencidas: 0,
-          notFound: true,
-        };
-      }
+      if (!id) return detalleClienteVacio();
 
       const cliente = await db.clientes.get(id);
-      if (!cliente) {
-        return {
-          cliente: null,
-          ventas: [] as VentaConRelacionesDetallada[],
-          pagos: [] as PagoConRelaciones[],
-          deudaTotal: 0,
-          totalComprado: 0,
-          cuotasVencidas: 0,
-          notFound: true,
-        };
+      if (!cliente) return detalleClienteVacio();
+
+      // Guarda local además de RLS: la revendedora no puede abrir por URL un
+      // cliente que no cargó ella (ni nadie un cliente de otro negocio).
+      if (acceso && !esClienteVisible(cliente, acceso)) {
+        return detalleClienteVacio();
       }
 
       const ventasCrudas = await db.ventas
@@ -457,7 +561,12 @@ export function useClienteDetalle(id: string | null | undefined): {
         notFound: false,
       };
     },
-    [id],
+    [
+      id,
+      acceso?.userId ?? null,
+      acceso?.rol ?? null,
+      acceso?.negocioId ?? null,
+    ],
     {
       timeoutMs: 10_000,
       maxRetries: 2,
@@ -549,6 +658,7 @@ export function useVentas(): {
   error: string | null;
 } {
   const dbStatus = useDbStatus();
+  const { acceso, soloPropios } = useAcceso();
   const { data: datos, isLoading, error } = useDexieLiveQueryWithTimeout<
     VentaConRelacionesDetallada[]
   >(
@@ -559,6 +669,15 @@ export function useVentas(): {
         db.cuotas.toArray(),
         db.venta_items.toArray(),
       ]);
+
+      // Sin acceso no se muestra nada (misma regla que la lista de clientes).
+      if (!acceso || acceso.rol === "superadmin") return [];
+
+      // La revendedora solo ve ventas de sus clientes; admin y empleada ven
+      // todo el negocio igual que antes, con el cliente resuelto.
+      const ventasVisibles = soloPropios
+        ? filtrarPorClientes(ventas, idsVisibles(clientes, acceso))
+        : ventas;
 
       const clientePorId = new Map(clientes.map((cliente) => [cliente.id, cliente]));
       const cuotasPorVenta = new Map<string, Cuota[]>();
@@ -574,7 +693,7 @@ export function useVentas(): {
         itemsPorVenta.set(item.venta_id, lista);
       }
 
-      return ventas
+      return ventasVisibles
         .map((venta) => ({
           ...venta,
           cliente: clientePorId.get(venta.cliente_id),
@@ -585,7 +704,12 @@ export function useVentas(): {
         }))
         .sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
     },
-    [],
+    [
+      acceso?.userId ?? null,
+      acceso?.rol ?? null,
+      acceso?.negocioId ?? null,
+      soloPropios,
+    ],
     {
       timeoutMs: 10_000,
       maxRetries: 2,
@@ -895,19 +1019,29 @@ export function useBusinessProfile(): {
 /* Mutaciones atómicas                                                         */
 /* -------------------------------------------------------------------------- */
 
-export function crearClienteLocal(clienteData: ClienteInput, userId: string = USER_ID_LOCAL) {
+export function crearClienteLocal(
+  clienteData: ClienteInput,
+  userId?: string,
+) {
   return db.transaction("rw", [db.clientes, db.sync_queue], async () => {
-    const nuevoCliente: Cliente = {
+    const ahora = new Date().toISOString();
+    const uid = userIdDeEscritura(userId);
+
+    const base: Cliente = {
       id: crypto.randomUUID(),
-      user_id: userId,
+      user_id: uid,
+      creado_por: uid,
       nombre: clienteData.nombre.trim(),
       telefono: clienteData.telefono?.trim() || null,
       direccion: clienteData.direccion?.trim() || null,
       notas: clienteData.notas?.trim() || null,
       activo: true,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      created_at: ahora,
+      updated_at: ahora,
     };
+
+    // Estampa el negocio del acceso (y conserva el autor del alta).
+    const nuevoCliente = estamparEscritura(base, userId);
     await db.clientes.put(nuevoCliente);
     await encolarOperacion("clientes", "INSERT", nuevoCliente.id, nuevoCliente);
     return nuevoCliente;
@@ -916,12 +1050,15 @@ export function crearClienteLocal(clienteData: ClienteInput, userId: string = US
 
 export function crearProductoLocal(
   productoData: ProductoInput,
-  userId: string = USER_ID_LOCAL
+  userId?: string,
 ) {
   return db.transaction("rw", [db.productos, db.sync_queue], async () => {
-    const nuevoProducto: Producto = {
+    const ahora = new Date().toISOString();
+    const uid = userIdDeEscritura(userId);
+
+    const base: Producto = {
       id: crypto.randomUUID(),
-      user_id: userId,
+      user_id: uid,
       nombre: productoData.nombre.trim(),
       categoria: productoData.categoria,
       precio_costo: productoData.precio_costo,
@@ -929,9 +1066,11 @@ export function crearProductoLocal(
       stock_actual: productoData.stock_actual,
       imagen_url: productoData.imagen_url ?? null,
       activo: true,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      created_at: ahora,
+      updated_at: ahora,
     };
+
+    const nuevoProducto = estamparEscritura(base, userId);
     await db.productos.put(nuevoProducto);
     await encolarOperacion("productos", "INSERT", nuevoProducto.id, nuevoProducto);
     return nuevoProducto;
@@ -976,7 +1115,7 @@ export async function crearVentaACreditoLocal(params: {
   notas?: string | null;
   userId?: string;
 }) {
-  const userId = params.userId ?? USER_ID_LOCAL;
+  const userId = userIdDeEscritura(params.userId);
   const total = params.cuotas.reduce((sum, c) => sum + c.monto, 0);
   if (params.items.length === 0) {
     throw new Error("La operación necesita al menos un concepto.");
@@ -984,8 +1123,16 @@ export async function crearVentaACreditoLocal(params: {
 
   return db.transaction(
     "rw",
-    [db.ventas, db.venta_items, db.cuotas, db.productos, db.sync_queue],
+    [
+      db.clientes,
+      db.ventas,
+      db.venta_items,
+      db.cuotas,
+      db.productos,
+      db.sync_queue,
+    ],
     async () => {
+      const ahora = new Date().toISOString();
       const ventaId = crypto.randomUUID();
       const notas =
         params.notas ??
@@ -993,51 +1140,74 @@ export async function crearVentaACreditoLocal(params: {
           .map((item) => `${item.nombreProducto} (${item.cantidad} unid)`)
           .join(", ");
 
-      const venta: Venta = {
-        id: ventaId,
-        user_id: userId,
-        cliente_id: params.clienteId,
-        fecha: new Date().toISOString(),
-        total,
-        tipo_pago: "credito",
-        frecuencia_cuotas: params.frecuencia,
-        cantidad_cuotas: params.cuotas.length,
-        estado: "activa",
-        notas,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
+      // Las filas hijas heredan el negocio del padre (cliente/venta). Si el
+      // cliente es viejo y no tiene negocio, manda el del acceso.
+      const acceso = getAccesoActual();
+      const cliente = await db.clientes.get(params.clienteId);
+      const negocioId = negocioParaEscritura(acceso, cliente);
+      const tenenciaHija = negocioId ? { negocio_id: negocioId } : undefined;
+
+      const venta = estamparEscritura(
+        {
+          id: ventaId,
+          user_id: userId,
+          cliente_id: params.clienteId,
+          fecha: ahora,
+          total,
+          tipo_pago: "credito",
+          frecuencia_cuotas: params.frecuencia,
+          cantidad_cuotas: params.cuotas.length,
+          estado: "activa",
+          notas,
+          created_at: ahora,
+          updated_at: ahora,
+        } satisfies Venta,
+        params.userId,
+        tenenciaHija,
+      );
       await db.ventas.put(venta);
 
-      const ventaItems: VentaItem[] = params.items.map((item) => ({
-        id: crypto.randomUUID(),
-        user_id: userId,
-        venta_id: ventaId,
-        producto_id: item.productoId,
-        nombre_producto: item.nombreProducto,
-        cantidad: item.cantidad,
-        precio_unitario: item.precioUnitario,
-        subtotal: item.precioUnitario * item.cantidad,
-        created_at: new Date().toISOString(),
-      }));
+      const ventaItems: VentaItem[] = params.items.map((item) =>
+        estamparEscritura(
+          {
+            id: crypto.randomUUID(),
+            user_id: userId,
+            venta_id: ventaId,
+            producto_id: item.productoId,
+            nombre_producto: item.nombreProducto,
+            cantidad: item.cantidad,
+            precio_unitario: item.precioUnitario,
+            subtotal: item.precioUnitario * item.cantidad,
+            created_at: ahora,
+          } satisfies VentaItem,
+          params.userId,
+          tenenciaHija,
+        ),
+      );
       await db.venta_items.bulkPut(ventaItems);
       for (const item of ventaItems) {
         await encolarOperacion("venta_items", "INSERT", item.id, item);
       }
 
-      const cuotasParaGuardar: Cuota[] = params.cuotas.map((c, index) => ({
-        id: crypto.randomUUID(),
-        user_id: userId,
-        venta_id: ventaId,
-        numero_cuota: index + 1,
-        monto: c.monto,
-        monto_pagado: 0,
-        fecha_vencimiento: c.fechaVencimiento,
-        estado: "pendiente" as const,
-        fecha_pago: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      }));
+      const cuotasParaGuardar: Cuota[] = params.cuotas.map((c, index) =>
+        estamparEscritura(
+          {
+            id: crypto.randomUUID(),
+            user_id: userId,
+            venta_id: ventaId,
+            numero_cuota: index + 1,
+            monto: c.monto,
+            monto_pagado: 0,
+            fecha_vencimiento: c.fechaVencimiento,
+            estado: "pendiente" as const,
+            fecha_pago: null,
+            created_at: ahora,
+            updated_at: ahora,
+          } satisfies Cuota,
+          params.userId,
+          tenenciaHija,
+        ),
+      );
 
       await db.cuotas.bulkPut(cuotasParaGuardar);
       for (const cuota of cuotasParaGuardar) {
@@ -1085,6 +1255,11 @@ export async function registrarPagoCuotaLocal(params: {
       const venta = await db.ventas.get(cuota.venta_id);
       if (!venta) throw new Error("Venta no encontrada");
 
+      // Las cuotas y los pagos heredan el negocio de la venta (padre). Si la
+      // venta es anterior al multi-tenant, manda el negocio del acceso.
+      const negocioId = negocioParaEscritura(getAccesoActual(), venta);
+      const tenenciaHija = negocioId ? { negocio_id: negocioId } : undefined;
+
       // Todas las cuotas de la venta: el pago se reparte en orden de cuota.
       const cuotasDeLaVenta = await db.cuotas
         .where("venta_id")
@@ -1123,6 +1298,7 @@ export async function registrarPagoCuotaLocal(params: {
           fecha_pago:
             aplicacion.estado === "pagada" ? ahoraISO : original.fecha_pago,
           updated_at: ahoraISO,
+          ...(tenenciaHija ?? {}),
         };
 
         await db.cuotas.update(aplicacion.cuotaId, cambios);
@@ -1137,6 +1313,7 @@ export async function registrarPagoCuotaLocal(params: {
 
         const pago: Pago = {
           id: crypto.randomUUID(),
+          // Autoría del padre: el pago pertenece a la venta de ese cliente.
           user_id: original.user_id,
           cuota_id: aplicacion.cuotaId,
           venta_id: original.venta_id,
@@ -1146,6 +1323,7 @@ export async function registrarPagoCuotaLocal(params: {
           comprobante_numero: comprobanteNumero,
           notas,
           created_at: ahoraISO,
+          ...(tenenciaHija ?? {}),
         };
 
         await db.pagos.put(pago);
@@ -1170,15 +1348,23 @@ export async function registrarPagoCuotaLocal(params: {
       const ventaCompletada = saldoVenta <= TOLERANCIA_MONTO;
 
       if (ventaCompletada && venta.estado === "activa") {
-        await db.ventas.update(cuota.venta_id, {
-          estado: "completada",
-          updated_at: ahoraISO,
-        });
-        await encolarOperacion("ventas", "UPDATE", cuota.venta_id, {
+        const ventaActualizada: Venta = {
           ...venta,
           estado: "completada",
           updated_at: ahoraISO,
+          ...(tenenciaHija ?? {}),
+        };
+        await db.ventas.update(cuota.venta_id, {
+          estado: "completada",
+          updated_at: ahoraISO,
+          ...(tenenciaHija ?? {}),
         });
+        await encolarOperacion(
+          "ventas",
+          "UPDATE",
+          cuota.venta_id,
+          ventaActualizada,
+        );
       }
 
       // Compatibilidad: `cuota`/`pago` apuntan a la cuota elegida (o a la primera).
@@ -1535,10 +1721,19 @@ export async function calcularCierreDelDia(
 export async function cerrarCajaLocal(input: CashClosureInput): Promise<CashClosure> {
   const ahoraISO = new Date().toISOString();
   const hoy = todayISO();
+  const acceso = getAccesoActual();
+
+  // El cierre de caja es contabilidad de la dueña (RLS también lo exige). Lo
+  // frenamos acá para no escribir ni encolar un cierre que la nube va a
+  // rechazar. Sin Supabase configurado no hay roles ni RLS: manda el dueño
+  // del dispositivo (modo local puro).
+  if (isSupabaseConfigured() && !puedeVerContabilidad(acceso?.rol ?? null)) {
+    throw new Error("El cierre de caja es solo para la dueña.");
+  }
 
   // La cuenta activa manda: con sesión es el uid real (para que RLS lo acepte);
   // sin sesión queda "local-user" y `claimLocalData` lo reclama al entrar.
-  const userId = getActiveUserId();
+  const userId = acceso?.userId ?? getActiveUserId();
 
   // Guarda de negocio: un cierre por día, en los datos y no solo en la UI.
   const yaExiste = await db.cash_closures.where("fecha").equals(hoy).first();
@@ -1553,6 +1748,7 @@ export async function cerrarCajaLocal(input: CashClosureInput): Promise<CashClos
     id: crypto.randomUUID(),
     user_id: userId,
     fecha: hoy,
+    ...(acceso?.negocioId ? { negocio_id: acceso.negocioId } : {}),
     efectivo_sistema: resumen.efectivo_sistema,
     transferencia_sistema: resumen.transferencia_sistema,
     total_cobrado: resumen.total_cobrado,

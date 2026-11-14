@@ -30,6 +30,8 @@ import {
 
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionHeading } from "@/components/ui/section";
+import { useAcceso } from "@/components/auth/AccesoProvider";
+import { SinPermiso } from "@/components/auth/SinPermiso";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -104,7 +106,7 @@ function textoFecha(valor: unknown): string {
 }
 
 
-export default function AdminPage() {
+function AdminContenido() {
   const [seccion, setSeccion] = useState<Seccion>("balance");
   const [mostrarCerrarDia, setMostrarCerrarDia] = useState(false);
 
@@ -1269,4 +1271,34 @@ function SeccionCuenta() {
       </ConfirmDialog>
     </div>
   );
+}
+
+/**
+ * Guard de `/admin` (Balance y ajustes).
+ *
+ * El balance, la caja y la contabilidad son solo de la dueña. El hook se llama
+ * en este componente chico, antes de cualquier return, y recién después se
+ * monta `AdminContenido` (que tiene decenas de hooks propios y no puede quedar
+ * detrás de un return condicional).
+ */
+export default function AdminPage() {
+  const acceso = useAcceso();
+
+  // Mientras se resuelve el rol no negamos: mostramos carga. Si no, la dueña
+  // vería "sin permiso" durante el primer instante de cada apertura.
+  if (acceso.cargando && !acceso.acceso) {
+    return (
+      <p role="status" className="py-16 text-center text-sm text-ink-3">
+        Verificando tu acceso…
+      </p>
+    );
+  }
+
+  if (!acceso.verBalance) {
+    return (
+      <SinPermiso motivo="El balance y la caja son solo para la dueña." />
+    );
+  }
+
+  return <AdminContenido />;
 }

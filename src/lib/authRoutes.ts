@@ -19,10 +19,16 @@ export const RUTAS_PUBLICAS: readonly string[] = [
   "/sw.js",
   "/favicon.ico",
   "/robots.txt",
+  // Catálogo público: lo abre una clienta desde un link de WhatsApp, sin cuenta.
+  "/catalogo",
 ];
 
-/** Prefijos públicos (el callback de OAuth y los iconos de la PWA). */
-const PREFIJOS_PUBLICOS: readonly string[] = ["/auth/", "/icons/"];
+/** Prefijos públicos (el callback de OAuth, los iconos y el catálogo público). */
+const PREFIJOS_PUBLICOS: readonly string[] = [
+  "/auth/",
+  "/icons/",
+  "/catalogo/",
+];
 
 /** Normaliza una ruta de navegación: sin query/hash, con barra inicial. */
 export function normalizarRuta(pathname: string): string {

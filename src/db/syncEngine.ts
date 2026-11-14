@@ -6,7 +6,11 @@ import {
   type SyncQueueItem,
   type SyncTable,
 } from "@/db/dexie";
+import type { Acceso } from "@/lib/accesoActual";
+import { getAccesoActual } from "@/lib/accesoActual";
+import { leerAccesoCache } from "@/lib/accesoNube";
 import { LAST_SYNC_KEY, USER_ID_LOCAL } from "@/lib/constants";
+import { perteneceAlEquipo, type EquipoSync } from "@/lib/tenencia";
 import {
   getSupabaseClient,
   getSupabaseSession,
@@ -23,7 +27,12 @@ import {
  *   exponencial con tope; los que superan el tope quedan `failed` a la vista.
  * - Antes de subir se "reclaman" los datos locales (`local-user`) para el
  *   usuario real, para cumplir las políticas RLS sin perder lo cargado offline.
- * - El pull nunca mezcla cuentas: descarta filas de otro `user_id`.
+ * - Multi-tenant: la pertenencia es por `negocio_id`, NO por `user_id`. La
+ *   empleada y la revendedora escriben con su propio uid, pero todo el equipo
+ *   comparte el negocio y la dueña ve/contabiliza esas filas. El pull ya no
+ *   descarta filas de otro `user_id` del mismo negocio (antes las borraba).
+ * - Modo legado (sin `negocio_id` resuelto): se mantiene el filtro histórico
+ *   por `user_id` para no mezclar cuentas.
  */
 
 export { isSupabaseConfigured };
@@ -34,6 +43,13 @@ export const MAX_REINTENTOS_SYNC = 5;
 const BACKOFF_BASE_MS = 5_000;
 const BACKOFF_MAX_MS = 5 * 60_000;
 
+/**
+ * Tablas que se bajan de Supabase.
+ *
+ * `cash_closures` no está: es contabilidad de la dueña y solo se sube (RLS
+ * rechaza a los demás roles, y `cerrarCajaLocal` ya los bloquea antes de
+ * encolar). Su merge local con el remoto no tiene caso de uso todavía.
+ */
 const TABLAS_SYNC: readonly SyncTable[] = [
   "clientes",
   "productos",
@@ -130,31 +146,81 @@ export function intentarSincronizarEnSegundoPlano(): void {
   });
 }
 
+/* -------------------------------------------------------------------------- */
+/* Pertenencia del equipo (multi-tenant)                                      */
+/* -------------------------------------------------------------------------- */
+
+type ContextoEquipo = EquipoSync;
+
+/**
+ * Acceso vigente para decidir la pertenencia de las filas.
+ *
+ * Si `AccesoProvider` todavía no resolvió (`getAccesoActual()` null), usamos el
+ * cache del dispositivo. En el arranque, confundir un equipo multi-tenant con
+ * "modo legado" haría que el pull descartara filas de otras cuentas del mismo
+ * negocio (las ventas de la empleada).
+ */
+async function contextoDeEquipo(userId: string): Promise<ContextoEquipo> {
+  const acceso: Acceso | null =
+    getAccesoActual() ?? (await leerAccesoCache().catch(() => null));
+
+  return { userId, negocioId: acceso?.negocioId ?? null };
+}
+
+/** La regla vive en `tenencia.ts` para poder testearla sin Dexie. */
+function filaDelEquipo(fila: unknown, contexto: EquipoSync): boolean {
+  if (typeof fila !== "object" || fila === null) return false;
+  return perteneceAlEquipo(
+    fila as { user_id?: string | null; negocio_id?: string | null },
+    contexto,
+  );
+}
+
+/**
+ * Reclama las filas locales de una tabla: pasa `user_id` de `local-user` al
+ * usuario real y estampa el `negocio_id` que falte.
+ */
 async function reapropiarTabla<
-  T extends { id: string; user_id: string },
+  T extends { id: string; user_id: string; negocio_id?: string | null },
 >(
   tabla: EntityTable<T, "id">,
   userId: string,
+  negocioId: string | null,
   ahora: string,
   campo: CampoVersion = "updated_at",
 ): Promise<number> {
-  const filas = await tabla
-    .filter((fila) => fila.user_id === USER_ID_LOCAL)
-    .toArray();
+  let total = 0;
 
-  for (const fila of filas) {
-    const registro = fila as Record<string, unknown>;
-    registro.user_id = userId;
-    registro[campo] = ahora;
-    await tabla.put(fila);
+  // 1. Autoría: lo cargado offline pasa a nombre de la cuenta real.
+  total += await tabla
+    .filter((fila) => fila.user_id === USER_ID_LOCAL)
+    .modify((fila) => {
+      const registro = fila as unknown as Record<string, unknown>;
+      registro.user_id = userId;
+      registro[campo] = ahora;
+    });
+
+  // 2. Negocio: completa las filas viejas (sin tenant). No pisamos un negocio
+  //    distinto: podría ser data de otra cuenta que quedó en este dispositivo.
+  if (negocioId) {
+    total += await tabla
+      .filter((fila) => !fila.negocio_id)
+      .modify((fila) => {
+        const registro = fila as unknown as Record<string, unknown>;
+        registro.negocio_id = negocioId;
+        registro[campo] = ahora;
+      });
   }
 
-  return filas.length;
+  return total;
 }
 
 /**
  * Reasigna al usuario real los registros creados offline con `local-user`,
  * incluidos los payloads todavía encolados. Devuelve cuántos reclamó.
+ *
+ * También estampa el `negocio_id` del acceso en las filas y payloads que no lo
+ * tengan, para que el push cumpla la pertenencia multi-tenant.
  *
  * Se llama antes de subir (y en el login) para que RLS no rechace los datos.
  */
@@ -162,6 +228,7 @@ export async function claimLocalData(userId: string): Promise<number> {
   if (!userId || userId === USER_ID_LOCAL) return 0;
   await openDatabase();
   const ahora = new Date().toISOString();
+  const { negocioId } = await contextoDeEquipo(userId);
   let total = 0;
 
   await db.transaction(
@@ -177,16 +244,17 @@ export async function claimLocalData(userId: string): Promise<number> {
       db.sync_queue,
     ],
     async () => {
-      total += await reapropiarTabla(db.clientes, userId, ahora);
-      total += await reapropiarTabla(db.productos, userId, ahora);
-      total += await reapropiarTabla(db.ventas, userId, ahora);
-      total += await reapropiarTabla(db.venta_items, userId, ahora);
-      total += await reapropiarTabla(db.cuotas, userId, ahora);
-      total += await reapropiarTabla(db.pagos, userId, ahora);
+      total += await reapropiarTabla(db.clientes, userId, negocioId, ahora);
+      total += await reapropiarTabla(db.productos, userId, negocioId, ahora);
+      total += await reapropiarTabla(db.ventas, userId, negocioId, ahora);
+      total += await reapropiarTabla(db.venta_items, userId, negocioId, ahora);
+      total += await reapropiarTabla(db.cuotas, userId, negocioId, ahora);
+      total += await reapropiarTabla(db.pagos, userId, negocioId, ahora);
       // Los cierres usan `actualizado_en` como marca de versión.
       total += await reapropiarTabla(
         db.cash_closures,
         userId,
+        negocioId,
         ahora,
         "actualizado_en",
       );
@@ -207,14 +275,20 @@ export async function claimLocalData(userId: string): Promise<number> {
         const cierreLocal =
           item.table === "cash_closures" &&
           registro.creado_por === USER_ID_LOCAL;
+        const faltaNegocio =
+          Boolean(negocioId) &&
+          (registro.negocio_id === null ||
+            registro.negocio_id === undefined ||
+            registro.negocio_id === "");
 
-        if (!esLocal && !cierreLocal) continue;
+        if (!esLocal && !cierreLocal && !faltaNegocio) continue;
 
         await db.sync_queue.update(item.id, {
           payload: {
             ...registro,
             ...(esLocal ? { user_id: userId } : {}),
             ...(cierreLocal ? { creado_por: userId } : {}),
+            ...(faltaNegocio ? { negocio_id: negocioId } : {}),
           },
           updated_at: ahora,
         });
@@ -273,6 +347,9 @@ async function ejecutarSincronizacion(): Promise<ResultadoSincronizacion> {
     .equals("syncing")
     .modify({ status: "pending", updated_at: new Date().toISOString() });
 
+  // Contexto de pertenencia: por negocio (multi-tenant) o por usuario (legado).
+  const contexto = await contextoDeEquipo(userId);
+
   // Lo cargado offline pasa a nombre del usuario real antes de subir.
   await claimLocalData(userId);
 
@@ -304,7 +381,35 @@ async function ejecutarSincronizacion(): Promise<ResultadoSincronizacion> {
           .eq("id", item.recordId);
         if (error) throw new Error(error.message);
       } else {
-        const registro = { ...comoRegistro(item.payload), user_id: userId };
+        const base = comoRegistro(item.payload);
+
+        // No pisamos la autoría de una fila válida: la empleada escribe con SU
+        // uid y cambiarlo la haría pasar por Paula. Solo completamos el
+        // placeholder local o un valor vacío.
+        const autor = base.user_id;
+        const user_id =
+          autor === USER_ID_LOCAL ||
+          autor === null ||
+          autor === undefined ||
+          autor === ""
+            ? userId
+            : autor;
+
+        const registro: Record<string, unknown> = { ...base, user_id };
+
+        // El negocio del acceso completa payloads viejos (filas sin tenant).
+        if (
+          contexto.negocioId &&
+          (registro.negocio_id === null ||
+            registro.negocio_id === undefined ||
+            registro.negocio_id === "")
+        ) {
+          registro.negocio_id = contexto.negocioId;
+        }
+
+        // `cash_closures` es contabilidad: RLS solo deja subirlos a la dueña.
+        // `cerrarCajaLocal` ya los bloquea para los demás roles; si quedó
+        // alguno encolado antes, va a quedar `failed` con el error de RLS.
         const { error } = await cliente.from(item.table).upsert(registro);
         if (error) throw new Error(error.message);
       }
@@ -433,6 +538,8 @@ const VERSION_POR_TABLA: Record<string, CampoVersion> = {
 
 interface ContextoMezcla {
   userId: string;
+  /** Negocio activo; `null` en modo legado (sin multi-tenant). */
+  negocioId: string | null;
   campo: CampoVersion;
   /** ids con cambios sin subir: no se pisan ni se borran. */
   protegidos: Set<string>;
@@ -457,25 +564,33 @@ function versionDe(fila: unknown, campo: CampoVersion): string {
  * 4. Se borran las locales que ya no existen arriba, salvo las protegidas o
  *    editadas después de empezar el pull. Si arriba no hay nada, no se borra.
  */
-async function mezclarTabla<T extends { id: string; user_id: string }>(
+async function mezclarTabla<
+  T extends { id: string; user_id: string; negocio_id?: string | null },
+>(
   tabla: EntityTable<T, "id">,
   filasRemotas: unknown[],
   contexto: ContextoMezcla,
 ): Promise<{ aplicadas: number; conservadas: number; borradas: number }> {
-  const { userId, campo, protegidos, desdeISO, tabla: nombre } = contexto;
+  const { userId, negocioId, campo, protegidos, desdeISO, tabla: nombre } =
+    contexto;
+  const equipo: ContextoEquipo = { userId, negocioId };
 
-  // Nunca mezclamos cuentas: lo de otra cuenta real se descarta.
+  // Nunca mezclamos equipos: lo de otro negocio (o de otra cuenta en modo
+  // legado) se descarta. Las filas sin negocio_id son legado y se conservan.
   await tabla
-    .filter((fila) => fila.user_id !== userId && fila.user_id !== USER_ID_LOCAL)
+    .filter(
+      (fila) => !filaDelEquipo(fila, equipo) && fila.user_id !== USER_ID_LOCAL,
+    )
     .delete();
 
   const locales = await tabla.toArray();
   const localesPorId = new Map(locales.map((fila) => [fila.id, fila]));
 
-  const propias = filasRemotas.filter((fila): fila is T => {
-    if (typeof fila !== "object" || fila === null) return false;
-    return (fila as { user_id?: unknown }).user_id === userId;
-  });
+  // En multi-tenant la pertenencia es por negocio: entran también las filas
+  // que cargó la empleada o la revendedora (mismo negocio, otro user_id).
+  const propias = filasRemotas.filter((fila): fila is T =>
+    filaDelEquipo(fila, equipo),
+  );
 
   let aplicadas = 0;
   let conservadas = 0;
@@ -513,7 +628,9 @@ async function mezclarTabla<T extends { id: string; user_id: string }>(
     >;
 
     for (const local of locales) {
-      if (local.user_id !== userId) continue;
+      if (!filaDelEquipo(local, equipo)) continue;
+      // Lo cargado offline se reclama al subir; no se borra en un pull.
+      if (local.user_id === USER_ID_LOCAL) continue;
       if (idsRemotos.has(local.id)) continue;
       if (protegidos.has(local.id)) continue;
       if (versionDe(local, campo) >= desdeISO) continue;
@@ -527,8 +644,9 @@ async function mezclarTabla<T extends { id: string; user_id: string }>(
 }
 
 /**
- * Baja los datos del usuario logueado y los mezcla con lo local.
- * Devuelve `false` si no hay configuración/sesión/conexión o si falla la red.
+ * Baja los datos del negocio (o del usuario en modo legado) y los mezcla con
+ * lo local. Devuelve `false` si no hay configuración/sesión/conexión o si
+ * falla la red.
  */
 export async function pullDataFromSupabase(): Promise<boolean> {
   if (!esOnline() || !isSupabaseConfigured()) return false;
@@ -545,6 +663,9 @@ export async function pullDataFromSupabase(): Promise<boolean> {
   } catch {
     return false;
   }
+
+  // Se resuelve una sola vez por pull (RLS ya limita las filas que bajan).
+  const equipo = await contextoDeEquipo(userId);
 
   const desdeISO = new Date().toISOString();
 
@@ -573,6 +694,7 @@ export async function pullDataFromSupabase(): Promise<boolean> {
 
   const contexto = (tabla: SyncTable): ContextoMezcla => ({
     userId,
+    negocioId: equipo.negocioId,
     campo: VERSION_POR_TABLA[tabla] ?? "updated_at",
     protegidos,
     desdeISO,
@@ -606,7 +728,7 @@ export async function pullDataFromSupabase(): Promise<boolean> {
   return true;
 }
 
-/** Reclama datos locales, sube la cola y baja lo del usuario. */
+/** Reclama datos locales, sube la cola y baja lo del negocio (o usuario). */
 export async function sincronizarAhora(): Promise<ResultadoSincronizacionCompleta> {
   try {
     await openDatabase();

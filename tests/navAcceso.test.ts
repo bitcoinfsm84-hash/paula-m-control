@@ -1,0 +1,166 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  DESTINOS_NAV,
+  ROLES_LIBRETA,
+  RUTA_SUPERADMIN,
+  destinosNavPara,
+  esRutaSuperadmin,
+  esRutaUniversal,
+  itemsNavPara,
+  navPermitida,
+  rutaInicioPara,
+  rutaPermitida,
+} from "../src/lib/navAcceso.ts";
+
+/**
+ * Tests puros de la navegación por rol.
+ *
+ * No tocan React ni Nexte: son la misma fuente de verdad que usan el riel, la
+ * barra inferior y los guards. Si un rol empieza a ver de más, esto falla antes
+ * de que la pantalla llegue a producción.
+ */
+
+test("ROLES_LIBRETA son los tres roles del negocio, sin superadmin", () => {
+  assert.deepEqual([...ROLES_LIBRETA], ["admin", "empleado", "revendedor"]);
+  assert.equal(
+    (ROLES_LIBRETA as readonly string[]).includes("superadmin"),
+    false,
+  );
+});
+
+test("la dueña ve los cinco destinos, incluido Balance", () => {
+  assert.deepEqual(navPermitida("admin"), [
+    "/",
+    "/clientes",
+    "/ventas",
+    "/productos",
+    "/admin",
+  ]);
+});
+
+test("empleada y revendedora ven la libreta pero nunca Balance", () => {
+  for (const rol of ["empleado", "revendedor"] as const) {
+    const hrefs = navPermitida(rol);
+
+    assert.deepEqual(
+      hrefs,
+      ["/", "/clientes", "/ventas", "/productos"],
+      `navegación de ${rol}`,
+    );
+    assert.equal(hrefs.includes("/admin"), false, `${rol} no ve Balance`);
+    assert.equal(
+      hrefs.includes(RUTA_SUPERADMIN),
+      false,
+      `${rol} no ve el panel de soporte`,
+    );
+  }
+});
+
+test("el superadmin solo ve el panel global, sin datos de negocio", () => {
+  assert.deepEqual(navPermitida("superadmin"), [RUTA_SUPERADMIN]);
+});
+
+test("sin rol no se muestra ningún destino (jamás Balance por defecto)", () => {
+  assert.deepEqual(navPermitida(null), []);
+  assert.deepEqual(itemsNavPara(null), []);
+  assert.deepEqual(destinosNavPara(null), []);
+  assert.equal(rutaPermitida(null, "/"), false);
+  assert.equal(rutaPermitida(null, "/admin"), false);
+  assert.equal(rutaPermitida(null, RUTA_SUPERADMIN), false);
+});
+
+test("itemsNavPara es el alias de hrefs y destinosNavPara trae el detalle", () => {
+  assert.deepEqual(itemsNavPara("empleado"), navPermitida("empleado"));
+  assert.deepEqual(
+    destinosNavPara("empleado").map((destino) => destino.href),
+    navPermitida("empleado"),
+  );
+
+  const admin = destinosNavPara("admin");
+  assert.equal(admin.at(-1)?.href, "/admin");
+  assert.equal(admin.at(-1)?.etiqueta, "Balance");
+
+  // Todos los destinos tienen al menos un rol; el panel es solo del soporte.
+  for (const destino of DESTINOS_NAV) {
+    assert.ok(destino.roles.length > 0, `${destino.href} sin roles`);
+  }
+  assert.deepEqual(
+    DESTINOS_NAV.find((destino) => destino.href === RUTA_SUPERADMIN)?.roles,
+    ["superadmin"],
+  );
+});
+
+test("rutaPermitida acepta las subrutas del rol", () => {
+  assert.equal(rutaPermitida("admin", "/clientes/abc-123"), true);
+  assert.equal(rutaPermitida("admin", "/clientes/abc-123/editar"), true);
+  assert.equal(rutaPermitida("admin", "/ventas/nueva"), true);
+  assert.equal(rutaPermitida("empleado", "/ventas/nueva"), true);
+  assert.equal(rutaPermitida("empleado", "/productos/42"), true);
+  assert.equal(rutaPermitida("revendedor", "/clientes/mi-cliente"), true);
+  assert.equal(rutaPermitida("revendedor", "/productos"), true);
+
+  // Empleada y revendedora no entran al balance ni al panel global.
+  assert.equal(rutaPermitida("empleado", "/admin"), false);
+  assert.equal(rutaPermitida("empleado", "/admin/reportes"), false);
+  assert.equal(rutaPermitida("revendedor", "/admin"), false);
+  assert.equal(rutaPermitida("admin", RUTA_SUPERADMIN), false);
+});
+
+test("el superadmin solo entra a su panel; el resto no entra al panel", () => {
+  assert.equal(rutaPermitida("superadmin", RUTA_SUPERADMIN), true);
+  assert.equal(rutaPermitida("superadmin", "/superadmin/negocios"), true);
+  assert.equal(rutaPermitida("superadmin", "/clientes"), false);
+  assert.equal(rutaPermitida("superadmin", "/ventas/nueva"), false);
+  assert.equal(rutaPermitida("superadmin", "/admin"), false);
+
+  for (const rol of ["admin", "empleado", "revendedor"] as const) {
+    assert.equal(rutaPermitida(rol, RUTA_SUPERADMIN), false, rol);
+    assert.equal(rutaPermitida(rol, `${RUTA_SUPERADMIN}/x`), false, rol);
+  }
+});
+
+test("perfil y legales están siempre permitidos", () => {
+  for (const rol of ["admin", "empleado", "revendedor", "superadmin"] as const) {
+    for (const ruta of ["/perfil", "/cuenta", "/terminos", "/aviso-legal"]) {
+      assert.equal(rutaPermitida(rol, ruta), true, `${rol} en ${ruta}`);
+    }
+  }
+
+  // Aun sin rol resuelto, perfil y legales no dependen de la membresía.
+  for (const ruta of ["/perfil", "/cuenta", "/terminos", "/aviso-legal"]) {
+    assert.equal(rutaPermitida(null, ruta), true, `sin rol en ${ruta}`);
+  }
+
+  assert.equal(esRutaUniversal("/perfil"), true);
+  assert.equal(esRutaUniversal("/perfil/editar"), true);
+  assert.equal(esRutaUniversal("/clientes"), false);
+});
+
+test("rutaPermitida normaliza query, hash y barra final", () => {
+  assert.equal(rutaPermitida("empleado", "/clientes/?filtro=deuda"), true);
+  assert.equal(rutaPermitida("empleado", "/clientes#lista"), true);
+  assert.equal(rutaPermitida("empleado", "/clientes/"), true);
+  assert.equal(rutaPermitida("admin", "/admin/?seccion=caja"), true);
+  assert.equal(rutaPermitida("empleado", "/clientes-truchos"), false);
+  // Una ruta vacía se normaliza a la raíz.
+  assert.equal(rutaPermitida("empleado", ""), true);
+});
+
+test("esRutaSuperadmin reconoce el panel y sus subrutas", () => {
+  assert.equal(esRutaSuperadmin(RUTA_SUPERADMIN), true);
+  assert.equal(esRutaSuperadmin("/superadmin/"), true);
+  assert.equal(esRutaSuperadmin("/superadmin/usuarios/1"), true);
+  assert.equal(esRutaSuperadmin("/superadmin-trucho"), false);
+  assert.equal(esRutaSuperadmin("/"), false);
+});
+
+test("cada rol arranca en su inicio natural", () => {
+  for (const rol of ["admin", "empleado", "revendedor"] as const) {
+    assert.equal(rutaInicioPara(rol), "/", rol);
+  }
+  assert.equal(rutaInicioPara("superadmin"), RUTA_SUPERADMIN);
+  // Sin rol no hay panel: el inicio seguro es la raíz.
+  assert.equal(rutaInicioPara(null), "/");
+});

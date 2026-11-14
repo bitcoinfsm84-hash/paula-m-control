@@ -109,6 +109,11 @@ entrar y las pantallas de la libreta quedan cerradas.
    migración de [`supabase/migrations`](./supabase/migrations)). Crea las tablas,
    los índices, las políticas RLS (`auth.uid() = user_id`), la tabla `usuarios` y
    el bucket de fotos.
+3. Después, en el mismo SQL Editor, ejecutá
+   [`supabase/sql/multi-tenant-fase1.sql`](./supabase/sql/multi-tenant-fase1.sql):
+   crea `negocios` y `miembros_negocio`, agrega `negocio_id` a todas las tablas
+   de datos y reemplaza las políticas RLS por las de multi-tenant (dueña,
+   empleada y revendedora). Ver [`MULTI-TENANT.md`](./MULTI-TENANT.md).
 3. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
    Google Cloud siguiendo [`AUTENTICACION-GOOGLE.md`](./AUTENTICACION-GOOGLE.md).
 4. Copiá `.env.example` a `.env.local` y completá:
@@ -133,7 +138,9 @@ RLS de Supabase son la seguridad real de los datos.
 3. Al iniciar sesión con Google, los datos que estaban en el modo invitado del
    dispositivo se importan a la base exclusiva de esa cuenta y después se suben
    a Supabase.
-4. El pull descarga sólo los datos del usuario y no mezcla cuentas.
+4. El pull descarga los datos visibles según tu rol y tu negocio (RLS). Desde
+   la Fase 1 multi-tenant, las ventas de la empleada y de la revendedora caen en
+   el mismo negocio de la dueña: la contabilidad es una sola.
 
 Limitaciones conocidas: la sincronización es *last-write-wins*, los ajustes
 (tema, datos del negocio, plantillas) viven en el dispositivo, y el pull no borra

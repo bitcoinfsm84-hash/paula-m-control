@@ -40,6 +40,7 @@ import { useCierreCajaHoy, useRadarDelDia } from "@/hooks/useData";
 import { seedInitialDataIfNeeded } from "@/db/seedLocalData";
 import { RegistrarPagoModal } from "@/components/cobros/RegistrarPagoModal";
 import { CerrarDiaModal } from "@/components/balance/CerrarDiaModal";
+import { useAcceso } from "@/components/auth/AccesoProvider";
 
 type Tab = "hoy" | "vencidas" | "proximas";
 
@@ -86,6 +87,8 @@ const VACIO: Record<
 
 export default function RadarDelDiaPage() {
   const { radar, isLoading } = useRadarDelDia();
+  // El cierre de caja es contabilidad: empleadas y revendedoras no lo ven.
+  const { verContabilidad } = useAcceso();
   const cierreDeHoy = useCierreCajaHoy();
   const [tab, setTab] = useState<Tab>("hoy");
   const [cuotaSeleccionada, setCuotaSeleccionada] =
@@ -202,20 +205,22 @@ export default function RadarDelDiaPage() {
         subtitle="Lo que tenés que cobrar, lo vencido y lo que se viene."
         action={
           <>
-            <Button
-              variant="outline"
-              onClick={() => setCerrarDiaAbierto(true)}
-              disabled={yaCerrado}
-              title={
-                yaCerrado
-                  ? "La caja de hoy ya está cerrada"
-                  : "Registrá el arqueo y cerrá el día"
-              }
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-accent px-3 text-sm font-semibold text-surface transition-colors duration-150 hover:bg-accent-ink disabled:bg-surface-2 disabled:text-ink-2"
-            >
-              <Banknote className="h-4 w-4" aria-hidden="true" />
-              {yaCerrado ? "Caja cerrada" : "Cerrar Día"}
-            </Button>
+            {verContabilidad ? (
+              <Button
+                variant="outline"
+                onClick={() => setCerrarDiaAbierto(true)}
+                disabled={yaCerrado}
+                title={
+                  yaCerrado
+                    ? "La caja de hoy ya está cerrada"
+                    : "Registrá el arqueo y cerrá el día"
+                }
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-accent px-3 text-sm font-semibold text-surface transition-colors duration-150 hover:bg-accent-ink disabled:bg-surface-2 disabled:text-ink-2"
+              >
+                <Banknote className="h-4 w-4" aria-hidden="true" />
+                {yaCerrado ? "Caja cerrada" : "Cerrar Día"}
+              </Button>
+            ) : null}
             <Link
               href="/ventas/nueva"
               className="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-md border border-transparent bg-accent px-3 text-sm font-semibold text-surface transition-colors duration-150 hover:bg-accent-ink"
@@ -472,10 +477,12 @@ export default function RadarDelDiaPage() {
         cuota={cuotaSeleccionada}
         onClose={() => setCuotaSeleccionada(null)}
       />
-      <CerrarDiaModal
-        open={cerrarDiaAbierto}
-        onClose={() => setCerrarDiaAbierto(false)}
-      />
+      {verContabilidad ? (
+        <CerrarDiaModal
+          open={cerrarDiaAbierto}
+          onClose={() => setCerrarDiaAbierto(false)}
+        />
+      ) : null}
     </div>
   );
 }

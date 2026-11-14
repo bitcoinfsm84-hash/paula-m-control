@@ -22,6 +22,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { Monograma } from "@/components/productos/Monograma";
 import { NuevoProductoModal } from "@/components/productos/NuevoProductoModal";
+import { useAcceso } from "@/components/auth/AccesoProvider";
 import {
   ReciboPreviewModal,
   type ReciboConTipo,
@@ -57,6 +58,8 @@ function textoStock(producto: Producto): string {
 
 export default function ProductosPage() {
   const { productos, isLoading, lowStockCount, valorVentaInventario } = useProductos();
+  // La revendedora consulta precios: no edita el catálogo ni ve el costo.
+  const { editarProductos, esRevendedor } = useAcceso();
   const { toast } = useToast();
 
   const [busqueda, setBusqueda] = useState("");
@@ -179,10 +182,12 @@ export default function ProductosPage() {
               <Share2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               Compartir catálogo
             </Button>
-            <Button onClick={abrirNuevo} className="gap-2">
-              <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              Nuevo producto
-            </Button>
+            {editarProductos ? (
+              <Button onClick={abrirNuevo} className="gap-2">
+                <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                Nuevo producto
+              </Button>
+            ) : null}
           </div>
         }
       />
@@ -263,10 +268,12 @@ export default function ProductosPage() {
             title="Todavía no cargaste productos"
             description="Cargá lo que vendés para controlar stock, costo y margen de cada venta."
             action={
-              <Button onClick={abrirNuevo} className="gap-2">
-                <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                Cargar primer producto
-              </Button>
+              editarProductos ? (
+                <Button onClick={abrirNuevo} className="gap-2">
+                  <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                  Cargar primer producto
+                </Button>
+              ) : undefined
             }
           />
         ) : (
@@ -318,47 +325,55 @@ export default function ProductosPage() {
                     </div>
 
                     <div className="flex items-center justify-between gap-2 border-t border-line pt-2">
-                      <p
-                        className="min-w-0 truncate text-sm text-ink-2 tabular"
-                        title={`Costo ${formatMoney(producto.precio_costo)} · margen ${margen}% · ${formatMoney(ganancia)} por unidad`}
-                      >
-                        Costo {formatMoney(producto.precio_costo)} · margen{" "}
-                        <span
-                          className={
-                            margen >= 30
-                              ? "font-semibold text-accent"
-                              : "font-semibold text-ink"
-                          }
+                      {esRevendedor ? (
+                        <p className="min-w-0 truncate text-sm text-ink-2">
+                          Precio de venta · stock {producto.stock_actual}
+                        </p>
+                      ) : (
+                        <p
+                          className="min-w-0 truncate text-sm text-ink-2 tabular"
+                          title={`Costo ${formatMoney(producto.precio_costo)} · margen ${margen}% · ${formatMoney(ganancia)} por unidad`}
                         >
-                          {margen}%
-                        </span>
-                      </p>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => abrirEdicion(producto)}
-                          aria-label={`Editar ${producto.nombre}`}
-                        >
-                          <Pencil
-                            className="h-4 w-4"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => setAEliminar(producto)}
-                          aria-label={`Dar de baja ${producto.nombre}`}
-                        >
-                          <Trash2
-                            className="h-4 w-4"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                        </Button>
-                      </div>
+                          Costo {formatMoney(producto.precio_costo)} · margen{" "}
+                          <span
+                            className={
+                              margen >= 30
+                                ? "font-semibold text-accent"
+                                : "font-semibold text-ink"
+                            }
+                          >
+                            {margen}%
+                          </span>
+                        </p>
+                      )}
+                      {editarProductos ? (
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => abrirEdicion(producto)}
+                            aria-label={`Editar ${producto.nombre}`}
+                          >
+                            <Pencil
+                              className="h-4 w-4"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => setAEliminar(producto)}
+                            aria-label={`Dar de baja ${producto.nombre}`}
+                          >
+                            <Trash2
+                              className="h-4 w-4"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          </Button>
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 </Card>
@@ -368,12 +383,14 @@ export default function ProductosPage() {
         </ul>
       )}
 
-      <NuevoProductoModal
-        key={`producto-modal-${aperturas}`}
-        open={modalAbierto}
-        producto={enEdicion}
-        onClose={cerrarModal}
-      />
+      {editarProductos ? (
+        <NuevoProductoModal
+          key={`producto-modal-${aperturas}`}
+          open={modalAbierto}
+          producto={enEdicion}
+          onClose={cerrarModal}
+        />
+      ) : null}
 
       <ReciboPreviewModal
         open={Boolean(reciboCatalogo)}

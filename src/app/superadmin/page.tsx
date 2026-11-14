@@ -24,6 +24,8 @@ import {
 
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionHeading } from "@/components/ui/section";
+import { useAcceso } from "@/components/auth/AccesoProvider";
+import { SinPermiso } from "@/components/auth/SinPermiso";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
@@ -91,7 +93,7 @@ const FORM_VACIO: UsuarioInput = {
   rol: "user",
 };
 
-export default function SuperadminPage() {
+function SuperadminContenido() {
   const { toast } = useToast();
   const usuarios = useUsuarios();
   const activo = useUsuarioActivo();
@@ -1297,4 +1299,31 @@ export default function SuperadminPage() {
       </p>
     </div>
   );
+}
+
+/**
+ * Guard de `/superadmin`.
+ *
+ * El panel global es solo para el soporte de la plataforma. `RutaPorRol`
+ * también redirige al superadmin a este panel, pero el guard de la pantalla es
+ * la última barrera: si no es superadmin, no se monta ningún dato.
+ */
+export default function SuperadminPage() {
+  const acceso = useAcceso();
+
+  if (acceso.cargando && !acceso.acceso) {
+    return (
+      <p role="status" className="py-16 text-center text-sm text-ink-3">
+        Verificando tu acceso…
+      </p>
+    );
+  }
+
+  if (!acceso.esSuperadmin) {
+    return (
+      <SinPermiso motivo="El panel de soporte es solo para el superadmin de la plataforma." />
+    );
+  }
+
+  return <SuperadminContenido />;
 }

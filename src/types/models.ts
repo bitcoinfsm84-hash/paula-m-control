@@ -3,7 +3,56 @@ export type FrecuenciaCuota = 'diario' | 'semanal' | 'quincenal' | 'mensual' | '
 export type EstadoCuota = 'pendiente' | 'pagada' | 'atrasada';
 export type EstadoVenta = 'activa' | 'completada' | 'cancelada';
 export type MetodoPago = 'efectivo' | 'transferencia' | 'otro';
+/**
+ * Rol de la CUENTA en el panel global (public.usuarios).
+ * `superadmin` es soporte de la plataforma; `admin` es la dueña del negocio.
+ */
 export type RolUsuario = 'superadmin' | 'admin' | 'user';
+
+/**
+ * Rol de la persona DENTRO de un negocio (public.miembros_negocio).
+ *
+ * - `admin`: la dueña (Paula). Ve y gestiona todo el negocio.
+ * - `empleado`: mostrador. Carga clientes/ventas/pagos y edita catálogo.
+ * - `revendedor`: calle. Solo ve los clientes que ella misma creó.
+ */
+export type RolNegocio = 'admin' | 'empleado' | 'revendedor';
+
+/** Rol que gobierna la navegación y los permisos de la UI. */
+export type RolEfectivo = RolNegocio | 'superadmin';
+
+/** Negocio (tenant). Todos los datos cuelgan de un negocio. */
+export interface Negocio {
+  id: string;
+  nombre_negocio: string;
+  /** Cuenta dueña del negocio (auth.uid() de Paula). */
+  dueno_id: string;
+  /**
+   * Slug público del catálogo (`/catalogo/<slug>`). Se genera del nombre y es
+   * único; null solo si la Fase 2.1 todavía no se aplicó en la base.
+   */
+  slug?: string | null;
+  /** Teléfono del negocio para los botones de WhatsApp del catálogo. */
+  telefono?: string | null;
+  /**
+   * PIN de contabilidad. Fase 1 lo guarda como texto; Fase 2 debe guardar un
+   * hash (pgcrypto/crypt) y nunca devolverlo al cliente.
+   */
+  pin_contabilidad?: string | null;
+  creado_en: string;
+  actualizado_en?: string;
+}
+
+/** Membresía de una cuenta en un negocio, con su rol. */
+export interface MiembroNegocio {
+  id: string;
+  negocio_id: string;
+  usuario_id: string;
+  rol: RolNegocio;
+  activo: boolean;
+  creado_en: string;
+  actualizado_en?: string;
+}
 
 export interface Profile {
   id: string;
@@ -26,6 +75,10 @@ export interface Profile {
 export interface Cliente {
   id: string;
   user_id: string;
+  /** Negocio (tenant) al que pertenece la fila. */
+  negocio_id?: string | null;
+  /** Cuenta que cargó el cliente. La revendedora solo ve los suyos. */
+  creado_por?: string | null;
   nombre: string;
   telefono: string | null;
   direccion: string | null;
@@ -38,8 +91,11 @@ export interface Cliente {
 export interface Producto {
   id: string;
   user_id: string;
+  negocio_id?: string | null;
   nombre: string;
   categoria: string;
+  /** Descripción libre para el catálogo público (opcional). */
+  descripcion?: string | null;
   precio_costo: number;
   precio_venta: number;
   stock_actual: number;
@@ -52,6 +108,7 @@ export interface Producto {
 export interface Venta {
   id: string;
   user_id: string;
+  negocio_id?: string | null;
   cliente_id: string;
   fecha: string;
   total: number;
@@ -67,6 +124,7 @@ export interface Venta {
 export interface VentaItem {
   id: string;
   user_id: string;
+  negocio_id?: string | null;
   venta_id: string;
   producto_id: string | null;
   nombre_producto: string;
@@ -79,6 +137,7 @@ export interface VentaItem {
 export interface Cuota {
   id: string;
   user_id: string;
+  negocio_id?: string | null;
   venta_id: string;
   numero_cuota: number;
   monto: number;
@@ -93,6 +152,7 @@ export interface Cuota {
 export interface Pago {
   id: string;
   user_id: string;
+  negocio_id?: string | null;
   cuota_id: string;
   venta_id: string;
   monto: number;
@@ -133,6 +193,8 @@ export interface CuotaConRelaciones extends Cuota {
 export interface CashClosure {
   id: string;
   user_id: string;
+  /** Tenant. En Fase 1 solo el admin del negocio puede ver/crear cierres. */
+  negocio_id?: string | null;
   fecha: string; // YYYY-MM-DD (fecha del día que se cierra)
   // Montos del sistema
   total_cobrado: number;        // Total cobrado (efectivo + transferencia)

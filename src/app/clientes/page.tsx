@@ -30,6 +30,7 @@ import {
 } from "@/lib/format";
 import { useClientes } from "@/hooks/useData";
 import { NuevoClienteModal } from "@/components/clientes/NuevoClienteModal";
+import { useAcceso } from "@/components/auth/AccesoProvider";
 import type { ClienteConDeuda, Cuota } from "@/types/models";
 
 type Filtro = "todas" | "con-deuda" | "vencidas";
@@ -68,6 +69,9 @@ export default function ClientesPage() {
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [busqueda, setBusqueda] = useState("");
   const [modalAbierto, setModalAbierto] = useState(false);
+  // La revendedora solo ve los clientes que cargó ella (el filtro real está en
+  // la capa de datos y, del lado del servidor, en RLS).
+  const { soloPropios } = useAcceso();
   const { clientes, isLoading } = useClientes(filtro);
 
   const visibles = useMemo(() => {
@@ -153,6 +157,13 @@ export default function ClientesPage() {
           </Button>
         }
       />
+
+      {soloPropios ? (
+        <p className="rounded-md border border-line bg-surface-2/50 px-3 py-2 text-sm text-ink-2">
+          Solo ves los clientes que cargaste vos. Los de la dueña y los de otras
+          vendedoras no aparecen en tu libreta.
+        </p>
+      ) : null}
 
       <div className="relative">
         <label htmlFor="buscar-cliente" className="sr-only">
