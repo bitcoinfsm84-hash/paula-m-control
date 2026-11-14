@@ -52,6 +52,11 @@
     /* Movimiento */
     --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
     --dur: 180ms;
+
+    /* Tipografía del comprobante: se resuelve con el tema activo para que
+       html2canvas capture la misma letra que ve la persona en la app. */
+    --receipt-display: var(--font-display);
+    --receipt-body: var(--font-sans);
   }
 
   .dark {
@@ -90,144 +95,129 @@
      para conservar su significado en todas las paletas.
      ------------------------------------------------------------------------ */
 
-  :root[data-tema="cielo"] {
-    --paper: 234 240 247;
-    --surface: 249 251 254;
-    --surface-2: 226 234 244;
-    --ink: 18 28 45;
-    --ink-2: 63 78 99;
-    --ink-3: 111 126 146;
-    --line: 205 217 233;
-    --line-strong: 174 192 214;
-    --accent: 29 78 216;
-    --accent-ink: 21 58 165;
-    --accent-soft: 223 234 255;
+  /* --------------------------------------------------------------------------
+     Sistema de 5 temas globales.
+     Cada tema define papel, tarjeta, tinta, líneas y acento para el modo día;
+     la variante `.dark` (noche) redefine los mismos tokens. Todos los
+     componentes y el comprobante consumen estas variables, así el tema se
+     propaga a toda la app y a la tarjeta generada con html2canvas.
+     ------------------------------------------------------------------------ */
+
+  /* Noir: negro, marfil y dorado. */
+  :root[data-tema="noir"] {
+    --paper: 239 237 231;
+    --surface: 250 248 243;
+    --surface-2: 230 226 216;
+    --ink: 20 19 18;
+    --ink-2: 78 73 64;
+    --ink-3: 120 113 100;
+    --line: 213 208 196;
+    --line-strong: 189 182 166;
+    --accent: 138 106 47;
+    --accent-ink: 104 78 30;
+    --accent-soft: 243 235 216;
   }
 
-  :root.dark[data-tema="cielo"] {
-    --paper: 12 17 27;
-    --surface: 17 23 36;
-    --surface-2: 25 33 49;
-    --ink: 235 241 252;
-    --ink-2: 176 190 212;
-    --ink-3: 132 148 172;
-    --line: 38 50 70;
-    --line-strong: 53 68 94;
-    --accent: 96 165 250;
-    --accent-ink: 191 219 254;
-    --accent-soft: 22 42 72;
+  :root.dark[data-tema="noir"] {
+    --paper: 11 11 12;
+    --surface: 21 21 23;
+    --surface-2: 30 30 33;
+    --ink: 244 241 232;
+    --ink-2: 188 183 170;
+    --ink-3: 140 135 123;
+    --line: 44 44 48;
+    --line-strong: 61 61 66;
+    --accent: 212 175 55;
+    --accent-ink: 240 218 140;
+    --accent-soft: 42 36 22;
   }
 
+  /* Tinta: azul marino, gris y papel frío. Títulos en sans. */
+  :root[data-tema="tinta"] {
+    --paper: 232 238 242;
+    --surface: 247 250 252;
+    --surface-2: 221 231 239;
+    --ink: 20 32 46;
+    --ink-2: 63 78 94;
+    --ink-3: 107 122 137;
+    --line: 203 216 226;
+    --line-strong: 174 194 210;
+    --accent: 30 78 121;
+    --accent-ink: 22 57 89;
+    --accent-soft: 217 230 242;
+    --receipt-display: var(--font-sans);
+  }
+
+  :root.dark[data-tema="tinta"] {
+    --paper: 11 18 25;
+    --surface: 17 27 36;
+    --surface-2: 23 37 47;
+    --ink: 230 238 245;
+    --ink-2: 176 195 211;
+    --ink-3: 132 151 168;
+    --line: 38 58 71;
+    --line-strong: 54 80 95;
+    --accent: 127 180 217;
+    --accent-ink: 196 224 240;
+    --accent-soft: 22 48 63;
+  }
+
+  /* Rosé: rosa suave, vino y elegancia. */
   :root[data-tema="rose"] {
-    --paper: 249 239 237;
+    --paper: 248 239 238;
     --surface: 255 251 250;
-    --surface-2: 245 232 229;
-    --ink: 40 23 25;
-    --ink-2: 92 66 69;
-    --ink-3: 139 110 113;
-    --line: 232 211 208;
-    --line-strong: 213 184 181;
-    --accent: 159 18 57;
-    --accent-ink: 120 12 42;
-    --accent-soft: 252 227 232;
+    --surface-2: 243 227 229;
+    --ink: 58 36 40;
+    --ink-2: 98 70 76;
+    --ink-3: 139 110 115;
+    --line: 231 210 213;
+    --line-strong: 213 182 187;
+    --accent: 163 77 93;
+    --accent-ink: 128 54 70;
+    --accent-soft: 246 225 228;
   }
 
   :root.dark[data-tema="rose"] {
-    --paper: 24 14 18;
-    --surface: 32 20 25;
-    --surface-2: 43 27 33;
-    --ink: 252 236 239;
+    --paper: 27 17 19;
+    --surface: 36 22 25;
+    --surface-2: 46 28 32;
+    --ink: 247 233 235;
     --ink-2: 214 176 184;
     --ink-3: 165 126 135;
-    --line: 57 37 44;
-    --line-strong: 77 50 60;
-    --accent: 251 113 133;
-    --accent-ink: 254 205 211;
-    --accent-soft: 66 24 34;
+    --line: 67 42 47;
+    --line-strong: 87 58 64;
+    --accent: 232 160 172;
+    --accent-ink: 248 205 212;
+    --accent-soft: 58 32 37;
   }
 
+  /* Bosque: oliva, tierra y madera. */
   :root[data-tema="bosque"] {
-    --paper: 237 241 231;
-    --surface: 249 251 245;
-    --surface-2: 228 235 218;
-    --ink: 25 33 20;
-    --ink-2: 71 83 60;
-    --ink-3: 118 129 103;
-    --line: 210 220 196;
-    --line-strong: 184 197 166;
-    --accent: 63 98 18;
-    --accent-ink: 44 70 10;
-    --accent-soft: 230 240 213;
+    --paper: 240 238 227;
+    --surface: 250 248 240;
+    --surface-2: 232 229 214;
+    --ink: 36 37 26;
+    --ink-2: 75 79 59;
+    --ink-3: 118 122 100;
+    --line: 216 211 192;
+    --line-strong: 194 188 165;
+    --accent: 91 107 47;
+    --accent-ink: 68 82 32;
+    --accent-soft: 230 231 211;
   }
 
   :root.dark[data-tema="bosque"] {
-    --paper: 15 20 13;
-    --surface: 21 28 18;
-    --surface-2: 29 38 25;
-    --ink: 238 244 228;
+    --paper: 18 21 15;
+    --surface: 28 32 22;
+    --surface-2: 37 43 30;
+    --ink: 237 239 226;
     --ink-2: 185 198 166;
     --ink-3: 140 153 121;
-    --line: 44 55 36;
-    --line-strong: 62 77 50;
-    --accent: 163 230 53;
-    --accent-ink: 217 249 157;
-    --accent-soft: 35 51 17;
-  }
-
-  :root[data-tema="ambar"] {
-    --paper: 246 238 225;
-    --surface: 253 249 241;
-    --surface-2: 242 231 211;
-    --ink: 38 28 16;
-    --ink-2: 92 74 51;
-    --ink-3: 139 119 91;
-    --line: 228 212 187;
-    --line-strong: 206 185 152;
-    --accent: 146 64 14;
-    --accent-ink: 112 46 8;
-    --accent-soft: 250 232 204;
-  }
-
-  :root.dark[data-tema="ambar"] {
-    --paper: 24 19 12;
-    --surface: 32 26 17;
-    --surface-2: 43 35 23;
-    --ink: 250 241 226;
-    --ink-2: 214 195 166;
-    --ink-3: 165 146 117;
-    --line: 57 48 33;
-    --line-strong: 78 66 46;
-    --accent: 251 191 36;
-    --accent-ink: 254 240 138;
-    --accent-soft: 64 48 10;
-  }
-
-  :root[data-tema="grafito"] {
-    --paper: 241 241 238;
-    --surface: 250 250 248;
-    --surface-2: 232 232 228;
-    --ink: 24 24 22;
-    --ink-2: 78 78 73;
-    --ink-3: 122 122 114;
-    --line: 214 214 208;
-    --line-strong: 187 187 179;
-    --accent: 31 41 55;
-    --accent-ink: 15 23 42;
-    --accent-soft: 230 232 235;
-  }
-
-  :root.dark[data-tema="grafito"] {
-    --paper: 16 16 15;
-    --surface: 23 23 21;
-    --surface-2: 32 32 29;
-    --ink: 244 244 240;
-    --ink-2: 184 184 176;
-    --ink-3: 136 136 128;
-    --line: 44 44 40;
-    --line-strong: 60 60 55;
-    --accent: 203 213 225;
-    --accent-ink: 241 245 249;
-    --accent-soft: 35 41 48;
+    --line: 52 60 42;
+    --line-strong: 70 82 56;
+    --accent: 181 199 122;
+    --accent-ink: 217 231 170;
+    --accent-soft: 42 51 28;
   }
 
   * {

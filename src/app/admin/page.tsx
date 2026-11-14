@@ -1044,7 +1044,7 @@ function SeccionCuenta() {
         <div className="p-4 md:p-5 space-y-4">
           <SectionHeading
             title="Apariencia"
-            hint="Elegí el modo y el color de papel de tu libreta."
+            hint="El tema se aplica a toda la app y a los comprobantes."
           />
           <Segmented
             value={theme}
@@ -1053,10 +1053,11 @@ function SeccionCuenta() {
           />
 
           <div className="space-y-2 pt-1">
-            <p className="text-sm font-medium text-ink">Color de la libreta</p>
+            <p className="text-sm font-medium text-ink">Tema global</p>
             <ThemeColorPicker />
             <p className="text-xs text-ink-2">
-              Cambia el papel y el acento sin modificar tus datos.
+              Cinco temas (Libreta, Noir, Tinta, Rosé y Bosque) con versión de
+              día y de noche. No modifica tus datos.
             </p>
           </div>
         </div>

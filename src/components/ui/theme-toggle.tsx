@@ -7,75 +7,85 @@ import { cn } from "@/lib/utils";
 export type TemaPreferencia = "light" | "dark" | "system";
 export type TemaResuelto = "light" | "dark";
 
-/** Paletas de la libreta. El modo claro/oscuro es independiente del color. */
-export type TemaColor =
-  | "libreta"
-  | "cielo"
-  | "rose"
-  | "bosque"
-  | "ambar"
-  | "grafito";
+/**
+ * Paletas globales de la app. El modo día/noche es independiente del color:
+ * cada tema tiene su variante clara y oscura en globals.css.
+ */
+export type TemaColor = "libreta" | "noir" | "tinta" | "rose" | "bosque";
 
 export interface TemaColorOption {
   id: TemaColor;
   label: string;
   description: string;
-  /** Color de papel para el círculo de muestra. */
+  /** Color de papel de la variante clara. */
   paper: string;
-  /** Color de acento para el círculo de muestra. */
+  /** Color de papel de la variante oscura. */
+  paperDark: string;
+  /** Acento de la variante clara. */
   accent: string;
-  /** Color de la barra del navegador. */
+  /** Acento de la variante oscura. */
+  accentDark: string;
+  /** Color de la barra del navegador en modo claro. */
   metaColor: string;
+  /** Color de la barra del navegador en modo oscuro. */
+  metaColorDark: string;
 }
 
 export const TEMAS_COLOR: ReadonlyArray<TemaColorOption> = [
   {
     id: "libreta",
     label: "Libreta",
-    description: "Papel cálido y verde tinta",
+    description: "Papel cálido, verde tinta y serif",
     paper: "#F4F1E9",
+    paperDark: "#12110D",
     accent: "#0C5C46",
+    accentDark: "#6FC3A0",
     metaColor: "#0C5C46",
+    metaColorDark: "#12110D",
   },
   {
-    id: "cielo",
-    label: "Cielo",
-    description: "Azul sereno y papel frío",
-    paper: "#EAF0F7",
-    accent: "#1D4ED8",
-    metaColor: "#1D4ED8",
+    id: "noir",
+    label: "Noir",
+    description: "Negro profundo, dorado y blanco",
+    paper: "#EFEDE7",
+    paperDark: "#0B0B0C",
+    accent: "#8A6A2F",
+    accentDark: "#D4AF37",
+    metaColor: "#8A6A2F",
+    metaColorDark: "#0B0B0C",
+  },
+  {
+    id: "tinta",
+    label: "Tinta",
+    description: "Azul marino, gris y papel frío",
+    paper: "#E8EEF2",
+    paperDark: "#0B1219",
+    accent: "#1E4E79",
+    accentDark: "#7FB4D9",
+    metaColor: "#1E4E79",
+    metaColorDark: "#0B1219",
   },
   {
     id: "rose",
     label: "Rosé",
-    description: "Rosa suave y tinta vino",
-    paper: "#F9EFED",
-    accent: "#9F1239",
-    metaColor: "#9F1239",
+    description: "Rosa suave, vino y elegancia",
+    paper: "#F8EFEE",
+    paperDark: "#1B1113",
+    accent: "#A34D5D",
+    accentDark: "#E8A0AC",
+    metaColor: "#A34D5D",
+    metaColorDark: "#1B1113",
   },
   {
     id: "bosque",
     label: "Bosque",
-    description: "Verde oliva y papel vegetal",
-    paper: "#EDF1E7",
-    accent: "#3F6212",
-    metaColor: "#3F6212",
-  },
-  {
-    id: "ambar",
-    label: "Ámbar",
-    description: "Arena cálida y cobre",
-    paper: "#F6EEE1",
-    accent: "#92400E",
-    metaColor: "#92400E",
-  },
-  {
-    id: "grafito",
-    label: "Grafito",
-    description: "Monocromo, sobrio y neutro",
-    paper: "#F1F1EE",
-    accent: "#1F2937",
-    metaColor: "#1F2937",
+    description: "Oliva, tierra y madera",
+    paper: "#F0EEE3",
+    paperDark: "#12150F",
+    accent: "#5B6B2F",
+    accentDark: "#B5C77A",
+    metaColor: "#5B6B2F",
+    metaColorDark: "#12150F",
   },
 ];
 
@@ -85,6 +95,13 @@ const STORAGE_KEY = "cc-tema";
 const COLOR_STORAGE_KEY = "cc-tema-color";
 const CHANGE_EVENT = "cc-tema-cambio";
 const COLOR_CHANGE_EVENT = "cc-tema-color-cambio";
+
+/** Valores guardados por versiones anteriores del selector. */
+const TEMAS_LEGACY: Record<string, TemaColor> = {
+  cielo: "tinta",
+  ambar: "noir",
+  grafito: "noir",
+};
 
 function leerPreferencia(): TemaPreferencia {
   try {
@@ -107,6 +124,11 @@ function leerTemaColor(): TemaColor {
   try {
     const stored = window.localStorage.getItem(COLOR_STORAGE_KEY);
     if (esTemaColor(stored)) return stored;
+    if (stored && TEMAS_LEGACY[stored]) {
+      const migrado = TEMAS_LEGACY[stored];
+      window.localStorage.setItem(COLOR_STORAGE_KEY, migrado);
+      return migrado;
+    }
   } catch {
     // almacenamiento no disponible
   }
@@ -129,13 +151,15 @@ function aplicarTema(resuelto: TemaResuelto) {
   document.documentElement.classList.toggle("dark", resuelto === "dark");
 }
 
-function aplicarTemaColor(tema: TemaColor) {
+function aplicarTemaColor(tema: TemaColor, resuelto: TemaResuelto) {
   document.documentElement.dataset.tema = tema;
   const opcion = TEMAS_COLOR.find((item) => item.id === tema);
   if (opcion) {
+    const color =
+      resuelto === "dark" ? opcion.metaColorDark : opcion.metaColor;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", opcion.metaColor);
+      ?.setAttribute("content", color);
   }
 }
 
@@ -146,7 +170,7 @@ export interface UseThemeResult {
   resolvedTheme: TemaResuelto;
   setTheme: (theme: TemaPreferencia) => void;
   toggleTheme: () => void;
-  /** Paleta de color elegida para la libreta. */
+  /** Paleta de color elegida para toda la app. */
   colorTheme: TemaColor;
   setColorTheme: (tema: TemaColor) => void;
 }
@@ -173,7 +197,7 @@ export function useTheme(): UseThemeResult {
       setResolvedTheme(resuelto);
       setColorThemeState(color);
       aplicarTema(resuelto);
-      aplicarTemaColor(color);
+      aplicarTemaColor(color, resuelto);
     };
 
     sync();
@@ -209,6 +233,7 @@ export function useTheme(): UseThemeResult {
     setThemeState(next);
     setResolvedTheme(resuelto);
     aplicarTema(resuelto);
+    aplicarTemaColor(leerTemaColor(), resuelto);
     window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: next }));
   }, []);
 
@@ -219,7 +244,7 @@ export function useTheme(): UseThemeResult {
       // sin persistencia: el color igual se aplica en esta sesión
     }
     setColorThemeState(next);
-    aplicarTemaColor(next);
+    aplicarTemaColor(next, resolverTema(leerPreferencia()));
     window.dispatchEvent(
       new CustomEvent(COLOR_CHANGE_EVENT, { detail: next }),
     );
@@ -275,29 +300,32 @@ export interface ThemeColorPickerProps {
 }
 
 /**
- * Selector de paleta. No cambia el modo claro/oscuro: solo el papel y el acento.
+ * Selector de paleta global. No cambia el modo claro/oscuro: solo el papel y el
+ * acento de toda la app (y de los comprobantes que se generen después).
  * Usa radiogroup/radio para que sea navegable por teclado y lectores de pantalla.
  */
 export function ThemeColorPicker({ className }: ThemeColorPickerProps) {
-  const { colorTheme, setColorTheme } = useTheme();
+  const { colorTheme, setColorTheme, resolvedTheme } = useTheme();
+  const esOscuro = resolvedTheme === "dark";
 
   return (
     <div
       role="radiogroup"
       aria-label="Tema de color"
-      className={cn(
-        "grid grid-cols-2 gap-2 sm:grid-cols-3",
-        className,
-      )}
+      className={cn("grid grid-cols-2 gap-2 sm:grid-cols-3", className)}
     >
       {TEMAS_COLOR.map((tema) => {
         const activo = tema.id === colorTheme;
+        const paper = esOscuro ? tema.paperDark : tema.paper;
+        const accent = esOscuro ? tema.accentDark : tema.accent;
+
         return (
           <button
             key={tema.id}
             type="button"
             role="radio"
             aria-checked={activo}
+            aria-label={`${tema.label}: ${tema.description}`}
             onClick={() => setColorTheme(tema.id)}
             className={cn(
               "focus-ring flex min-h-[58px] items-center gap-2.5 rounded-md border px-2.5 py-2 text-left transition-colors duration-[var(--dur)] ease-paper",
@@ -309,11 +337,11 @@ export function ThemeColorPicker({ className }: ThemeColorPickerProps) {
             <span
               aria-hidden="true"
               className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line"
-              style={{ backgroundColor: tema.paper }}
+              style={{ backgroundColor: paper }}
             >
               <span
                 className="h-4 w-4 rounded-full"
-                style={{ backgroundColor: tema.accent }}
+                style={{ backgroundColor: accent }}
               />
             </span>
             <span className="min-w-0 flex-1">

@@ -6,6 +6,12 @@ import {
   todayISO,
   whatsappPhone,
 } from "@/lib/format";
+import {
+  cuotasPendientes,
+  esCuotaParcial,
+  totalSaldoPendiente,
+  type CuotaEstadoCuenta,
+} from "@/lib/estadoCuenta";
 
 /**
  * Generador de comprobantes (boletas) premium.
@@ -22,6 +28,7 @@ import {
 export type TipoComprobante =
   | "pago"
   | "estado_de_cuenta"
+  | "estado_cuenta"
   | "venta_inicial"
   | "cta_cancelada"
   | "catalogo"
@@ -41,6 +48,8 @@ export interface ReciboData {
   producto?: string;
   totalVenta?: number;
   saldoVentaTotal?: number;
+  /** Suma de lo ya abonado (para el estado de cuenta). */
+  totalAbonado?: number;
   notas?: string;
   /** Datos del negocio/perfil que se imprimen en el comprobante. */
   negocioTelefono?: string | null;
@@ -49,13 +58,7 @@ export interface ReciboData {
   /** Foto de perfil como data URL. */
   negocioFoto?: string | null;
   vendedorNombre?: string | null;
-  cuotas?: Array<{
-    numero: number;
-    monto: number;
-    fecha_vencimiento: string;
-    pagada?: boolean;
-    producto?: string;
-  }>;
+  cuotas?: CuotaEstadoCuenta[];
   /** Catálogo de productos disponibles. */
   productos?: Array<{ nombre: string; precio: number; stock?: number }>;
   /** Resumen de pagos realizados. */
@@ -69,15 +72,17 @@ export interface ReciboData {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Temas del comprobante                                                       */
+/* Paleta del comprobante                                                      */
 /* -------------------------------------------------------------------------- */
 
-export type TemaRecibo = "elegante" | "noir" | "tinta";
-
-export interface TemaReciboInfo {
-  id: TemaRecibo;
-  nombre: string;
-  descripcion: string;
+/**
+ * El comprobante ya no tiene temas propios: usa el tema global activo.
+ *
+ * Leemos las variables CSS resueltas de <html> en el momento de generar. Así
+ * el papel, la tarjeta, la tinta, el acento y la tipografía coinciden con lo
+ * que la persona ve en la app, tanto en modo día como en modo noche.
+ */
+interface PaletaRecibo {
   fondo: string;
   tarjeta: string;
   borde: string;
@@ -85,93 +90,129 @@ export interface TemaReciboInfo {
   textoSuave: string;
   acento: string;
   acentoSuave: string;
+  peligro: string;
+  exito: string;
   sombra: string;
   radio: number;
-  /** Serif para títulos/valores; en "tinta" es la misma sans. */
   fuenteTitulo: string;
+  fuenteCuerpo: string;
 }
 
 const FUENTE_SERIF = "Georgia, 'Times New Roman', serif";
 const FUENTE_SANS =
   "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
 
-export const TEMAS_RECIBO: readonly TemaReciboInfo[] = [
-  {
-    id: "elegante",
-    nombre: "Elegante",
-    descripcion: "Crema, blanco y dorado",
-    fondo: "#FAF5EF",
-    tarjeta: "#FFFFFF",
-    borde: "#E8E2DA",
-    texto: "#2D221E",
-    textoSuave: "#6B665F",
-    acento: "#B8956A",
-    acentoSuave: "#F3EADF",
-    sombra: "0 6px 20px rgba(45,34,30,0.07)",
-    radio: 16,
-    fuenteTitulo: FUENTE_SERIF,
-  },
-  {
-    id: "noir",
-    nombre: "Noir",
-    descripcion: "Verde profundo y oro",
-    fondo: "#16211C",
-    tarjeta: "#1F2D27",
-    borde: "#3A4F46",
-    texto: "#F4F1EA",
-    textoSuave: "#B9B3A6",
-    acento: "#C2A77A",
-    acentoSuave: "#2A3A33",
-    sombra: "0 8px 28px rgba(0,0,0,0.35)",
-    radio: 16,
-    fuenteTitulo: FUENTE_SERIF,
-  },
-  {
-    id: "tinta",
-    nombre: "Tinta",
-    descripcion: "Papel, verde y sans",
-    fondo: "#F4F1E9",
-    tarjeta: "#FFFFFF",
-    borde: "#DDD6C7",
-    texto: "#191712",
-    textoSuave: "#57534A",
-    acento: "#0C5C46",
-    acentoSuave: "#E4EEE7",
-    sombra: "0 6px 20px rgba(25,23,18,0.06)",
-    radio: 12,
-    fuenteTitulo: FUENTE_SANS,
-  },
-] as const;
+const PALETA_FALLBACK: PaletaRecibo = {
+  fondo: "rgb(244, 241, 233)",
+  tarjeta: "rgb(252, 250, 245)",
+  borde: "rgb(221, 214, 199)",
+  texto: "rgb(25, 23, 18)",
+  textoSuave: "rgb(87, 83, 74)",
+  acento: "rgb(12, 92, 70)",
+  acentoSuave: "rgb(228, 238, 231)",
+  peligro: "rgb(156, 43, 32)",
+  exito: "rgb(12, 92, 70)",
+  sombra: "0 6px 20px rgba(25, 23, 18, 0.08)",
+  radio: 16,
+  fuenteTitulo: FUENTE_SERIF,
+  fuenteCuerpo: FUENTE_SANS,
+};
 
-export const TEMA_RECIBO_STORAGE_KEY = "pm-recibo-tema";
-export const TEMA_RECIBO_DEFAULT: TemaRecibo = "elegante";
+/** Convierte "#RRGGBB" o "r g b" a "r, g, b". */
+function tripaDeColor(valor: string, respaldo: string): string {
+  const limpio = valor.trim();
+  if (!limpio) return respaldo;
 
-export function obtenerTemaRecibo(tema?: TemaRecibo | null): TemaReciboInfo {
-  return TEMAS_RECIBO.find((t) => t.id === tema) ?? TEMAS_RECIBO[0];
+  const hex = /^#([0-9a-f]{6})$/i.exec(limpio);
+  if (hex) {
+    const numero = parseInt(hex[1], 16);
+    return `${(numero >> 16) & 255}, ${(numero >> 8) & 255}, ${numero & 255}`;
+  }
+
+  const partes = limpio.split(/[\s/]+/).filter(Boolean).slice(0, 3);
+  if (partes.length === 3) {
+    const numeros = partes.map((parte) => {
+      const n = Number(parte.replace("%", ""));
+      return parte.endsWith("%") ? Math.round(n * 2.55) : Math.round(n);
+    });
+    if (numeros.every((n) => Number.isFinite(n))) return numeros.join(", ");
+  }
+
+  return respaldo;
 }
 
-/** Lee el último diseño elegido; tolera modo incógnito o storage bloqueado. */
-export function leerTemaRecibo(): TemaRecibo {
-  if (typeof window === "undefined") return TEMA_RECIBO_DEFAULT;
-  try {
-    const guardado = window.localStorage.getItem(TEMA_RECIBO_STORAGE_KEY);
-    if (guardado && TEMAS_RECIBO.some((t) => t.id === guardado)) {
-      return guardado as TemaRecibo;
-    }
-  } catch {
-    /* localStorage no disponible */
-  }
-  return TEMA_RECIBO_DEFAULT;
+/** Normaliza una variable CSS a un color inline que html2canvas entienda. */
+function colorDeVariable(valor: string, respaldo: string): string {
+  const limpio = valor.trim();
+  if (!limpio) return respaldo;
+  if (/^(rgb|hsl|#)/i.test(limpio)) return limpio;
+  return `rgb(${tripaDeColor(limpio, "25, 23, 18")})`;
 }
 
-/** Persiste el diseño elegido para los próximos comprobantes. */
-export function guardarTemaRecibo(tema: TemaRecibo): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(TEMA_RECIBO_STORAGE_KEY, tema);
-  } catch {
-    /* localStorage no disponible */
+function leerVariable(estilos: CSSStyleDeclaration, nombre: string): string {
+  return estilos.getPropertyValue(nombre).trim();
+}
+
+/** Lee la paleta completa del tema global activo en <html>. */
+function leerPaletaRecibo(): PaletaRecibo {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return PALETA_FALLBACK;
   }
+
+  const estilos = window.getComputedStyle(document.documentElement);
+  const paperTripa = tripaDeColor(
+    leerVariable(estilos, "--paper"),
+    "244, 241, 233",
+  );
+  const [paperR, paperG, paperB] = paperTripa.split(",").map(Number);
+  const esOscuro =
+    (paperR * 0.299 + paperG * 0.587 + paperB * 0.114) / 255 < 0.55;
+  const inkTripa = tripaDeColor(
+    leerVariable(estilos, "--ink"),
+    "25, 23, 18",
+  );
+
+  return {
+    fondo: colorDeVariable(leerVariable(estilos, "--paper"), PALETA_FALLBACK.fondo),
+    tarjeta: colorDeVariable(
+      leerVariable(estilos, "--surface"),
+      PALETA_FALLBACK.tarjeta,
+    ),
+    borde: colorDeVariable(leerVariable(estilos, "--line"), PALETA_FALLBACK.borde),
+    texto: colorDeVariable(leerVariable(estilos, "--ink"), PALETA_FALLBACK.texto),
+    textoSuave: colorDeVariable(
+      leerVariable(estilos, "--ink-2"),
+      PALETA_FALLBACK.textoSuave,
+    ),
+    acento: colorDeVariable(
+      leerVariable(estilos, "--accent"),
+      PALETA_FALLBACK.acento,
+    ),
+    acentoSuave: colorDeVariable(
+      leerVariable(estilos, "--accent-soft"),
+      PALETA_FALLBACK.acentoSuave,
+    ),
+    peligro: colorDeVariable(
+      leerVariable(estilos, "--danger"),
+      PALETA_FALLBACK.peligro,
+    ),
+    exito: colorDeVariable(
+      leerVariable(estilos, "--success"),
+      PALETA_FALLBACK.exito,
+    ),
+    sombra: esOscuro
+      ? "0 8px 28px rgba(0, 0, 0, 0.45)"
+      : `0 6px 20px rgba(${inkTripa}, 0.08)`,
+    radio: 16,
+    fuenteTitulo:
+      leerVariable(estilos, "--receipt-display") ||
+      leerVariable(estilos, "--font-display") ||
+      FUENTE_SERIF,
+    fuenteCuerpo:
+      leerVariable(estilos, "--receipt-body") ||
+      leerVariable(estilos, "--font-sans") ||
+      FUENTE_SANS,
+  };
 }
 
 const ANCHO = 500;
@@ -216,19 +257,21 @@ function deduplicarProductos(producto?: string): string {
 }
 
 /** Construye SOLO el fragmento visible del comprobante (sin html/head/body). */
-function crearHTML(
-  data: ReciboData & { tipo: TipoComprobante },
-  tema: TemaRecibo = TEMA_RECIBO_DEFAULT,
-): string {
-  const estilo = obtenerTemaRecibo(tema);
-  const FONDO = estilo.fondo;
-  const BLANCO = estilo.tarjeta;
-  const TEXTO = estilo.texto;
-  const DORADO = estilo.acento;
-  const BORDE = estilo.borde;
-  const GRIS_CLARO = estilo.textoSuave;
-  const SERIF = estilo.fuenteTitulo;
-  const SANS = FUENTE_SANS;
+function crearHTML(data: ReciboData & { tipo: TipoComprobante }): string {
+  const paleta = leerPaletaRecibo();
+  const FONDO = paleta.fondo;
+  const BLANCO = paleta.tarjeta;
+  const TEXTO = paleta.texto;
+  const DORADO = paleta.acento;
+  const BORDE = paleta.borde;
+  const GRIS_CLARO = paleta.textoSuave;
+  const SERIF = paleta.fuenteTitulo;
+  const SANS = paleta.fuenteCuerpo;
+
+  // Aceptamos el alias viejo "estado_cuenta" para que nunca caiga en el
+  // comprobante de venta ("Venta Registrada").
+  const tipo: TipoComprobante =
+    data.tipo === "estado_cuenta" ? "estado_de_cuenta" : data.tipo;
 
   const nombre = escapeHtml(data.clienteNombre || "Cliente");
   const negocio = escapeHtml(data.nombreNegocio || "Paula M control");
@@ -239,7 +282,15 @@ function crearHTML(
   const monto = formatMoney(data.montoPagado);
   const totalVenta = formatMoney(data.totalVenta ?? 0);
   const saldo = (data.saldoRestante ?? 0) > 0.01 ? formatMoney(data.saldoRestante ?? 0) : "SIN SALDO";
-  const saldoColor = (data.saldoRestante ?? 0) > 0.01 ? "#DC2626" : "#22C55E";
+  const saldoColor = (data.saldoRestante ?? 0) > 0.01 ? paleta.peligro : paleta.exito;
+
+  // Estado de cuenta: solo cuotas con saldo y suma real de lo pendiente.
+  const cuotasEstado = cuotasPendientes(data.cuotas);
+  const totalEstado = totalSaldoPendiente(
+    data.cuotas,
+    data.saldoRestante ?? data.saldoVentaTotal ?? 0,
+  );
+
   const negocioTelefono = data.negocioTelefono
     ? escapeHtml(formatPhone(data.negocioTelefono))
     : "";
@@ -257,7 +308,7 @@ function crearHTML(
   let labelMonto: string;
   let montoPrincipal: string;
 
-  switch (data.tipo) {
+  switch (tipo) {
     case "pago":
       tituloTarjeta = "Pago Recibido";
       labelMonto = "MONTO ABONADO";
@@ -265,8 +316,9 @@ function crearHTML(
       break;
     case "estado_de_cuenta":
       tituloTarjeta = "Estado de Cuenta";
-      labelMonto = "TOTAL DEUDA";
-      montoPrincipal = totalVenta;
+      labelMonto = "SALDO PENDIENTE";
+      montoPrincipal =
+        totalEstado > 0.01 ? formatMoney(totalEstado) : "SIN SALDO";
       break;
     case "cta_cancelada":
       tituloTarjeta = "Cuenta Cancelada";
@@ -295,7 +347,7 @@ function crearHTML(
 
   bloques.push({ label: labelMonto, value: montoPrincipal });
 
-  if (data.tipo === "catalogo") {
+  if (tipo === "catalogo") {
     const productos = data.productos ?? [];
     productos.slice(0, 14).forEach((item) => {
       bloques.push({
@@ -310,7 +362,7 @@ function crearHTML(
     }
     bloques.push({ label: "ACTUALIZADO", value: fecha });
     bloques.push({ label: "COMPROBANTE", value: comprobanteId });
-  } else if (data.tipo === "pagos") {
+  } else if (tipo === "pagos") {
     bloques.push({ label: "CLIENTE", value: nombre });
     const pagos = data.pagos ?? [];
     pagos.slice(0, 12).forEach((pago) => {
@@ -328,41 +380,62 @@ function crearHTML(
   } else {
     bloques.push({ label: "CLIENTE", value: nombre });
 
+    if (tipo === "estado_de_cuenta" && (data.totalAbonado ?? 0) > 0.009) {
+      bloques.push({
+        label: "TOTAL ABONADO",
+        value: formatMoney(data.totalAbonado ?? 0),
+      });
+    }
+
     if (producto) bloques.push({ label: "DETALLE", value: producto });
 
-    if (data.tipo === "pago" && data.numeroCuota && data.totalCuotas) {
+    if (tipo === "pago" && data.numeroCuota && data.totalCuotas) {
       bloques.push({ label: "CUOTA", value: `${data.numeroCuota} de ${data.totalCuotas}` });
     }
 
     bloques.push({ label: "FECHA", value: fecha });
 
     // El método solo tiene sentido en un pago; en el resto es la condición.
-    if (data.tipo === "pago") {
+    if (tipo === "pago") {
       bloques.push({ label: "MÉTODO", value: metodo });
-    } else if (data.tipo === "venta_inicial" || data.tipo === "cta_cancelada") {
+    } else if (tipo === "venta_inicial" || tipo === "cta_cancelada") {
       bloques.push({ label: "CONDICIÓN", value: metodo });
     }
 
     bloques.push({ label: "COMPROBANTE", value: comprobanteId });
   }
 
-  if (data.tipo === "estado_de_cuenta" && data.cuotas?.length) {
-    const vistas = new Set<string>();
-    data.cuotas.slice(0, 4).forEach((c) => {
-      const key = `${c.numero}-${c.monto}`;
-      if (vistas.has(key)) return;
-      vistas.add(key);
-      bloques.push({
-        label: vistas.size === 1 ? "PRÓXIMAS CUOTAS" : "",
-        value: `Cuota ${c.numero}: ${formatMoney(c.monto)} · ${formatDateShort(c.fecha_vencimiento)}${
-          c.pagada ? " (pagada)" : ""
-        }${c.producto ? ` · ${c.producto}` : ""}`,
+  // Estado de cuenta: SOLO cuotas pendientes o parciales. Las pagadas no se
+  // listan y el monto principal ya es la suma real de esos saldos.
+  if (tipo === "estado_de_cuenta") {
+    if (cuotasEstado.length === 0) {
+      bloques.push({ label: "CRONOGRAMA", value: "Sin cuotas pendientes" });
+    } else {
+      const vistas = new Set<string>();
+      cuotasEstado.slice(0, 6).forEach((cuota) => {
+        const key = `${cuota.numero}-${cuota.fecha_vencimiento}-${cuota.saldo}`;
+        if (vistas.has(key)) return;
+        vistas.add(key);
+        bloques.push({
+          label: vistas.size === 1 ? "CRONOGRAMA" : "",
+          value: `Cuota ${cuota.numero}: ${formatMoney(cuota.saldo ?? 0)} · ${formatDateShort(
+            cuota.fecha_vencimiento,
+          )}${esCuotaParcial(cuota) ? " · parcial" : ""}${
+            cuota.producto ? ` · ${cuota.producto}` : ""
+          }`,
+        });
       });
-    });
+      if (cuotasEstado.length > 6) {
+        bloques.push({
+          label: "",
+          value: `+ ${cuotasEstado.length - 6} cuotas pendientes más`,
+        });
+      }
+    }
   }
 
-  // Cronograma del plan de cuotas en la boleta inicial.
-  if (data.tipo === "venta_inicial" && data.cuotas?.length) {
+  // Cronograma del plan de cuotas en la boleta inicial (todas las cuotas).
+  if (tipo === "venta_inicial" && data.cuotas?.length) {
     const vistas = new Set<string>();
     data.cuotas.slice(0, 8).forEach((c) => {
       const key = `${c.numero}-${c.monto}`;
@@ -394,7 +467,7 @@ function crearHTML(
     .join("");
 
   const saldoHTML =
-    data.tipo === "pago" && data.saldoRestante !== undefined
+    tipo === "pago" && data.saldoRestante !== undefined
       ? `
       <div style="display:block;width:100%;margin-top:22px;padding-top:16px;border-top:1px solid ${BORDE};text-align:center;">
         <div style="font-family:${SERIF};font-size:14px;font-weight:600;color:${saldoColor};line-height:1.4;">SALDO: ${saldo}</div>
@@ -425,23 +498,25 @@ function crearHTML(
     </div>`;
 
   const saludo =
-    data.tipo === "catalogo"
+    tipo === "catalogo"
       ? "Catálogo disponible"
-      : data.tipo === "pagos"
+      : tipo === "pagos"
         ? "Pagos realizados"
         : `¡Hola ${nombre}!`;
   const subtitulo =
-    data.tipo === "catalogo"
+    tipo === "catalogo"
       ? "Productos y precios"
-      : data.tipo === "pagos"
+      : tipo === "pagos"
         ? "Resumen de pagos"
-        : "Tu comprobante está listo";
+        : tipo === "estado_de_cuenta"
+          ? "Resumen de deuda"
+          : "Tu comprobante está listo";
 
   // Nodo raíz único y capturable. Todo el contenido va dentro.
   return `
     <div id="${RECEIPT_ID}" style="width:${ANCHO}px;box-sizing:border-box;padding:40px;background:${FONDO};font-family:${SANS};color:${TEXTO};-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;">
       <div style="text-align:center;margin-bottom:20px;">
-        <div style="width:56px;height:56px;border-radius:50%;background-color:${estilo.acentoSuave};border:1px solid ${BORDE};margin:0 auto 16px auto;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.05);${
+        <div style="width:56px;height:56px;border-radius:50%;background-color:${paleta.acentoSuave};border:1px solid ${BORDE};margin:0 auto 16px auto;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.05);${
           fotoPerfil
             ? `background-image:url('${fotoPerfil}');background-size:cover;background-position:center;background-repeat:no-repeat;`
             : `display:inline-flex;align-items:center;justify-content:center;`
@@ -456,7 +531,7 @@ function crearHTML(
         <p style="font-family:${SANS};font-size:13px;color:${GRIS_CLARO};margin:0;line-height:1.4;">${subtitulo}</p>
       </div>
 
-      <div style="background:${BLANCO};border-radius:${estilo.radio}px;padding:30px;box-shadow:${estilo.sombra};border:1px solid ${BORDE};">
+      <div style="background:${BLANCO};border-radius:${paleta.radio}px;padding:30px;box-shadow:${paleta.sombra};border:1px solid ${BORDE};">
         <div style="font-family:${SERIF};font-size:20px;font-weight:700;color:${TEXTO};margin-bottom:22px;line-height:1.3;text-align:left;">${tituloTarjeta}</div>
         <div style="width:100%;">${bloquesHTML}</div>
         ${saldoHTML}
@@ -519,13 +594,14 @@ async function cargarHtml2Canvas(): Promise<Html2CanvasFn> {
  */
 export async function generarImagenRecibo(
   data: ReciboData & { tipo: TipoComprobante },
-  tema: TemaRecibo = TEMA_RECIBO_DEFAULT,
 ): Promise<Blob> {
   if (typeof document === "undefined") {
     throw new Error("El comprobante solo se puede generar en el navegador.");
   }
 
-  const estilo = obtenerTemaRecibo(tema);
+  // Se lee en el momento de generar: si la persona cambió el tema, la tarjeta
+  // sale con el papel, la tinta y el acento del tema activo.
+  const paleta = leerPaletaRecibo();
 
   // Aseguramos que las fuentes del sistema estén resueltas.
   if (document.fonts?.ready) {
@@ -546,9 +622,9 @@ export async function generarImagenRecibo(
     width: `${ANCHO}px`,
     pointerEvents: "none",
     zIndex: "-1",
-    background: estilo.fondo,
+    background: paleta.fondo,
   } satisfies Partial<CSSStyleDeclaration>);
-  contenedor.innerHTML = crearHTML(data, tema);
+  contenedor.innerHTML = crearHTML(data);
   document.body.appendChild(contenedor);
 
   try {
@@ -592,7 +668,7 @@ export async function generarImagenRecibo(
       useCORS: true,
       allowTaint: false,
       logging: false,
-      backgroundColor: estilo.fondo,
+      backgroundColor: paleta.fondo,
       imageTimeout: 15000,
       width: ANCHO,
     });
@@ -621,8 +697,10 @@ export async function generarImagenRecibo(
 /** Texto plano para el fallback de WhatsApp cuando no hay imagen. */
 export function mensajeReciboTexto(data: ReciboData & { tipo: TipoComprobante }): string {
   const nombre = data.clienteNombre || "cliente";
+  const tipo: TipoComprobante =
+    data.tipo === "estado_cuenta" ? "estado_de_cuenta" : data.tipo;
 
-  if (data.tipo === "pago") {
+  if (tipo === "pago") {
     const monto = Number.isFinite(data.montoPagado) ? data.montoPagado : 0;
     const estado = (data.saldoRestante ?? 0) > 0.01 ? "parcialmente pagado" : "pagado";
     return `¡Hola ${nombre}! Tu pago de ${formatMoney(monto)} ha sido ${estado}. Comprobante: ${data.comprobanteId.slice(
@@ -630,18 +708,24 @@ export function mensajeReciboTexto(data: ReciboData & { tipo: TipoComprobante })
       8
     )}. - Paula M control`;
   }
-  if (data.tipo === "estado_de_cuenta") {
-    return `¡Hola ${nombre}! Te envío tu estado de cuenta con total de deuda de ${formatMoney(
-      data.totalVenta ?? 0
-    )}. - Paula M control`;
+  if (tipo === "estado_de_cuenta") {
+    const saldo = totalSaldoPendiente(
+      data.cuotas,
+      data.saldoRestante ?? data.saldoVentaTotal ?? 0,
+    );
+    const detalle =
+      saldo > 0.01
+        ? `un saldo pendiente de ${formatMoney(saldo)}`
+        : "sin saldo pendiente";
+    return `¡Hola ${nombre}! Te envío tu estado de cuenta: ${detalle}. - Paula M control`;
   }
-  if (data.tipo === "catalogo") {
+  if (tipo === "catalogo") {
     return `¡Hola! Te comparto el catálogo disponible (${data.productos?.length ?? 0} productos). - Paula M control`;
   }
-  if (data.tipo === "pagos") {
+  if (tipo === "pagos") {
     return `¡Hola ${nombre}! Te comparto el resumen de tus pagos realizados. - Paula M control`;
   }
-  if (data.tipo === "cta_cancelada") {
+  if (tipo === "cta_cancelada") {
     return `¡Hola ${nombre}! Tu cuenta ha sido cancelada. Total: ${formatMoney(
       data.totalVenta ?? 0
     )}. - Paula M control`;

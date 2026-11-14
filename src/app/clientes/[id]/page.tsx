@@ -131,6 +131,17 @@ export default function ClienteDetallePage() {
     return mapa;
   }, [ventas]);
 
+  // Lo realmente cobrado por cuota, según la tabla de pagos. Es más confiable
+  // que `monto_pagado` en datos viejos importados (cuota "pagada" con 0).
+  const pagadoPorCuota = useMemo(() => {
+    const mapa = new Map<string, number>();
+    pagos.forEach((pago) => {
+      if (!pago.cuota_id) return;
+      mapa.set(pago.cuota_id, (mapa.get(pago.cuota_id) ?? 0) + pago.monto);
+    });
+    return mapa;
+  }, [pagos]);
+
   const hoyISO = useMemo(() => {
     const ahora = new Date();
     return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(
@@ -400,30 +411,60 @@ export default function ClienteDetallePage() {
                   size="sm"
                   className="w-full text-green-600"
                   onClick={() => {
-                    const pendientes = ventas
+                    const cuotasConSaldo = ventas
+                      .filter((venta) => venta.estado !== "cancelada")
                       .flatMap((venta) =>
-                        (venta.cuotas ?? []).map((cuota) => ({ cuota, venta }))
-                      )
-                      .filter(
-                        ({ cuota }) =>
-                          estadoEfectivoCuota(cuota, hoyISO) !== "pagada"
-                      )
+                        (venta.cuotas ?? []).map((cuota) => {
+                          const pagadoRegistrado =
+                            pagadoPorCuota.get(cuota.id) ??
+                            cuota.monto_pagado ??
+                            0;
+                          // Datos viejos: cuota marcada "pagada" sin monto_pagado.
+                          const pagado =
+                            pagadoRegistrado > 0.009
+                              ? Math.min(cuota.monto, pagadoRegistrado)
+                              : cuota.estado === "pagada"
+                                ? cuota.monto
+                                : 0;
+                          return {
+                            cuota,
+                            venta,
+                            pagado,
+                            saldo: Math.max(0, cuota.monto - pagado),
+                          };
+                        }),
+                      );
+
+                    const pendientes = cuotasConSaldo
+                      .filter(({ saldo }) => saldo > 0.01)
                       .sort((a, b) =>
                         a.cuota.fecha_vencimiento.localeCompare(
-                          b.cuota.fecha_vencimiento
-                        )
+                          b.cuota.fecha_vencimiento,
+                        ),
                       )
-                      .slice(0, 6)
-                      .map(({ cuota, venta }) => ({
+                      .map(({ cuota, venta, saldo, pagado }) => ({
                         numero: cuota.numero_cuota,
-                        monto: Math.max(0, saldoCuota(cuota)),
+                        monto: cuota.monto,
+                        saldo,
+                        pagado,
                         fecha_vencimiento: cuota.fecha_vencimiento,
+                        pagada: false,
+                        estado: estadoEfectivoCuota(cuota, hoyISO),
                         producto:
                           (venta.items ?? [])
                             .map((item) => item.nombre_producto)
                             .filter(Boolean)
                             .join(", ") || undefined,
                       }));
+
+                    const saldoPendiente = cuotasConSaldo.reduce(
+                      (suma, { saldo }) => suma + saldo,
+                      0,
+                    );
+                    const totalAbonado = cuotasConSaldo.reduce(
+                      (suma, { pagado }) => suma + pagado,
+                      0,
+                    );
 
                     const productos = Array.from(
                       new Set(
@@ -437,11 +478,12 @@ export default function ClienteDetallePage() {
                       tipo: "estado_de_cuenta",
                       clienteNombre: cliente.nombre,
                       clienteTelefono: cliente.telefono,
-                      montoPagado: 0,
+                      montoPagado: totalAbonado,
                       fechaPago: new Date(),
                       metodoPago: "ESTADO DE CUENTA",
                       comprobanteId: `ESTADO-${cliente.id.slice(0, 8)}`,
-                      totalVenta: deudaTotal,
+                      saldoRestante: saldoPendiente,
+                      totalAbonado,
                       producto: productos || undefined,
                       cuotas: pendientes,
                     });

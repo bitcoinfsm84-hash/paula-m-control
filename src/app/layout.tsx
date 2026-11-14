@@ -11,7 +11,7 @@ import { DbBlockedNotice } from "@/components/common/DbBlockedNotice";
  * ("cc-tema": light | dark | system), default claro, y aplica `.dark` en <html>.
  * Debe mantenerse en sintonía con `useTheme` (components/ui/theme-toggle).
  */
-const themeScript = `(function(){try{var t=localStorage.getItem("cc-tema");var c=localStorage.getItem("cc-tema-color");var valid=["libreta","cielo","rose","bosque","ambar","grafito"];var color=valid.indexOf(c)>=0?c:"libreta";document.documentElement.setAttribute("data-tema",color);var s=window.matchMedia("(prefers-color-scheme: dark)").matches;var dark=t==="dark"||(t==="system"&&s);if(dark){document.documentElement.classList.add("dark");}}catch(e){}})();`;
+const themeScript = `(function(){try{var t=localStorage.getItem("cc-tema");var c=localStorage.getItem("cc-tema-color");var map={libreta:"libreta",noir:"noir",tinta:"tinta",rose:"rose",bosque:"bosque",cielo:"tinta",ambar:"noir",grafito:"noir"};var color=map[c]||"libreta";if(c&&map[c]&&c!==color){localStorage.setItem("cc-tema-color",color);}document.documentElement.setAttribute("data-tema",color);var s=window.matchMedia("(prefers-color-scheme: dark)").matches;var dark=t==="dark"||(t==="system"&&s);if(dark){document.documentElement.classList.add("dark");}}catch(e){}})();`;
 
 export const metadata: Metadata = {
   title: "Paula M control — Cobros y ventas a crédito",

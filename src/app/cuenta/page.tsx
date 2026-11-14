@@ -8,6 +8,7 @@ import {
   HardDrive,
   LogOut,
   Mail,
+  Palette,
   RefreshCw,
   ShieldCheck,
   Smartphone,
@@ -17,6 +18,12 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Segmented } from "@/components/ui/segmented";
+import {
+  ThemeColorPicker,
+  useTheme,
+  type TemaPreferencia,
+} from "@/components/ui/theme-toggle";
 import { useToast } from "@/components/ui/toast";
 import { sincronizarAhora } from "@/db/syncEngine";
 import { formatDateTime } from "@/lib/format";
@@ -31,6 +38,12 @@ function fecha(valor: string | null | undefined): string {
   return formatDateTime(fechaObj.toISOString());
 }
 
+const MODOS_APARIENCIA: Array<{ value: string; label: string }> = [
+  { value: "light", label: "Día" },
+  { value: "dark", label: "Noche" },
+  { value: "system", label: "Sistema" },
+];
+
 /**
  * Datos de la cuenta con la que se abrió la libreta.
  *
@@ -39,6 +52,7 @@ function fecha(valor: string | null | undefined): string {
  */
 export default function CuentaPage() {
   const { toast } = useToast();
+  const { theme, setTheme } = useTheme();
   const sync = useSyncStatus();
 
   const [email, setEmail] = useState<string | null>(null);
@@ -164,6 +178,36 @@ export default function CuentaPage() {
               <LogOut className="h-4 w-4" aria-hidden="true" />
               Cerrar sesión
             </Button>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <div className="space-y-4 p-4 md:p-5">
+          <div className="flex items-center gap-2">
+            <Palette className="h-5 w-5 text-accent" aria-hidden="true" />
+            <h2 className="text-h2 text-ink">Apariencia</h2>
+          </div>
+
+          <p className="text-sm text-ink-2">
+            Elegí el tema de toda la app. Los comprobantes que generes usan los
+            mismos colores, papel y tipografía, tanto de día como de noche.
+          </p>
+
+          <Segmented
+            value={theme}
+            onChange={(valor) => setTheme(valor as TemaPreferencia)}
+            options={MODOS_APARIENCIA}
+            ariaLabel="Modo día o noche"
+          />
+
+          <div className="space-y-2 pt-1">
+            <p className="text-sm font-medium text-ink">Tema de la libreta</p>
+            <ThemeColorPicker />
+            <p className="text-xs text-ink-2">
+              Cinco estilos: Libreta, Noir, Tinta, Rosé y Bosque. Cada uno tiene
+              su versión clara y oscura.
+            </p>
           </div>
         </div>
       </Card>
