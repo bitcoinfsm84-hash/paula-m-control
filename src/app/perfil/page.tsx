@@ -302,19 +302,6 @@ export default function PerfilPage() {
             </p>
           ) : null}
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-            <Button
-              variant="primary"
-              onClick={guardar}
-              loading={guardando}
-              disabled={guardando}
-              iconLeft={<Check className="h-4 w-4" aria-hidden="true" />}
-              className="min-h-12 sm:min-h-11"
-            >
-              Guardar perfil
-            </Button>
-          </div>
-
           <hr className="rule" />
 
           <div id="apariencia" className="scroll-mt-24 space-y-4">
@@ -341,6 +328,19 @@ export default function PerfilPage() {
             <p className="text-xs text-ink-3">
               Los comprobantes nuevos usan el tema activo de la app.
             </p>
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <Button
+              variant="primary"
+              onClick={guardar}
+              loading={guardando}
+              disabled={guardando}
+              iconLeft={<Check className="h-4 w-4" aria-hidden="true" />}
+              className="min-h-12 sm:min-h-11"
+            >
+              Guardar perfil
+            </Button>
           </div>
         </div>
       </Card>
