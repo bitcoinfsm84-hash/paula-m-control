@@ -8,6 +8,8 @@ import {
   CircleCheck,
   Crown,
   FlaskConical,
+  LayoutGrid,
+  LogIn,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -35,12 +37,19 @@ import {
   eliminarUsuario,
   sembrarUsuariosDemo,
   useAccesoSuperadmin,
+  useAppsNube,
   useUsuarioActivo,
   useUsuarios,
   useUsuariosNube,
   type UsuarioInput,
 } from "@/hooks/useUsuarios";
 import { cambiarRolNube } from "@/lib/usuariosNube";
+import {
+  asignarAppAUsuario,
+  cambiarActivoAppNube,
+  crearAppNube,
+} from "@/lib/appsNube";
+import { iniciarSesionConGoogle } from "@/lib/supabase/client";
 import {
   resumirVerificacion,
   verificarFunciones,
@@ -88,6 +97,12 @@ export default function SuperadminPage() {
   const lista = useMemo(() => usuarios ?? [], [usuarios]);
   const nube = useUsuariosNube(acceso.fuente === "nube");
   const cuentasNube = nube.resultado?.usuarios ?? [];
+  const apps = useAppsNube(acceso.fuente === "nube");
+  const listaApps = apps.resultado?.apps ?? [];
+
+  const [nuevaApp, setNuevaApp] = useState("");
+  const [creandoApp, setCreandoApp] = useState(false);
+  const [entrandoGoogle, setEntrandoGoogle] = useState(false);
   const resumen = useMemo(
     () => ({
       total: lista.length,
@@ -218,6 +233,89 @@ export default function SuperadminPage() {
       await acceso.refrescar();
     },
     [acceso, nube, toast],
+  );
+
+  /** Ingreso con Google desde el propio panel (vuelve a /superadmin). */
+  const entrarConGoogle = useCallback(async () => {
+    setEntrandoGoogle(true);
+    try {
+      const { ok, error } = await iniciarSesionConGoogle("/superadmin");
+      if (!ok) {
+        toast({
+          title: "No pudimos entrar con Google",
+          description: error ?? "Revisá la configuración del proveedor.",
+          tone: "error",
+        });
+      }
+      // Si salió bien, el navegador ya se fue a Google.
+    } finally {
+      setEntrandoGoogle(false);
+    }
+  }, [toast]);
+
+  const crearApp = useCallback(
+    async (evento: React.FormEvent<HTMLFormElement>) => {
+      evento.preventDefault();
+      if (!nuevaApp.trim()) return;
+
+      setCreandoApp(true);
+      try {
+        const { ok, error } = await crearAppNube(nuevaApp);
+        if (!ok) {
+          toast({
+            title: "No pudimos crear la app",
+            description: error ?? "Probá con otro nombre.",
+            tone: "error",
+          });
+          return;
+        }
+
+        setNuevaApp("");
+        await apps.recargar();
+        toast({ title: "App creada", tone: "success" });
+      } finally {
+        setCreandoApp(false);
+      }
+    },
+    [apps, nuevaApp, toast],
+  );
+
+  const alternarApp = useCallback(
+    async (id: string, activo: boolean) => {
+      const { ok, error } = await cambiarActivoAppNube(id, activo);
+      if (!ok) {
+        toast({
+          title: "No pudimos actualizar la app",
+          description: error ?? "Probá de nuevo.",
+          tone: "error",
+        });
+        return;
+      }
+      await apps.recargar();
+    },
+    [apps, toast],
+  );
+
+  const asignarApp = useCallback(
+    async (userId: string, email: string | null, appId: string | null) => {
+      const { ok, error } = await asignarAppAUsuario(userId, appId);
+      if (!ok) {
+        toast({
+          title: "No pudimos asignar la app",
+          description: error ?? "Probá de nuevo.",
+          tone: "error",
+        });
+        return;
+      }
+
+      await nube.recargar();
+      toast({
+        title: appId ? "App asignada" : "App quitada",
+        description: email ?? "La cuenta",
+        tone: "success",
+      });
+    },
+    [nube, toast],
   );
 
   const borrarCuenta = useCallback(
@@ -453,6 +551,16 @@ export default function SuperadminPage() {
             </p>
           ) : null}
 
+          {acceso.remoto?.estado === "sin-sesion" ? (
+            <Button
+              onClick={() => void entrarConGoogle()}
+              loading={entrandoGoogle}
+              iconLeft={<LogIn className="h-4 w-4" />}
+            >
+              Entrar con Google
+            </Button>
+          ) : null}
+
           {acceso.fuente === "local" ? (
             <div className="flex flex-wrap gap-2">
               <Button
@@ -536,6 +644,99 @@ export default function SuperadminPage() {
       </section>
 
       {/* Cuentas */}
+      {/* Apps (locales) administradas */}
+      {acceso.fuente === "nube" ? (
+        <section className="space-y-4">
+          <SectionHeading
+            title="Apps"
+            hint="Cada app agrupa cuentas. Se guardan en public.apps."
+            action={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void apps.recargar()}
+                loading={apps.cargando}
+                iconLeft={<RefreshCw className="h-4 w-4" />}
+              >
+                Recargar
+              </Button>
+            }
+          />
+
+          <Card className="space-y-4 p-5">
+            <form onSubmit={crearApp} className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                value={nuevaApp}
+                onChange={(evento) => setNuevaApp(evento.target.value)}
+                placeholder="Nombre de la app (Ej. Local Centro)"
+                aria-label="Nombre de la nueva app"
+                className="sm:flex-1"
+              />
+              <Button
+                type="submit"
+                loading={creandoApp}
+                disabled={!nuevaApp.trim()}
+                iconLeft={<Plus className="h-4 w-4" />}
+              >
+                Crear app
+              </Button>
+            </form>
+
+            {apps.resultado && !apps.resultado.ok ? (
+              <p className="rounded-md border border-line bg-surface-2/60 px-3 py-2 text-sm text-danger">
+                No pudimos leer las apps: {apps.resultado.error}
+              </p>
+            ) : listaApps.length === 0 ? (
+              <p className="text-sm text-ink-2">
+                {apps.cargando ? "Leyendo apps…" : "Todavía no hay apps creadas."}
+              </p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {listaApps.map((app) => {
+                  const miembros = cuentasNube.filter(
+                    (cuenta) => cuenta.app_id === app.id,
+                  ).length;
+
+                  return (
+                    <li
+                      key={app.id}
+                      className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <LayoutGrid
+                            aria-hidden="true"
+                            className="h-4 w-4 text-ink-3"
+                          />
+                          <p className="truncate text-body font-semibold text-ink">
+                            {app.nombre}
+                          </p>
+                          <Badge tone={app.activo ? "accent" : "neutral"}>
+                            {app.activo ? "Activa" : "Pausada"}
+                          </Badge>
+                        </div>
+                        <p className="mt-0.5 truncate text-sm text-ink-3">
+                          <code className="font-mono">{app.slug}</code> ·{" "}
+                          {miembros} {miembros === 1 ? "cuenta" : "cuentas"}
+                        </p>
+                      </div>
+
+                      <Button
+                        size="sm"
+                        variant={app.activo ? "outline" : "success"}
+                        onClick={() => void alternarApp(app.id, !app.activo)}
+                      >
+                        {app.activo ? "Pausar" : "Activar"}
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        </section>
+      ) : null}
+
       {/* Cuentas reales en Supabase */}
       {acceso.fuente === "nube" ? (
         <section className="space-y-4">
@@ -599,9 +800,36 @@ export default function SuperadminPage() {
                         Alta {formatDateTime(cuenta.creado_en)}
                       </p>
                     ) : null}
+                    {cuenta.app_id ? (
+                      <p className="mt-0.5 text-sm text-ink-3">
+                        App:{" "}
+                        {listaApps.find((app) => app.id === cuenta.app_id)?.nombre ??
+                          "—"}
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    <Select
+                      aria-label={`App de ${cuenta.email ?? cuenta.user_id}`}
+                      value={cuenta.app_id ?? ""}
+                      onChange={(evento) =>
+                        void asignarApp(
+                          cuenta.user_id,
+                          cuenta.email,
+                          evento.target.value || null,
+                        )
+                      }
+                      className="h-9 w-[170px] text-sm"
+                    >
+                      <option value="">Sin app</option>
+                      {listaApps.map((app) => (
+                        <option key={app.id} value={app.id}>
+                          {app.nombre}
+                        </option>
+                      ))}
+                    </Select>
+
                     <Select
                       aria-label={`Rol de ${cuenta.email ?? cuenta.user_id}`}
                       value={cuenta.rol}

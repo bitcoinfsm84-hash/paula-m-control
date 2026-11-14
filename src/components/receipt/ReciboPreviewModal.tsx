@@ -17,6 +17,7 @@ import {
   type TipoComprobante,
 } from "@/lib/receiptGenerator";
 import { useToast } from "@/components/ui/toast";
+import { useSettings } from "@/hooks/useData";
 import { cn } from "@/lib/utils";
 
 export type ReciboConTipo = ReciboData & { tipo: TipoComprobante };
@@ -42,6 +43,9 @@ export function ReciboPreviewModal({
   onReciboGenerado,
 }: ReciboPreviewModalProps) {
   const { toast } = useToast();
+  const { settings } = useSettings();
+  const perfilRef = useRef(settings);
+  perfilRef.current = settings;
   const [generando, setGenerando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
@@ -80,13 +84,31 @@ export function ReciboPreviewModal({
     };
   }, [recibo, clienteNombre, notas, metodoPago]);
 
+  /** Suma los datos del perfil (foto, negocio, contacto) al comprobante. */
+  const conPerfil = useCallback((datos: ReciboConTipo): ReciboConTipo => {
+    const perfil = perfilRef.current;
+    return {
+      ...datos,
+      nombreNegocio:
+        datos.nombreNegocio ||
+        perfil.negocioNombre ||
+        perfil.perfilNombre ||
+        "Paula M control",
+      negocioTelefono: datos.negocioTelefono ?? perfil.negocioTelefono,
+      negocioEmail: datos.negocioEmail ?? perfil.perfilEmail,
+      negocioDireccion: datos.negocioDireccion ?? perfil.perfilDireccion,
+      negocioFoto: datos.negocioFoto ?? perfil.perfilFoto,
+      vendedorNombre: datos.vendedorNombre ?? perfil.perfilNombre,
+    };
+  }, []);
+
   const generarCon = useCallback(
     async (datos: ReciboConTipo, temaElegido: TemaRecibo) => {
       const solicitud = ++solicitudRef.current;
       setGenerando(true);
       setError(null);
       try {
-        const resultado = await generarImagenRecibo(datos, temaElegido);
+        const resultado = await generarImagenRecibo(conPerfil(datos), temaElegido);
         // Si mientras tanto se pidió otro tema, ignoramos este resultado.
         if (solicitud !== solicitudRef.current) return;
         setBlob(resultado);
@@ -99,7 +121,7 @@ export function ReciboPreviewModal({
         if (solicitud === solicitudRef.current) setGenerando(false);
       }
     },
-    [onReciboGenerado],
+    [onReciboGenerado, conPerfil],
   );
 
   const generar = useCallback(async () => {
@@ -160,7 +182,7 @@ export function ReciboPreviewModal({
     const datos = datosFinales();
     if (!datos) return;
     try {
-      const archivo = blob ?? (await generarImagenRecibo(datos, tema));
+      const archivo = blob ?? (await generarImagenRecibo(conPerfil(datos), tema));
       if (!blob) setBlob(archivo);
       await descargarRecibo(archivo, datos.comprobanteId);
     } catch (e: unknown) {

@@ -7,6 +7,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Share2,
   Trash2,
 } from "lucide-react";
 
@@ -21,6 +22,10 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { Monograma } from "@/components/productos/Monograma";
 import { NuevoProductoModal } from "@/components/productos/NuevoProductoModal";
+import {
+  ReciboPreviewModal,
+  type ReciboConTipo,
+} from "@/components/receipt/ReciboPreviewModal";
 import {
   eliminarProductoLocal,
   useProductos,
@@ -62,6 +67,7 @@ export default function ProductosPage() {
   const [enEdicion, setEnEdicion] = useState<Producto | null>(null);
   const [aEliminar, setAEliminar] = useState<Producto | null>(null);
   const [eliminando, setEliminando] = useState(false);
+  const [reciboCatalogo, setReciboCatalogo] = useState<ReciboConTipo | null>(null);
 
   const categorias = useMemo(() => {
     const propias = productos
@@ -97,6 +103,35 @@ export default function ProductosPage() {
     setEnEdicion(producto);
     setAperturas((valor) => valor + 1);
     setModalAbierto(true);
+  };
+
+  const compartirCatalogo = () => {
+    const disponibles = productos
+      .filter((producto) => producto.activo && producto.stock_actual > 0)
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+
+    if (disponibles.length === 0) {
+      toast({
+        title: "No hay productos disponibles",
+        description: "Cargá stock o activá productos para compartir el catálogo.",
+        tone: "info",
+      });
+      return;
+    }
+
+    setReciboCatalogo({
+      tipo: "catalogo",
+      clienteNombre: "",
+      montoPagado: 0,
+      fechaPago: new Date(),
+      metodoPago: "CATÁLOGO",
+      comprobanteId: `CATALOGO-${Date.now().toString(36).toUpperCase()}`,
+      productos: disponibles.map((producto) => ({
+        nombre: producto.nombre,
+        precio: producto.precio_venta,
+        stock: producto.stock_actual,
+      })),
+    });
   };
 
   const cerrarModal = () => {
@@ -139,10 +174,16 @@ export default function ProductosPage() {
               } · ${formatMoney(valorVentaInventario)} a precio de venta`
         }
         action={
-          <Button onClick={abrirNuevo} className="gap-2">
-            <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            Nuevo producto
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={compartirCatalogo} className="gap-2">
+              <Share2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              Compartir catálogo
+            </Button>
+            <Button onClick={abrirNuevo} className="gap-2">
+              <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              Nuevo producto
+            </Button>
+          </div>
         }
       />
 
@@ -332,6 +373,12 @@ export default function ProductosPage() {
         open={modalAbierto}
         producto={enEdicion}
         onClose={cerrarModal}
+      />
+
+      <ReciboPreviewModal
+        open={Boolean(reciboCatalogo)}
+        recibo={reciboCatalogo}
+        onClose={() => setReciboCatalogo(null)}
       />
 
       <ConfirmDialog

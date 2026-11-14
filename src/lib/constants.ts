@@ -32,6 +32,12 @@ export type TemaApp = "claro" | "oscuro" | "sistema";
 export interface Settings {
   negocioNombre: string;
   negocioTelefono: string;
+  /** Datos personales del dueño/a que se muestran en los comprobantes. */
+  perfilNombre: string;
+  perfilEmail: string;
+  perfilDireccion: string;
+  /** Foto de perfil como data URL (JPEG comprimido). */
+  perfilFoto: string;
   /** Plantilla de WhatsApp para recordar la cuota que vence hoy. */
   plantillaHoy: string;
   /** Plantilla de WhatsApp para reclamar una cuota vencida. */
@@ -48,6 +54,10 @@ export const PLANTILLA_VENCIDA_DEFAULT =
 export const DEFAULT_SETTINGS: Settings = {
   negocioNombre: "Paula M control",
   negocioTelefono: "",
+  perfilNombre: "",
+  perfilEmail: "",
+  perfilDireccion: "",
+  perfilFoto: "",
   plantillaHoy: PLANTILLA_HOY_DEFAULT,
   plantillaVencida: PLANTILLA_VENCIDA_DEFAULT,
   tema: "sistema",

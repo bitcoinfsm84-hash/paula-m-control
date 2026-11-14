@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, Plus } from "lucide-react";
-import { Avatar } from "@/components/ui/avatar";
+import { Plus } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./brand-mark";
 import { isNavActive, NAV_ITEMS } from "./nav-items";
+import { RailProfileLink } from "./profile-link";
 import { SyncBadge } from "./sync-badge";
 import { useOverdueCount } from "./use-overdue-count";
 
@@ -108,24 +108,7 @@ export function RailNav({ overdueCount }: RailNavProps) {
       </nav>
 
       <div className="mt-auto space-y-3 border-t border-line pt-4">
-        <Link
-          href="/admin"
-          className="focus-ring flex items-center gap-2.5 rounded-md px-1.5 py-1.5 transition-colors duration-[var(--dur)] ease-paper hover:bg-surface-2/70"
-        >
-          <Avatar name="Tu cuenta" size={32} />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold text-ink">
-              Tu cuenta
-            </span>
-            <span className="block truncate text-sm text-ink-2">
-              Negocio y respaldo
-            </span>
-          </span>
-          <ChevronRight
-            aria-hidden="true"
-            className="h-4 w-4 shrink-0 text-ink-3"
-          />
-        </Link>
+        <RailProfileLink />
 
         <div className="flex items-center justify-between gap-2 px-1">
           <SyncBadge />

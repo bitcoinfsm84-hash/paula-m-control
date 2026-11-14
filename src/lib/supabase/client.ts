@@ -243,3 +243,61 @@ export async function cerrarSesion(): Promise<void> {
     // Sin red no hay nada que cerrar en el servidor; la sesión local se limpia igual.
   }
 }
+
+export interface ResultadoOAuth {
+  ok: boolean;
+  error?: string;
+}
+
+/**
+ * Inicia sesión con Google y vuelve a `destino` (ruta interna).
+ *
+ * Si Supabase no está configurado devuelve un error legible en vez de redirigir
+ * a una pantalla rota. Cuando funciona, el navegador se va a Google y esta
+ * promesa no vuelve a resolver.
+ */
+export async function iniciarSesionConGoogle(
+  destino = "/",
+): Promise<ResultadoOAuth> {
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return {
+      ok: false,
+      error:
+        "Supabase no está configurado en esta instalación. No se puede iniciar sesión.",
+    };
+  }
+
+  try {
+    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(
+      destino,
+    )}`;
+
+    const { error } = await cliente.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo, queryParams: { prompt: "select_account" } },
+    });
+
+    if (error) {
+      const mensaje = error.message.toLowerCase();
+      if (mensaje.includes("provider is not enabled")) {
+        return {
+          ok: false,
+          error:
+            "El ingreso con Google no está habilitado en Supabase (Authentication → Providers → Google).",
+        };
+      }
+      return { ok: false, error: error.message };
+    }
+
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "No pudimos conectar con Google.",
+    };
+  }
+}

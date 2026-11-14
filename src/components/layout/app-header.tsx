@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./brand-mark";
+import { ProfileButton } from "./profile-link";
 import { SyncBadge } from "./sync-badge";
 
 export interface AppHeaderProps {
@@ -73,6 +74,7 @@ export function AppHeader({
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {title ? null : <SyncBadge className="mr-1" />}
           {action}
+          <ProfileButton />
           <ThemeToggle />
         </div>
       </div>

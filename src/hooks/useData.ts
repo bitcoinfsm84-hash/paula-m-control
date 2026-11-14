@@ -1132,6 +1132,36 @@ export async function registrarPagoCuotaLocal(params: {
     });
   }
 
+export interface ClienteEdicionInput {
+  nombre: string;
+  telefono: string | null;
+  direccion: string | null;
+  notas: string | null;
+}
+
+export async function actualizarClienteLocal(
+  clienteId: string,
+  datos: ClienteEdicionInput,
+) {
+  return db.transaction("rw", [db.clientes, db.sync_queue], async () => {
+    const actual = await db.clientes.get(clienteId);
+    if (!actual) throw new Error("Cliente no encontrado.");
+
+    const actualizado: Cliente = {
+      ...actual,
+      nombre: datos.nombre.trim(),
+      telefono: datos.telefono?.trim() || null,
+      direccion: datos.direccion?.trim() || null,
+      notas: datos.notas?.trim() || null,
+      updated_at: new Date().toISOString(),
+    };
+
+    await db.clientes.put(actualizado);
+    await encolarOperacion("clientes", "UPDATE", clienteId, actualizado);
+    return actualizado;
+  });
+}
+
 export async function eliminarClienteLocal(clienteId: string) {
   return db.transaction("rw", [db.clientes, db.sync_queue], async () => {
     await db.clientes.update(clienteId, { activo: false });

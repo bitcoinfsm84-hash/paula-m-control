@@ -31,7 +31,10 @@ function FooterLegal() {
 }
 
 /** Pantallas que se pueden ver sin cuenta (login, legales, PWA). */
-function PublicShell({ children }: AppShellProps) {
+function PublicShell({
+  children,
+  mostrarFooter = true,
+}: AppShellProps & { mostrarFooter?: boolean }) {
   return (
     <div className="min-h-dvh bg-paper">
       <main
@@ -39,7 +42,7 @@ function PublicShell({ children }: AppShellProps) {
         className="mx-auto w-full max-w-content px-3 pb-10 pt-6 sm:px-4 lg:px-6"
       >
         {children}
-        <FooterLegal />
+        {mostrarFooter ? <FooterLegal /> : null}
       </main>
     </div>
   );
@@ -94,7 +97,11 @@ export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname() ?? "/";
 
   if (esRutaPublica(pathname)) {
-    return <PublicShell>{children}</PublicShell>;
+    return (
+      <PublicShell mostrarFooter={pathname !== "/login"}>
+        {children}
+      </PublicShell>
+    );
   }
 
   return (

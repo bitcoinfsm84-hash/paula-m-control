@@ -19,7 +19,13 @@ import {
  * por id, nunca `firstElementChild`.
  */
 
-export type TipoComprobante = "pago" | "estado_de_cuenta" | "venta_inicial" | "cta_cancelada";
+export type TipoComprobante =
+  | "pago"
+  | "estado_de_cuenta"
+  | "venta_inicial"
+  | "cta_cancelada"
+  | "catalogo"
+  | "pagos";
 
 export interface ReciboData {
   nombreNegocio?: string;
@@ -36,11 +42,28 @@ export interface ReciboData {
   totalVenta?: number;
   saldoVentaTotal?: number;
   notas?: string;
+  /** Datos del negocio/perfil que se imprimen en el comprobante. */
+  negocioTelefono?: string | null;
+  negocioEmail?: string | null;
+  negocioDireccion?: string | null;
+  /** Foto de perfil como data URL. */
+  negocioFoto?: string | null;
+  vendedorNombre?: string | null;
   cuotas?: Array<{
     numero: number;
     monto: number;
     fecha_vencimiento: string;
     pagada?: boolean;
+    producto?: string;
+  }>;
+  /** Catálogo de productos disponibles. */
+  productos?: Array<{ nombre: string; precio: number; stock?: number }>;
+  /** Resumen de pagos realizados. */
+  pagos?: Array<{
+    fecha: string;
+    monto: number;
+    metodo?: string;
+    cuota?: number;
     producto?: string;
   }>;
 }
@@ -208,7 +231,6 @@ function crearHTML(
   const SANS = FUENTE_SANS;
 
   const nombre = escapeHtml(data.clienteNombre || "Cliente");
-  const telefono = data.clienteTelefono ? escapeHtml(formatPhone(data.clienteTelefono)) : "";
   const negocio = escapeHtml(data.nombreNegocio || "Paula M control");
   const comprobanteId = escapeHtml(data.comprobanteId.slice(0, 12).toUpperCase());
   const fecha = escapeHtml(formatDateTime(fechaISO(data.fechaPago)));
@@ -218,6 +240,13 @@ function crearHTML(
   const totalVenta = formatMoney(data.totalVenta ?? 0);
   const saldo = (data.saldoRestante ?? 0) > 0.01 ? formatMoney(data.saldoRestante ?? 0) : "SIN SALDO";
   const saldoColor = (data.saldoRestante ?? 0) > 0.01 ? "#DC2626" : "#22C55E";
+  const negocioTelefono = data.negocioTelefono
+    ? escapeHtml(formatPhone(data.negocioTelefono))
+    : "";
+  const negocioEmail = data.negocioEmail ? escapeHtml(data.negocioEmail) : "";
+  const negocioDireccion = data.negocioDireccion ? escapeHtml(data.negocioDireccion) : "";
+  const vendedor = data.vendedorNombre ? escapeHtml(data.vendedorNombre) : "";
+  const fotoPerfil = data.negocioFoto ? escapeHtml(data.negocioFoto) : "";
 
   // Título y monto principal según tipo de comprobante.
   let tituloTarjeta: string;
@@ -240,6 +269,18 @@ function crearHTML(
       labelMonto = "TOTAL";
       montoPrincipal = totalVenta;
       break;
+    case "catalogo":
+      tituloTarjeta = "Catálogo disponible";
+      labelMonto = "PRODUCTOS";
+      montoPrincipal = String(data.productos?.length ?? 0);
+      break;
+    case "pagos":
+      tituloTarjeta = "Pagos realizados";
+      labelMonto = "TOTAL COBRADO";
+      montoPrincipal = formatMoney(
+        (data.pagos ?? []).reduce((suma, pago) => suma + pago.monto, 0),
+      );
+      break;
     default:
       tituloTarjeta = "Venta Registrada";
       labelMonto = "TOTAL VENTA";
@@ -249,24 +290,57 @@ function crearHTML(
   const bloques: Array<{ label: string; value: string }> = [];
 
   bloques.push({ label: labelMonto, value: montoPrincipal });
-  bloques.push({ label: "CLIENTE", value: nombre });
 
-  if (producto) bloques.push({ label: "DETALLE", value: producto });
+  if (data.tipo === "catalogo") {
+    const productos = data.productos ?? [];
+    productos.slice(0, 14).forEach((item) => {
+      bloques.push({
+        label: "",
+        value: `${item.nombre} — ${formatMoney(item.precio)}${
+          item.stock !== undefined ? ` · ${item.stock} disp.` : ""
+        }`,
+      });
+    });
+    if (productos.length > 14) {
+      bloques.push({ label: "", value: `+ ${productos.length - 14} productos más` });
+    }
+    bloques.push({ label: "ACTUALIZADO", value: fecha });
+    bloques.push({ label: "COMPROBANTE", value: comprobanteId });
+  } else if (data.tipo === "pagos") {
+    bloques.push({ label: "CLIENTE", value: nombre });
+    const pagos = data.pagos ?? [];
+    pagos.slice(0, 12).forEach((pago) => {
+      bloques.push({
+        label: "",
+        value: `${formatDateShort(pago.fecha)} · ${formatMoney(pago.monto)}${
+          pago.metodo ? ` · ${pago.metodo}` : ""
+        }${pago.cuota ? ` · cuota ${pago.cuota}` : ""}`,
+      });
+    });
+    if (pagos.length > 12) {
+      bloques.push({ label: "", value: `+ ${pagos.length - 12} pagos más` });
+    }
+    bloques.push({ label: "COMPROBANTE", value: comprobanteId });
+  } else {
+    bloques.push({ label: "CLIENTE", value: nombre });
 
-  if (data.tipo === "pago" && data.numeroCuota && data.totalCuotas) {
-    bloques.push({ label: "CUOTA", value: `${data.numeroCuota} de ${data.totalCuotas}` });
+    if (producto) bloques.push({ label: "DETALLE", value: producto });
+
+    if (data.tipo === "pago" && data.numeroCuota && data.totalCuotas) {
+      bloques.push({ label: "CUOTA", value: `${data.numeroCuota} de ${data.totalCuotas}` });
+    }
+
+    bloques.push({ label: "FECHA", value: fecha });
+
+    // El método solo tiene sentido en un pago; en el resto es la condición.
+    if (data.tipo === "pago") {
+      bloques.push({ label: "MÉTODO", value: metodo });
+    } else if (data.tipo === "venta_inicial" || data.tipo === "cta_cancelada") {
+      bloques.push({ label: "CONDICIÓN", value: metodo });
+    }
+
+    bloques.push({ label: "COMPROBANTE", value: comprobanteId });
   }
-
-  bloques.push({ label: "FECHA", value: fecha });
-
-  // El método solo tiene sentido en un pago; en el resto es la condición.
-  if (data.tipo === "pago") {
-    bloques.push({ label: "MÉTODO", value: metodo });
-  } else if (data.tipo === "venta_inicial" || data.tipo === "cta_cancelada") {
-    bloques.push({ label: "CONDICIÓN", value: metodo });
-  }
-
-  bloques.push({ label: "COMPROBANTE", value: comprobanteId });
 
   if (data.tipo === "estado_de_cuenta" && data.cuotas?.length) {
     const vistas = new Set<string>();
@@ -334,22 +408,44 @@ function crearHTML(
 
   const footerHTML = `
     <div style="display:flex;flex-direction:row;justify-content:space-between;align-items:flex-start;width:100%;margin-top:24px;padding-top:16px;border-top:1px solid ${BORDE};font-family:${SANS};font-size:11px;color:${GRIS_CLARO};line-height:1.6;">
-      <div style="font-weight:500;color:${TEXTO};text-align:left;">${negocio}</div>
+      <div style="text-align:left;">
+        <div style="font-weight:600;color:${TEXTO};">${negocio}</div>
+        ${vendedor ? `<div style="color:${TEXTO};">${vendedor}</div>` : ""}
+      </div>
       <div style="text-align:right;">
-        ${telefono ? `<div style="color:${DORADO};margin-bottom:4px;">${telefono}</div>` : ""}
-        <div>Creado con Paula M control</div>
+        ${negocioTelefono ? `<div style="color:${DORADO};margin-bottom:2px;">${negocioTelefono}</div>` : ""}
+        ${negocioEmail ? `<div>${negocioEmail}</div>` : ""}
+        ${negocioDireccion ? `<div>${negocioDireccion}</div>` : ""}
+        <div style="margin-top:6px;">Creado con Paula M control</div>
       </div>
     </div>`;
+
+  const saludo =
+    data.tipo === "catalogo"
+      ? "Catálogo disponible"
+      : data.tipo === "pagos"
+        ? "Pagos realizados"
+        : `¡Hola ${nombre}!`;
+  const subtitulo =
+    data.tipo === "catalogo"
+      ? "Productos y precios"
+      : data.tipo === "pagos"
+        ? "Resumen de pagos"
+        : "Tu comprobante está listo";
 
   // Nodo raíz único y capturable. Todo el contenido va dentro.
   return `
     <div id="${RECEIPT_ID}" style="width:${ANCHO}px;box-sizing:border-box;padding:40px;background:${FONDO};font-family:${SANS};color:${TEXTO};-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;">
       <div style="text-align:center;margin-bottom:20px;">
-        <div style="width:56px;height:56px;border-radius:50%;background:${estilo.acentoSuave};border:1px solid ${BORDE};display:inline-flex;align-items:center;justify-content:center;margin:0 auto 16px auto;box-shadow:0 2px 8px rgba(0,0,0,0.05);">
-          <span style="font-family:${SERIF};font-size:14px;font-weight:700;color:${DORADO};">PM</span>
+        <div style="width:56px;height:56px;border-radius:50%;background:${estilo.acentoSuave};border:1px solid ${BORDE};display:inline-flex;align-items:center;justify-content:center;margin:0 auto 16px auto;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.05);">
+          ${
+            fotoPerfil
+              ? `<img src="${fotoPerfil}" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover;display:block;" />`
+              : `<span style="font-family:${SERIF};font-size:14px;font-weight:700;color:${DORADO};">PM</span>`
+          }
         </div>
-        <h1 style="font-family:${SERIF};font-size:24px;font-weight:700;color:${TEXTO};margin:0 0 8px 0;line-height:1.3;word-break:break-word;">¡Hola ${nombre}!</h1>
-        <p style="font-family:${SANS};font-size:13px;color:${GRIS_CLARO};margin:0;line-height:1.4;">Tu comprobante está listo</p>
+        <h1 style="font-family:${SERIF};font-size:24px;font-weight:700;color:${TEXTO};margin:0 0 8px 0;line-height:1.3;word-break:break-word;">${saludo}</h1>
+        <p style="font-family:${SANS};font-size:13px;color:${GRIS_CLARO};margin:0;line-height:1.4;">${subtitulo}</p>
       </div>
 
       <div style="background:${BLANCO};border-radius:${estilo.radio}px;padding:30px;box-shadow:${estilo.sombra};border:1px solid ${BORDE};">
@@ -453,6 +549,18 @@ export async function generarImagenRecibo(
       throw new Error("No se pudo construir el comprobante (nodo raíz ausente).");
     }
 
+    // La foto de perfil debe estar decodificada antes de capturar.
+    await Promise.all(
+      Array.from(nodo.querySelectorAll("img")).map((img) =>
+        img.complete
+          ? img.decode().catch(() => undefined)
+          : new Promise<void>((resolve) => {
+              img.onload = () => resolve();
+              img.onerror = () => resolve();
+            }),
+      ),
+    );
+
     // Fuerza layout sincrónico antes de medir.
     const ancho = Math.max(nodo.scrollWidth, ANCHO);
     const alto = Math.max(nodo.scrollHeight, 1);
@@ -506,6 +614,12 @@ export function mensajeReciboTexto(data: ReciboData & { tipo: TipoComprobante })
     return `¡Hola ${nombre}! Te envío tu estado de cuenta con total de deuda de ${formatMoney(
       data.totalVenta ?? 0
     )}. - Paula M control`;
+  }
+  if (data.tipo === "catalogo") {
+    return `¡Hola! Te comparto el catálogo disponible (${data.productos?.length ?? 0} productos). - Paula M control`;
+  }
+  if (data.tipo === "pagos") {
+    return `¡Hola ${nombre}! Te comparto el resumen de tus pagos realizados. - Paula M control`;
   }
   if (data.tipo === "cta_cancelada") {
     return `¡Hola ${nombre}! Tu cuenta ha sido cancelada. Total: ${formatMoney(

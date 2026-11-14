@@ -26,6 +26,8 @@ export interface UsuarioNube {
   negocio_nombre: string | null;
   telefono: string | null;
   rol: RolUsuario;
+  /** App a la que pertenece (null = sin asignar). */
+  app_id: string | null;
   creado_en: string | null;
 }
 
@@ -64,7 +66,7 @@ export async function listarUsuariosNube(): Promise<ResultadoUsuariosNube> {
   try {
     const { data, error } = await cliente
       .from("usuarios")
-      .select("user_id, email, nombre, negocio_nombre, telefono, rol, creado_en")
+      .select("user_id, email, nombre, negocio_nombre, telefono, rol, app_id, creado_en")
       .order("creado_en", { ascending: true });
 
     if (error) {
@@ -82,6 +84,7 @@ export async function listarUsuariosNube(): Promise<ResultadoUsuariosNube> {
         negocio_nombre: (fila.negocio_nombre as string | null) ?? null,
         telefono: (fila.telefono as string | null) ?? null,
         rol: normalizarRol(fila.rol),
+        app_id: (fila.app_id as string | null) ?? null,
         creado_en: (fila.creado_en as string | null) ?? null,
       })),
     };

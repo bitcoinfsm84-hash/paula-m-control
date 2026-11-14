@@ -12,6 +12,7 @@ import {
   listarUsuariosNube,
   type ResultadoUsuariosNube,
 } from "@/lib/usuariosNube";
+import { listarAppsNube, type ResultadoAppsNube } from "@/lib/appsNube";
 import type { RolUsuario, Usuario } from "@/types/models";
 
 /**
@@ -391,6 +392,38 @@ export function useUsuariosNube(habilitado: boolean): UsuariosNubeHook {
     setCargando(true);
     try {
       setResultado(await listarUsuariosNube());
+    } finally {
+      setCargando(false);
+    }
+  }, [habilitado]);
+
+  useEffect(() => {
+    void recargar();
+  }, [recargar]);
+
+  return { resultado, cargando, recargar };
+}
+
+export interface AppsNubeHook {
+  resultado: ResultadoAppsNube | null;
+  cargando: boolean;
+  recargar: () => Promise<void>;
+}
+
+/** Apps registradas en Supabase (solo tiene sentido con sesión superadmin). */
+export function useAppsNube(habilitado: boolean): AppsNubeHook {
+  const [resultado, setResultado] = useState<ResultadoAppsNube | null>(null);
+  const [cargando, setCargando] = useState(false);
+
+  const recargar = useCallback(async () => {
+    if (!habilitado) {
+      setResultado(null);
+      return;
+    }
+
+    setCargando(true);
+    try {
+      setResultado(await listarAppsNube());
     } finally {
       setCargando(false);
     }

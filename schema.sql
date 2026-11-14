@@ -355,3 +355,43 @@ CREATE POLICY "usuarios_update_own_or_super" ON public.usuarios
 DROP POLICY IF EXISTS "usuarios_delete_super" ON public.usuarios;
 CREATE POLICY "usuarios_delete_super" ON public.usuarios
     FOR DELETE USING (public.es_superadmin());
+
+-- 16. TABLA: apps (apps/locales administrados por el superadmin)
+-- Un superadmin ve todas; cada cuenta pertenece a una app vía usuarios.app_id.
+CREATE TABLE IF NOT EXISTS public.apps (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    nombre TEXT NOT NULL,
+    slug TEXT NOT NULL,
+    activo BOOLEAN NOT NULL DEFAULT true,
+    creado_en TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    actualizado_en TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_apps_slug ON public.apps(slug);
+
+ALTER TABLE public.apps ENABLE ROW LEVEL SECURITY;
+
+-- Cualquier cuenta logueada puede leer la app a la que pertenece.
+DROP POLICY IF EXISTS "apps_select_autenticado" ON public.apps;
+CREATE POLICY "apps_select_autenticado" ON public.apps
+    FOR SELECT USING (auth.uid() IS NOT NULL);
+
+-- Crear, renombrar y borrar apps: solo superadmin.
+DROP POLICY IF EXISTS "apps_insert_super" ON public.apps;
+CREATE POLICY "apps_insert_super" ON public.apps
+    FOR INSERT WITH CHECK (public.es_superadmin());
+
+DROP POLICY IF EXISTS "apps_update_super" ON public.apps;
+CREATE POLICY "apps_update_super" ON public.apps
+    FOR UPDATE USING (public.es_superadmin())
+    WITH CHECK (public.es_superadmin());
+
+DROP POLICY IF EXISTS "apps_delete_super" ON public.apps;
+CREATE POLICY "apps_delete_super" ON public.apps
+    FOR DELETE USING (public.es_superadmin());
+
+-- Pertenencia de cada cuenta a una app (NULL = cuenta suelta / superadmin).
+ALTER TABLE public.usuarios
+    ADD COLUMN IF NOT EXISTS app_id UUID REFERENCES public.apps(id) ON DELETE SET NULL;
+
+CREATE INDEX IF NOT EXISTS idx_usuarios_app ON public.usuarios(app_id);

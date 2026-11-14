@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import {
   CheckCircle2,
   MessageCircle,
+  Pencil,
   Phone,
   Plus,
   ReceiptText,
@@ -36,6 +37,7 @@ import {
 } from "@/lib/domain";
 import { anularPagoLocal, useClienteDetalle } from "@/hooks/useData";
 import { RegistrarPagoModal } from "@/components/cobros/RegistrarPagoModal";
+import { EditarClienteModal } from "@/components/clientes/EditarClienteModal";
 import {
   ReciboPreviewModal,
   type ReciboConTipo,
@@ -116,6 +118,7 @@ export default function ClienteDetallePage() {
   const [pagoAAnular, setPagoAAnular] = useState<PagoFila | null>(null);
   const [anulando, setAnulando] = useState(false);
   const [reciboAbierto, setReciboAbierto] = useState<ReciboConTipo | null>(null);
+  const [editandoCliente, setEditandoCliente] = useState(false);
 
   // Índices para reconstruir comprobantes históricos con datos completos.
   const ventasPorId = useMemo(
@@ -211,6 +214,32 @@ export default function ClienteDetallePage() {
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
+  const enviarPagos = () => {
+    if (pagos.length === 0) return;
+    const lista = pagos.map((pago) => {
+      const fila = pago as PagoFila;
+      return {
+        fecha: pago.fecha_pago,
+        monto: pago.monto,
+        metodo: pago.metodo_pago,
+        cuota: fila.cuotaNumero,
+        producto: fila.productoNombre,
+      };
+    });
+
+    setReciboAbierto({
+      tipo: "pagos",
+      clienteNombre: cliente.nombre,
+      clienteTelefono: cliente.telefono,
+      montoPagado: 0,
+      fechaPago: new Date(),
+      metodoPago: "PAGOS",
+      comprobanteId: `PAGOS-${cliente.id.slice(0, 8)}`,
+      totalVenta: lista.reduce((suma, pago) => suma + pago.monto, 0),
+      pagos: lista,
+    });
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -219,13 +248,23 @@ export default function ClienteDetallePage() {
         subtitle={cliente.direccion || "Sin dirección registrada"}
         backHref="/clientes"
         action={
-          <Link
-            href="/ventas/nueva"
-            className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-md border border-line bg-surface px-3.5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-surface-2"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Nueva venta
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setEditandoCliente(true)}
+              className="gap-1.5"
+            >
+              <Pencil className="h-4 w-4" aria-hidden="true" />
+              Editar
+            </Button>
+            <Link
+              href="/ventas/nueva"
+              className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-md border border-line bg-surface px-3.5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-surface-2"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Nueva venta
+            </Link>
+          </div>
         }
       />
 
@@ -637,6 +676,19 @@ export default function ClienteDetallePage() {
             <SectionHeading
               title="Historial de pagos"
               hint={pagos.length === 1 ? "1 pago" : `${pagos.length} pagos`}
+              action={
+                pagos.length > 0 ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={enviarPagos}
+                    className="gap-1.5"
+                  >
+                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                    Enviar pagos
+                  </Button>
+                ) : undefined
+              }
             />
 
             {pagos.length === 0 ? (
@@ -742,6 +794,11 @@ export default function ClienteDetallePage() {
         open={Boolean(reciboAbierto)}
         recibo={reciboAbierto}
         onClose={() => setReciboAbierto(null)}
+      />
+
+      <EditarClienteModal
+        cliente={editandoCliente ? cliente : null}
+        onClose={() => setEditandoCliente(false)}
       />
 
       <ConfirmDialog

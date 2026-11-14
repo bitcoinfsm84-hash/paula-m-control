@@ -16,7 +16,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { formatMoney, dueLabel } from "@/lib/format";
 import { saldoCuota } from "@/lib/domain";
-import { registrarPagoCuotaLocal } from "@/hooks/useData";
+import { registrarPagoCuotaLocal, useSettings } from "@/hooks/useData";
 import {
   compartirReciboWhatsApp,
   descargarRecibo,
@@ -67,6 +67,7 @@ function CobroSheet({
   onSuccess?: () => void;
 }) {
   const { toast } = useToast();
+  const { settings } = useSettings();
   const saldo = Math.max(0, saldoCuota(cuota));
   const [monto, setMonto] = useState<string>(() => String(saldo));
   const [metodoPago, setMetodoPago] = useState<MetodoPago>("efectivo");
@@ -133,7 +134,12 @@ function CobroSheet({
       // `tipo` debe existir en runtime: un cast no agrega la propiedad.
       const datosRecibo: ReciboData & { tipo: "pago" } = {
         tipo: "pago",
-        nombreNegocio: "Paula M control",
+        nombreNegocio: settings.negocioNombre || "Paula M control",
+        negocioTelefono: settings.negocioTelefono,
+        negocioEmail: settings.perfilEmail,
+        negocioDireccion: settings.perfilDireccion,
+        negocioFoto: settings.perfilFoto,
+        vendedorNombre: settings.perfilNombre,
         clienteNombre,
         clienteTelefono: cuota.clienteTelefono,
         numeroCuota: cuota.numero_cuota,
