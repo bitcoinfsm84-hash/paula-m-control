@@ -22,6 +22,7 @@ import {
   type TemaPreferencia,
 } from "@/components/ui/theme-toggle";
 import { useSettings } from "@/hooks/useData";
+import { useAcceso } from "@/components/auth/AccesoProvider";
 
 export type ReciboConTipo = ReciboData & { tipo: TipoComprobante };
 
@@ -48,6 +49,7 @@ export function ReciboPreviewModal({
   const { toast } = useToast();
   const { colorTheme, resolvedTheme, theme, setTheme } = useTheme();
   const { settings, isLoading: cargandoPerfil } = useSettings();
+  const { negocio } = useAcceso();
   const perfilRef = useRef(settings);
   perfilRef.current = settings;
   const reciboRef = useRef(recibo);
@@ -92,23 +94,25 @@ export function ReciboPreviewModal({
     };
   }, [recibo, clienteNombre, notas, metodoPago]);
 
-  /** Suma los datos del perfil (foto, negocio, contacto) al comprobante. */
+  /** Suma la identidad del NEGOCIO (Fase 5) y completa lo que falte. */
   const conPerfil = useCallback((datos: ReciboConTipo): ReciboConTipo => {
     const perfil = perfilRef.current;
+    // El negocio manda: el logo/nombre/teléfono NO salen del perfil de la
+    // empleada o revendedora, sino de `negocios.logo_url` y compañía.
     return {
       ...datos,
       nombreNegocio:
+        negocio.nombre ||
         datos.nombreNegocio ||
         perfil.negocioNombre ||
-        perfil.perfilNombre ||
         "Paula M control",
-      negocioTelefono: datos.negocioTelefono || perfil.negocioTelefono,
+      negocioTelefono: negocio.telefono || datos.negocioTelefono || perfil.negocioTelefono,
       negocioEmail: datos.negocioEmail || perfil.perfilEmail,
       negocioDireccion: datos.negocioDireccion || perfil.perfilDireccion,
-      negocioFoto: datos.negocioFoto || perfil.perfilFoto,
+      negocioFoto: negocio.logoUrl || datos.negocioFoto || null,
       vendedorNombre: datos.vendedorNombre || perfil.perfilNombre,
     };
-  }, []);
+  }, [negocio.nombre, negocio.telefono, negocio.logoUrl]);
 
   const generarCon = useCallback(
     async (datos: ReciboConTipo) => {

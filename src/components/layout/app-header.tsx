@@ -1,10 +1,13 @@
+"use client";
+
 import * as React from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { CampanaNotificaciones } from "@/components/notificaciones/campana";
+import { useAcceso } from "@/components/auth/AccesoProvider";
 import { cn } from "@/lib/utils";
-import { BrandMark } from "./brand-mark";
+import { NegocioAvatar } from "./negocio-avatar";
 import { ProfileButton } from "./profile-link";
 import { SyncBadge } from "./sync-badge";
 
@@ -31,6 +34,11 @@ export function AppHeader({
   action,
   className,
 }: AppHeaderProps) {
+  const { negocio, rol } = useAcceso();
+  const marca =
+    negocio.nombre?.trim() ||
+    (rol === "superadmin" ? "Panel de soporte" : "Paula M control");
+
   return (
     <header
       className={cn(
@@ -62,12 +70,12 @@ export function AppHeader({
         ) : (
           <Link
             href="/"
-            aria-label="Paula M control, ir al inicio"
+            aria-label={`${marca}, ir al inicio`}
             className="focus-ring -ml-1 flex min-h-[44px] min-w-0 items-center gap-1.5 rounded-md pr-1.5"
           >
-            <BrandMark className="h-6 w-6 shrink-0 text-ink" />
+            <NegocioAvatar size={24} />
             <span className="truncate font-display text-[1.0625rem] font-semibold tracking-tight text-ink">
-              Paula M control
+              {marca}
             </span>
           </Link>
         )}

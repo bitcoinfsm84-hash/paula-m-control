@@ -130,16 +130,21 @@ entrar y las pantallas de la libreta quedan cerradas.
    del superadmin. Configurá además `NEXT_PUBLIC_ALIAS_COBRO`,
    `NEXT_PUBLIC_CBU_COBRO` y `NEXT_PUBLIC_WHATSAPP_COBRO`. Ver
    [`SUSCRIPCIONES.md`](./SUSCRIPCIONES.md).
-7. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
+7. Para que todos los roles vean la misma identidad, ejecutá
+   [`supabase/sql/fase5-identidad-negocio.sql`](./supabase/sql/fase5-identidad-negocio.sql):
+   agrega `negocios.logo_url`, hace backfill con la foto del dueño y verifica
+   que solo la dueña pueda editar el negocio. Ver
+   [`IDENTIDAD-NEGOCIO.md`](./IDENTIDAD-NEGOCIO.md).
+8. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
    Google Cloud siguiendo [`AUTENTICACION-GOOGLE.md`](./AUTENTICACION-GOOGLE.md).
-8. Copiá `.env.example` a `.env.local` y completá:
+9. Copiá `.env.example` a `.env.local` y completá:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
 ```
 
-9. En **Authentication → URL Configuration** agregá la URL del sitio y
+10. En **Authentication → URL Configuration** agregá la URL del sitio y
    `https://TU-APP.vercel.app/auth/callback` (y `http://localhost:3000/auth/callback`
    para desarrollo).
 

@@ -735,3 +735,14 @@ CREATE POLICY "impersonaciones_select_super" ON public.impersonaciones
 -- NEXT_PUBLIC_WHATSAPP_COBRO.
 -- Migración formal: supabase/migrations/20261118000000_suscripciones.sql
 -- Documentación: SUSCRIPCIONES.md
+
+-- ==============================================================================
+-- 24. IDENTIDAD DEL NEGOCIO (FASE 5) - PASO SIGUIENTE
+-- ==============================================================================
+--     supabase/sql/fase5-identidad-negocio.sql
+-- Agrega `negocios.logo_url` (logo del negocio), hace backfill con la foto del
+-- dueño y redefine `catalogo_negocio_json` para priorizar el logo del negocio.
+-- La cabecera y los comprobantes leen nombre/teléfono/logo del negocio para
+-- TODOS los roles; el UPDATE de `negocios` queda restringido al admin/dueño.
+-- Migración formal: supabase/migrations/20261119000000_identidad_negocio.sql
+-- Documentación: IDENTIDAD-NEGOCIO.md

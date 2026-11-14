@@ -54,6 +54,10 @@ export interface AccesoContextValue {
   sinMigracion: boolean;
   /** Vuelve a consultar la nube a pedido (ej. tras aceptar una invitación). */
   refrescar: () => Promise<void>;
+  /** Identidad del negocio (Fase 5): fuente de cabecera y comprobantes. */
+  negocio: NegocioAcceso;
+  /** Atajo de `negocio.logoUrl`. */
+  logoUrl: string | null;
   /** ¿Tiene un rol activo que le permite usar la libreta? */
   habilitado: boolean;
   /** Rol efectivo o `null`. */
@@ -80,6 +84,25 @@ export interface AccesoContextValue {
 
 const AccesoContext = React.createContext<AccesoContextValue | null>(null);
 
+/** Identidad pública del negocio, lista para cabecera y comprobantes. */
+export interface NegocioAcceso {
+  id: string | null;
+  nombre: string | null;
+  telefono: string | null;
+  slug: string | null;
+  logoUrl: string | null;
+}
+
+function negocioDe(acceso: Acceso | null): NegocioAcceso {
+  return {
+    id: acceso?.negocioId ?? null,
+    nombre: acceso?.nombreNegocio ?? null,
+    telefono: acceso?.telefono ?? null,
+    slug: acceso?.slug ?? null,
+    logoUrl: acceso?.logoUrl ?? null,
+  };
+}
+
 function calcularValor(
   acceso: Acceso | null,
   estado: EstadoAcceso,
@@ -88,6 +111,7 @@ function calcularValor(
   refrescar: () => Promise<void>,
 ): AccesoContextValue {
   const rol = normalizarRolEfectivo(acceso?.rol ?? null);
+  const negocio = negocioDe(acceso);
 
   return {
     acceso,
@@ -96,6 +120,8 @@ function calcularValor(
     error,
     sinMigracion: estado === "sin-migracion",
     refrescar,
+    negocio,
+    logoUrl: negocio.logoUrl,
     habilitado: tieneAcceso(acceso),
     rol,
     negocioId: acceso?.negocioId ?? null,

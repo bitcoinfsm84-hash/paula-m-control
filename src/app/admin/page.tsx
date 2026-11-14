@@ -32,6 +32,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SectionHeading } from "@/components/ui/section";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { SinPermiso } from "@/components/auth/SinPermiso";
+import { actualizarNegocio } from "@/lib/negocioNube";
 import { CatalogoPublicoCard } from "@/components/cuenta/CatalogoPublicoCard";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -905,6 +906,7 @@ function SeccionCuenta() {
   const sync = useSyncStatus();
   const { toast } = useToast();
   const accesoSuperadmin = useAccesoSuperadmin();
+  const { negocio, refrescar } = useAcceso();
 
   const [negocioNombre, setNegocioNombre] = useState(settings.negocioNombre);
   const [negocioTelefono, setNegocioTelefono] = useState(settings.negocioTelefono);
@@ -917,17 +919,41 @@ function SeccionCuenta() {
 
   useEffect(() => {
     if (isLoading) return;
-    setNegocioNombre(settings.negocioNombre);
-    setNegocioTelefono(settings.negocioTelefono);
-  }, [isLoading, settings.negocioNombre, settings.negocioTelefono]);
+    setNegocioNombre(negocio.nombre ?? settings.negocioNombre);
+    setNegocioTelefono(negocio.telefono ?? settings.negocioTelefono);
+  }, [
+    isLoading,
+    settings.negocioNombre,
+    settings.negocioTelefono,
+    negocio.nombre,
+    negocio.telefono,
+  ]);
 
   const guardarNegocio = async () => {
     setGuardando(true);
     try {
+      // La identidad vive en `negocios` (Fase 5): la ven cabecera y tickets.
+      const resultado = await actualizarNegocio({
+        nombre: negocioNombre.trim() || "Paula M control",
+        telefono: negocioTelefono.trim(),
+      });
+      if (!resultado.ok) {
+        toast({
+          title: "No pudimos guardar los datos del negocio",
+          description:
+            resultado.motivo === "sin_sql"
+              ? "Falta aplicar la Fase 5 en Supabase (supabase/sql/fase5-identidad-negocio.sql)."
+              : resultado.error ?? "Revisá la conexión y probá de nuevo.",
+          tone: "error",
+        });
+        return;
+      }
+
       await updateSettings({ negocioNombre, negocioTelefono });
+      await refrescar();
       toast({
         title: "Datos del negocio guardados",
-        description: "Se usan en los recibos y en los mensajes.",
+        description: "Se usan en la cabecera, los recibos y los mensajes.",
         tone: "success",
       });
     } catch (error) {

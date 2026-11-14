@@ -35,6 +35,11 @@ export interface Negocio {
   /** Teléfono del negocio para los botones de WhatsApp del catálogo. */
   telefono?: string | null;
   /**
+   * Logo del negocio (Fase 5). Puede ser una data URL comprimida o una URL de
+   * Storage. Es la fuente de la identidad visual en cabeceras y comprobantes.
+   */
+  logo_url?: string | null;
+  /**
    * PIN de contabilidad. Fase 1 lo guarda como texto; Fase 2 debe guardar un
    * hash (pgcrypto/crypt) y nunca devolverlo al cliente.
    */

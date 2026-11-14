@@ -11,6 +11,7 @@ import { ETIQUETA_ROL } from "@/lib/accesoActual";
 import { rutaInicioPara } from "@/lib/navAcceso";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./brand-mark";
+import { NegocioAvatar } from "./negocio-avatar";
 import { isNavActive, navItemsVisibles } from "./nav-items";
 import { RailProfileLink } from "./profile-link";
 import { SyncBadge } from "./sync-badge";
@@ -30,7 +31,8 @@ export function RailNav({ overdueCount }: RailNavProps) {
   const pathname = usePathname() ?? "/";
   const liveOverdue = useOverdueCount();
   const overdue = overdueCount ?? liveOverdue;
-  const { cargando, rol, nombreNegocio } = useAcceso();
+  const { cargando, rol, negocio } = useAcceso();
+  const nombreNegocio = negocio.nombre;
   // Si ya hay rol (por ejemplo del cache offline) manda ese; si todavía no,
   // mostramos la nav de admin para no dejar la barra vacía.
   const items = navItemsVisibles(rol ?? (cargando ? "admin" : null));
@@ -47,13 +49,13 @@ export function RailNav({ overdueCount }: RailNavProps) {
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col overflow-y-auto border-r border-line bg-paper px-4 py-6 lg:flex">
       <Link
         href={inicio}
-        aria-label="Paula M control, ir al inicio"
+        aria-label={`${nombreNegocio?.trim() || "Paula M control"}, ir al inicio`}
         className="focus-ring flex items-center gap-2.5 rounded-md px-2"
       >
-        <BrandMark className="h-7 w-7 shrink-0 text-ink" />
+        <NegocioAvatar size={28} />
         <span className="min-w-0">
           <span className="block truncate font-display text-[1.0625rem] font-semibold leading-none tracking-tight text-ink">
-            Paula M control
+            {nombreNegocio?.trim() || (rol === "superadmin" ? "Panel de soporte" : "Paula M control")}
           </span>
           <span className="eyebrow mt-1.5 block truncate text-ink-2">
             {subtitulo}

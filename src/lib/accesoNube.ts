@@ -50,6 +50,8 @@ interface RelacionNegocio {
   /** Fase 2.1: solo existe si el SQL del catálogo ya se aplicó. */
   slug?: string | null;
   telefono?: string | null;
+  /** Fase 5: logo del negocio (fuente de la identidad visual). */
+  logo_url?: string | null;
 }
 
 interface FilaMembresia {
@@ -178,12 +180,19 @@ async function leerMembresia(
       .limit(1)
       .maybeSingle();
 
-  // Fase 2.1 agrega slug/telefono a negocios. Si la base todavía no tiene esas
-  // columnas, la app debe seguir resolviendo el rol (modo Fase 1).
-  const completo = "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono)";
+  // Fase 2.1 agrega slug/telefono y Fase 5 logo_url a negocios. Si la base
+  // todavía no tiene esas columnas, la app debe seguir resolviendo el rol, así
+  // que se reintenta con cada nivel de detalle hasta quedar en el mínimo.
+  const completo =
+    "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url)";
+  const sinLogo =
+    "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono)";
   const minimo = "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio)";
 
   let resultado = await consultar(completo);
+  if (resultado.error && esColumnaInexistente(resultado.error)) {
+    resultado = await consultar(sinLogo);
+  }
   if (resultado.error && esColumnaInexistente(resultado.error)) {
     resultado = await consultar(minimo);
   }
@@ -298,6 +307,10 @@ function accesoDesdeMembresia(
     telefono:
       typeof negocio?.telefono === "string" && negocio.telefono
         ? negocio.telefono
+        : null,
+    logoUrl:
+      typeof negocio?.logo_url === "string" && negocio.logo_url
+        ? negocio.logo_url
         : null,
     activo: fila.activo !== false,
     fuente: "nube",

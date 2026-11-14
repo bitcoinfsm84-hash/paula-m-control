@@ -32,6 +32,11 @@ export interface Acceso {
   slug?: string | null;
   /** Teléfono del negocio para compartir por WhatsApp. */
   telefono?: string | null;
+  /**
+   * Logo del negocio (Fase 5). Lo usan la cabecera y los comprobantes de TODOS
+   * los roles: la identidad es del negocio, no de la persona logueada.
+   */
+  logoUrl?: string | null;
   /** La membresía está activa (una baja conserva el rol pero no da acceso). */
   activo: boolean;
   /** Origen del dato: nube, cache offline o modo legado (sin multi-tenant). */
@@ -188,7 +193,8 @@ export function setAccesoActual(siguiente: Acceso | null): void {
       anterior.activo === siguiente.activo &&
       anterior.nombreNegocio === siguiente.nombreNegocio &&
       anterior.slug === siguiente.slug &&
-      anterior.telefono === siguiente.telefono)
+      anterior.telefono === siguiente.telefono &&
+      anterior.logoUrl === siguiente.logoUrl)
   ) {
     return;
   }
@@ -249,6 +255,10 @@ export function deserializarAcceso(valor: string | null | undefined): Acceso | n
       telefono:
         typeof datos.telefono === "string" && datos.telefono
           ? datos.telefono
+          : null,
+      logoUrl:
+        typeof datos.logoUrl === "string" && datos.logoUrl
+          ? datos.logoUrl
           : null,
       activo: datos.activo !== false,
       fuente: "cache",

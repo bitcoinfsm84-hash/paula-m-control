@@ -12,6 +12,30 @@ import {
   totalSaldoPendiente,
   type CuotaEstadoCuenta,
 } from "@/lib/estadoCuenta";
+import { getAccesoActual } from "@/lib/accesoActual";
+import {
+  aplicarIdentidadComprobante,
+  identidadDeAcceso,
+  inicialesNegocio as inicialesDe,
+} from "@/lib/identidadNegocio";
+
+/** Identidad del negocio activo (Fase 5), si hay sesión resuelta. */
+function identidadDelNegocio() {
+  const acceso = getAccesoActual();
+  if (!acceso?.negocioId) return null;
+  return identidadDeAcceso(acceso);
+}
+
+/**
+ * La cabecera del comprobante es del NEGOCIO, nunca del perfil de quien cobra.
+ * Si la app tiene acceso resuelto, sus datos pisan lo que haya pasado la
+ * pantalla (empleada/revendedora incluida).
+ */
+function conIdentidadDelNegocio(
+  data: ReciboData & { tipo: TipoComprobante },
+): ReciboData & { tipo: TipoComprobante } {
+  return aplicarIdentidadComprobante(data, identidadDelNegocio());
+}
 
 /**
  * Generador de comprobantes (boletas) premium.
@@ -286,6 +310,8 @@ function crearHTML(data: ReciboData & { tipo: TipoComprobante }): string {
 
   const nombre = escapeHtml(data.clienteNombre || "Cliente");
   const negocio = escapeHtml(data.nombreNegocio || "Paula M control");
+  // Monograma del negocio cuando no hay logo (nunca las iniciales del perfil).
+  const iniciales = escapeHtml(inicialesDe(data.nombreNegocio || "Paula M control"));
   const comprobanteId = escapeHtml(data.comprobanteId.slice(0, 12).toUpperCase());
   const fecha = escapeHtml(formatDateTime(fechaISO(data.fechaPago)));
   const metodo = escapeHtml((data.metodoPago || "EFECTIVO").toUpperCase());
@@ -535,7 +561,7 @@ function crearHTML(data: ReciboData & { tipo: TipoComprobante }): string {
           ${
             fotoPerfil
               ? ""
-              : `<span style="font-family:${SERIF};font-size:18px;font-weight:700;color:${DORADO};">PM</span>`
+              : `<span style="font-family:${SERIF};font-size:18px;font-weight:700;color:${DORADO};">${iniciales}</span>`
           }
         </div>
         <h1 style="font-family:${SERIF};font-size:24px;font-weight:700;color:${TEXTO};margin:0 0 8px 0;line-height:1.3;word-break:break-word;">${saludo}</h1>
@@ -611,6 +637,9 @@ export async function generarImagenRecibo(
   if (typeof document === "undefined") {
     throw new Error("El comprobante solo se puede generar en el navegador.");
   }
+
+  // Identidad del negocio: nombre, teléfono y logo salen del negocio activo.
+  data = conIdentidadDelNegocio(data);
 
   // Se lee en el momento de generar: si la persona cambió el tema, la tarjeta
   // sale con el papel, la tinta y el acento del tema activo.
@@ -725,6 +754,8 @@ export async function generarImagenRecibo(
 /** Texto plano para el fallback de WhatsApp cuando no hay imagen. */
 export function mensajeReciboTexto(data: ReciboData & { tipo: TipoComprobante }): string {
   const nombre = data.clienteNombre || "cliente";
+  const identidad = identidadDelNegocio();
+  const marca = (identidad?.nombre || data.nombreNegocio || "Paula M control").trim();
   const tipo: TipoComprobante =
     data.tipo === "estado_cuenta" ? "estado_de_cuenta" : data.tipo;
 
@@ -734,7 +765,7 @@ export function mensajeReciboTexto(data: ReciboData & { tipo: TipoComprobante })
     return `¡Hola ${nombre}! Tu pago de ${formatMoney(monto)} ha sido ${estado}. Comprobante: ${data.comprobanteId.slice(
       0,
       8
-    )}. - Paula M control`;
+    )}. - ${marca}`;
   }
   if (tipo === "estado_de_cuenta") {
     const saldo = totalSaldoPendiente(
@@ -745,22 +776,22 @@ export function mensajeReciboTexto(data: ReciboData & { tipo: TipoComprobante })
       saldo > 0.01
         ? `un saldo pendiente de ${formatMoney(saldo)}`
         : "sin saldo pendiente";
-    return `¡Hola ${nombre}! Te envío tu estado de cuenta: ${detalle}. - Paula M control`;
+    return `¡Hola ${nombre}! Te envío tu estado de cuenta: ${detalle}. - ${marca}`;
   }
   if (tipo === "catalogo") {
-    return `¡Hola! Te comparto el catálogo disponible (${data.productos?.length ?? 0} productos). - Paula M control`;
+    return `¡Hola! Te comparto el catálogo disponible (${data.productos?.length ?? 0} productos). - ${marca}`;
   }
   if (tipo === "pagos") {
-    return `¡Hola ${nombre}! Te comparto el resumen de tus pagos realizados. - Paula M control`;
+    return `¡Hola ${nombre}! Te comparto el resumen de tus pagos realizados. - ${marca}`;
   }
   if (tipo === "cta_cancelada") {
     return `¡Hola ${nombre}! Tu cuenta ha sido cancelada. Total: ${formatMoney(
       data.totalVenta ?? 0
-    )}. - Paula M control`;
+    )}. - ${marca}`;
   }
   return `¡Hola ${nombre}! Venta registrada por ${formatMoney(
     data.totalVenta ?? 0
-  )}. Comprobante: ${data.comprobanteId.slice(0, 8)}. - Paula M control`;
+  )}. Comprobante: ${data.comprobanteId.slice(0, 8)}. - ${marca}`;
 }
 
 /** Descarga el comprobante como PNG con nombre estable. */

@@ -10,6 +10,7 @@ import {
   getSupabaseClient,
   getSupabaseSessionConTiempo,
 } from "@/lib/supabase/client";
+import { getAccesoActual } from "@/lib/accesoActual";
 
 /**
  * Acciones de la Fase 3 contra Supabase: crear el negocio (onboarding) y
@@ -412,4 +413,113 @@ export async function cambiarEstadoMiembro(
       error: fallo instanceof Error ? fallo.message : "Error inesperado.",
     };
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Identidad del negocio (Fase 5)                                             */
+/* -------------------------------------------------------------------------- */
+
+export interface DatosNegocio {
+  nombre: string;
+  telefono?: string | null;
+  logoUrl?: string | null;
+}
+
+export interface ResultadoActualizarNegocio {
+  ok: boolean;
+  motivo?: "sin_sql" | "sin_sesion" | "sin_permiso" | "sin_negocio" | "error";
+  error?: string;
+}
+
+/**
+ * Actualiza la identidad del negocio (nombre, teléfono y logo).
+ *
+ * Solo funciona para un admin: RLS (`mt_negocios_update_admin`) permite el
+ * UPDATE al dueño/miembro admin y devuelve 0 filas para empleadas y
+ * revendedoras. Acá se traduce ese caso a `motivo: "sin_permiso"`.
+ *
+ * El logo se guarda como data URL comprimida (o URL de Storage) en
+ * `negocios.logo_url`; si la Fase 5 todavía no está aplicada, se guarda el
+ * resto sin romper (degradado).
+ */
+export async function actualizarNegocio(
+  datos: DatosNegocio,
+): Promise<ResultadoActualizarNegocio> {
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return { ok: false, motivo: "sin_sql", error: "Supabase no está configurado." };
+  }
+
+  const sesion = await getSupabaseSessionConTiempo(6000);
+  if (!sesion?.user?.id) {
+    return { ok: false, motivo: "sin_sesion", error: "Volvé a iniciar sesión." };
+  }
+
+  const acceso = getAccesoActual();
+  if (!acceso?.negocioId) {
+    return {
+      ok: false,
+      motivo: "sin_negocio",
+      error: "Esta cuenta no tiene un negocio para editar.",
+    };
+  }
+
+  const nombre = (datos.nombre ?? "").trim();
+  if (!nombre) {
+    return { ok: false, motivo: "error", error: "Poné el nombre del negocio." };
+  }
+
+  const parche: Record<string, unknown> = {
+    nombre_negocio: nombre,
+    actualizado_en: new Date().toISOString(),
+  };
+  if (datos.telefono !== undefined) {
+    parche.telefono = (datos.telefono ?? "").trim() || null;
+  }
+  if (datos.logoUrl !== undefined) {
+    parche.logo_url = (datos.logoUrl ?? "").trim() || null;
+  }
+
+  const guardar = (cambios: Record<string, unknown>) =>
+    cliente
+      .from("negocios")
+      .update(cambios)
+      .eq("id", acceso.negocioId)
+      .select("id")
+      .maybeSingle();
+
+  let resultado = await guardar(parche);
+
+  // Base sin Fase 5 (sin logo_url): guardamos lo que sí existe.
+  if (resultado.error && esColumnaInexistente(resultado.error)) {
+    const sinLogo = { ...parche };
+    delete sinLogo.logo_url;
+    resultado = await guardar(sinLogo);
+  }
+
+  // Base sin Fase 2.1 (sin telefono): último intento solo con el nombre.
+  if (resultado.error && esColumnaInexistente(resultado.error)) {
+    resultado = await guardar({ nombre_negocio: nombre });
+  }
+
+  const { data, error } = resultado;
+
+  if (error) {
+    return {
+      ok: false,
+      motivo: esTablaInexistente(error) ? "sin_sql" : "error",
+      error: error.message,
+    };
+  }
+
+  // UPDATE sin filas = RLS lo bloqueó (empleada/revendedora).
+  if (!data) {
+    return {
+      ok: false,
+      motivo: "sin_permiso",
+      error: "Solo la dueña puede editar los datos del negocio.",
+    };
+  }
+
+  return { ok: true };
 }

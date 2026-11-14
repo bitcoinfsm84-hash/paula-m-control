@@ -133,6 +133,37 @@ test("serializa y reconstruye el acceso cacheado", () => {
   assert.equal(reconstruido?.fuente, "cache");
 });
 
+test("la identidad del negocio viaja en el cache (nombre, teléfono y logo)", () => {
+  const original = accesoDe("empleado", {
+    nombreNegocio: "Paula M Control",
+    telefono: "11 5555-9999",
+    logoUrl: "data:image/png;base64,LOGO",
+  });
+  const reconstruido = deserializarAcceso(serializarAcceso(original));
+
+  assert.ok(reconstruido);
+  assert.equal(reconstruido?.nombreNegocio, "Paula M Control");
+  assert.equal(reconstruido?.telefono, "11 5555-9999");
+  assert.equal(reconstruido?.logoUrl, "data:image/png;base64,LOGO");
+
+  // Un cache sin logo (Fase 3) sigue siendo válido: logoUrl queda null.
+  const sinLogo = deserializarAcceso(serializarAcceso(accesoDe("admin")));
+  assert.ok(sinLogo);
+  assert.equal(sinLogo?.logoUrl, null);
+
+  // Un logo que no es string no se inventa.
+  const roto = deserializarAcceso(
+    JSON.stringify({
+      userId: "11111111-1111-1111-1111-111111111111",
+      rol: "admin",
+      negocioId: "99999999-9999-9999-9999-999999999999",
+      logoUrl: 42,
+    }),
+  );
+  assert.ok(roto);
+  assert.equal(roto?.logoUrl, null);
+});
+
 test("un cache roto o con rol inválido no inventa permisos", () => {
   assert.equal(deserializarAcceso(null), null);
   assert.equal(deserializarAcceso(""), null);

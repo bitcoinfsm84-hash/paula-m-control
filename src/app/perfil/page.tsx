@@ -16,6 +16,8 @@ import {
   type TemaPreferencia,
 } from "@/components/ui/theme-toggle";
 import { useSettings } from "@/hooks/useData";
+import { useAcceso } from "@/components/auth/AccesoProvider";
+import { actualizarNegocio } from "@/lib/negocioNube";
 import { comprimirFoto } from "@/lib/imagen";
 import { initials } from "@/lib/format";
 
@@ -32,6 +34,7 @@ interface FormularioPerfil {
   negocioNombre: string;
   negocioTelefono: string;
   perfilFoto: string;
+  logoNegocio: string;
 }
 
 const VACIO: FormularioPerfil = {
@@ -41,17 +44,21 @@ const VACIO: FormularioPerfil = {
   negocioNombre: "",
   negocioTelefono: "",
   perfilFoto: "",
+  logoNegocio: "",
 };
 
 export default function PerfilPage() {
   const { toast } = useToast();
   const { settings, updateSettings, isLoading } = useSettings();
   const { theme, setTheme } = useTheme();
+  const { esAdmin, negocio, refrescar } = useAcceso();
   const [form, setForm] = useState<FormularioPerfil>(VACIO);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
   const inputFoto = useRef<HTMLInputElement>(null);
+  const inputLogo = useRef<HTMLInputElement>(null);
   const inicializado = useRef(false);
+  const inicializadoNegocio = useRef(false);
 
   // Carga inicial única: no pisa lo que la persona está escribiendo.
   useEffect(() => {
@@ -64,8 +71,23 @@ export default function PerfilPage() {
       negocioNombre: settings.negocioNombre,
       negocioTelefono: settings.negocioTelefono,
       perfilFoto: settings.perfilFoto,
+      logoNegocio: "",
     });
   }, [isLoading, settings]);
+
+  // Identidad del negocio: manda lo que vino de la nube (Fase 5), no el cache
+  // local, para que la empleada vea el nombre/logo reales del negocio.
+  useEffect(() => {
+    if (inicializadoNegocio.current) return;
+    if (!negocio.nombre && !negocio.logoUrl && !negocio.telefono) return;
+    inicializadoNegocio.current = true;
+    setForm((actual) => ({
+      ...actual,
+      negocioNombre: negocio.nombre ?? actual.negocioNombre,
+      negocioTelefono: negocio.telefono ?? actual.negocioTelefono,
+      logoNegocio: negocio.logoUrl ?? "",
+    }));
+  }, [negocio.nombre, negocio.telefono, negocio.logoUrl]);
 
   const cambiar = (campo: keyof FormularioPerfil, valor: string) => {
     setForm((actual) => ({ ...actual, [campo]: valor }));
@@ -94,6 +116,29 @@ export default function PerfilPage() {
     }
   };
 
+  const elegirLogo = async (evento: ChangeEvent<HTMLInputElement>) => {
+    const archivo = evento.target.files?.[0];
+    evento.target.value = "";
+    if (!archivo) return;
+
+    if (!archivo.type.startsWith("image/")) {
+      setError("Elegí un archivo de imagen (JPG, PNG o WebP).");
+      return;
+    }
+    if (archivo.size > 8 * 1024 * 1024) {
+      setError("El logo es muy grande: usá una imagen de hasta 8 MB.");
+      return;
+    }
+
+    try {
+      setError("");
+      const dataUrl = await comprimirFoto(archivo);
+      cambiar("logoNegocio", dataUrl);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No pudimos procesar el logo.");
+    }
+  };
+
   const guardar = async () => {
     setError("");
     if (form.perfilEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.perfilEmail.trim())) {
@@ -103,17 +148,49 @@ export default function PerfilPage() {
 
     setGuardando(true);
     try {
+      // El negocio solo lo edita la dueña. La identidad se guarda en Supabase
+      // (`negocios`) porque la usan cabecera y comprobantes de TODOS los roles.
+      let negocioOk = !esAdmin;
+      if (esAdmin) {
+        const resultado = await actualizarNegocio({
+          nombre: form.negocioNombre.trim() || "Paula M control",
+          telefono: form.negocioTelefono.trim(),
+          logoUrl: form.logoNegocio.trim(),
+        });
+        negocioOk = resultado.ok;
+        if (!resultado.ok) {
+          setError(
+            resultado.motivo === "sin_sql"
+              ? "Falta aplicar la Fase 5 en Supabase (supabase/sql/fase5-identidad-negocio.sql). El perfil personal se guardó igual."
+              : resultado.error ?? "No pudimos guardar los datos del negocio.",
+          );
+          // Igual guardamos lo personal (abajo) para no perder el resto.
+        } else {
+          await refrescar();
+        }
+      }
+
       await updateSettings({
         perfilNombre: form.perfilNombre.trim(),
         perfilEmail: form.perfilEmail.trim(),
         perfilDireccion: form.perfilDireccion.trim(),
-        negocioNombre: form.negocioNombre.trim() || "Paula M control",
-        negocioTelefono: form.negocioTelefono.trim(),
+        // Solo pisamos el cache local del negocio si la nube lo confirmó: así
+        // la cabecera nunca muestra un nombre que no quedó guardado.
+        ...(esAdmin && negocioOk
+          ? {
+              negocioNombre: form.negocioNombre.trim() || "Paula M control",
+              negocioTelefono: form.negocioTelefono.trim(),
+            }
+          : {}),
         perfilFoto: form.perfilFoto,
       });
+
       toast({
-        title: "Perfil guardado",
-        description: "Tus datos y tu foto van a aparecer en los comprobantes.",
+        title: esAdmin && negocioOk ? "Perfil y negocio guardados" : "Perfil guardado",
+        description:
+          esAdmin && negocioOk
+            ? "El nombre, teléfono y logo del negocio ya se usan en cabecera y comprobantes."
+            : "Tus datos personales se guardaron. La identidad del negocio es de la dueña.",
         tone: "success",
       });
     } catch {
@@ -124,13 +201,14 @@ export default function PerfilPage() {
   };
 
   const nombreVisible = form.perfilNombre || form.negocioNombre || "Tu perfil";
+  const nombreNegocioVisible = negocio.nombre?.trim() || form.negocioNombre || "Mi negocio";
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5 pb-8">
       <PageHeader
         eyebrow="Cuenta"
         title="Mi perfil"
-        subtitle="Tu foto y tus datos se usan en las tarjetas de ventas y cobros."
+        subtitle="Tus datos personales y la identidad del negocio que se imprime en los comprobantes."
         backHref="/"
       />
 
@@ -163,7 +241,7 @@ export default function PerfilPage() {
             <div className="min-w-0 flex-1 text-center sm:text-left">
               <p className="font-display text-title text-ink">{nombreVisible}</p>
               <p className="text-sm text-ink-3">
-                Se muestra en el encabezado de cada comprobante.
+                Tu foto personal: la identidad de los comprobantes es la del negocio.
               </p>
               <div className="mt-2 flex flex-wrap justify-center gap-2 sm:justify-start">
                 <Button variant="outline" size="sm" onClick={() => inputFoto.current?.click()}>
@@ -253,9 +331,64 @@ export default function PerfilPage() {
 
           <hr className="rule" />
 
-          {/* Negocio */}
+          {/* Identidad del negocio (solo la dueña la edita) */}
           <div className="space-y-4">
-            <h2 className="text-h3 text-ink">Negocio</h2>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-h3 text-ink">Identidad del negocio</h2>
+                <p className="mt-1 text-sm text-ink-2">
+                  Nombre, teléfono y logo que se ven en la cabecera y en TODOS los
+                  comprobantes (ventas, pagos y estados de cuenta).
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col items-center gap-3 sm:flex-row">
+              <span className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface-2 font-display text-xl font-semibold text-ink-2">
+                {form.logoNegocio ? (
+                  <img
+                    src={form.logoNegocio}
+                    alt={`Logo de ${nombreNegocioVisible}`}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  initials(nombreNegocioVisible)
+                )}
+              </span>
+              <div className="min-w-0 flex-1 text-center sm:text-left">
+                <p className="font-display text-title text-ink">{nombreNegocioVisible}</p>
+                <p className="text-sm text-ink-3">
+                  {esAdmin
+                    ? "Este logo reemplaza las iniciales en la cabecera y los tickets."
+                    : "La identidad del negocio la administra la dueña."}
+                </p>
+                {esAdmin ? (
+                  <div className="mt-2 flex flex-wrap justify-center gap-2 sm:justify-start">
+                    <Button variant="outline" size="sm" onClick={() => inputLogo.current?.click()}>
+                      <Camera className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                      {form.logoNegocio ? "Cambiar logo" : "Subir logo"}
+                    </Button>
+                    {form.logoNegocio ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-danger"
+                        onClick={() => cambiar("logoNegocio", "")}
+                      >
+                        Quitar
+                      </Button>
+                    ) : null}
+                    <input
+                      ref={inputLogo}
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={elegirLogo}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            </div>
 
             <Field label="Nombre del negocio" htmlFor="perfil-negocio">
               <div className="relative">
@@ -269,11 +402,13 @@ export default function PerfilPage() {
                   value={form.negocioNombre}
                   onChange={(e) => cambiar("negocioNombre", e.target.value)}
                   placeholder="Ej. Paula M control"
+                  disabled={!esAdmin}
+                  readOnly={!esAdmin}
                 />
               </div>
             </Field>
 
-            <Field label="Teléfono de contacto" htmlFor="perfil-telefono">
+            <Field label="Teléfono del negocio" htmlFor="perfil-telefono">
               <div className="relative">
                 <Phone
                   className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
@@ -288,11 +423,15 @@ export default function PerfilPage() {
                   value={form.negocioTelefono}
                   onChange={(e) => cambiar("negocioTelefono", e.target.value)}
                   placeholder="Ej. 11 5555-4444"
+                  disabled={!esAdmin}
+                  readOnly={!esAdmin}
                 />
               </div>
             </Field>
             <p className="text-xs text-ink-3">
-              Este teléfono y el email se imprimen en el pie de los comprobantes.
+              {esAdmin
+                ? "Estos datos se guardan en tu negocio y los usan todas las personas del equipo."
+                : "Solo la dueña puede editar el nombre, el teléfono y el logo del negocio."}
             </p>
           </div>
 
