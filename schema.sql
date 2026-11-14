@@ -757,3 +757,15 @@ CREATE POLICY "impersonaciones_select_super" ON public.impersonaciones
 -- arma con `app.public_url` (por defecto https://paula-m-control-app.vercel.app).
 -- Migración formal: supabase/migrations/20261120000000_invitaciones_link.sql
 -- Documentación: INVITACIONES.md
+
+-- ==============================================================================
+-- 26. FIXES DE AUDITORÍA (FASE 9) - PASO SIGUIENTE
+-- ==============================================================================
+--     supabase/sql/fase9-fixes-auditoria.sql
+-- H-01: trigger BEFORE INSERT en clientes/ventas que bloquea altas si la
+-- suscripción del negocio está vencida (pagos queda sin bloqueo para cobrar).
+-- H-02: reemplaza UNIQUE(user_id, fecha) de cash_closures por
+-- UNIQUE(negocio_id, fecha) para que un mismo usuario cierre caja en dos
+-- negocios el mismo día.
+-- Migración formal: supabase/migrations/20261121000000_fixes_auditoria.sql
+-- Documentación: AUDITORIA-SAAS.md

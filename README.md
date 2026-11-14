@@ -140,16 +140,21 @@ entrar y las pantallas de la libreta quedan cerradas.
    crea `invitaciones_pendientes` y las RPC `aceptar_invitacion` e
    `invitaciones_negocio`; `invitar_miembro` devuelve un link para mandar por
    WhatsApp. Ver [`INVITACIONES.md`](./INVITACIONES.md).
-9. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
-   Google Cloud siguiendo [`AUTENTICACION-GOOGLE.md`](./AUTENTICACION-GOOGLE.md).
-10. Copiá `.env.example` a `.env.local` y completá:
+9. Antes de lanzar, aplicá los fixes de auditoría
+   [`supabase/sql/fase9-fixes-auditoria.sql`](./supabase/sql/fase9-fixes-auditoria.sql):
+   trigger que bloquea altas de clientes/ventas con la suscripción vencida y
+   unicidad de caja por negocio (`negocio_id, fecha`). Ver
+   [`AUDITORIA-SAAS.md`](./AUDITORIA-SAAS.md).
+10. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
+    Google Cloud siguiendo [`AUTENTICACION-GOOGLE.md`](./AUTENTICACION-GOOGLE.md).
+11. Copiá `.env.example` a `.env.local` y completá:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
 ```
 
-11. En **Authentication → URL Configuration** agregá la URL del sitio y
+12. En **Authentication → URL Configuration** agregá la URL del sitio y
    `https://TU-APP.vercel.app/auth/callback` (y `http://localhost:3000/auth/callback`
    para desarrollo).
 

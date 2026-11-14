@@ -1737,27 +1737,29 @@ async function obtenerResumenDelDia(): Promise<{
 }
 
 export async function obtenerCierreCajaHoy(): Promise<CashClosure | null> {
-  const result = await db.cash_closures
+  const negocioId = getAccesoActual()?.negocioId ?? null;
+  const cierres = await db.cash_closures
     .where("fecha")
     .equals(todayISO())
-    .first();
-  return result ?? null;
+    .toArray();
+  return cierres.find((cierre) => cierreDelNegocio(cierre, negocioId)) ?? null;
 }
 
 export async function obtenerCierreCaja(fecha: string): Promise<CashClosure | null> {
-  const result = await db.cash_closures
-    .where("fecha")
-    .equals(fecha)
-    .first();
-  return result ?? null;
+  const negocioId = getAccesoActual()?.negocioId ?? null;
+  const cierres = await db.cash_closures.where("fecha").equals(fecha).toArray();
+  return cierres.find((cierre) => cierreDelNegocio(cierre, negocioId)) ?? null;
 }
 
 export async function obtenerHistorialCierres(limit = 30): Promise<CashClosure[]> {
-  return db.cash_closures
+  const negocioId = getAccesoActual()?.negocioId ?? null;
+  const cierres = await db.cash_closures
     .orderBy("fecha")
     .reverse()
-    .limit(limit)
     .toArray();
+  return cierres
+    .filter((cierre) => cierreDelNegocio(cierre, negocioId))
+    .slice(0, limit);
 }
 
 export async function calcularCierreDelDia(
@@ -1805,8 +1807,11 @@ export async function cerrarCajaLocal(input: CashClosureInput): Promise<CashClos
   // sin sesión queda "local-user" y `claimLocalData` lo reclama al entrar.
   const userId = acceso?.userId ?? getActiveUserId();
 
-  // Guarda de negocio: un cierre por día, en los datos y no solo en la UI.
-  const yaExiste = await db.cash_closures.where("fecha").equals(hoy).first();
+  // Guarda de negocio: un cierre por día POR NEGOCIO (H-02), no global al
+  // usuario. Así una cuenta admin de dos negocios puede cerrar ambos.
+  const negocioId = acceso?.negocioId ?? null;
+  const cierresHoy = await db.cash_closures.where("fecha").equals(hoy).toArray();
+  const yaExiste = cierresHoy.find((cierre) => cierreDelNegocio(cierre, negocioId));
   if (yaExiste) {
     throw new Error("La caja de hoy ya está cerrada. Reabrirla requiere un ajuste manual.");
   }
@@ -1837,26 +1842,50 @@ export async function cerrarCajaLocal(input: CashClosureInput): Promise<CashClos
   return cierre;
 }
 
+/**
+ * ¿Este cierre pertenece al negocio activo?
+ *
+ * H-02: la unicidad de caja es por negocio, así que todas las lecturas/guardas
+ * deben mirar `negocio_id`. Las filas viejas sin `negocio_id` se aceptan como
+ * legado para no bloquear a quien todavía no volvió a sincronizar.
+ */
+function cierreDelNegocio(
+  cierre: Pick<CashClosure, "negocio_id">,
+  negocioId: string | null | undefined,
+): boolean {
+  if (!negocioId) return true;
+  return cierre.negocio_id === negocioId || cierre.negocio_id == null;
+}
+
 export function useCierreCajaHoy() {
+  const { acceso } = useAcceso();
   const { data } = useDexieLiveQueryWithTimeout(
     async () => {
-      const result = await db.cash_closures
+      const cierres = await db.cash_closures
         .where("fecha")
         .equals(todayISO())
-        .first();
-      return result ?? null;
+        .toArray();
+      return cierres.find((cierre) => cierreDelNegocio(cierre, acceso?.negocioId)) ?? null;
     },
-    [todayISO()],
+    [todayISO(), acceso?.negocioId],
   );
 
   return data;
 }
 
 export function useCierresCaja(limit = 30) {
+  const { acceso } = useAcceso();
   const { data } = useDexieLiveQueryWithTimeout(
-    async () =>
-      db.cash_closures.orderBy("fecha").reverse().limit(limit).toArray(),
-    [limit],
+    async () => {
+      const cierres = await db.cash_closures
+        .orderBy("fecha")
+        .reverse()
+        .toArray();
+      return cierres
+        .filter((cierre) => cierreDelNegocio(cierre, acceso?.negocioId))
+        .slice(0, limit);
+    },
+    [limit, acceso?.negocioId],
   );
 
   return data;
