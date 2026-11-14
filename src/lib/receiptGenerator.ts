@@ -216,8 +216,19 @@ function leerPaletaRecibo(): PaletaRecibo {
 }
 
 const ANCHO = 500;
-const ESCALA = 3;
+const ESCALA_MINIMA = 3;
+const ESCALA_MAXIMA = 4;
 const RECEIPT_ID = "pm-receipt";
+
+/**
+ * Escala de captura. Garantiza al menos 3x (1500 px de ancho) y sube a 4x en
+ * pantallas de alta densidad, sin pasar de 4x para no disparar la memoria.
+ */
+function escalaParaCaptura(): number {
+  const dpr =
+    typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+  return Math.min(ESCALA_MAXIMA, Math.max(ESCALA_MINIMA, Math.ceil(dpr)));
+}
 
 /** id del nodo raíz que html2canvas debe capturar. */
 export const RECEIPT_ELEMENT_ID = RECEIPT_ID;
@@ -514,7 +525,7 @@ function crearHTML(data: ReciboData & { tipo: TipoComprobante }): string {
 
   // Nodo raíz único y capturable. Todo el contenido va dentro.
   return `
-    <div id="${RECEIPT_ID}" style="width:${ANCHO}px;box-sizing:border-box;padding:40px;background:${FONDO};font-family:${SANS};color:${TEXTO};-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;">
+    <div id="${RECEIPT_ID}" style="width:${ANCHO}px;box-sizing:border-box;padding:40px;background:${FONDO};font-family:${SANS};color:${TEXTO};-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:geometricPrecision;">
       <div style="text-align:center;margin-bottom:20px;">
         <div style="width:56px;height:56px;border-radius:50%;background-color:${paleta.acentoSuave};border:1px solid ${BORDE};margin:0 auto 16px auto;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.05);${
           fotoPerfil
@@ -554,6 +565,8 @@ type Html2CanvasFn = (
     imageTimeout?: number;
     width?: number;
     height?: number;
+    windowWidth?: number;
+    windowHeight?: number;
   }
 ) => Promise<HTMLCanvasElement>;
 
@@ -635,9 +648,15 @@ export async function generarImagenRecibo(
 
     // La foto de perfil se usa como background-image: hay que decodificarla
     // antes de capturar o html2canvas puede dibujar el círculo vacío.
-    if (data.negocioFoto && /^data:image\//i.test(data.negocioFoto)) {
+    if (
+      data.negocioFoto &&
+      /^(data:image\/|https?:\/\/)/i.test(data.negocioFoto)
+    ) {
       await new Promise<void>((resolve) => {
         const imagen = new Image();
+        if (/^https?:\/\//i.test(data.negocioFoto as string)) {
+          imagen.crossOrigin = "anonymous";
+        }
         imagen.onload = () => resolve();
         imagen.onerror = () => resolve();
         imagen.src = data.negocioFoto as string;
@@ -661,16 +680,20 @@ export async function generarImagenRecibo(
     const ancho = Math.max(nodo.scrollWidth, ANCHO);
     const alto = Math.max(nodo.scrollHeight, 1);
     nodo.style.width = `${ANCHO}px`;
+    const escala = escalaParaCaptura();
 
     const html2canvas = await cargarHtml2Canvas();
     const canvas = await html2canvas(nodo, {
-      scale: ESCALA,
+      scale: escala,
       useCORS: true,
-      allowTaint: false,
+      allowTaint: true,
       logging: false,
       backgroundColor: paleta.fondo,
       imageTimeout: 15000,
-      width: ANCHO,
+      width: ancho,
+      height: alto,
+      windowWidth: ancho,
+      windowHeight: alto,
     });
 
     if (!canvas || canvas.width < 2 || canvas.height < 2) {
@@ -686,7 +709,12 @@ export async function generarImagenRecibo(
     if (!blob) throw new Error("No pudimos convertir el comprobante a imagen PNG.");
     // Log de diagnóstico útil para QA sin exponer datos sensibles.
     if (process.env.NODE_ENV !== "production") {
-      console.info("[receipt] generado", { ancho, alto, salida: `${canvas.width}×${canvas.height}` });
+      console.info("[receipt] generado", {
+        ancho,
+        alto,
+        escala,
+        salida: `${canvas.width}×${canvas.height}`,
+      });
     }
     return blob;
   } finally {
