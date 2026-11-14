@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
+import { CatalogoPublicoCard } from "@/components/cuenta/CatalogoPublicoCard";
 import {
   ThemeColorPicker,
   useTheme,
@@ -181,6 +182,8 @@ export default function CuentaPage() {
           </div>
         </div>
       </Card>
+
+      <CatalogoPublicoCard />
 
       <Card>
         <div className="space-y-4 p-4 md:p-5">

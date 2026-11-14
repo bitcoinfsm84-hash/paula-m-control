@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
+  Globe,
+  MessageCircle,
   Package,
   Pencil,
   Plus,
@@ -32,6 +34,13 @@ import {
   useProductos,
 } from "@/hooks/useData";
 import { CATEGORIAS_PRODUCTO } from "@/lib/constants";
+import {
+  linkWhatsappCompartir,
+  mensajeCompartirProducto,
+  urlAbsoluta,
+  urlCatalogo,
+  urlProducto,
+} from "@/lib/catalogo";
 import { formatMoney } from "@/lib/format";
 import type { Producto } from "@/types/models";
 
@@ -59,7 +68,8 @@ function textoStock(producto: Producto): string {
 export default function ProductosPage() {
   const { productos, isLoading, lowStockCount, valorVentaInventario } = useProductos();
   // La revendedora consulta precios: no edita el catálogo ni ve el costo.
-  const { editarProductos, esRevendedor } = useAcceso();
+  // El link público y el compartir por WhatsApp son para los tres roles.
+  const { editarProductos, esRevendedor, slug, nombreNegocio } = useAcceso();
   const { toast } = useToast();
 
   const [busqueda, setBusqueda] = useState("");
@@ -137,6 +147,55 @@ export default function ProductosPage() {
     });
   };
 
+  const abrirCatalogoPublico = () => {
+    if (!slug) {
+      toast({
+        title: "Todavía no hay link público",
+        description:
+          "Aplicá el SQL de la Fase 2.1 en Supabase y volvé a abrir la app. Después el link se genera solo.",
+        tone: "info",
+      });
+      return;
+    }
+
+    window.open(urlCatalogo(slug), "_blank", "noopener,noreferrer");
+  };
+
+  /**
+   * Comparte un producto por WhatsApp con el link de su ficha pública.
+   *
+   * Los agotados no se comparten: el catálogo público no muestra productos sin
+   * stock. Si falta el slug (Fase 2.1 sin aplicar), avisamos sin abrir nada.
+   */
+  const compartirProducto = (producto: Producto) => {
+    if (producto.stock_actual <= 0) return;
+
+    if (!slug) {
+      toast({
+        title: "Todavía no hay link público",
+        description:
+          "El producto se comparte desde el catálogo público. Aplicá el SQL de la Fase 2.1 en Supabase.",
+        tone: "info",
+      });
+      return;
+    }
+
+    const url = urlAbsoluta(
+      urlProducto(slug, producto.id),
+      window.location.origin,
+    );
+    const texto = mensajeCompartirProducto(
+      nombreNegocio,
+      producto.nombre,
+      url,
+    );
+    window.open(
+      linkWhatsappCompartir(texto),
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
+
   const cerrarModal = () => {
     setModalAbierto(false);
     setEnEdicion(null);
@@ -181,6 +240,14 @@ export default function ProductosPage() {
             <Button variant="outline" onClick={compartirCatalogo} className="gap-2">
               <Share2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               Compartir catálogo
+            </Button>
+            <Button
+              variant="outline"
+              onClick={abrirCatalogoPublico}
+              className="gap-2"
+            >
+              <Globe className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              Catálogo público
             </Button>
             {editarProductos ? (
               <Button onClick={abrirNuevo} className="gap-2">
@@ -346,34 +413,51 @@ export default function ProductosPage() {
                           </span>
                         </p>
                       )}
-                      {editarProductos ? (
-                        <div className="flex shrink-0 items-center gap-1">
+                      <div className="flex shrink-0 items-center gap-1">
+                        {producto.stock_actual > 0 ? (
                           <Button
                             size="icon"
                             variant="ghost"
-                            onClick={() => abrirEdicion(producto)}
-                            aria-label={`Editar ${producto.nombre}`}
+                            onClick={() => compartirProducto(producto)}
+                            aria-label={`Compartir ${producto.nombre} por WhatsApp`}
+                            title="Compartir por WhatsApp"
                           >
-                            <Pencil
+                            <MessageCircle
                               className="h-4 w-4"
                               strokeWidth={1.75}
                               aria-hidden="true"
                             />
                           </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => setAEliminar(producto)}
-                            aria-label={`Dar de baja ${producto.nombre}`}
-                          >
-                            <Trash2
-                              className="h-4 w-4"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                          </Button>
-                        </div>
-                      ) : null}
+                        ) : null}
+                        {editarProductos ? (
+                          <>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => abrirEdicion(producto)}
+                              aria-label={`Editar ${producto.nombre}`}
+                            >
+                              <Pencil
+                                className="h-4 w-4"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => setAEliminar(producto)}
+                              aria-label={`Dar de baja ${producto.nombre}`}
+                            >
+                              <Trash2
+                                className="h-4 w-4"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          </>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
                 </Card>

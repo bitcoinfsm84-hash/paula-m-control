@@ -1,0 +1,257 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { whatsappPhone } from "../src/lib/format.ts";
+import {
+  descripcionProducto,
+  esSlugValido,
+  etiquetaDisponibilidad,
+  inicialesNegocio,
+  linkWhatsapp,
+  linkWhatsappCompartir,
+  linkWhatsappNegocio,
+  linkWhatsappProducto,
+  mensajeCompartirCatalogo,
+  mensajeCompartirProducto,
+  mensajeProducto,
+  normalizarSlug,
+  normalizarWhatsapp,
+  precioCatalogo,
+  urlAbsoluta,
+  urlCatalogo,
+  urlProducto,
+  type ProductoCatalogo,
+} from "../src/lib/catalogo.ts";
+import {
+  deserializarAcceso,
+  serializarAcceso,
+  type Acceso,
+} from "../src/lib/accesoActual.ts";
+
+/**
+ * Tests puros del catálogo público: slugs, links de WhatsApp y textos.
+ *
+ * No tocan red ni base: si un link se arma mal, la clienta no puede escribirle
+ * a Paula, así que esta es la parte que más barato sale blindar.
+ */
+
+const ACCESO_BASE: Acceso = {
+  userId: "11111111-1111-1111-1111-111111111111",
+  email: "paula@test.local",
+  nombre: "Paula",
+  rol: "admin",
+  negocioId: "99999999-9999-9999-9999-999999999999",
+  nombreNegocio: "Couture Boutique",
+  slug: "couture-boutique",
+  telefono: "11 5555-0101",
+  activo: true,
+  fuente: "nube",
+  consultadoEn: "2026-11-14T00:00:00.000Z",
+};
+
+function producto(extra: Partial<ProductoCatalogo> = {}): ProductoCatalogo {
+  return {
+    id: "0f4c2b8e-1111-4111-8111-111111111111",
+    nombre: "Blusa de seda",
+    categoria: "Ropa",
+    descripcion: null,
+    precio_venta: 15900,
+    stock_actual: 4,
+    imagen_url: null,
+    ...extra,
+  };
+}
+
+test("normaliza el slug que llega por la URL", () => {
+  assert.equal(normalizarSlug("Couture-Boutique"), "couture-boutique");
+  assert.equal(normalizarSlug("  paula-m-control  "), "paula-m-control");
+  assert.equal(normalizarSlug("couture%2Dboutique"), "couture-boutique");
+  assert.equal(normalizarSlug(""), "");
+  assert.equal(normalizarSlug(null), "");
+  // Un porcentaje roto no debe romper la página.
+  assert.equal(normalizarSlug("100%"), "100%");
+});
+
+test("solo acepta slugs seguros", () => {
+  for (const slug of ["paula-m-control", "couture2", "a-b-c"]) {
+    assert.equal(esSlugValido(slug), true, `esperaba válido: ${slug}`);
+  }
+  for (const slug of [
+    "",
+    " ",
+    "Paula M",
+    "paula_m",
+    "paula--m",
+    "-paula",
+    "paula-",
+    "a/b",
+    "a?b",
+    "a%20b",
+    null,
+    undefined,
+  ]) {
+    assert.equal(esSlugValido(slug), false, `esperaba inválido: ${slug}`);
+  }
+});
+
+test("el normalizador de WhatsApp coincide con el de lib/format", () => {
+  // Si alguien toca uno de los dos, este test avisa antes de que las clientas
+  // reciban un link que abre un chat inexistente.
+  for (const telefono of [
+    "11 5555-0101",
+    "11 15 5555 0101",
+    "+54 9 11 5555-0101",
+    "011 4444-2222",
+    "5491122334455",
+    "",
+    null,
+    undefined,
+    "sin numero",
+  ]) {
+    assert.equal(
+      normalizarWhatsapp(telefono),
+      whatsappPhone(telefono),
+      `discrepancia para ${String(telefono)}`,
+    );
+  }
+});
+
+test("arma las URLs internas del catálogo", () => {
+  assert.equal(urlCatalogo("Couture-Boutique"), "/catalogo/couture-boutique");
+  assert.equal(
+    urlProducto("couture-boutique", "0f4c2b8e-1111-4111-8111-111111111111"),
+    "/catalogo/couture-boutique/0f4c2b8e-1111-4111-8111-111111111111",
+  );
+  assert.equal(urlAbsoluta("/catalogo/x", "https://paula.app/"), "https://paula.app/catalogo/x");
+  assert.equal(urlAbsoluta("catalogo/x", "https://paula.app"), "https://paula.app/catalogo/x");
+});
+
+test("el mensaje de consulta es exactamente el pedido", () => {
+  assert.equal(
+    mensajeProducto("Blusa de seda"),
+    "¡Hola! Vi el producto Blusa de seda en tu catálogo y me interesa.",
+  );
+  assert.equal(
+    mensajeProducto("  Blusa de seda  "),
+    "¡Hola! Vi el producto Blusa de seda en tu catálogo y me interesa.",
+  );
+});
+
+test("los links de WhatsApp llevan destinatario y mensaje", () => {
+  const link = linkWhatsappProducto("11 5555-0101", "Blusa de seda");
+  assert.ok(link);
+  assert.match(link, /^https:\/\/wa\.me\/5491155550101\?text=/);
+  assert.equal(
+    decodeURIComponent(link.split("?text=")[1]),
+    "¡Hola! Vi el producto Blusa de seda en tu catálogo y me interesa.",
+  );
+
+  // Sin teléfono no hay botón (nunca un link roto).
+  assert.equal(linkWhatsappProducto(null, "Blusa"), null);
+  assert.equal(linkWhatsappProducto("", "Blusa"), null);
+  assert.equal(linkWhatsappNegocio(null, "Couture"), null);
+
+  const linkVacio = linkWhatsapp("11 5555-0101", "   ");
+  assert.ok(linkVacio);
+  assert.ok(linkVacio.length > 0);
+
+  const negocio = linkWhatsappNegocio("+54 9 11 5555-0101", "Couture Boutique");
+  assert.ok(negocio);
+  assert.ok(negocio.includes("5491155550101"));
+  assert.equal(
+    decodeURIComponent(negocio.split("?text=")[1]),
+    "¡Hola! Vi tu catálogo de Couture Boutique y quería consultarte.",
+  );
+});
+
+test("compartir sin destinatario usa wa.me/?text", () => {
+  const link = linkWhatsappCompartir("Hola!");
+  assert.equal(link, "https://wa.me/?text=Hola!");
+  assert.equal(
+    linkWhatsappCompartir("Mensaje con espacios y ñ"),
+    "https://wa.me/?text=Mensaje%20con%20espacios%20y%20%C3%B1",
+  );
+});
+
+test("el texto para compartir un producto incluye negocio y link", () => {
+  const mensaje = mensajeCompartirProducto(
+    "Couture Boutique",
+    "Blusa de seda",
+    "https://paula.app/catalogo/couture-boutique/abc",
+  );
+  assert.ok(mensaje.includes("Blusa de seda"));
+  assert.ok(mensaje.includes("Couture Boutique"));
+  assert.ok(mensaje.includes("https://paula.app/catalogo/couture-boutique/abc"));
+});
+
+test("el texto para compartir el catálogo soporta negocio desconocido", () => {
+  const conNombre = mensajeCompartirCatalogo("Couture", "https://x/catalogo/couture");
+  assert.ok(conNombre.includes("Couture"));
+  assert.ok(conNombre.includes("https://x/catalogo/couture"));
+
+  const sinNombre = mensajeCompartirCatalogo(null, "https://x/catalogo/couture");
+  assert.ok(sinNombre.includes("mi catálogo"));
+});
+
+test("la descripción usa la cargada o un fallback honesto", () => {
+  assert.equal(
+    descripcionProducto(producto({ descripcion: "  Seda natural.  " })),
+    "Seda natural.",
+  );
+  assert.ok(
+    descripcionProducto(producto({ descripcion: "   ", categoria: "Ropa" })).includes(
+      "Ropa",
+    ),
+  );
+  assert.ok(
+    descripcionProducto(producto({ descripcion: null, categoria: null })).includes(
+      "Consultanos",
+    ),
+  );
+});
+
+test("las iniciales del negocio sirven para el logo de respaldo", () => {
+  assert.equal(inicialesNegocio("Couture Boutique"), "CB");
+  assert.equal(inicialesNegocio("Paula M control"), "PM");
+  assert.equal(inicialesNegocio("  solo  "), "S");
+  assert.equal(inicialesNegocio(""), "PM");
+  assert.equal(inicialesNegocio(null), "PM");
+});
+
+test("la etiqueta de disponibilidad avisa solo cuando hace falta", () => {
+  assert.equal(etiquetaDisponibilidad(0), "Agotado");
+  assert.equal(etiquetaDisponibilidad(1), "Última unidad");
+  assert.equal(etiquetaDisponibilidad(2), "Últimas 2 unidades");
+  assert.equal(etiquetaDisponibilidad(3), "Últimas 3 unidades");
+  assert.equal(etiquetaDisponibilidad(4), null);
+  assert.equal(etiquetaDisponibilidad(10), null);
+  assert.equal(etiquetaDisponibilidad(-5), "Agotado");
+});
+
+test("el precio del catálogo no muestra centavos", () => {
+  const precio = precioCatalogo(15900);
+  assert.ok(precio.startsWith("$"), `esperaba $ al inicio: ${precio}`);
+  assert.ok(precio.includes("15.900"), `esperaba 15.900: ${precio}`);
+  assert.equal(precioCatalogo(0).includes("0"), true);
+});
+
+test("el acceso cachea slug y teléfono para el panel privado", () => {
+  const reconstruido = deserializarAcceso(serializarAcceso(ACCESO_BASE));
+  assert.ok(reconstruido);
+  assert.equal(reconstruido?.slug, "couture-boutique");
+  assert.equal(reconstruido?.telefono, "11 5555-0101");
+
+  // Caches viejos (Fase 1) no rompen: quedan en null.
+  const viejo = deserializarAcceso(
+    JSON.stringify({
+      userId: ACCESO_BASE.userId,
+      rol: "admin",
+      negocioId: ACCESO_BASE.negocioId,
+      nombreNegocio: ACCESO_BASE.nombreNegocio,
+      activo: true,
+      consultadoEn: ACCESO_BASE.consultadoEn,
+    }),
+  );
+  assert.equal(viejo?.slug, null);
+  assert.equal(viejo?.telefono, null);
+});

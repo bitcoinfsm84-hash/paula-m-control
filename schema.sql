@@ -708,3 +708,18 @@ CREATE POLICY "impersonaciones_select_super" ON public.impersonaciones
 -- La migración formal equivalente está en:
 --     supabase/migrations/20261115000000_multi_tenant.sql
 -- Documentación: MULTI-TENANT.md
+
+-- ==============================================================================
+-- 21. CATÁLOGO PÚBLICO (FASE 2.1) — PASO SIGUIENTE
+-- ==============================================================================
+-- Para publicar el catálogo compartible por WhatsApp (sin login de la clienta)
+-- ejecutá después, en el mismo SQL Editor:
+--
+--     supabase/sql/fase2-1-catalogo-publico.sql
+--
+-- Agrega `slug` y `telefono` en `negocios`, `descripcion` en `productos` y las
+-- RPC públicas `catalogo_publico` / `catalogo_producto_publico`. Las clientas
+-- leen SOLO por esas RPC (anon sigue sin acceso a las tablas por RLS).
+--
+-- Migración formal: supabase/migrations/20261116000000_catalogo_publico.sql
+-- Documentación: CATALOGO-PUBLICO.md

@@ -114,16 +114,21 @@ entrar y las pantallas de la libreta quedan cerradas.
    crea `negocios` y `miembros_negocio`, agrega `negocio_id` a todas las tablas
    de datos y reemplaza las políticas RLS por las de multi-tenant (dueña,
    empleada y revendedora). Ver [`MULTI-TENANT.md`](./MULTI-TENANT.md).
-3. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
+4. Y después
+   [`supabase/sql/fase2-1-catalogo-publico.sql`](./supabase/sql/fase2-1-catalogo-publico.sql):
+   agrega `slug`/`telefono` a `negocios`, `descripcion` a `productos` y las RPC
+   públicas del catálogo (`/catalogo/<slug>`, sin login). Ver
+   [`CATALOGO-PUBLICO.md`](./CATALOGO-PUBLICO.md).
+5. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
    Google Cloud siguiendo [`AUTENTICACION-GOOGLE.md`](./AUTENTICACION-GOOGLE.md).
-4. Copiá `.env.example` a `.env.local` y completá:
+6. Copiá `.env.example` a `.env.local` y completá:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
 ```
 
-5. En **Authentication → URL Configuration** agregá la URL del sitio y
+7. En **Authentication → URL Configuration** agregá la URL del sitio y
    `https://TU-APP.vercel.app/auth/callback` (y `http://localhost:3000/auth/callback`
    para desarrollo).
 

@@ -1,15 +1,43 @@
-import { whatsappPhone } from "@/lib/format";
-
 /**
  * Helpers puros del catálogo público.
  *
  * Este módulo no toca Supabase ni React: lo comparten las páginas del catálogo,
  * el panel privado (links y botones de compartir) y los tests con `node --test`.
+ * Por eso es **autocontenido** (sin imports de valor ni aliases `@/`): el
+ * normalizador de teléfono replica `whatsappPhone` de `lib/format.ts` y hay un
+ * test que verifica que ambos coincidan.
  *
  * Regla de oro: **nunca** se arma un link de WhatsApp sin teléfono válido ni un
  * mensaje sin el nombre del producto. Ante la duda, se devuelve `null` y la UI
  * oculta el botón.
  */
+
+/**
+ * Normaliza un teléfono argentino para `wa.me`: solo dígitos, con 54 9 y sin
+ * el 0 inicial. Debe dar lo mismo que `whatsappPhone` de `lib/format.ts`.
+ */
+export function normalizarWhatsapp(telefono: string | null | undefined): string {
+  let digitos = (telefono ?? "").replace(/\D/g, "");
+  if (!digitos) return "";
+
+  if (digitos.startsWith("54")) return digitos;
+
+  digitos = digitos.replace(/^0+/, "");
+  if (digitos.startsWith("9") && digitos.length === 11) {
+    return `54${digitos}`;
+  }
+
+  // "11 15 5555 0101" -> "11 5555 0101" antes de anteponer 549.
+  if (
+    digitos.startsWith("11") &&
+    digitos.length === 11 &&
+    digitos.slice(2, 4) === "15"
+  ) {
+    digitos = `11${digitos.slice(4)}`;
+  }
+
+  return `549${digitos}`;
+}
 
 export const RUTA_CATALOGO = "/catalogo";
 
@@ -101,7 +129,7 @@ export function linkWhatsapp(
   telefono: string | null | undefined,
   mensaje: string,
 ): string | null {
-  const numero = whatsappPhone(telefono);
+  const numero = normalizarWhatsapp(telefono);
   if (!numero) return null;
   return `https://wa.me/${numero}?text=${encodeURIComponent(mensaje.trim())}`;
 }

@@ -5,7 +5,7 @@ import { AlertTriangle } from "lucide-react";
 
 import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/input";
+import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { Monograma } from "@/components/productos/Monograma";
 import {
@@ -48,6 +48,7 @@ export function NuevoProductoModal({
 
   const [nombre, setNombre] = useState(producto?.nombre ?? "");
   const [categoria, setCategoria] = useState(producto?.categoria ?? CATEGORIA_INICIAL);
+  const [descripcion, setDescripcion] = useState(producto?.descripcion ?? "");
   const [costo, setCosto] = useState(
     producto ? String(producto.precio_costo) : "",
   );
@@ -108,6 +109,7 @@ export function NuevoProductoModal({
     const datos = {
       nombre: nombre.trim(),
       categoria,
+      descripcion: descripcion.trim() || null,
       precio_costo: costoNumero,
       precio_venta: ventaNumero,
       stock_actual: stockNumero,
@@ -195,6 +197,20 @@ export function NuevoProductoModal({
               </option>
             ))}
           </Select>
+        </Field>
+
+        <Field
+          label="Descripción para el catálogo (opcional)"
+          htmlFor="producto-descripcion"
+          hint="Se muestra en la ficha pública del producto. Si la dejás vacía, el catálogo usa la categoría."
+        >
+          <Textarea
+            id="producto-descripcion"
+            value={descripcion}
+            onChange={(evento) => setDescripcion(evento.target.value)}
+            placeholder="Ej. Vestido largo de gasa, talle M, disponible en negro y rosa."
+            rows={3}
+          />
         </Field>
 
         <div className="grid grid-cols-2 gap-3">

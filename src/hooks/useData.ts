@@ -13,7 +13,9 @@ import { useAcceso } from "@/components/auth/AccesoProvider";
 import { useDbStatus } from "@/hooks/useDbStatus";
 import { useDexieLiveQueryWithTimeout } from "@/hooks/useLiveQueryWithTimeout";
 import {
+  esAdmin,
   getAccesoActual,
+  normalizarRolEfectivo,
   puedeVerContabilidad,
   type Acceso,
 } from "@/lib/accesoActual";
@@ -50,6 +52,7 @@ import {
   todayISO,
 } from "@/lib/format";
 import {
+  getSupabaseClient,
   getSupabaseSession,
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
@@ -109,6 +112,8 @@ export interface ClienteConDeudaDetallado extends ClienteConDeuda {
 export interface ProductoInput {
   nombre: string;
   categoria: string;
+  /** Descripción libre para la ficha del catálogo público (opcional). */
+  descripcion?: string | null;
   precio_costo: number;
   precio_venta: number;
   stock_actual: number;
@@ -205,6 +210,41 @@ const CAMPOS_PERFIL: ReadonlyArray<keyof Settings> = [
   "negocioNombre",
   "negocioTelefono",
 ];
+
+/**
+ * Refleja el teléfono del negocio en `negocios.telefono` de Supabase.
+ *
+ * El catálogo público resuelve el número desde esa columna porque la RPC
+ * pública no puede leer el IndexedDB del dispositivo. Es best-effort: sin
+ * Supabase configurado, sin sesión, sin rol admin o si la columna todavía no
+ * existe (Fase 2.1 sin aplicar), el guardado local ya alcanza y no rompemos la
+ * pantalla.
+ *
+ * No tocamos `negocios.nombre_negocio` ni el slug: el link público es estable y
+ * lo administra la migración, no Ajustes.
+ */
+async function sincronizarTelefonoNegocio(telefono: string): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+
+  const acceso = getAccesoActual();
+  if (!acceso?.negocioId || !esAdmin(normalizarRolEfectivo(acceso.rol))) return;
+
+  const cliente = getSupabaseClient();
+  if (!cliente) return;
+
+  const { error } = await cliente
+    .from("negocios")
+    .update({ telefono: telefono.trim() || null })
+    .eq("id", acceso.negocioId);
+
+  if (error) {
+    // Columna inexistente, RLS o red: la libreta local sigue igual.
+    console.warn(
+      "[negocio] no se pudo sincronizar el teléfono:",
+      error.message,
+    );
+  }
+}
 
 /* -------------------------------------------------------------------------- */
 /* Lecturas                                                                    */
@@ -891,6 +931,7 @@ export function useSettings(): {
       (await db.settings.get(SETTINGS_KEY))?.value,
     );
     const tocaPerfil = CAMPOS_PERFIL.some((campo) => campo in parcial);
+    const tocaNegocio = "negocioTelefono" in parcial || "negocioNombre" in parcial;
     const siguiente: Settings = {
       ...actual,
       ...parcial,
@@ -904,6 +945,13 @@ export function useSettings(): {
     if (tocaPerfil) {
       // La nube es opcional: si falla o no hay sesión, el guardado local vale.
       void subirPerfilNube(siguiente).catch(() => undefined);
+    }
+    if (tocaNegocio) {
+      // El catálogo público lee el número de `negocios.telefono`, no de los
+      // ajustes locales: lo empujamos para que WhatsApp use el correcto.
+      void sincronizarTelefonoNegocio(siguiente.negocioTelefono).catch(
+        () => undefined,
+      );
     }
     return siguiente;
   };
@@ -1061,6 +1109,8 @@ export function crearProductoLocal(
       user_id: uid,
       nombre: productoData.nombre.trim(),
       categoria: productoData.categoria,
+      // Opcional para el catálogo público; Dexie guarda el campo sin migrar.
+      descripcion: productoData.descripcion?.trim() || null,
       precio_costo: productoData.precio_costo,
       precio_venta: productoData.precio_venta,
       stock_actual: productoData.stock_actual,
@@ -1088,6 +1138,7 @@ export async function actualizarProductoLocal(
       ...actual,
       nombre: datos.nombre.trim(),
       categoria: datos.categoria,
+      descripcion: datos.descripcion?.trim() || null,
       precio_costo: datos.precio_costo,
       precio_venta: datos.precio_venta,
       stock_actual: datos.stock_actual,

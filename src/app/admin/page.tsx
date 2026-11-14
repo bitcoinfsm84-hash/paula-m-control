@@ -32,6 +32,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SectionHeading } from "@/components/ui/section";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { SinPermiso } from "@/components/auth/SinPermiso";
+import { CatalogoPublicoCard } from "@/components/cuenta/CatalogoPublicoCard";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -1054,6 +1055,8 @@ function SeccionCuenta() {
           </Button>
         </div>
       </Card>
+
+      <CatalogoPublicoCard />
 
       <Card>
         <div className="p-4 md:p-5 space-y-4">
