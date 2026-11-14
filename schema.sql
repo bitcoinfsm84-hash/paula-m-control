@@ -617,3 +617,32 @@ $$;
 
 REVOKE ALL ON FUNCTION public.resumen_cuenta(UUID, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.resumen_cuenta(UUID, TEXT) TO authenticated;
+
+-- 19. IMPERSONACIÓN (soporte real, auditado y con vencimiento)
+-- La escribe SOLO la Edge Function `impersonar` con service role: no hay
+-- políticas de INSERT/UPDATE/DELETE, así que el cliente no puede tocarla.
+CREATE TABLE IF NOT EXISTS public.impersonaciones (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    actor_user_id UUID NOT NULL,
+    actor_email TEXT,
+    target_user_id UUID NOT NULL,
+    target_email TEXT,
+    motivo TEXT NOT NULL,
+    estado TEXT NOT NULL DEFAULT 'activa',
+    creado_en TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    expira_en TIMESTAMPTZ NOT NULL,
+    finalizada_en TIMESTAMPTZ,
+    CONSTRAINT impersonaciones_estado_valido
+        CHECK (estado IN ('activa', 'finalizada', 'expirada'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_impersonaciones_actor
+    ON public.impersonaciones(actor_user_id, creado_en DESC);
+CREATE INDEX IF NOT EXISTS idx_impersonaciones_estado
+    ON public.impersonaciones(estado, expira_en);
+
+ALTER TABLE public.impersonaciones ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "impersonaciones_select_super" ON public.impersonaciones;
+CREATE POLICY "impersonaciones_select_super" ON public.impersonaciones
+    FOR SELECT USING (public.es_superadmin());

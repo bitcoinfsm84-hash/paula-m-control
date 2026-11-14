@@ -1,0 +1,218 @@
+"use client";
+
+import { getSupabaseClient } from "@/lib/supabase/client";
+
+/**
+ * Impersonación de soporte (lado cliente).
+ *
+ * Flujo:
+ * 1. Se guarda la sesión del superadmin (tokens) en `localStorage`, bajo una
+ *    clave aparte, para poder volver sin pedir login de nuevo.
+ * 2. La Edge Function `impersonar` valida el rol, registra la operación y
+ *    devuelve un link de un solo uso (magic link) con 15 minutos de vida.
+ * 3. Al volver, `/auth/impersonar` canjea el link y la app queda como esa
+ *    cuenta (con su propia IndexedDB).
+ * 4. "Salir" restaura la sesión guardada y marca la impersonación finalizada.
+ *
+ * Nada de esto toca contraseñas: el link lo genera Supabase con la service role
+ * y esta capa solo lo usa.
+ */
+
+export const SOPORTE_KEY = "pm.soporte.sesion";
+
+export interface SesionSoporte {
+  impersonacionId: string;
+  actorEmail: string | null;
+  targetEmail: string;
+  expiraEn: string;
+  accessToken: string;
+  refreshToken: string;
+}
+
+export interface ResultadoInicio {
+  ok: boolean;
+  actionLink?: string;
+  error?: string;
+  expiraEn?: string;
+  targetEmail?: string;
+}
+
+function leerCrudo(): SesionSoporte | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const crudo = window.localStorage.getItem(SOPORTE_KEY);
+    if (!crudo) return null;
+
+    const datos = JSON.parse(crudo) as Partial<SesionSoporte>;
+    if (!datos.impersonacionId || !datos.accessToken || !datos.refreshToken) {
+      return null;
+    }
+
+    return {
+      impersonacionId: String(datos.impersonacionId),
+      actorEmail: datos.actorEmail ?? null,
+      targetEmail: String(datos.targetEmail ?? ""),
+      expiraEn: String(datos.expiraEn ?? ""),
+      accessToken: String(datos.accessToken),
+      refreshToken: String(datos.refreshToken),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Sesión de soporte guardada (aunque haya vencido). */
+export function leerSesionSoporte(): SesionSoporte | null {
+  return leerCrudo();
+}
+
+/** ¿La ventana de soporte sigue vigente? */
+export function soporteVigente(sesion: SesionSoporte | null): boolean {
+  if (!sesion?.expiraEn) return false;
+  return new Date(sesion.expiraEn).getTime() > Date.now();
+}
+
+export function limpiarSesionSoporte(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(SOPORTE_KEY);
+  } catch {
+    /* almacenamiento bloqueado */
+  }
+}
+
+interface RespuestaFuncion {
+  ok?: boolean;
+  error?: string;
+  action_link?: string;
+  expira_en?: string;
+  target_email?: string;
+  impersonacion_id?: string;
+}
+
+/**
+ * Pide a la Edge Function el link de impersonación y guarda la sesión actual
+ * para poder volver. Devuelve el link para redirigir.
+ */
+export async function iniciarImpersonacion(
+  targetUserId: string,
+  motivo: string,
+): Promise<ResultadoInicio> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, error: "Supabase no está configurado." };
+
+  const { data: sesionActual } = await cliente.auth.getSession();
+  const tokens = sesionActual?.session;
+
+  if (!tokens?.access_token || !tokens.refresh_token) {
+    return { ok: false, error: "No hay sesión activa para guardar." };
+  }
+
+  try {
+    const { data, error } = await cliente.functions.invoke("impersonar", {
+      body: { accion: "iniciar", target_user_id: targetUserId, motivo },
+    });
+
+    if (error) {
+      // La función devuelve JSON con `error`; el SDK a veces lo deja en el body.
+      let detalle: string | undefined;
+      try {
+        const contexto = (error as { context?: { json?: () => Promise<unknown> } })
+          .context;
+        if (contexto?.json) {
+          const cuerpo = (await contexto.json()) as RespuestaFuncion;
+          detalle = cuerpo?.error;
+        }
+      } catch {
+        /* sin detalle */
+      }
+      return { ok: false, error: detalle ?? error.message };
+    }
+
+    const respuesta = (data ?? {}) as RespuestaFuncion;
+
+    if (!respuesta.ok || !respuesta.action_link) {
+      return {
+        ok: false,
+        error:
+          respuesta.error ??
+          "La función no devolvió el link de acceso. ¿Está desplegada?",
+      };
+    }
+
+    const guardada: SesionSoporte = {
+      impersonacionId: String(respuesta.impersonacion_id ?? ""),
+      actorEmail: sesionActual.session?.user?.email ?? null,
+      targetEmail: String(respuesta.target_email ?? ""),
+      expiraEn: String(respuesta.expira_en ?? ""),
+      accessToken: tokens.access_token,
+      refreshToken: tokens.refresh_token,
+    };
+
+    window.localStorage.setItem(SOPORTE_KEY, JSON.stringify(guardada));
+
+    return {
+      ok: true,
+      actionLink: respuesta.action_link,
+      expiraEn: guardada.expiraEn,
+      targetEmail: guardada.targetEmail,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "No pudimos iniciar la impersonación.",
+    };
+  }
+}
+
+/**
+ * Vuelve a la cuenta del superadmin y cierra la impersonación.
+ * Restaura los tokens guardados antes de avisarle a la Edge Function.
+ */
+export async function salirDeSoporte(): Promise<{
+  ok: boolean;
+  error?: string;
+}> {
+  const cliente = getSupabaseClient();
+  const sesion = leerCrudo();
+
+  if (!cliente) return { ok: false, error: "Supabase no está configurado." };
+  if (!sesion) return { ok: false, error: "No hay una sesión de soporte guardada." };
+
+  try {
+    const { error: sesionError } = await cliente.auth.setSession({
+      access_token: sesion.accessToken,
+      refresh_token: sesion.refreshToken,
+    });
+
+    if (sesionError) {
+      // Si el refresh token ya no sirve, al menos limpiamos y pedimos login.
+      limpiarSesionSoporte();
+      return {
+        ok: false,
+        error: "Tu sesión de superadmin venció. Volvé a entrar con Google.",
+      };
+    }
+
+    try {
+      await cliente.functions.invoke("impersonar", {
+        body: { accion: "finalizar", impersonacion_id: sesion.impersonacionId },
+      });
+    } catch {
+      // La sesión ya está restaurada; el cierre se puede reintentar después.
+    }
+
+    limpiarSesionSoporte();
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error ? error.message : "No pudimos volver a tu cuenta.",
+    };
+  }
+}

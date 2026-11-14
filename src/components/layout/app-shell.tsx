@@ -8,6 +8,7 @@ import { AuthGate } from "@/components/auth/AuthGate";
 import { MigrationNotice } from "@/components/auth/MigrationNotice";
 import { SessionGuard } from "@/components/auth/SessionGuard";
 import { PerfilSync } from "@/components/perfil/PerfilSync";
+import { BannerSoporte } from "@/components/superadmin/banner-soporte";
 import { esRutaPublica } from "@/lib/authRoutes";
 import { AppHeader } from "./app-header";
 import { BottomNav } from "./bottom-nav";
@@ -79,6 +80,7 @@ function ProtectedShell({ children }: AppShellProps) {
           <SessionGuard />
           <PerfilSync />
           <MigrationNotice />
+          <BannerSoporte />
           {children}
           <FooterLegal />
         </main>

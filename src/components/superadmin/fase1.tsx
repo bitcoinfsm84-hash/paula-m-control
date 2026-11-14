@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
   Eye,
+  LifeBuoy,
   LogOut,
   RefreshCw,
   ShieldAlert,
@@ -32,6 +33,7 @@ import {
   type EventoAuditoria,
   type ResumenCuenta,
 } from "@/lib/auditoriaNube";
+import { iniciarImpersonacion } from "@/lib/impersonacionNube";
 
 /** Tono del badge según la familia de la acción. */
 function tonoAccion(accion: string): BadgeTone {
@@ -212,6 +214,7 @@ export function SeccionSoporte({ cuentas }: { cuentas: UsuarioNube[] }) {
   const [motivo, setMotivo] = useState("");
   const [cargando, setCargando] = useState(false);
   const [resumen, setResumen] = useState<ResumenCuenta | null>(null);
+  const [entrando, setEntrando] = useState(false);
 
   const ver = useCallback(async () => {
     if (!userId) {
@@ -246,6 +249,39 @@ export function SeccionSoporte({ cuentas }: { cuentas: UsuarioNube[] }) {
       description: "El motivo quedó guardado en la auditoría.",
       tone: "success",
     });
+  }, [motivo, toast, userId]);
+
+  /** Impersonación real: pide el link a la Edge Function y redirige. */
+  const entrar = useCallback(async () => {
+    if (!userId) {
+      toast({ title: "Elegí una cuenta", tone: "error" });
+      return;
+    }
+    if (motivo.trim().length < 3) {
+      toast({
+        title: "Motivo obligatorio",
+        description:
+          "La impersonación siempre pide motivo: queda registrada con tu email.",
+        tone: "error",
+      });
+      return;
+    }
+
+    setEntrando(true);
+    const resultado = await iniciarImpersonacion(userId, motivo);
+    setEntrando(false);
+
+    if (!resultado.ok || !resultado.actionLink) {
+      toast({
+        title: "No pudimos entrar como esa cuenta",
+        description: resultado.error ?? "Probá de nuevo.",
+        tone: "error",
+      });
+      return;
+    }
+
+    // Guardamos la sesión propia antes de salir (lo hace iniciarImpersonacion).
+    window.location.assign(resultado.actionLink);
   }, [motivo, toast, userId]);
 
   return (
@@ -286,14 +322,32 @@ export function SeccionSoporte({ cuentas }: { cuentas: UsuarioNube[] }) {
           </Field>
         </div>
 
-        <Button
-          onClick={() => void ver()}
-          loading={cargando}
-          disabled={!userId}
-          iconLeft={<Eye className="h-4 w-4" />}
-        >
-          Ver resumen de la cuenta
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() => void ver()}
+            loading={cargando}
+            disabled={!userId}
+            iconLeft={<Eye className="h-4 w-4" />}
+          >
+            Ver resumen de la cuenta
+          </Button>
+
+          <Button
+            variant="outline"
+            onClick={() => void entrar()}
+            loading={entrando}
+            disabled={!userId}
+            iconLeft={<LifeBuoy className="h-4 w-4" />}
+          >
+            Entrar como esta cuenta (15 min)
+          </Button>
+        </div>
+
+        <p className="text-sm text-ink-3">
+          “Entrar como” abre una sesión real de esa cuenta por 15 minutos y queda
+          auditada con tu email y el motivo. Arriba de la app vas a ver el aviso
+          para salir.
+        </p>
 
         {resumen ? (
           <div className="space-y-4 border-t border-line pt-4">
