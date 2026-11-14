@@ -39,6 +39,8 @@ export interface ResultadoRolRemoto {
   estado: EstadoRolRemoto;
   /** Rol vigente (de la nube o del cache). */
   rol: RolRemoto | null;
+  /** Email de la sesión, aunque todavía no exista fila en `usuarios`. */
+  email?: string | null;
   /** Mensaje legible cuando algo falló. */
   error?: string;
 }
@@ -122,7 +124,7 @@ export async function consultarRolRemoto(): Promise<ResultadoRolRemoto> {
 
   if (!usuarioId) {
     // Sin sesión no hay rol remoto: el panel usa el rol local de prueba.
-    return { estado: "sin-sesion", rol: null };
+    return { estado: "sin-sesion", rol: null, email: null };
   }
 
   try {
@@ -136,13 +138,14 @@ export async function consultarRolRemoto(): Promise<ResultadoRolRemoto> {
       return {
         estado: "error",
         rol: await leerRolRemotoCache(),
+        email: emailSesion,
         error: error.message,
       };
     }
 
     if (!data) {
       // La cuenta existe en auth pero no tiene fila en `usuarios`.
-      return { estado: "sin-fila", rol: null };
+      return { estado: "sin-fila", rol: null, email: emailSesion };
     }
 
     const fila = data as {
@@ -161,11 +164,12 @@ export async function consultarRolRemoto(): Promise<ResultadoRolRemoto> {
     };
 
     await guardarRolRemoto(rol);
-    return { estado: "ok", rol };
+    return { estado: "ok", rol, email: rol.email };
   } catch (error) {
     return {
       estado: "error",
       rol: await leerRolRemotoCache(),
+      email: emailSesion,
       error:
         error instanceof Error
           ? error.message

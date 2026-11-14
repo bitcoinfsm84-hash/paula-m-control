@@ -366,6 +366,50 @@ DROP POLICY IF EXISTS "usuarios_delete_super" ON public.usuarios;
 CREATE POLICY "usuarios_delete_super" ON public.usuarios
     FOR DELETE USING (public.es_superadmin());
 
+-- Reclamo seguro del primer superadmin.
+-- La app no puede autoasignarse el rol por RLS; esta función permite que la
+-- primera cuenta logueada lo reclame SOLO si todavía no existe ningún
+-- superadmin. Es el arranque del panel en una instalación nueva.
+CREATE OR REPLACE FUNCTION public.reclamar_superadmin()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_uid uuid := auth.uid();
+    v_email text;
+    v_existe boolean;
+BEGIN
+    IF v_uid IS NULL THEN
+        RETURN jsonb_build_object('ok', false, 'motivo', 'sin_sesion');
+    END IF;
+
+    PERFORM pg_advisory_xact_lock(74219);
+
+    SELECT EXISTS (SELECT 1 FROM public.usuarios WHERE rol = 'superadmin')
+    INTO v_existe;
+
+    IF v_existe THEN
+        RETURN jsonb_build_object('ok', false, 'motivo', 'ya_existe_superadmin');
+    END IF;
+
+    SELECT email INTO v_email FROM auth.users WHERE id = v_uid;
+
+    INSERT INTO public.usuarios (user_id, email, nombre, rol)
+    VALUES (v_uid, v_email, null, 'superadmin')
+    ON CONFLICT (user_id) DO UPDATE
+        SET rol = 'superadmin', actualizado_en = now();
+
+    RETURN jsonb_build_object('ok', true, 'motivo', 'reclamado');
+EXCEPTION WHEN others THEN
+    RETURN jsonb_build_object('ok', false, 'motivo', 'error', 'detalle', sqlerrm);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.reclamar_superadmin() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.reclamar_superadmin() TO authenticated;
+
 -- 16. TABLA: apps (apps/locales administrados por el superadmin)
 -- Un superadmin ve todas; cada cuenta pertenece a una app vía usuarios.app_id.
 CREATE TABLE IF NOT EXISTS public.apps (

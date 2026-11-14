@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   BadgeCheck,
   CircleAlert,
   CircleCheck,
+  Copy,
   Crown,
+  Download,
   FlaskConical,
+  KeyRound,
   LayoutGrid,
   LogIn,
   Plus,
@@ -21,7 +24,7 @@ import {
 
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionHeading } from "@/components/ui/section";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Field, Input, Select } from "@/components/ui/input";
@@ -43,13 +46,16 @@ import {
   useUsuariosNube,
   type UsuarioInput,
 } from "@/hooks/useUsuarios";
-import { cambiarRolNube } from "@/lib/usuariosNube";
+import { cambiarRolNube, reclamarSuperadmin } from "@/lib/usuariosNube";
 import {
   asignarAppAUsuario,
   cambiarActivoAppNube,
   crearAppNube,
 } from "@/lib/appsNube";
-import { iniciarSesionConGoogle } from "@/lib/supabase/client";
+import {
+  getSupabaseClient,
+  iniciarSesionConGoogle,
+} from "@/lib/supabase/client";
 import {
   SeccionAuditoria,
   SeccionSeguridad,
@@ -98,6 +104,9 @@ export default function SuperadminPage() {
   const [aBorrar, setABorrar] = useState<string | null>(null);
   const [verificando, setVerificando] = useState(false);
   const [resultados, setResultados] = useState<ResultadoChequeo[] | null>(null);
+  const [copiado, setCopiado] = useState(false);
+  const [reclamando, setReclamando] = useState(false);
+  const [faltantesBase, setFaltantesBase] = useState<string[] | null>(null);
 
   const lista = useMemo(() => usuarios ?? [], [usuarios]);
   const nube = useUsuariosNube(acceso.fuente === "nube");
@@ -119,6 +128,114 @@ export default function SuperadminPage() {
   );
 
   const resumenChequeos = resultados ? resumirVerificacion(resultados) : null;
+
+  const emailCuenta =
+    acceso.remoto?.email ?? acceso.remoto?.rol?.email ?? null;
+
+  const sqlPromover = useMemo(() => {
+    const email = (emailCuenta ?? "TU-CORREO@gmail.com").replace(/'/g, "''");
+    return [
+      "insert into public.usuarios (user_id, email, nombre, rol)",
+      "select id, email, coalesce(raw_user_meta_data ->> 'full_name', raw_user_meta_data ->> 'name'), 'superadmin'",
+      "from auth.users",
+      `where email = '${email}'`,
+      "on conflict (user_id) do update set rol = 'superadmin';",
+      "",
+      "select user_id, email, rol from public.usuarios order by creado_en;",
+    ].join("\n");
+  }, [emailCuenta]);
+
+  const copiarSql = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(sqlPromover);
+      setCopiado(true);
+      toast({
+        title: "SQL copiado",
+        description: "Pegalo en Supabase → SQL Editor y tocá Run.",
+        tone: "success",
+      });
+      window.setTimeout(() => setCopiado(false), 2500);
+    } catch {
+      toast({
+        title: "No pudimos copiar",
+        description: "Seleccioná el texto del recuadro y copialo a mano.",
+        tone: "error",
+      });
+    }
+  }, [sqlPromover, toast]);
+
+  const reclamarAcceso = useCallback(async () => {
+    setReclamando(true);
+    try {
+      const resultado = await reclamarSuperadmin();
+
+      if (resultado.ok) {
+        toast({
+          title: "Acceso reclamado",
+          description: "Ya tenés rol superadmin. Actualizando el panel…",
+          tone: "success",
+        });
+        await acceso.refrescar();
+        return;
+      }
+
+      if (resultado.motivo === "ya_existe_superadmin") {
+        toast({
+          title: "Ya existe un superadmin",
+          description:
+            "Entrá con esa cuenta o usá el SQL de abajo para asignarte el rol.",
+          tone: "error",
+        });
+        return;
+      }
+
+      toast({
+        title: "No pudimos reclamar el acceso",
+        description:
+          resultado.error ??
+          "Falta aplicar el script de reparación en Supabase. Usá el SQL de abajo.",
+        tone: "error",
+      });
+    } catch (error) {
+      toast({
+        title: "No pudimos reclamar el acceso",
+        description:
+          error instanceof Error ? error.message : "Probá de nuevo en unos segundos.",
+        tone: "error",
+      });
+    } finally {
+      setReclamando(false);
+    }
+  }, [acceso.refrescar, toast]);
+
+  // Detecta tablas del panel que todavía no existen en la base (auditoría /
+  // impersonaciones). Se muestra un cartel con el script de reparación.
+  useEffect(() => {
+    if (esSuperadmin !== true) return;
+
+    const cliente = getSupabaseClient();
+    if (!cliente) return;
+
+    let activo = true;
+    const tablas = ["audit_log", "impersonaciones"] as const;
+
+    Promise.all(
+      tablas.map((tabla) => cliente.from(tabla).select("id").limit(1)),
+    )
+      .then((resultadosConsulta) => {
+        if (!activo) return;
+        setFaltantesBase(
+          tablas.filter((_, indice) => Boolean(resultadosConsulta[indice]?.error)),
+        );
+      })
+      .catch(() => {
+        if (activo) setFaltantesBase(null);
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, [esSuperadmin]);
 
   const activarDemo = useCallback(async () => {
     setSembrando(true);
@@ -471,6 +588,99 @@ export default function SuperadminPage() {
             </Button>
           </div>
         </Card>
+
+        {conSesion && !falloRemoto ? (
+          <Card className="space-y-5 p-6">
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-md bg-amber-soft text-amber">
+                <KeyRound aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-h2 text-ink">Recuperar acceso de superadmin</h2>
+                <p className="mt-1 max-w-prose text-sm text-ink-2">
+                  Por seguridad, la app no puede autoasignarse el rol: la política
+                  RLS solo deja que un superadmin lo cambie. Para la primera
+                  cuenta hay dos caminos.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <p className="text-sm font-semibold text-ink">
+                  1. Opción rápida: ejecutá este SQL en Supabase
+                </p>
+                <p className="mt-1 text-sm text-ink-2">
+                  Supabase → SQL Editor → New query → pegá y tocá Run. Después
+                  volvé acá y tocá “Volver a leer mi rol”.
+                  {emailCuenta ? (
+                    <>
+                      {" "}
+                      El SQL ya está preparado para{" "}
+                      <span className="font-medium text-ink">{emailCuenta}</span>.
+                    </>
+                  ) : null}
+                </p>
+              </div>
+
+              <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md border border-line bg-surface-2 p-3 text-xs leading-relaxed text-ink-2">
+                {sqlPromover}
+              </pre>
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void copiarSql()}
+                  iconLeft={<Copy className="h-4 w-4" />}
+                >
+                  {copiado ? "SQL copiado" : "Copiar SQL"}
+                </Button>
+                <Link
+                  href="/sql/reparar-superadmin.sql"
+                  download
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Descargar reparación
+                </Link>
+              </div>
+            </div>
+
+            <hr className="rule" />
+
+            <div className="space-y-3">
+              <div>
+                <p className="text-sm font-semibold text-ink">
+                  2. Si ya aplicaste el script de reparación
+                </p>
+                <p className="mt-1 text-sm text-ink-2">
+                  Reclamá el rol desde acá. Solo funciona si todavía no existe
+                  ningún otro superadmin en la base.
+                </p>
+              </div>
+              <Button
+                type="button"
+                onClick={() => void reclamarAcceso()}
+                loading={reclamando}
+                disabled={reclamando}
+                iconLeft={<KeyRound className="h-4 w-4" />}
+              >
+                Reclamar superadmin
+              </Button>
+            </div>
+
+            <p className="rounded-md border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink-2">
+              <span className="font-semibold text-ink">
+                ¿El panel aparece incompleto?
+              </span>{" "}
+              La auditoría y el soporte necesitan las tablas{" "}
+              <code className="font-mono">audit_log</code> e{" "}
+              <code className="font-mono">impersonaciones</code>. El botón
+              “Descargar reparación” trae el script que las crea sin borrar datos.
+            </p>
+          </Card>
+        ) : null}
       </div>
     );
   }
@@ -492,6 +702,30 @@ export default function SuperadminPage() {
           </Badge>
         }
       />
+
+      {faltantesBase && faltantesBase.length > 0 ? (
+        <Card className="border-amber/40 bg-amber-soft/40">
+          <div className="space-y-3 p-4 md:p-5">
+            <p className="flex items-center gap-2 text-sm font-semibold text-amber">
+              <CircleAlert className="h-4 w-4" aria-hidden="true" />
+              Faltan tablas para el panel completo
+            </p>
+            <p className="text-sm text-ink-2">
+              La base no tiene: {faltantesBase.join(", ")}. Ejecutá el script de
+              reparación en Supabase → SQL Editor y recargá esta página. Crea las
+              tablas sin borrar datos.
+            </p>
+            <Link
+              href="/sql/reparar-superadmin.sql"
+              download
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Descargar script de reparación
+            </Link>
+          </div>
+        </Card>
+      ) : null}
 
       {/* Resumen */}
       <Card className="grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-4">

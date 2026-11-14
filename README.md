@@ -12,6 +12,7 @@ dispositivo antes de iniciar sesión, se importan la primera vez.
 - Diagnóstico técnico y de producto: [`DIAGNOSTICO.md`](./DIAGNOSTICO.md)
 - Sistema de diseño y rediseño: [`DISENO.md`](./DISENO.md)
 - Dirección y contrato de diseño: [`.design/`](./.design)
+- Acceso y recuperación del panel superadmin: [`SUPERADMIN.md`](./SUPERADMIN.md)
 
 ---
 

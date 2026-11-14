@@ -1147,27 +1147,51 @@ function SeccionCuenta() {
         </div>
       </Card>
 
-      {accesoSuperadmin.esSuperadmin ? (
-        <Card>
-          <div className="p-4 md:p-5 space-y-4">
-            <SectionHeading
-              title="Superadmin"
-              hint="Cuentas, apps, roles y verificación de todos los módulos."
-            />
-            <p className="text-sm text-ink-2">
-              Creá apps y cuentas, asigná roles y corré un chequeo funcional de la
-              libreta (clientes, catálogo, ventas, cobros, cierre de caja y recibos).
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link href="/superadmin" className={buttonVariants({ variant: "outline" })}>
-                <Users className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                Abrir panel superadmin
-              </Link>
-              <Badge tone="accent">{accesoSuperadmin.fuente === "nube" ? "Nube" : "Local"}</Badge>
-            </div>
-          </div>
-        </Card>
-      ) : null}
+      <Card>
+        <div className="p-4 md:p-5 space-y-4">
+          <SectionHeading
+            title="Superadmin"
+            hint="Cuentas, apps, roles y verificación de todos los módulos."
+          />
+
+          {accesoSuperadmin.esSuperadmin ? (
+            <>
+              <p className="text-sm text-ink-2">
+                Creá apps y cuentas, asigná roles y corré un chequeo funcional de la
+                libreta (clientes, catálogo, ventas, cobros, cierre de caja y recibos).
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link href="/superadmin" className={buttonVariants({ variant: "outline" })}>
+                  <Users className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                  Abrir panel superadmin
+                </Link>
+                <Badge tone="accent">
+                  {accesoSuperadmin.fuente === "nube" ? "Nube" : "Local"}
+                </Badge>
+              </div>
+            </>
+          ) : accesoSuperadmin.esSuperadmin === undefined ? (
+            <p className="text-sm text-ink-2">Verificando tu acceso al panel…</p>
+          ) : (
+            <>
+              <p className="text-sm text-ink-2">
+                Tu cuenta no figura como superadmin. El panel de cuentas y roles
+                sigue disponible: ahí podés ver el estado de tu rol y recuperar el
+                acceso con el SQL o el script de reparación.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link href="/superadmin" className={buttonVariants({ variant: "outline" })}>
+                  <Users className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                  Ver acceso al panel
+                </Link>
+                <Badge tone="neutral">
+                  Rol: {accesoSuperadmin.rol ?? "sin asignar"}
+                </Badge>
+              </div>
+            </>
+          )}
+        </div>
+      </Card>
 
       <Card>
         <div className="p-4 md:p-5 space-y-4">

@@ -185,3 +185,58 @@ export async function cambiarRolNube(
     };
   }
 }
+
+export interface ResultadoReclamoSuperadmin {
+  ok: boolean;
+  motivo?: string;
+  error?: string;
+}
+
+/**
+ * Reclama el rol de superadmin para la cuenta logueada.
+ *
+ * Solo funciona si todavía NO existe ningún superadmin: la función SQL
+ * `reclamar_superadmin()` lo verifica del lado del servidor (SECURITY DEFINER).
+ * Es el mecanismo de arranque para que la dueña pueda entrar al panel sin
+ * depender de un UPDATE manual en Supabase.
+ */
+export async function reclamarSuperadmin(): Promise<ResultadoReclamoSuperadmin> {
+  const { cliente, userId } = await contexto();
+  if (!cliente) {
+    return { ok: false, error: "Supabase no está configurado." };
+  }
+  if (!userId) {
+    return { ok: false, error: "No hay sesión activa." };
+  }
+
+  try {
+    const { data, error } = await cliente.rpc("reclamar_superadmin");
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+
+    const fila = (Array.isArray(data) ? data[0] : data) as {
+      ok?: boolean;
+      motivo?: string;
+      detalle?: string;
+    } | null;
+
+    if (!fila) {
+      return { ok: false, error: "La función no devolvió un resultado." };
+    }
+
+    return {
+      ok: Boolean(fila.ok),
+      motivo: fila.motivo,
+      error: fila.detalle,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "No pudimos reclamar el acceso de superadmin.",
+    };
+  }
+}
