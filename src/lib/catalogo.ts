@@ -96,9 +96,40 @@ export function urlCatalogo(slug: string): string {
   return `${RUTA_CATALOGO}/${encodeURIComponent(normalizarSlug(slug))}`;
 }
 
-/** `/catalogo/<slug>/<productoId>` */
-export function urlProducto(slug: string, productoId: string): string {
-  return `${urlCatalogo(slug)}/${encodeURIComponent(productoId)}`;
+/** `/catalogo/<slug>/<productoId>` (con `?ref=` opcional para atribución). */
+export function urlProducto(
+  slug: string,
+  productoId: string,
+  referido?: string | null,
+): string {
+  const base = `${urlCatalogo(slug)}/${encodeURIComponent(productoId)}`;
+  const ref = normalizarReferido(referido);
+  return ref ? `${base}?ref=${encodeURIComponent(ref)}` : base;
+}
+
+/**
+ * Limpia el `ref` de la URL (nombre de quien recomienda).
+ *
+ * Es texto libre que se muestra en el mensaje de WhatsApp: se recorta, se
+ * colapsan espacios, se quitan saltos/etiquetas y se limita a 60 caracteres.
+ * Nunca se evalúa ni se usa como URL.
+ */
+export function normalizarReferido(
+  valor: string | null | undefined,
+): string | null {
+  let texto = (valor ?? "").trim();
+  if (!texto) return null;
+  try {
+    texto = decodeURIComponent(texto);
+  } catch {
+    /* se usa tal cual */
+  }
+  texto = texto
+    .replace(/[\u0000-\u001f\u007f<>"']/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60);
+  return texto || null;
 }
 
 /**
@@ -111,9 +142,22 @@ export function urlAbsoluta(ruta: string, origen: string): string {
   return `${base}${limpia}`;
 }
 
-/** Mensaje exacto pedido para "Consultar" en un producto. */
+/** Mensaje exacto pedido para "Comprar" en un producto. */
 export function mensajeProducto(nombreProducto: string): string {
   return `¡Hola! Vi el producto ${nombreProducto.trim()} en tu catálogo y me interesa.`;
+}
+
+/**
+ * Mensaje con atribución: la clienta llegó por el link de una revendedora.
+ * El nombre queda visible para que la dueña sepa a quién asignar la comisión.
+ */
+export function mensajeProductoConReferido(
+  nombreProducto: string,
+  referido: string,
+): string {
+  const nombre = nombreProducto.trim();
+  const quien = referido.trim();
+  return `¡Hola! Vi el producto ${nombre} en tu catálogo y me interesa. Me lo recomendó ${quien}.`;
 }
 
 /** Mensaje para el botón general del encabezado. */
@@ -134,12 +178,19 @@ export function linkWhatsapp(
   return `https://wa.me/${numero}?text=${encodeURIComponent(mensaje.trim())}`;
 }
 
-/** "Consultar" de un producto del catálogo. */
+/** "Comprar" de un producto del catálogo (con `ref` opcional). */
 export function linkWhatsappProducto(
   telefono: string | null | undefined,
   nombreProducto: string,
+  referido?: string | null,
 ): string | null {
-  return linkWhatsapp(telefono, mensajeProducto(nombreProducto));
+  const ref = normalizarReferido(referido);
+  return linkWhatsapp(
+    telefono,
+    ref
+      ? mensajeProductoConReferido(nombreProducto, ref)
+      : mensajeProducto(nombreProducto),
+  );
 }
 
 /** Botón general "Contactar por WhatsApp" del encabezado. */
@@ -203,13 +254,54 @@ export function inicialesNegocio(nombre: string | null | undefined): string {
   return palabras.map((palabra) => palabra.charAt(0).toUpperCase()).join("");
 }
 
-/** Aviso de stock bajo en la vidriera (null si hay stock holgado). */
+/** Aviso de stock bajo: solo 1 o 2 unidades (0 = agotado, >2 = nada). */
 export function etiquetaDisponibilidad(stock: number): string | null {
   const unidades = Number.isFinite(stock) ? Math.max(0, Math.trunc(stock)) : 0;
   if (unidades === 0) return "Agotado";
-  if (unidades === 1) return "Última unidad";
-  if (unidades <= 3) return `Últimas ${unidades} unidades`;
+  if (unidades === 1) return "¡Última unidad!";
+  if (unidades === 2) return "¡Últimas 2 unidades!";
   return null;
+}
+
+/** Categorías cargadas, únicas y ordenadas alfabéticamente (sin vacías). */
+export function categoriasCatalogo(
+  productos: readonly ProductoCatalogo[],
+): string[] {
+  const vistas = new Map<string, string>();
+  for (const producto of productos) {
+    const categoria = producto.categoria?.trim();
+    if (!categoria) continue;
+    const clave = categoria.toLowerCase();
+    if (!vistas.has(clave)) vistas.set(clave, categoria);
+  }
+  return Array.from(vistas.values()).sort((a, b) =>
+    a.localeCompare(b, "es", { sensitivity: "base" }),
+  );
+}
+
+/**
+ * Filtra la vidriera por categoría. `null`, "" o "Todas" devuelven todo.
+ * La comparación ignora mayúsculas/acentos de espacios; el valor visible es el
+ * que devuelve `categoriasCatalogo`.
+ */
+export function filtrarProductosPorCategoria(
+  productos: readonly ProductoCatalogo[],
+  categoria: string | null | undefined,
+): ProductoCatalogo[] {
+  const buscada = (categoria ?? "").trim().toLowerCase();
+  if (!buscada || buscada === "todas") return [...productos];
+  return productos.filter(
+    (producto) => producto.categoria?.trim().toLowerCase() === buscada,
+  );
+}
+
+/** Solo productos publicables: stock > 0 (además del filtro de la RPC). */
+export function productosVisibles(
+  productos: readonly ProductoCatalogo[],
+): ProductoCatalogo[] {
+  return productos.filter(
+    (producto) => Number.isFinite(producto.stock_actual) && producto.stock_actual > 0,
+  );
 }
 
 /** Precio para mostrar en la vidriera. */

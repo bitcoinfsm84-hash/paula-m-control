@@ -4,12 +4,17 @@ import { cache } from "react";
 
 import { EncabezadoCatalogo } from "@/components/catalogo/encabezado-catalogo";
 import { SinProductos } from "@/components/catalogo/sin-productos";
-import { TarjetaProducto } from "@/components/catalogo/tarjeta-producto";
+import { VidrieraCatalogo } from "@/components/catalogo/vidriera-catalogo";
 import {
   descripcionCatalogo,
   imagenParaCompartir,
 } from "@/components/catalogo/helpers";
-import { linkWhatsappNegocio, urlCatalogo } from "@/lib/catalogo";
+import {
+  linkWhatsappNegocio,
+  normalizarReferido,
+  productosVisibles,
+  urlCatalogo,
+} from "@/lib/catalogo";
 import { obtenerCatalogoPublico } from "@/lib/catalogoNube";
 
 /**
@@ -28,6 +33,7 @@ export const dynamic = "force-dynamic";
 
 interface CatalogoPageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 const leerCatalogo = cache(obtenerCatalogoPublico);
@@ -48,16 +54,17 @@ export async function generateMetadata({
   }
 
   const { negocio, productos } = datos;
+  const visibles = productosVisibles(productos);
   const titulo = `${negocio.nombre_negocio} — Catálogo`;
   const descripcion = descripcionCatalogo(
     negocio.nombre_negocio,
-    productos.length,
+    visibles.length,
     // Si no hay un WhatsApp válido, la metadata no promete ese canal.
     linkWhatsappNegocio(negocio.telefono, negocio.nombre_negocio) !== null,
   );
   const imagen = imagenParaCompartir([
     negocio.logo_url,
-    ...productos.map((producto) => producto.imagen_url),
+    ...visibles.map((producto) => producto.imagen_url),
   ]);
 
   return {
@@ -85,42 +92,35 @@ export async function generateMetadata({
 
 export default async function CatalogoPublicoPage({
   params,
+  searchParams,
 }: CatalogoPageProps) {
   const { slug } = await params;
+  const consulta = await searchParams;
+  const referido = normalizarReferido(
+    typeof consulta.ref === "string" ? consulta.ref : null,
+  );
   const datos = await leerCatalogo(slug);
 
   if (!datos) notFound();
 
   const { negocio, productos } = datos;
+  const visibles = productosVisibles(productos);
 
   return (
     <div className="pb-4 sm:pb-6">
       <EncabezadoCatalogo
         negocio={negocio}
-        cantidadProductos={productos.length}
+        cantidadProductos={visibles.length}
       />
 
-      {productos.length === 0 ? (
+      {visibles.length === 0 ? (
         <SinProductos negocio={negocio} />
       ) : (
-        <section aria-labelledby="vidriera" className="mt-6 sm:mt-8">
-          <div className="flex items-baseline justify-between gap-4 border-b border-line pb-2">
-            <h2 id="vidriera" className="eyebrow">
-              Vidriera
-            </h2>
-            <p className="hidden text-xs text-ink-3 sm:block">
-              Tocá un producto para ver el detalle
-            </p>
-          </div>
-
-          <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-7 sm:mt-6 md:grid-cols-3 md:gap-x-4 md:gap-y-8 xl:grid-cols-4">
-            {productos.map((producto) => (
-              <li key={producto.id} className="min-w-0">
-                <TarjetaProducto negocio={negocio} producto={producto} />
-              </li>
-            ))}
-          </ul>
-        </section>
+        <VidrieraCatalogo
+          negocio={negocio}
+          productos={visibles}
+          referido={referido}
+        />
       )}
     </div>
   );

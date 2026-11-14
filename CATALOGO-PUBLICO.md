@@ -175,3 +175,20 @@ alter table public.productos drop column if exists descripcion;
 ```
 
 En producción, lo correcto es restaurar el backup previo.
+
+## 8. Fase 7 — grilla tipo Instagram, filtros y atribución
+
+- **Grilla:** 2 columnas en celular, 3 en tablet y 4 en escritorio. Foto 4:5
+  (`object-cover`, `loading=lazy`), nombre a **una línea** (truncado) y precio
+  en negrita/grande. Los productos con `stock_actual = 0` no se muestran (la RPC
+  ya los filtra y la grilla lo refuerza).
+- **Stock:** con 1 unidad se muestra "¡Última unidad!" y con 2 "¡Últimas 2
+  unidades!" en etiqueta roja/terracota. Con 3 o más no se muestra nada.
+- **Filtros:** barra horizontal scrolleable arriba de la grilla ("Todas" +
+  categorías cargadas). Filtra al instante en el cliente, sin recargar ni pedir
+  la RPC de nuevo (`categoriasCatalogo`, `filtrarProductosPorCategoria`).
+- **Ficha:** imagen grande con zoom a pantalla completa (click, X o Escape),
+  botón gigante **"Comprar por WhatsApp"** y descripción.
+- **Atribución:** si la URL trae `?ref=<nombre>`, el nombre viaja a los links de
+  cada producto y al mensaje de WhatsApp ("Me lo recomendó …"), para que la
+  dueña sepa a quién pagarle la comisión. Se limpia y limita a 60 caracteres.

@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 
 import { whatsappPhone } from "../src/lib/format.ts";
 import {
+  categoriasCatalogo,
   descripcionProducto,
   esSlugValido,
   etiquetaDisponibilidad,
+  filtrarProductosPorCategoria,
   inicialesNegocio,
   linkWhatsapp,
   linkWhatsappCompartir,
@@ -14,9 +16,12 @@ import {
   mensajeCompartirCatalogo,
   mensajeCompartirProducto,
   mensajeProducto,
+  mensajeProductoConReferido,
+  normalizarReferido,
   normalizarSlug,
   normalizarWhatsapp,
   precioCatalogo,
+  productosVisibles,
   urlAbsoluta,
   urlCatalogo,
   urlProducto,
@@ -218,11 +223,11 @@ test("las iniciales del negocio sirven para el logo de respaldo", () => {
   assert.equal(inicialesNegocio(null), "PM");
 });
 
-test("la etiqueta de disponibilidad avisa solo cuando hace falta", () => {
+test("la etiqueta de disponibilidad avisa solo con 1 o 2 unidades", () => {
   assert.equal(etiquetaDisponibilidad(0), "Agotado");
-  assert.equal(etiquetaDisponibilidad(1), "Última unidad");
-  assert.equal(etiquetaDisponibilidad(2), "Últimas 2 unidades");
-  assert.equal(etiquetaDisponibilidad(3), "Últimas 3 unidades");
+  assert.equal(etiquetaDisponibilidad(1), "¡Última unidad!");
+  assert.equal(etiquetaDisponibilidad(2), "¡Últimas 2 unidades!");
+  assert.equal(etiquetaDisponibilidad(3), null);
   assert.equal(etiquetaDisponibilidad(4), null);
   assert.equal(etiquetaDisponibilidad(10), null);
   assert.equal(etiquetaDisponibilidad(-5), "Agotado");
@@ -254,4 +259,100 @@ test("el acceso cachea slug y teléfono para el panel privado", () => {
   );
   assert.equal(viejo?.slug, null);
   assert.equal(viejo?.telefono, null);
+});
+
+/* -------------------------------------------------------------------------- */
+/* Fase 7: filtros, grilla y atribución por link                              */
+/* -------------------------------------------------------------------------- */
+
+function productoDe(
+  id: string,
+  nombre: string,
+  categoria: string | null,
+  stock: number,
+): ProductoCatalogo {
+  return {
+    id,
+    nombre,
+    categoria,
+    descripcion: null,
+    precio_venta: 1000,
+    stock_actual: stock,
+    imagen_url: null,
+  };
+}
+
+test("las categorías de la barra de filtros son únicas y ordenadas", () => {
+  const productos = [
+    productoDe("1", "Blusa", "Carteras", 3),
+    productoDe("2", "Perfume", "Perfumes", 3),
+    productoDe("3", "Bolso", " carteras ", 3),
+    productoDe("4", "Sin categoría", null, 3),
+    productoDe("5", "Vacía", "   ", 3),
+  ];
+
+  assert.deepEqual(categoriasCatalogo(productos), ["Carteras", "Perfumes"]);
+  assert.deepEqual(categoriasCatalogo([]), []);
+});
+
+test("el filtro por categoría es instantáneo y tolera mayúsculas", () => {
+  const productos = [
+    productoDe("1", "Blusa", "Carteras", 3),
+    productoDe("2", "Perfume", "Perfumes", 3),
+    productoDe("3", "Bolso", "Carteras", 1),
+  ];
+
+  assert.equal(filtrarProductosPorCategoria(productos, "carteras").length, 2);
+  assert.equal(filtrarProductosPorCategoria(productos, "Perfumes").length, 1);
+  assert.equal(filtrarProductosPorCategoria(productos, null).length, 3);
+  assert.equal(filtrarProductosPorCategoria(productos, "Todas").length, 3);
+  assert.equal(filtrarProductosPorCategoria(productos, "No existe").length, 0);
+});
+
+test("los productos sin stock no llegan a la grilla", () => {
+  const productos = [
+    productoDe("1", "Con stock", "Carteras", 1),
+    productoDe("2", "Agotado", "Carteras", 0),
+    productoDe("3", "Stock raro", "Carteras", Number.NaN),
+  ];
+
+  assert.deepEqual(
+    productosVisibles(productos).map((producto) => producto.id),
+    ["1"],
+  );
+});
+
+test("normalizarReferido limpia el nombre de quien recomienda", () => {
+  assert.equal(normalizarReferido("  Ana  Pérez "), "Ana Pérez");
+  assert.equal(normalizarReferido("Ana%20P%C3%A9rez"), "Ana Pérez");
+  assert.equal(normalizarReferido("<script>Ana</script>"), "script Ana /script");
+  assert.equal(normalizarReferido("   "), null);
+  assert.equal(normalizarReferido(null), null);
+  assert.ok((normalizarReferido("x".repeat(120)) ?? "").length <= 60);
+});
+
+test("el link con ?ref propaga la atribución a la ficha y al mensaje", () => {
+  assert.equal(
+    urlProducto("couture-boutique", "prod-1", "Ana Pérez"),
+    "/catalogo/couture-boutique/prod-1?ref=Ana%20P%C3%A9rez",
+  );
+  assert.equal(
+    urlProducto("couture-boutique", "prod-1", null),
+    "/catalogo/couture-boutique/prod-1",
+  );
+
+  assert.equal(
+    mensajeProductoConReferido("Blusa de seda", "Ana"),
+    "¡Hola! Vi el producto Blusa de seda en tu catálogo y me interesa. Me lo recomendó Ana.",
+  );
+
+  const link = linkWhatsappProducto("11 5555-0101", "Blusa de seda", "Ana");
+  assert.ok(link);
+  const texto = decodeURIComponent(link.split("?text=")[1]);
+  assert.match(texto, /Me lo recomendó Ana/);
+
+  // Sin ref se mantiene el mensaje de siempre.
+  const sinRef = linkWhatsappProducto("11 5555-0101", "Blusa de seda");
+  assert.ok(sinRef);
+  assert.doesNotMatch(decodeURIComponent(sinRef.split("?text=")[1]), /recomendó/);
 });

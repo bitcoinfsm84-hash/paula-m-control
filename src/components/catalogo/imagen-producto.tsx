@@ -9,27 +9,31 @@ export interface ImagenProductoProps {
   /** En la ficha la foto es protagonista: ahí conviene cargarla sin lazy. */
   lazy?: boolean;
   className?: string;
+  /** Texto alternativo; en la grilla va vacío porque el nombre ya es el link. */
+  alt?: string;
 }
 
 /**
- * Foto 3:4 de un producto con su respaldo de monograma.
+ * Foto 4:5 de un producto con su respaldo de monograma.
  *
- * `object-cover` mantiene la retícula pareja aunque cada foto tenga otra
- * proporción. El fallback usa las iniciales del producto sobre papel, sin
- * placeholders de terceros ni imágenes de relleno.
+ * La proporción vertical (tipo Instagram) mantiene la grilla pareja aunque cada
+ * foto tenga otra medida. `object-cover` recorta sin deformar y `loading=lazy`
+ * evita descargar fotos fuera de pantalla en el celular.
  */
 export function ImagenProducto({
   producto,
   lazy = true,
   className,
+  alt,
 }: ImagenProductoProps) {
   const imagen = urlImagenVisible(producto.imagen_url);
   const respaldo = initials(producto.nombre) || "?";
+  const textoAlt = alt ?? producto.nombre;
 
   return (
     <div
       className={cn(
-        "relative aspect-[3/4] w-full overflow-hidden rounded-sm bg-surface-2",
+        "relative aspect-[4/5] w-full overflow-hidden rounded-md bg-surface-2",
         imagen ? "" : "border border-line",
         className,
       )}
@@ -37,7 +41,7 @@ export function ImagenProducto({
       {imagen ? (
         <ImagenConRespaldo
           src={imagen}
-          alt={producto.nombre}
+          alt={textoAlt}
           respaldo={respaldo}
           loading={lazy ? "lazy" : "eager"}
           className="h-full w-full object-cover"

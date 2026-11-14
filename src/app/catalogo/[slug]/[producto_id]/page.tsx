@@ -5,7 +5,7 @@ import { cache } from "react";
 import { ArrowRight, MessageCircle } from "lucide-react";
 
 import { LogoNegocio } from "@/components/catalogo/logo-negocio";
-import { ImagenProducto } from "@/components/catalogo/imagen-producto";
+import { ZoomImagenProducto } from "@/components/catalogo/zoom-imagen-producto";
 import {
   categoriaVisible,
   imagenParaCompartir,
@@ -16,6 +16,7 @@ import {
   descripcionProducto,
   etiquetaDisponibilidad,
   linkWhatsappProducto,
+  normalizarReferido,
   precioCatalogo,
   urlCatalogo,
   urlProducto,
@@ -36,6 +37,7 @@ export const dynamic = "force-dynamic";
 
 interface ProductoPageProps {
   params: Promise<{ slug: string; producto_id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 const leerProducto = cache(obtenerProductoPublico);
@@ -88,23 +90,34 @@ export async function generateMetadata({
 
 export default async function ProductoPublicoPage({
   params,
+  searchParams,
 }: ProductoPageProps) {
   const { slug, producto_id } = await params;
+  const consulta = await searchParams;
+  const referido = normalizarReferido(
+    typeof consulta.ref === "string" ? consulta.ref : null,
+  );
   const datos = await leerProducto(slug, producto_id);
 
   if (!datos) notFound();
 
   const { negocio, producto } = datos;
-  const whatsapp = linkWhatsappProducto(negocio.telefono, producto.nombre);
+  const whatsapp = linkWhatsappProducto(
+    negocio.telefono,
+    producto.nombre,
+    referido,
+  );
   const disponibilidad = etiquetaDisponibilidad(producto.stock_actual);
-  const agotado = producto.stock_actual <= 0;
   const categoria = categoriaVisible(producto);
+  const urlVolver = referido
+    ? `${urlCatalogo(negocio.slug)}?ref=${encodeURIComponent(referido)}`
+    : urlCatalogo(negocio.slug);
 
   return (
     <article className="pb-4 sm:pb-6">
       <nav aria-label="Catálogo" className="border-b border-line pb-4">
         <Link
-          href={urlCatalogo(negocio.slug)}
+          href={urlVolver}
           className="focus-ring inline-flex min-h-[44px] items-center gap-3 rounded-md py-1 pr-2"
         >
           <LogoNegocio negocio={negocio} tamano={40} />
@@ -118,7 +131,7 @@ export default async function ProductoPublicoPage({
       </nav>
 
       <div className="mt-6 grid gap-6 lg:mt-9 lg:grid-cols-[minmax(0,56fr)_minmax(0,44fr)] lg:items-start lg:gap-12">
-        <ImagenProducto producto={producto} lazy={false} />
+        <ZoomImagenProducto producto={producto} />
 
         <div className="lg:pt-1">
           <p className="eyebrow">{categoria}</p>
@@ -126,17 +139,12 @@ export default async function ProductoPublicoPage({
             {producto.nombre}
           </h1>
 
-          <p className="amount mt-4 text-[2.25rem] text-ink lg:text-[2.75rem]">
+          <p className="amount mt-4 text-[2.25rem] font-bold text-ink lg:text-[2.75rem]">
             {precioCatalogo(producto.precio_venta)}
           </p>
 
           {disponibilidad ? (
-            <Badge
-              stamp
-              tilt
-              tone={agotado ? "danger" : "amber"}
-              className="mt-4"
-            >
+            <Badge stamp tilt tone="danger" className="mt-4">
               {disponibilidad}
             </Badge>
           ) : (
@@ -153,31 +161,37 @@ export default async function ProductoPublicoPage({
             {descripcionProducto(producto)}
           </p>
 
-          <div className="mt-7 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <div className="mt-7 flex flex-col gap-3">
             {whatsapp ? (
               <a
                 href={whatsapp}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={cn(
-                  buttonVariants({ variant: "primary", size: "md" }),
-                  "w-full gap-2 sm:w-auto",
+                  buttonVariants({ variant: "primary", size: "lg" }),
+                  "w-full min-h-[56px] gap-2 text-[1.0625rem]",
                 )}
               >
                 <MessageCircle
                   aria-hidden="true"
-                  className="h-4 w-4"
-                  strokeWidth={1.75}
+                  className="h-5 w-5"
+                  strokeWidth={1.9}
                 />
-                Consultar por WhatsApp
+                Comprar por WhatsApp
               </a>
             ) : null}
 
+            {referido ? (
+              <p className="text-center text-xs text-ink-3">
+                Te recomendó <span className="font-semibold text-ink-2">{referido}</span>
+              </p>
+            ) : null}
+
             <Link
-              href={urlCatalogo(negocio.slug)}
+              href={urlVolver}
               className={cn(
                 buttonVariants({ variant: "outline", size: "md" }),
-                "w-full gap-2 sm:w-auto",
+                "w-full gap-2",
               )}
             >
               Ver todo el catálogo

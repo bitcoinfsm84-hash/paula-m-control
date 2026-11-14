@@ -1,10 +1,8 @@
 import Link from "next/link";
-import { MessageCircle } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import {
   etiquetaDisponibilidad,
-  linkWhatsappProducto,
   precioCatalogo,
   urlProducto,
   type NegocioCatalogo,
@@ -15,65 +13,46 @@ import { ImagenProducto } from "./imagen-producto";
 export interface TarjetaProductoProps {
   negocio: NegocioCatalogo;
   producto: ProductoCatalogo;
+  /** Nombre de quien recomendó (llega por `?ref=` y se propaga a la ficha). */
+  referido?: string | null;
 }
 
 /**
- * Ficha de la vidriera: foto 3:4, nombre y precio debajo, sin marco de tarjeta.
+ * Ficha de la vidriera estilo Instagram: foto 4:5, nombre a una línea y precio.
  *
- * La imagen + el nombre son UN solo link a la ficha (no hay links anidados).
- * "Consultar" es un link aparte a WhatsApp; si el negocio no cargó teléfono,
- * no se renderiza para no ofrecer una acción rota.
+ * La imagen y el nombre son UN solo link a la ficha (sin links anidados). El
+ * aviso de stock aparece solo con 1 o 2 unidades, en tono danger/terracota; los
+ * productos sin stock no llegan acá (la RPC y la grilla los descartan).
  */
 export function TarjetaProducto({
   negocio,
   producto,
+  referido,
 }: TarjetaProductoProps) {
-  const whatsapp = linkWhatsappProducto(
-    negocio.telefono,
-    producto.nombre,
-  );
   const disponibilidad = etiquetaDisponibilidad(producto.stock_actual);
-  const agotado = producto.stock_actual <= 0;
 
   return (
     <article className="group flex h-full flex-col">
       <Link
-        href={urlProducto(negocio.slug, producto.id)}
-        className="focus-ring block rounded-sm"
+        href={urlProducto(negocio.slug, producto.id, referido)}
+        className="focus-ring block rounded-md"
       >
-        <ImagenProducto producto={producto} />
-        <h3 className="mt-2.5 line-clamp-2 text-body font-medium leading-snug text-ink group-hover:underline group-hover:underline-offset-4">
+        <ImagenProducto producto={producto} alt="" />
+        <h3 className="mt-2 truncate font-display text-[1rem] font-semibold leading-snug text-ink group-hover:underline group-hover:underline-offset-4">
           {producto.nombre}
         </h3>
       </Link>
 
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="amount text-[1.2rem] text-ink sm:text-[1.35rem]">
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="amount text-[1.35rem] font-bold leading-none text-ink sm:text-[1.45rem]">
           {precioCatalogo(producto.precio_venta)}
         </span>
         {disponibilidad ? (
-          <Badge stamp tone={agotado ? "danger" : "amber"}>
+          <Badge tone="danger" className="shrink-0 text-[0.65rem]">
             {disponibilidad}
           </Badge>
         ) : null}
       </div>
-
-      {whatsapp ? (
-        <a
-          href={whatsapp}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="focus-ring -ml-1 mt-auto inline-flex min-h-[44px] items-center gap-1.5 self-start rounded-md px-1 pt-1 text-sm font-semibold text-accent hover:underline"
-        >
-          <MessageCircle
-            aria-hidden="true"
-            className="h-4 w-4"
-            strokeWidth={1.75}
-          />
-          Consultar
-          <span className="sr-only"> por WhatsApp</span>
-        </a>
-      ) : null}
     </article>
   );
 }
