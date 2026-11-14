@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -12,9 +13,11 @@ import {
 
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { SinPermiso } from "@/components/auth/SinPermiso";
+import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
+import { textoUso } from "@/components/suscripcion/helpers";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Input } from "@/components/ui/input";
@@ -130,6 +133,13 @@ export default function EquipoPage() {
 function EquipoContenido() {
   const { toast } = useToast();
   const { nombreNegocio } = useAcceso();
+  const {
+    uso: usoPlan,
+    limites: limitesPlan,
+    puedeInvitar,
+    mensajeInvitar,
+    refrescar: refrescarSuscripcion,
+  } = useSuscripcion();
 
   const [miembros, setMiembros] = useState<MiembroEquipo[]>([]);
   const [nombreNegocioNube, setNombreNegocioNube] = useState<string | null>(null);
@@ -204,8 +214,30 @@ function EquipoContenido() {
       ? "Cargando el equipo del negocio…"
       : `${nombreDelNegocio ? `${nombreDelNegocio} · ` : ""}${activosTexto}`;
 
+  const empleadoPermitido = puedeInvitar("empleado");
+  const revendedorPermitido = puedeInvitar("revendedor");
+  const planCompleto = !empleadoPermitido && !revendedorPermitido;
+  const rolPermitido = puedeInvitar(rol);
+
   const invitar = async (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
+
+    if (planCompleto) {
+      setAvisoInvitacion({
+        tono: "aviso",
+        texto:
+          "Tu plan ya está completo: no quedan lugares para empleadas ni revendedoras. Mejorá de plan o desactivá a alguien para liberar un lugar.",
+      });
+      return;
+    }
+
+    if (!rolPermitido) {
+      setAvisoInvitacion({
+        tono: "aviso",
+        texto: mensajeInvitar(rol),
+      });
+      return;
+    }
 
     const correo = email.trim();
     if (!esEmailValido(correo)) {
@@ -223,11 +255,14 @@ function EquipoContenido() {
       const resultado = await invitarMiembro(correo, rol);
       const motivo = resultado.motivo ?? (resultado.ok ? "invitado" : "error");
       const texto = mensajeInvitacion(motivo);
+      const tonoBase = tonoMensajeInvitacion(resultado.ok, motivo);
+      const tono =
+        !resultado.ok &&
+        (motivo === "limite_empleados" || motivo === "limite_revendedores")
+          ? "aviso"
+          : tonoBase;
 
-      setAvisoInvitacion({
-        tono: tonoMensajeInvitacion(resultado.ok, motivo),
-        texto,
-      });
+      setAvisoInvitacion({ tono, texto });
 
       if (resultado.ok) {
         setEmail("");
@@ -236,7 +271,12 @@ function EquipoContenido() {
           description: texto,
           tone: "success",
         });
-        await cargar();
+        // El alta puede haber consumido el último lugar del plan: refrescamos
+        // el equipo y también la suscripción para actualizar uso/límites.
+        await Promise.all([
+          cargar(),
+          refrescarSuscripcion().catch(() => undefined),
+        ]);
       } else if (motivo === "sin_sql") {
         setSinSql(true);
       }
@@ -287,8 +327,12 @@ function EquipoContenido() {
     } finally {
       setADesactivar(null);
       setAccionando(null);
-      // La lista vuelve a la verdad del servidor (revierte el optimista si falló).
-      await cargar();
+      // La lista vuelve a la verdad del servidor (revierte el optimista si falló)
+      // y el uso del plan puede haber cambiado.
+      await Promise.all([
+        cargar(),
+        refrescarSuscripcion().catch(() => undefined),
+      ]);
     }
   };
 
@@ -319,7 +363,58 @@ function EquipoContenido() {
             </div>
           </div>
 
-          <form onSubmit={invitar} className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-line bg-surface-2/50 px-3 py-2">
+            <p className="tabular text-sm text-ink-2">
+              Empleadas:{" "}
+              <span className="font-semibold text-ink">
+                {limitesPlan
+                  ? textoUso(usoPlan?.empleados, limitesPlan.empleados)
+                  : "—"}
+              </span>
+              <span aria-hidden="true" className="px-1.5 text-ink-3">
+                ·
+              </span>
+              Revendedoras:{" "}
+              <span className="font-semibold text-ink">
+                {limitesPlan
+                  ? textoUso(usoPlan?.revendedores, limitesPlan.revendedores)
+                  : "—"}
+              </span>
+            </p>
+            <Link
+              href="/suscripcion"
+              className="focus-ring inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
+            >
+              Mi suscripción
+            </Link>
+          </div>
+
+          {!limitesPlan ? (
+            <p className="text-xs text-amber">
+              Todavía no pudimos leer los límites de tu plan. El servidor igual
+              los valida al invitar; si falla, revisá Mi suscripción.
+            </p>
+          ) : null}
+
+          {planCompleto ? (
+            <div className="rounded-md border border-amber/40 bg-amber-soft/60 p-3">
+              <p className="font-display text-h2 text-ink">Plan completo</p>
+              <p className="mt-1 text-sm text-ink-2">
+                Ya usaste todos los lugares de empleadas y revendedoras de tu
+                plan actual. Desactivá a alguien o mejorá de plan para sumar más.
+              </p>
+              <Link
+                href="/suscripcion"
+                className={cn(
+                  buttonVariants({ variant: "primary", size: "md" }),
+                  "mt-3 inline-flex gap-2",
+                )}
+              >
+                Ver mi suscripción
+              </Link>
+            </div>
+          ) : (
+            <form onSubmit={invitar} className="space-y-3">
             <Field
               label="Correo de Google"
               htmlFor="equipo-email"
@@ -348,10 +443,20 @@ function EquipoContenido() {
                 options={OPCIONES_ROL}
                 ariaLabel="Rol para la invitación"
               />
+              {!rolPermitido ? (
+                <p className="rounded-md border border-amber/40 bg-amber-soft/60 px-3 py-2 text-sm text-amber">
+                  {mensajeInvitar(rol)}
+                </p>
+              ) : null}
             </div>
 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <Button type="submit" loading={invitando} className="gap-2">
+              <Button
+                type="submit"
+                loading={invitando}
+                disabled={invitando || !rolPermitido}
+                className="gap-2"
+              >
                 <UserPlus
                   className="h-4 w-4"
                   strokeWidth={2}
@@ -365,6 +470,7 @@ function EquipoContenido() {
               </p>
             </div>
           </form>
+          )}
 
           {avisoInvitacion ? (
             <AvisoPanel

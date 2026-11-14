@@ -48,6 +48,7 @@ export const DESTINOS_NAV: readonly DestinoNav[] = [
 export const RUTAS_UNIVERSALES: readonly string[] = [
   "/perfil",
   "/cuenta",
+  "/suscripcion",
   "/terminos",
   "/aviso-legal",
 ];

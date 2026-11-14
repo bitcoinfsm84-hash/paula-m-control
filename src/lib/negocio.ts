@@ -96,6 +96,14 @@ export function mensajeInvitacion(motivo: string | null | undefined): string {
       return "Esa persona ya es administradora; no se puede bajar de rol desde acá.";
     case "no_admin":
       return "Solo la dueña o un administrador pueden invitar.";
+    case "limite_empleados":
+      return "Tu plan ya usó todas las empleadas disponibles. Desactivá a alguien o mejorá de plan.";
+    case "limite_revendedores":
+      return "Tu plan ya usó todas las revendedoras disponibles. Desactivá a alguien o mejorá de plan.";
+    case "sin_suscripcion":
+      return "Tu negocio no tiene una suscripción activa. Revisá Mi suscripción.";
+    case "sin_sql_equipo":
+      return "Falta aplicar el SQL de la Fase 3 (equipo) en Supabase.";
     case "email_invalido":
       return "Revisá el correo: parece incompleto.";
     case "rol_invalido":

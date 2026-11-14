@@ -31,6 +31,7 @@ import {
 import { useClientes } from "@/hooks/useData";
 import { NuevoClienteModal } from "@/components/clientes/NuevoClienteModal";
 import { useAcceso } from "@/components/auth/AccesoProvider";
+import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
 import type { ClienteConDeuda, Cuota } from "@/types/models";
 
 type Filtro = "todas" | "con-deuda" | "vencidas";
@@ -72,7 +73,18 @@ export default function ClientesPage() {
   // La revendedora solo ve los clientes que cargó ella (el filtro real está en
   // la capa de datos y, del lado del servidor, en RLS).
   const { soloPropios } = useAcceso();
+  const { bloqueado, abrirAviso } = useSuscripcion();
   const { clientes, isLoading } = useClientes(filtro);
+
+  const abrirNuevoCliente = () => {
+    // Si el plan está vencido o sin saldo, la capa de datos rechazaría el alta:
+    // mostramos el aviso de suscripción y no abrimos el formulario.
+    if (bloqueado) {
+      abrirAviso();
+      return;
+    }
+    setModalAbierto(true);
+  };
 
   const visibles = useMemo(() => {
     const consulta = normalizar(busqueda.trim());
@@ -125,7 +137,7 @@ export default function ClientesPage() {
     return (
       <Button
         variant="primary"
-        onClick={() => setModalAbierto(true)}
+        onClick={abrirNuevoCliente}
         iconLeft={<Plus className="h-4 w-4" aria-hidden="true" />}
         className="min-h-11"
       >
@@ -149,7 +161,7 @@ export default function ClientesPage() {
         action={
           <Button
             variant="primary"
-            onClick={() => setModalAbierto(true)}
+            onClick={abrirNuevoCliente}
             iconLeft={<Plus className="h-4 w-4" aria-hidden="true" />}
             className="min-h-11"
           >

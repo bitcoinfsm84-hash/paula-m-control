@@ -1,0 +1,623 @@
+import { db } from "@/db/dexie";
+import {
+  evaluarSuscripcion,
+  type EstadoSuscripcion,
+  type MotivoBloqueo,
+  type PlanSuscripcion,
+  type Suscripcion,
+  type UsoSuscripcion,
+} from "@/lib/suscripcion";
+import {
+  deserializarSuscripcion,
+  serializarSuscripcion,
+  SUSCRIPCION_SETTINGS_KEY,
+} from "@/lib/suscripcionActual";
+import {
+  getSupabaseClient,
+  getSupabaseSessionConTiempo,
+} from "@/lib/supabase/client";
+
+/**
+ * Lectura y operaciones de suscripciones contra Supabase (Fase 4).
+ *
+ * - Cliente: `mi_suscripcion()` (RPC SECURITY DEFINER), que devuelve plan,
+ *   estado, saldo, límites y uso del negocio de la persona logueada.
+ * - Superadmin: `admin_negocios()`, `cargar_saldo_negocio(...)` y el CRUD de
+ *   `planes` (con RLS de superadmin).
+ *
+ * Igual que el resto de la app, **nunca lanza**: devuelve un resultado tipado.
+ * Si la Fase 4 no está aplicada en la base, el motivo es `"sin_sql"` para que
+ * la UI lo explique.
+ */
+
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function comoObjeto(valor: unknown): Record<string, unknown> | null {
+  if (Array.isArray(valor)) return comoObjeto(valor[0]);
+  if (typeof valor === "object" && valor !== null) {
+    return valor as Record<string, unknown>;
+  }
+  return null;
+}
+
+function texto(valor: unknown): string | null {
+  return typeof valor === "string" && valor.trim() ? valor.trim() : null;
+}
+
+function numero(valor: unknown): number {
+  const n = typeof valor === "number" ? valor : Number(valor);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function booleano(valor: unknown): boolean {
+  return valor === true || valor === "true";
+}
+
+function estadoDe(valor: unknown): EstadoSuscripcion {
+  return valor === "trial" || valor === "activo" || valor === "vencido"
+    ? valor
+    : "trial";
+}
+
+function motivoDe(valor: unknown): MotivoBloqueo {
+  return valor === "vencida" || valor === "sin_saldo" || valor === "sin_suscripcion"
+    ? valor
+    : "ok";
+}
+
+function planDe(valor: unknown): PlanSuscripcion | null {
+  const fila = comoObjeto(valor);
+  if (!fila) return null;
+  const id = texto(fila.id);
+  if (!id) return null;
+
+  return {
+    id,
+    nombre: texto(fila.nombre) ?? "Plan",
+    precioUsd: numero(fila.precio_usd ?? fila.precioUsd),
+    limiteEmpleados: Math.max(
+      0,
+      Math.trunc(numero(fila.limite_empleados ?? fila.limiteEmpleados)),
+    ),
+    limiteRevendedores: Math.max(
+      0,
+      Math.trunc(numero(fila.limite_revendedores ?? fila.limiteRevendedores)),
+    ),
+    diasDuracion: Math.max(
+      1,
+      Math.trunc(numero(fila.dias_duracion ?? fila.diasDuracion)),
+    ),
+    activo: fila.activo === undefined ? undefined : booleano(fila.activo),
+  };
+}
+
+function usoDe(valor: unknown): UsoSuscripcion {
+  const fila = comoObjeto(valor);
+  return {
+    administradores: Math.max(
+      0,
+      Math.trunc(numero(fila?.administradores)),
+    ),
+    empleados: Math.max(0, Math.trunc(numero(fila?.empleados))),
+    revendedores: Math.max(0, Math.trunc(numero(fila?.revendedores))),
+  };
+}
+
+function esFuncionInexistente(error: {
+  code?: string | null;
+  message?: string | null;
+} | null | undefined): boolean {
+  if (!error) return false;
+  const codigo = (error.code ?? "").toUpperCase();
+  const mensaje = (error.message ?? "").toLowerCase();
+  return (
+    codigo === "PGRST202" ||
+    codigo === "42883" ||
+    mensaje.includes("could not find the function") ||
+    mensaje.includes("function public.")
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Cache local de la suscripción                                              */
+/* -------------------------------------------------------------------------- */
+
+export async function leerSuscripcionCache(): Promise<Suscripcion | null> {
+  try {
+    const fila = await db.settings.get(SUSCRIPCION_SETTINGS_KEY);
+    return deserializarSuscripcion(fila?.value);
+  } catch {
+    return null;
+  }
+}
+
+export async function guardarSuscripcionCache(
+  suscripcion: Suscripcion,
+): Promise<void> {
+  try {
+    await db.settings.put({
+      key: SUSCRIPCION_SETTINGS_KEY,
+      value: serializarSuscripcion(suscripcion),
+      updated_at: new Date().toISOString(),
+    });
+  } catch {
+    /* sin IndexedDB la app sigue funcionando: se consulta al abrir */
+  }
+}
+
+async function usuarioActual(): Promise<string | null> {
+  try {
+    const sesion = await getSupabaseSessionConTiempo(6000);
+    return sesion?.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Cliente: mi suscripción                                                    */
+/* -------------------------------------------------------------------------- */
+
+export interface ResultadoMiSuscripcion {
+  ok: boolean;
+  suscripcion?: Suscripcion;
+  motivo?: "sin_negocio" | "sin_sesion" | "sin_sql" | "error";
+  error?: string;
+}
+
+function parseSuscripcion(valor: unknown): Suscripcion | null {
+  const fila = comoObjeto(valor);
+  if (!fila) return null;
+
+  const plan = planDe(fila.plan);
+  const negocioId = texto(fila.negocio_id ?? fila.negocioId);
+  const nombreNegocio = texto(fila.nombre_negocio ?? fila.nombreNegocio) ?? "";
+  const sus = comoObjeto(fila.suscripcion);
+  if (!plan || !negocioId || !sus) return null;
+
+  const estado = estadoDe(sus.estado);
+  const fechaVencimiento = texto(sus.fecha_vencimiento);
+  const saldoDisponible = Math.max(0, numero(sus.saldo_disponible));
+  const evaluado = evaluarSuscripcion({
+    estado,
+    fechaVencimiento,
+    saldoDisponible,
+  });
+
+  const uso = usoDe(fila.uso);
+  const limites = comoObjeto(fila.limites);
+
+  return {
+    negocioId,
+    nombreNegocio,
+    plan,
+    estado,
+    estadoEfectivo: estadoDe(fila.estado_efectivo) ?? evaluado.estadoEfectivo,
+    fechaInicio: texto(sus.fecha_inicio),
+    fechaVencimiento: fechaVencimiento ?? new Date(0).toISOString(),
+    saldoDisponible,
+    diasRestantes:
+      fila.dias_restantes === undefined
+        ? evaluado.diasRestantes
+        : Math.max(0, Math.trunc(numero(fila.dias_restantes))),
+    vencida: fila.vencida === undefined ? evaluado.vencida : booleano(fila.vencida),
+    bloqueada:
+      fila.bloqueada === undefined ? evaluado.bloqueada : booleano(fila.bloqueada),
+    motivo:
+      fila.motivo === undefined
+        ? evaluado.motivo
+        : motivoDe(fila.motivo),
+    uso,
+    limites: {
+      empleados:
+        limites?.empleados === undefined
+          ? plan.limiteEmpleados
+          : Math.max(0, Math.trunc(numero(limites.empleados))),
+      revendedores:
+        limites?.revendedores === undefined
+          ? plan.limiteRevendedores
+          : Math.max(0, Math.trunc(numero(limites.revendedores))),
+    },
+    consultadoEn: new Date().toISOString(),
+  };
+}
+
+/** Lee la suscripción del negocio de la persona logueada. */
+export async function consultarMiSuscripcion(): Promise<ResultadoMiSuscripcion> {
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return { ok: false, motivo: "sin_sql", error: "Supabase no configurado." };
+  }
+
+  const usuarioId = await usuarioActual();
+  if (!usuarioId) return { ok: false, motivo: "sin_sesion" };
+
+  try {
+    const { data, error } = await cliente.rpc("mi_suscripcion");
+
+    if (error) {
+      return {
+        ok: false,
+        motivo: esFuncionInexistente(error) ? "sin_sql" : "error",
+        error: error.message,
+      };
+    }
+
+    const cuerpo = comoObjeto(data);
+    if (!cuerpo) {
+      return { ok: false, motivo: "error", error: "La base no devolvió datos." };
+    }
+    if (cuerpo.ok === false) {
+      return {
+        ok: false,
+        motivo: texto(cuerpo.motivo) === "sin_negocio" ? "sin_negocio" : "error",
+        error: texto(cuerpo.detalle) ?? undefined,
+      };
+    }
+
+    const suscripcion = parseSuscripcion(cuerpo);
+    if (!suscripcion) {
+      return { ok: false, motivo: "error", error: "Respuesta inesperada." };
+    }
+
+    return { ok: true, suscripcion };
+  } catch (fallo) {
+    return {
+      ok: false,
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Superadmin: negocios, saldo y planes                                       */
+/* -------------------------------------------------------------------------- */
+
+export interface NegocioAdmin {
+  id: string;
+  nombreNegocio: string;
+  slug: string | null;
+  creadoEn: string | null;
+  dueno: {
+    userId: string | null;
+    email: string | null;
+    nombre: string | null;
+    telefono: string | null;
+  };
+  plan: PlanSuscripcion | null;
+  suscripcion: {
+    estado: EstadoSuscripcion;
+    estadoEfectivo: EstadoSuscripcion;
+    fechaInicio: string | null;
+    fechaVencimiento: string | null;
+    saldoDisponible: number;
+    diasRestantes: number;
+    bloqueada: boolean;
+    motivo: MotivoBloqueo;
+  };
+  uso: UsoSuscripcion;
+}
+
+export interface ResultadoNegociosAdmin {
+  ok: boolean;
+  negocios: NegocioAdmin[];
+  motivo?: string;
+  error?: string;
+}
+
+function parseNegocioAdmin(valor: unknown): NegocioAdmin | null {
+  const fila = comoObjeto(valor);
+  if (!fila) return null;
+  const id = texto(fila.id);
+  if (!id) return null;
+
+  const dueno = comoObjeto(fila.dueno);
+  const plan = planDe(fila.plan);
+  const sus = comoObjeto(fila.suscripcion);
+  const evaluado = evaluarSuscripcion({
+    estado: estadoDe(sus?.estado),
+    fechaVencimiento: texto(sus?.fecha_vencimiento),
+    saldoDisponible: Math.max(0, numero(sus?.saldo_disponible)),
+  });
+
+  return {
+    id,
+    nombreNegocio: texto(fila.nombre_negocio) ?? "Negocio",
+    slug: texto(fila.slug),
+    creadoEn: texto(fila.creado_en),
+    dueno: {
+      userId: texto(dueno?.user_id),
+      email: texto(dueno?.email),
+      nombre: texto(dueno?.nombre),
+      telefono: texto(dueno?.telefono),
+    },
+    plan,
+    suscripcion: {
+      estado: estadoDe(sus?.estado),
+      estadoEfectivo:
+        texto(sus?.estado_efectivo) === null
+          ? evaluado.estadoEfectivo
+          : estadoDe(sus?.estado_efectivo),
+      fechaInicio: texto(sus?.fecha_inicio),
+      fechaVencimiento: texto(sus?.fecha_vencimiento),
+      saldoDisponible: Math.max(0, numero(sus?.saldo_disponible)),
+      diasRestantes:
+        sus?.dias_restantes === undefined
+          ? evaluado.diasRestantes
+          : Math.max(0, Math.trunc(numero(sus?.dias_restantes))),
+      bloqueada:
+        sus?.bloqueada === undefined ? evaluado.bloqueada : booleano(sus?.bloqueada),
+      motivo:
+        sus?.motivo === undefined ? evaluado.motivo : motivoDe(sus?.motivo),
+    },
+    uso: usoDe(fila.uso),
+  };
+}
+
+/** Todos los negocios con dueño, plan, suscripción y uso (solo superadmin). */
+export async function listarNegociosAdmin(): Promise<ResultadoNegociosAdmin> {
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return { ok: false, negocios: [], motivo: "sin_sql", error: "Supabase no configurado." };
+  }
+
+  try {
+    const { data, error } = await cliente.rpc("admin_negocios");
+    if (error) {
+      return {
+        ok: false,
+        negocios: [],
+        motivo: esFuncionInexistente(error) ? "sin_sql" : "error",
+        error: error.message,
+      };
+    }
+
+    const cuerpo = comoObjeto(data);
+    if (!cuerpo) {
+      return { ok: false, negocios: [], motivo: "error", error: "Respuesta inesperada." };
+    }
+    if (cuerpo.ok === false) {
+      return {
+        ok: false,
+        negocios: [],
+        motivo: texto(cuerpo.motivo) ?? "error",
+        error: texto(cuerpo.detalle) ?? undefined,
+      };
+    }
+
+    const filas = Array.isArray(cuerpo.negocios) ? cuerpo.negocios : [];
+    return {
+      ok: true,
+      negocios: filas
+        .map((fila) => parseNegocioAdmin(fila))
+        .filter((fila): fila is NegocioAdmin => fila !== null),
+    };
+  } catch (fallo) {
+    return {
+      ok: false,
+      negocios: [],
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
+export interface ResultadoCargarSaldo {
+  ok: boolean;
+  saldoDisponible?: number;
+  fechaVencimiento?: string | null;
+  plan?: PlanSuscripcion | null;
+  motivo?: string;
+  error?: string;
+}
+
+/** Carga saldo prepago y extiende el vencimiento (solo superadmin). */
+export async function cargarSaldoNegocio(
+  negocioId: string,
+  monto: number,
+  comprobanteUrl?: string | null,
+): Promise<ResultadoCargarSaldo> {
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return { ok: false, motivo: "sin_sql", error: "Supabase no configurado." };
+  }
+  if (!UUID.test(negocioId)) {
+    return { ok: false, motivo: "no_existe", error: "Negocio inválido." };
+  }
+  if (!Number.isFinite(monto) || monto <= 0) {
+    return { ok: false, motivo: "monto_invalido", error: "El monto debe ser mayor a 0." };
+  }
+
+  try {
+    const { data, error } = await cliente.rpc("cargar_saldo_negocio", {
+      p_negocio_id: negocioId,
+      p_monto: monto,
+      p_comprobante_url: comprobanteUrl?.trim() || null,
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        motivo: esFuncionInexistente(error) ? "sin_sql" : "error",
+        error: error.message,
+      };
+    }
+
+    const cuerpo = comoObjeto(data);
+    if (!cuerpo) {
+      return { ok: false, motivo: "error", error: "La base no devolvió datos." };
+    }
+    if (cuerpo.ok === false) {
+      return {
+        ok: false,
+        motivo: texto(cuerpo.motivo) ?? "error",
+        error: texto(cuerpo.detalle) ?? undefined,
+      };
+    }
+
+    return {
+      ok: true,
+      saldoDisponible: Math.max(0, numero(cuerpo.saldo_disponible)),
+      fechaVencimiento: texto(cuerpo.fecha_vencimiento),
+      plan: planDe(cuerpo.plan),
+    };
+  } catch (fallo) {
+    return {
+      ok: false,
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Superadmin: planes (tabla con RLS)                                         */
+/* -------------------------------------------------------------------------- */
+
+export interface ResultadoPlanes {
+  ok: boolean;
+  planes: PlanSuscripcion[];
+  error?: string;
+}
+
+function planDesdeFila(fila: Record<string, unknown>): PlanSuscripcion | null {
+  const id = texto(fila.id);
+  if (!id) return null;
+  return {
+    id,
+    nombre: texto(fila.nombre) ?? "Plan",
+    precioUsd: numero(fila.precio_usd),
+    limiteEmpleados: Math.max(0, Math.trunc(numero(fila.limite_empleados))),
+    limiteRevendedores: Math.max(0, Math.trunc(numero(fila.limite_revendedores))),
+    diasDuracion: Math.max(1, Math.trunc(numero(fila.dias_duracion))),
+    activo: fila.activo === undefined ? undefined : booleano(fila.activo),
+  };
+}
+
+/** Lista los planes (cualquier cuenta logueada puede leerlos). */
+export async function listarPlanes(): Promise<ResultadoPlanes> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, planes: [], error: "Supabase no configurado." };
+
+  try {
+    const { data, error } = await cliente
+      .from("planes")
+      .select(
+        "id, nombre, precio_usd, limite_empleados, limite_revendedores, dias_duracion, activo",
+      )
+      .order("precio_usd", { ascending: true });
+
+    if (error) return { ok: false, planes: [], error: error.message };
+
+    return {
+      ok: true,
+      planes: (data ?? [])
+        .map((fila) => planDesdeFila(fila as Record<string, unknown>))
+        .filter((fila): fila is PlanSuscripcion => fila !== null),
+    };
+  } catch (fallo) {
+    return {
+      ok: false,
+      planes: [],
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
+export interface PlanInput {
+  nombre: string;
+  precioUsd: number;
+  limiteEmpleados: number;
+  limiteRevendedores: number;
+  diasDuracion: number;
+}
+
+/** Crea un plan (solo superadmin por RLS). */
+export async function crearPlan(
+  input: PlanInput,
+): Promise<{ ok: boolean; plan?: PlanSuscripcion; error?: string }> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, error: "Supabase no configurado." };
+
+  const nombre = input.nombre.trim();
+  if (!nombre) return { ok: false, error: "Poné un nombre de plan." };
+  if (!Number.isFinite(input.precioUsd) || input.precioUsd < 0) {
+    return { ok: false, error: "El precio no puede ser negativo." };
+  }
+
+  try {
+    const { data, error } = await cliente
+      .from("planes")
+      .insert({
+        nombre,
+        precio_usd: input.precioUsd,
+        limite_empleados: Math.max(0, Math.trunc(input.limiteEmpleados)),
+        limite_revendedores: Math.max(0, Math.trunc(input.limiteRevendedores)),
+        dias_duracion: Math.max(1, Math.trunc(input.diasDuracion)),
+        activo: true,
+      })
+      .select(
+        "id, nombre, precio_usd, limite_empleados, limite_revendedores, dias_duracion",
+      )
+      .maybeSingle();
+
+    if (error) return { ok: false, error: error.message };
+    const plan = data ? planDesdeFila(data as Record<string, unknown>) : null;
+    if (!plan) return { ok: false, error: "La base no devolvió el plan." };
+    return { ok: true, plan };
+  } catch (fallo) {
+    return {
+      ok: false,
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
+/** Edita un plan (precio, límites, días o activo). Solo superadmin. */
+export async function actualizarPlan(
+  planId: string,
+  cambios: Partial<PlanInput> & { activo?: boolean },
+): Promise<{ ok: boolean; error?: string }> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, error: "Supabase no configurado." };
+  if (!UUID.test(planId)) return { ok: false, error: "Plan inválido." };
+
+  const parche: Record<string, unknown> = { actualizado_en: new Date().toISOString() };
+  if (cambios.nombre !== undefined) {
+    const nombre = cambios.nombre.trim();
+    if (!nombre) return { ok: false, error: "El nombre no puede quedar vacío." };
+    parche.nombre = nombre;
+  }
+  if (cambios.precioUsd !== undefined) {
+    if (!Number.isFinite(cambios.precioUsd) || cambios.precioUsd < 0) {
+      return { ok: false, error: "El precio no puede ser negativo." };
+    }
+    parche.precio_usd = cambios.precioUsd;
+  }
+  if (cambios.limiteEmpleados !== undefined) {
+    parche.limite_empleados = Math.max(0, Math.trunc(cambios.limiteEmpleados));
+  }
+  if (cambios.limiteRevendedores !== undefined) {
+    parche.limite_revendedores = Math.max(
+      0,
+      Math.trunc(cambios.limiteRevendedores),
+    );
+  }
+  if (cambios.diasDuracion !== undefined) {
+    parche.dias_duracion = Math.max(1, Math.trunc(cambios.diasDuracion));
+  }
+  if (cambios.activo !== undefined) parche.activo = cambios.activo;
+
+  try {
+    const { error } = await cliente.from("planes").update(parche).eq("id", planId);
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  } catch (fallo) {
+    return {
+      ok: false,
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}

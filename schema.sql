@@ -692,53 +692,46 @@ CREATE POLICY "impersonaciones_select_super" ON public.impersonaciones
     FOR SELECT USING (public.es_superadmin());
 
 -- ==============================================================================
--- 20. MULTI-TENANT (FASE 1) ó PASO SIGUIENTE OBLIGATORIO
+-- 20. MULTI-TENANT (FASE 1) ‚Äî PASO SIGUIENTE
 -- ==============================================================================
--- Este script crea la base "de un solo dueÒo". Para el modelo multi-tenant
--- (dueÒa + empleadas + revendedoras, cada negocio con sus datos y RLS por rol)
--- hay que ejecutar DESPU…S, en el mismo SQL Editor:
---
+-- Despu√©s de este script, ejecut√° en el mismo SQL Editor:
 --     supabase/sql/multi-tenant-fase1.sql
---
--- Ese script es idempotente: agrega `negocios`, `miembros_negocio`,
--- `negocio_id` en las tablas de datos y reemplaza las polÌticas RLS por las
--- de multi-tenant. Sin Èl, la app funciona en "modo legado" (una cuenta por
--- dispositivo) y la UI avisa que falta la migraciÛn.
---
--- La migraciÛn formal equivalente est· en:
---     supabase/migrations/20261115000000_multi_tenant.sql
--- DocumentaciÛn: MULTI-TENANT.md
+-- Crea `negocios` y `miembros_negocio`, agrega `negocio_id` a las tablas de
+-- datos y reemplaza las pol√≠ticas RLS por las de multi-tenant (admin/empleado/
+-- revendedor; superadmin solo negocios y miembros).
+-- Migraci√≥n formal: supabase/migrations/20261115000000_multi_tenant.sql
+-- Documentaci√≥n: MULTI-TENANT.md
 
 -- ==============================================================================
--- 21. CAT¡LOGO P⁄BLICO (FASE 2.1) ó PASO SIGUIENTE
+-- 21. CAT√ÅLOGO P√öBLICO (FASE 2.1) ‚Äî PASO SIGUIENTE
 -- ==============================================================================
--- Para publicar el cat·logo compartible por WhatsApp (sin login de la clienta)
--- ejecut· despuÈs, en el mismo SQL Editor:
---
 --     supabase/sql/fase2-1-catalogo-publico.sql
---
--- Agrega `slug` y `telefono` en `negocios`, `descripcion` en `productos` y las
--- RPC p˙blicas `catalogo_publico` / `catalogo_producto_publico`. Las clientas
--- leen SOLO por esas RPC (anon sigue sin acceso a las tablas por RLS).
---
--- MigraciÛn formal: supabase/migrations/20261116000000_catalogo_publico.sql
--- DocumentaciÛn: CATALOGO-PUBLICO.md
+-- Agrega `slug`/`telefono` a `negocios`, `descripcion` a `productos` y las RPC
+-- p√∫blicas `catalogo_publico` / `catalogo_producto_publico` (cat√°logo sin login).
+-- Migraci√≥n formal: supabase/migrations/20261116000000_catalogo_publico.sql
+-- Documentaci√≥n: CATALOGO-PUBLICO.md
 
 -- ==============================================================================
--- 22. EQUIPO E INVITACIONES (FASE 3) ó PASO SIGUIENTE
+-- 22. EQUIPO E INVITACIONES (FASE 3) ‚Äî PASO SIGUIENTE
 -- ==============================================================================
--- Para el onboarding de negocios nuevos y el panel de equipo de la dueÒa
--- (invitar empleadas/revendedoras, listar miembros, activar/desactivar acceso)
--- ejecut· despuÈs, en el mismo SQL Editor:
---
 --     supabase/sql/fase3-equipo-invitaciones.sql
---
 -- Crea las RPC `invitar_miembro`, `equipo_negocio` y `cambiar_estado_miembro`
--- (SECURITY DEFINER, solo `authenticated`). Hacen falta porque el cliente no
--- puede leer `auth.users` de otras cuentas: asÌ el admin invita por email sin
--- exponer datos de terceros. El alta de negocio del onboarding es un INSERT
--- normal en `negocios` (RLS: dueno_id = auth.uid(); el trigger de Fase 1 deja
--- a la persona como admin).
---
--- MigraciÛn formal: supabase/migrations/20261117000000_equipo_invitaciones.sql
--- DocumentaciÛn: ONBOARDING-Y-EQUIPO.md
+-- (SECURITY DEFINER, solo `authenticated`) para invitar por email sin exponer
+-- datos de terceros. El alta de negocio del onboarding es un INSERT normal en
+-- `negocios` (RLS: dueno_id = auth.uid(); el trigger de Fase 1 deja admin).
+-- Migraci√≥n formal: supabase/migrations/20261117000000_equipo_invitaciones.sql
+-- Documentaci√≥n: ONBOARDING-Y-EQUIPO.md
+
+-- ==============================================================================
+-- 23. SUSCRIPCIONES Y BILLETERA PREPAGA (FASE 4) ‚Äî PASO SIGUIENTE
+-- ==============================================================================
+--     supabase/sql/fase4-suscripciones.sql
+-- Crea `planes` (Emprendedor/Equipo/Mayorista), `suscripciones` (una por
+-- negocio) y `billetera_movimientos`; asigna trial de 45 d√≠as a los negocios
+-- nuevos y a los existentes; agrega validaci√≥n de l√≠mites a `invitar_miembro`;
+-- y crea las RPC `mi_suscripcion`, `cargar_saldo_negocio` y `admin_negocios`.
+-- Los datos de cobro (alias/CBU/WhatsApp) se configuran por variables de
+-- entorno: NEXT_PUBLIC_ALIAS_COBRO, NEXT_PUBLIC_CBU_COBRO y
+-- NEXT_PUBLIC_WHATSAPP_COBRO.
+-- Migraci√≥n formal: supabase/migrations/20261118000000_suscripciones.sql
+-- Documentaci√≥n: SUSCRIPCIONES.md

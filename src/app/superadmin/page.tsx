@@ -63,6 +63,7 @@ import {
   SeccionSeguridad,
   SeccionSoporte,
 } from "@/components/superadmin/fase1";
+import { SuscripcionesPanel } from "@/components/superadmin/suscripciones-panel";
 import {
   resumirVerificacion,
   verificarFunciones,
@@ -883,6 +884,9 @@ function SuperadminContenido() {
           </Card>
         )}
       </section>
+
+      {/* Suscripciones y billetera (Fase 4) */}
+      <SuscripcionesPanel />
 
       {/* Cuentas */}
       {/* Apps (locales) administradas */}

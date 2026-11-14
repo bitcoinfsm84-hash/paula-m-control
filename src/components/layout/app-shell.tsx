@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { AuthGate } from "@/components/auth/AuthGate";
 import { AccesoProvider } from "@/components/auth/AccesoProvider";
+import { SuscripcionProvider } from "@/components/auth/SuscripcionProvider";
 import { AvisoMultitenant } from "@/components/auth/AvisoMultitenant";
 import { MigrationNotice } from "@/components/auth/MigrationNotice";
 import { RutaPorRol } from "@/components/auth/RutaPorRol";
@@ -65,7 +66,8 @@ function PublicShell({
 function ProtectedShell({ children }: AppShellProps) {
   return (
     <AccesoProvider>
-      <div className="min-h-dvh bg-paper">
+      <SuscripcionProvider>
+        <div className="min-h-dvh bg-paper">
         <a
           href="#contenido"
           className="fixed left-4 top-4 z-[80] -translate-y-24 rounded-md bg-accent px-4 py-3 text-sm font-semibold text-surface shadow-sheet transition-transform duration-[var(--dur)] ease-paper focus:translate-y-0 focus-ring"
@@ -94,7 +96,8 @@ function ProtectedShell({ children }: AppShellProps) {
         </div>
 
         <BottomNav />
-      </div>
+        </div>
+      </SuscripcionProvider>
     </AccesoProvider>
   );
 }

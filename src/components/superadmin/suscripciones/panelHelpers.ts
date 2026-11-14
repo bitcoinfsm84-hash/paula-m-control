@@ -1,0 +1,337 @@
+// Imports relativos con extensión `.ts`: este módulo se testea con node --test
+// (no resuelve el alias `@/`).
+import { formatDateShort } from "../../../lib/format.ts";
+import { formatearUsd } from "../../../lib/suscripcion.ts";
+
+/**
+ * Decisiones puras del panel de suscripciones del superadmin (Fase 4).
+ *
+ * Sin React ni Supabase: validaciones de formularios, búsqueda de negocios,
+ * textos del recibo y mensajes de error se testean en `node --test`.
+ */
+
+/** Campos mínimos para buscar un negocio. */
+export interface NegocioBuscable {
+  nombreNegocio: string;
+  slug: string | null;
+  dueno: {
+    email: string | null;
+    nombre: string | null;
+  };
+}
+
+/** Normaliza para buscar sin acentos y sin distinguir mayúsculas. */
+function normalizar(valor: string | null | undefined): string {
+  return (valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+/**
+ * Filtra negocios por nombre, slug o email/nombre del dueño.
+ * Una búsqueda vacía devuelve todos, sin mutar la lista original.
+ */
+export function filtrarNegocios<T extends NegocioBuscable>(
+  negocios: readonly T[],
+  busqueda: string | null | undefined,
+): T[] {
+  const termino = normalizar(busqueda);
+  if (!termino) return [...negocios];
+
+  return negocios.filter((negocio) => {
+    const campos = [
+      negocio.nombreNegocio,
+      negocio.slug,
+      negocio.dueno.email,
+      negocio.dueno.nombre,
+    ];
+    return campos.some((campo) => normalizar(campo).includes(termino));
+  });
+}
+
+/** Número desde el texto del formulario (acepta coma o punto decimal). */
+export function parsearMontoUsd(
+  valor: string | number | null | undefined,
+): number {
+  if (typeof valor === "number") return Number.isFinite(valor) ? valor : NaN;
+
+  const limpio = (valor ?? "")
+    .trim()
+    .replace(/\s/g, "")
+    .replace(/us\$/gi, "")
+    .replace(/\$/g, "")
+    .replace(",", ".");
+
+  if (!limpio) return NaN;
+  const numero = Number(limpio);
+  return Number.isFinite(numero) ? numero : NaN;
+}
+
+export interface MontoValidado {
+  ok: boolean;
+  monto: number;
+  error?: string;
+}
+
+/** Valida el monto de una carga de saldo: USD > 0, redondeado a centavos. */
+export function validarMontoUsd(
+  valor: string | number | null | undefined,
+): MontoValidado {
+  const monto = parsearMontoUsd(valor);
+  if (!Number.isFinite(monto)) {
+    return { ok: false, monto: 0, error: "Escribí un monto en dólares." };
+  }
+  if (monto <= 0) {
+    return {
+      ok: false,
+      monto: 0,
+      error: "El monto tiene que ser mayor a 0.",
+    };
+  }
+  return { ok: true, monto: Math.round(monto * 100) / 100 };
+}
+
+export interface ComprobanteValidado {
+  ok: boolean;
+  /** URL limpia o `null` si el campo quedó vacío. */
+  url: string | null;
+  error?: string;
+}
+
+/** El comprobante es opcional; si viene, tiene que ser un link http(s). */
+export function validarComprobante(
+  valor: string | null | undefined,
+): ComprobanteValidado {
+  const texto = (valor ?? "").trim();
+  if (!texto) return { ok: true, url: null };
+
+  try {
+    const url = new URL(texto);
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return {
+        ok: false,
+        url: null,
+        error: "El comprobante tiene que ser un link http(s).",
+      };
+    }
+    return { ok: true, url: texto };
+  } catch {
+    return {
+      ok: false,
+      url: null,
+      error: "El comprobante tiene que ser un link válido.",
+    };
+  }
+}
+
+export interface FormularioPlanValores {
+  nombre: string;
+  precioUsd: string | number;
+  limiteEmpleados: string | number;
+  limiteRevendedores: string | number;
+  diasDuracion: string | number;
+}
+
+export interface PlanValidado {
+  ok: boolean;
+  error?: string;
+  plan?: {
+    nombre: string;
+    precioUsd: number;
+    limiteEmpleados: number;
+    limiteRevendedores: number;
+    diasDuracion: number;
+  };
+}
+
+function parsearEntero(valor: string | number): number | null {
+  if (typeof valor === "number") {
+    return Number.isFinite(valor) ? Math.trunc(valor) : null;
+  }
+  const limpio = (valor ?? "").trim().replace(",", ".");
+  if (!limpio) return null;
+  const numero = Number(limpio);
+  return Number.isFinite(numero) ? Math.trunc(numero) : null;
+}
+
+/**
+ * Valida el formulario de alta/edición de un plan.
+ *
+ * Precio y límites nunca negativos (la base también lo exige); la duración
+ * mínima es 1 día para que el plan tenga sentido.
+ */
+export function validarPlanFormulario(
+  datos: FormularioPlanValores,
+): PlanValidado {
+  const nombre = (datos.nombre ?? "").trim();
+  if (nombre.length < 2) {
+    return { ok: false, error: "Poné un nombre de plan (mínimo 2 letras)." };
+  }
+
+  const precio = parsearMontoUsd(datos.precioUsd);
+  if (!Number.isFinite(precio)) {
+    return { ok: false, error: "El precio tiene que ser un número." };
+  }
+  if (precio < 0) {
+    return { ok: false, error: "El precio no puede ser negativo." };
+  }
+
+  const empleados = parsearEntero(datos.limiteEmpleados);
+  if (empleados === null || empleados < 0) {
+    return {
+      ok: false,
+      error: "El límite de empleadas no puede ser negativo.",
+    };
+  }
+
+  const revendedores = parsearEntero(datos.limiteRevendedores);
+  if (revendedores === null || revendedores < 0) {
+    return {
+      ok: false,
+      error: "El límite de revendedoras no puede ser negativo.",
+    };
+  }
+
+  const dias = parsearEntero(datos.diasDuracion);
+  if (dias === null || dias < 1) {
+    return {
+      ok: false,
+      error: "La duración tiene que ser de al menos 1 día.",
+    };
+  }
+
+  return {
+    ok: true,
+    plan: {
+      nombre,
+      precioUsd: Math.round(precio * 100) / 100,
+      limiteEmpleados: empleados,
+      limiteRevendedores: revendedores,
+      diasDuracion: dias,
+    },
+  };
+}
+
+/** ¿El error de Supabase es "falta correr el SQL de la Fase 4"? */
+export function pareceFaltaSql(error: string | null | undefined): boolean {
+  const texto = (error ?? "").toLowerCase();
+  return (
+    texto.includes("does not exist") ||
+    texto.includes("could not find the table") ||
+    texto.includes("schema cache") ||
+    texto.includes("no existe la relación") ||
+    texto.includes("pgrst205")
+  );
+}
+
+/** Mensaje legible para los motivos de `cargar_saldo_negocio`. */
+export function mensajeErrorSaldo(
+  motivo: string | null | undefined,
+): string {
+  switch (motivo) {
+    case "no_superadmin":
+      return "Solo una cuenta superadmin puede cargar saldo.";
+    case "monto_invalido":
+      return "El monto tiene que ser mayor a 0.";
+    case "no_existe":
+      return "Ese negocio ya no existe. Recargá la lista.";
+    case "sin_sql":
+      return "Falta aplicar el SQL de la Fase 4 (suscripciones).";
+    default:
+      return "No pudimos cargar el saldo. Probá de nuevo.";
+  }
+}
+
+/** Mensaje legible para el alta/edición de planes (nunca SQL crudo). */
+export function mensajeErrorPlan(error: string | null | undefined): string {
+  const texto = (error ?? "").trim();
+  if (!texto) return "No pudimos guardar el plan. Probá de nuevo.";
+  if (pareceFaltaSql(texto)) {
+    return "Falta aplicar el SQL de la Fase 4 (suscripciones).";
+  }
+  // Los mensajes de validación de la fundación son cortos y en español.
+  if (texto.length <= 120 && !/[{}]/.test(texto)) return texto;
+  return "No pudimos guardar el plan. Probá de nuevo.";
+}
+
+/** Texto corto del motivo de bloqueo (null si no está bloqueada). */
+export function textoMotivoBloqueo(
+  motivo: string | null | undefined,
+): string | null {
+  if (motivo === "vencida") return "Suscripción vencida";
+  if (motivo === "sin_saldo") return "Sin saldo prepago";
+  if (motivo === "sin_suscripcion") return "Sin suscripción";
+  return null;
+}
+
+function contar(
+  cantidad: number,
+  singular: string,
+  plural: string,
+): string {
+  return `${cantidad} ${cantidad === 1 ? singular : plural}`;
+}
+
+/** "1 admin · 2 empleadas · 0 revendedoras" para la fila del negocio. */
+export function textoUso(uso: {
+  administradores: number;
+  empleados: number;
+  revendedores: number;
+}): string {
+  return [
+    contar(uso.administradores, "admin", "admins"),
+    contar(uso.empleados, "empleada", "empleadas"),
+    contar(uso.revendedores, "revendedora", "revendedoras"),
+  ].join(" · ");
+}
+
+export interface DatosMensajeRecibo {
+  negocioNombre: string;
+  monto: number;
+  saldoDisponible: number;
+  fechaVencimiento?: string | null;
+  planNombre?: string | null;
+}
+
+/** Texto que acompaña la imagen del recibo en WhatsApp. */
+export function mensajeReciboPago(datos: DatosMensajeRecibo): string {
+  const partes = [
+    `¡Hola! Recibimos el pago de ${formatearUsd(datos.monto)} de ${datos.negocioNombre.trim()}.`,
+    `Saldo disponible: ${formatearUsd(datos.saldoDisponible)}.`,
+  ];
+
+  if (datos.fechaVencimiento) {
+    partes.push(`Próximo vencimiento: ${formatDateShort(datos.fechaVencimiento)}.`);
+  }
+  if (datos.planNombre?.trim()) {
+    partes.push(`Plan: ${datos.planNombre.trim()}.`);
+  }
+
+  partes.push("¡Gracias! — Paula M control");
+  return partes.join(" ");
+}
+
+/** Número de recibo estable y legible: `PM-AAAAMMDD-XXXX`. */
+export function numeroRecibo(fecha: Date, negocioId: string): string {
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+  const dia = String(fecha.getDate()).padStart(2, "0");
+  const sufijo =
+    (negocioId ?? "").replace(/-/g, "").slice(0, 4).toUpperCase() || "0000";
+  return `PM-${anio}${mes}${dia}-${sufijo}`;
+}
+
+/** Nombre de archivo del PNG del recibo (sin caracteres raros). */
+export function nombreArchivoRecibo(
+  slug: string | null | undefined,
+  numero: string,
+): string {
+  const base =
+    (slug ?? "")
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "negocio";
+  return `recibo-${base}-${numero}.png`;
+}

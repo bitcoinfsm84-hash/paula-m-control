@@ -1,0 +1,635 @@
+"use client";
+
+import { useState } from "react";
+import {
+  AlertTriangle,
+  CalendarClock,
+  Copy,
+  CreditCard,
+  MessageCircle,
+  RefreshCw,
+  Wallet,
+} from "lucide-react";
+
+import { useAcceso } from "@/components/auth/AccesoProvider";
+import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
+import {
+  porcentajeUso,
+  textoUso,
+  tonoEstadoSuscripcion,
+  tonoUso,
+} from "@/components/suscripcion/helpers";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { ProgressBar } from "@/components/ui/progress";
+import { Sheet } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
+import { formatDateShort } from "@/lib/format";
+import {
+  datosDeCobro,
+  linkComprobante,
+} from "@/lib/pagosInfo";
+import {
+  etiquetaEstadoSuscripcion,
+  formatearUsd,
+  mensajeBloqueo,
+  textoDiasRestantes,
+} from "@/lib/suscripcion";
+import { cn } from "@/lib/utils";
+
+/**
+ * Pantalla "Mi suscripción" (Fase 4).
+ *
+ * Es la cara visible del plan: estado, días restantes, saldo a favor, uso del
+ * equipo y los datos para cargar saldo. Se puede abrir aunque la cuenta esté
+ * bloqueada: es justamente donde se resuelve.
+ *
+ * Los datos de cobro se leen con referencias directas a `process.env` para que
+ * Next los inline en el bundle del cliente; `datosDeCobro()` sigue siendo la
+ * única fuente de verdad y acepta ese objeto.
+ */
+
+const COBRO = datosDeCobro({
+  NEXT_PUBLIC_ALIAS_COBRO: process.env.NEXT_PUBLIC_ALIAS_COBRO,
+  NEXT_PUBLIC_CBU_COBRO: process.env.NEXT_PUBLIC_CBU_COBRO,
+  NEXT_PUBLIC_WHATSAPP_COBRO: process.env.NEXT_PUBLIC_WHATSAPP_COBRO,
+});
+
+const SQL_FASE_4 = "supabase/sql/fase4-suscripciones.sql";
+
+function copiarConSeleccion(texto: string): boolean {
+  if (typeof document === "undefined") return false;
+
+  try {
+    const area = document.createElement("textarea");
+    area.value = texto;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.top = "-1000px";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const copiado = document.execCommand("copy");
+    document.body.removeChild(area);
+    return copiado;
+  } catch {
+    return false;
+  }
+}
+
+async function copiarTexto(texto: string): Promise<boolean> {
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    }
+  } catch {
+    /* permiso denegado: probamos el fallback */
+  }
+  return copiarConSeleccion(texto);
+}
+
+export default function SuscripcionPage() {
+  const { nombreNegocio } = useAcceso();
+  const {
+    suscripcion,
+    cargando,
+    error,
+    sinSql,
+    bloqueado,
+    motivo,
+    diasRestantes,
+    plan,
+    saldo,
+    uso,
+    limites,
+    refrescar,
+  } = useSuscripcion();
+  const { toast } = useToast();
+  const [sheetAbierto, setSheetAbierto] = useState(false);
+
+  const abrirCobro = () => setSheetAbierto(true);
+  const cerrarCobro = () => setSheetAbierto(false);
+
+  const nombreDelNegocio = suscripcion?.nombreNegocio ?? nombreNegocio;
+  const planActual = suscripcion?.plan ?? plan;
+  const usoActual = uso ?? suscripcion?.uso ?? null;
+  const limitesActuales = limites ?? suscripcion?.limites ?? null;
+  const vencida = suscripcion?.vencida ?? motivo === "vencida";
+  const whatsapp = linkComprobante(
+    COBRO,
+    nombreDelNegocio,
+    planActual?.nombre,
+  );
+
+  async function copiar(etiqueta: string, valor: string) {
+    const ok = await copiarTexto(valor);
+    toast({
+      title: ok ? `${etiqueta} copiado` : "No pudimos copiar",
+      description: ok
+        ? "Ya lo tenés en el portapapeles."
+        : "Seleccioná el dato y copialo a mano.",
+      tone: ok ? "success" : "error",
+    });
+  }
+
+  const header = (
+    <PageHeader
+      backHref="/"
+      eyebrow="Suscripción"
+      title="Mi suscripción"
+      subtitle={
+        nombreDelNegocio
+          ? `Plan, saldo y pagos de ${nombreDelNegocio}.`
+          : "Plan, saldo y pagos de tu negocio."
+      }
+    />
+  );
+
+  if (cargando && !suscripcion) {
+    return (
+      <div className="space-y-5 pb-8" aria-busy="true">
+        {header}
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <div className="space-y-3 p-4 md:p-5">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-8 w-44" />
+              <Skeleton className="h-14 w-32" />
+              <Skeleton className="h-20 w-full" />
+            </div>
+          </Card>
+          <Card>
+            <div className="space-y-3 p-4 md:p-5">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-10 w-36" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-11 w-full" />
+            </div>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5 pb-8">
+      {header}
+
+      {sinSql ? (
+        <Card tone="amber">
+          <div className="space-y-3 p-4 md:p-5">
+            <div className="flex items-start gap-2">
+              <AlertTriangle
+                aria-hidden="true"
+                className="mt-0.5 h-5 w-5 shrink-0 text-amber"
+                strokeWidth={1.75}
+              />
+              <div className="min-w-0 space-y-1">
+                <h2 className="font-display text-h2 text-ink">
+                  Falta aplicar el SQL de la suscripción
+                </h2>
+                <p className="text-sm text-ink-2">
+                  Corré{" "}
+                  <code className="rounded-xs bg-surface px-1 py-0.5 font-mono text-xs">
+                    {SQL_FASE_4}
+                  </code>{" "}
+                  en el SQL Editor de Supabase y recargá esta pantalla. Mientras
+                  tanto, el plan y el saldo todavía no se pueden leer.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void refrescar()}
+                loading={cargando}
+                iconLeft={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
+                className="gap-2"
+              >
+                Reintentar
+              </Button>
+              <Button
+                type="button"
+                onClick={abrirCobro}
+                iconLeft={<CreditCard className="h-4 w-4" aria-hidden="true" />}
+                className="gap-2"
+              >
+                Cargar Saldo
+              </Button>
+            </div>
+          </div>
+        </Card>
+      ) : null}
+
+      {!sinSql && error ? (
+        <Card tone="danger">
+          <div className="space-y-3 p-4 md:p-5">
+            <div className="flex items-start gap-2">
+              <AlertTriangle
+                aria-hidden="true"
+                className="mt-0.5 h-5 w-5 shrink-0 text-danger"
+                strokeWidth={1.75}
+              />
+              <div className="min-w-0 space-y-1">
+                <h2 className="font-display text-h2 text-ink">
+                  No pudimos actualizar tu suscripción
+                </h2>
+                <p className="text-sm text-ink-2">{error}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void refrescar()}
+                loading={cargando}
+                iconLeft={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
+                className="gap-2"
+              >
+                Reintentar
+              </Button>
+              <Button type="button" onClick={abrirCobro} className="gap-2">
+                Cargar Saldo
+              </Button>
+            </div>
+          </div>
+        </Card>
+      ) : null}
+
+      {!suscripcion && !sinSql && !error ? (
+        <Card>
+          <div className="space-y-3 p-5 text-center sm:p-6">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-md border border-line bg-surface-2 text-ink-3">
+              <Wallet
+                aria-hidden="true"
+                className="h-5 w-5"
+                strokeWidth={1.75}
+              />
+            </span>
+            <h2 className="font-display text-title text-ink">
+              Todavía no pudimos leer tu plan
+            </h2>
+            <p className="mx-auto max-w-sm text-sm text-ink-2">
+              Puede ser un problema de conexión o que la suscripción todavía no
+              esté creada. Probá de nuevo; tus datos siguen guardados.
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button
+                type="button"
+                onClick={() => void refrescar()}
+                loading={cargando}
+                iconLeft={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
+                className="gap-2"
+              >
+                Reintentar
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={abrirCobro}
+                className="gap-2"
+              >
+                Cargar Saldo
+              </Button>
+            </div>
+          </div>
+        </Card>
+      ) : null}
+
+      {suscripcion && planActual ? (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start">          <Card>
+            <div className="space-y-4 p-4 md:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="eyebrow">Plan actual</p>
+                  <h2 className="font-display text-title text-ink">
+                    {planActual.nombre}
+                  </h2>
+                </div>
+                <Badge tone={tonoEstadoSuscripcion(suscripcion.estadoEfectivo)}>
+                  {etiquetaEstadoSuscripcion(suscripcion.estadoEfectivo)}
+                </Badge>
+              </div>
+
+              <div className="flex flex-wrap items-end gap-x-1.5 gap-y-0.5">
+                <span className="amount text-[2.5rem] text-ink">
+                  {formatearUsd(planActual.precioUsd)}
+                </span>
+                <span className="pb-1 text-sm text-ink-3">/mes</span>
+              </div>
+
+              <div className="flex items-start gap-2 rounded-md border border-line bg-surface-2/50 px-3 py-2.5">
+                <CalendarClock
+                  aria-hidden="true"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+                  strokeWidth={1.75}
+                />
+                <div className="min-w-0 text-sm">
+                  <p className="font-semibold text-ink">
+                    {textoDiasRestantes(diasRestantes, vencida)}
+                  </p>
+                  <p className="text-ink-3">
+                    {suscripcion.fechaVencimiento
+                      ? `Vence el ${formatDateShort(suscripcion.fechaVencimiento)}`
+                      : "Sin fecha de vencimiento"}
+                  </p>
+                </div>
+              </div>
+
+              <dl className="grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm">
+                <div>
+                  <dt className="text-ink-3">Empleadas</dt>
+                  <dd className="font-semibold text-ink">
+                    Hasta {limitesActuales?.empleados ?? planActual.limiteEmpleados}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-ink-3">Revendedoras</dt>
+                  <dd className="font-semibold text-ink">
+                    Hasta{" "}
+                    {limitesActuales?.revendedores ??
+                      planActual.limiteRevendedores}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </Card>
+
+          <Card>
+            <div className="space-y-4 p-4 md:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="eyebrow">Saldo a favor</p>
+                  <p className="amount mt-1 text-[2.5rem] text-ink">
+                    {formatearUsd(saldo)}
+                  </p>
+                </div>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 text-accent">
+                  <Wallet
+                    aria-hidden="true"
+                    className="h-5 w-5"
+                    strokeWidth={1.75}
+                  />
+                </span>
+              </div>
+
+              <p className="text-sm text-ink-2">
+                Se descuenta del próximo período. Cargá saldo cuando quieras y
+                se extiende tu vencimiento 30 días.
+              </p>
+
+              <div className="grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
+                <UsoPlan
+                  etiqueta="Empleadas"
+                  usados={usoActual?.empleados}
+                  limite={limitesActuales?.empleados}
+                />
+                <UsoPlan
+                  etiqueta="Revendedoras"
+                  usados={usoActual?.revendedores}
+                  limite={limitesActuales?.revendedores}
+                />
+              </div>
+
+              {bloqueado ? (
+                <div
+                  role="alert"
+                  className="rounded-md border border-amber/40 bg-amber-soft/60 px-3 py-2.5"
+                >
+                  <p className="text-sm font-semibold text-ink">
+                    {mensajeBloqueo(motivo)}
+                  </p>
+                  <p className="mt-0.5 text-sm text-amber">
+                    {textoDiasRestantes(diasRestantes, vencida)}
+                  </p>
+                </div>
+              ) : null}
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <Button
+                  type="button"
+                  onClick={abrirCobro}
+                  iconLeft={
+                    <CreditCard className="h-4 w-4" aria-hidden="true" />
+                  }
+                  className="w-full gap-2 sm:w-auto"
+                >
+                  Cargar Saldo
+                </Button>
+                {!COBRO.configurado ? (
+                  <p className="text-xs text-amber">
+                    Faltan configurar los datos de cobro.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          </Card>
+        </div>
+      ) : null}
+
+      {!COBRO.configurado ? (
+        <Card tone="amber">
+          <div className="flex items-start gap-2 p-4 md:p-5">
+            <AlertTriangle
+              aria-hidden="true"
+              className="mt-0.5 h-5 w-5 shrink-0 text-amber"
+              strokeWidth={1.75}
+            />
+            <div className="min-w-0 space-y-2">
+              <h2 className="font-display text-h2 text-ink">
+                Faltan configurar los datos de cobro
+              </h2>
+              <p className="text-sm text-ink-2">
+                Definí estas variables en el entorno del deploy para que la
+                pantalla muestre el alias, el CBU y el WhatsApp de la
+                plataforma:
+              </p>
+              <ul className="grid gap-1 font-mono text-xs text-ink sm:grid-cols-3">
+                <li className="rounded-xs border border-line bg-surface px-2 py-1">
+                  NEXT_PUBLIC_ALIAS_COBRO
+                </li>
+                <li className="rounded-xs border border-line bg-surface px-2 py-1">
+                  NEXT_PUBLIC_CBU_COBRO
+                </li>
+                <li className="rounded-xs border border-line bg-surface px-2 py-1">
+                  NEXT_PUBLIC_WHATSAPP_COBRO
+                </li>
+              </ul>
+              <p className="text-sm text-ink-2">
+                Mientras tanto, coordiná el pago con la dueña por el canal de
+                siempre. El botón “Cargar Saldo” te muestra la guía completa.
+              </p>
+            </div>
+          </div>
+        </Card>
+      ) : null}
+
+      <Sheet
+        open={sheetAbierto}
+        onClose={cerrarCobro}
+        title="Cargar saldo"
+        description="Transferí el saldo y mandanos el comprobante. Lo acreditamos y tu plan se extiende 30 días."
+        size="md"
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={cerrarCobro}>
+              Cerrar
+            </Button>
+            {whatsapp ? (
+              <a
+                href={whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  buttonVariants({ variant: "primary", size: "md" }),
+                  "gap-2",
+                )}
+              >
+                <MessageCircle
+                  aria-hidden="true"
+                  className="h-4 w-4"
+                  strokeWidth={1.75}
+                />
+                Enviar comprobante por WhatsApp
+              </a>
+            ) : null}
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {planActual ? (
+            <p className="text-sm text-ink-2">
+              Plan {planActual.nombre} · {formatearUsd(planActual.precioUsd)}
+              /mes.
+            </p>
+          ) : null}
+
+          {!COBRO.configurado ? (
+            <div className="rounded-md border border-amber/40 bg-amber-soft/60 p-3 text-sm">
+              <p className="font-semibold text-ink">
+                Falta configurar los datos de cobro
+              </p>
+              <p className="mt-1 text-ink-2">
+                Definí estas variables en el entorno del deploy; no hacen falta
+                en el repositorio:
+              </p>
+              <ul className="mt-2 space-y-1 font-mono text-xs text-ink">
+                <li>NEXT_PUBLIC_ALIAS_COBRO</li>
+                <li>NEXT_PUBLIC_CBU_COBRO</li>
+                <li>NEXT_PUBLIC_WHATSAPP_COBRO</li>
+              </ul>
+              <p className="mt-2 text-ink-2">
+                Mientras tanto, coordiná el pago con la dueña por el canal de
+                siempre.
+              </p>
+            </div>
+          ) : (
+            <>
+              {COBRO.alias ? (
+                <DatoCopiable
+                  etiqueta="Alias"
+                  valor={COBRO.alias}
+                  onCopiar={copiar}
+                />
+              ) : null}
+              {COBRO.cbu ? (
+                <DatoCopiable
+                  etiqueta="CBU/CVU"
+                  valor={COBRO.cbu}
+                  onCopiar={copiar}
+                />
+              ) : null}
+
+              {!COBRO.alias && !COBRO.cbu ? (
+                <p className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink-2">
+                  No hay alias ni CBU configurados. Coordiná el pago por
+                  WhatsApp.
+                </p>
+              ) : null}
+
+              <div className="space-y-2">
+                <p className="eyebrow">Cómo cargar saldo</p>
+                <ol className="list-decimal space-y-1.5 pl-5 text-sm text-ink-2">
+                  <li>Transferí el saldo a los datos de arriba.</li>
+                  <li>Mandanos el comprobante por WhatsApp.</li>
+                  <li>
+                    Lo acreditamos y se extiende tu vencimiento 30 días.
+                  </li>
+                </ol>
+              </div>
+
+              {!whatsapp ? (
+                <p className="text-sm text-amber">
+                  No hay un WhatsApp de cobro configurado.
+                </p>
+              ) : null}
+            </>
+          )}
+        </div>
+      </Sheet>
+    </div>
+  );
+}
+
+function UsoPlan({
+  etiqueta,
+  usados,
+  limite,
+}: {
+  etiqueta: string;
+  usados: number | null | undefined;
+  limite: number | null | undefined;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-sm text-ink-2">{etiqueta}</p>
+        <p className="tabular text-sm font-semibold text-ink">
+          {textoUso(usados, limite)}
+        </p>
+      </div>
+      <ProgressBar
+        value={porcentajeUso(usados, limite)}
+        tone={tonoUso(usados, limite)}
+        ariaLabel={`Uso de ${etiqueta.toLowerCase()}`}
+      />
+    </div>
+  );
+}
+
+function DatoCopiable({
+  etiqueta,
+  valor,
+  onCopiar,
+}: {
+  etiqueta: string;
+  valor: string;
+  onCopiar: (etiqueta: string, valor: string) => void;
+}) {
+  return (
+    <div className="rounded-md border border-line bg-surface-2/50 p-3">
+      <p className="eyebrow">{etiqueta}</p>
+      <div className="mt-1.5 flex items-center justify-between gap-3">
+        <code className="min-w-0 break-all font-mono text-sm text-ink">
+          {valor}
+        </code>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => onCopiar(etiqueta, valor)}
+          aria-label={`Copiar ${etiqueta.toLowerCase()}`}
+          className="shrink-0 gap-1.5"
+        >
+          <Copy aria-hidden="true" className="h-4 w-4" />
+          Copiar
+        </Button>
+      </div>
+    </div>
+  );
+}

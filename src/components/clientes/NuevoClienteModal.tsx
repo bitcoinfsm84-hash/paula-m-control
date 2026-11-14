@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
+import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
 import { crearClienteLocal } from "@/hooks/useData";
 
 interface NuevoClienteModalProps {
@@ -28,6 +29,7 @@ export function NuevoClienteModal({
   onSuccess,
 }: NuevoClienteModalProps) {
   const { toast } = useToast();
+  const { abrirAviso, bloqueado } = useSuscripcion();
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
   const [direccion, setDireccion] = useState("");
@@ -84,12 +86,30 @@ export function NuevoClienteModal({
       onSuccess?.({ id: creada.id, nombre: creada.nombre });
       cerrar();
     } catch (error) {
+      const mensaje =
+        error instanceof Error && error.message
+          ? error.message
+          : "";
+
+      // Carrera: el plan venció con el formulario ya abierto. La capa de datos
+      // frena el alta; mostramos el aviso de suscripción, no un error crudo.
+      if (/carg[aá] saldo/i.test(mensaje)) {
+        if (bloqueado) {
+          abrirAviso();
+        } else {
+          toast({
+            title: "Necesitás cargar saldo",
+            description: mensaje,
+            tone: "error",
+          });
+        }
+        return;
+      }
+
       toast({
         title: "No pudimos guardar el cliente",
         description:
-          error instanceof Error && error.message
-            ? error.message
-            : "Probá de nuevo en unos segundos.",
+          mensaje || "Probá de nuevo en unos segundos.",
         tone: "error",
       });
     } finally {

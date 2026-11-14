@@ -41,6 +41,7 @@ import { seedInitialDataIfNeeded } from "@/db/seedLocalData";
 import { RegistrarPagoModal } from "@/components/cobros/RegistrarPagoModal";
 import { CerrarDiaModal } from "@/components/balance/CerrarDiaModal";
 import { useAcceso } from "@/components/auth/AccesoProvider";
+import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
 
 type Tab = "hoy" | "vencidas" | "proximas";
 
@@ -89,6 +90,7 @@ export default function RadarDelDiaPage() {
   const { radar, isLoading } = useRadarDelDia();
   // El cierre de caja es contabilidad: empleadas y revendedoras no lo ven.
   const { verContabilidad } = useAcceso();
+  const { bloqueado, abrirAviso } = useSuscripcion();
   const cierreDeHoy = useCierreCajaHoy();
   const [tab, setTab] = useState<Tab>("hoy");
   const [cuotaSeleccionada, setCuotaSeleccionada] =
@@ -221,13 +223,25 @@ export default function RadarDelDiaPage() {
                 {yaCerrado ? "Caja cerrada" : "Cerrar Día"}
               </Button>
             ) : null}
-            <Link
-              href="/ventas/nueva"
-              className="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-md border border-transparent bg-accent px-3 text-sm font-semibold text-surface transition-colors duration-150 hover:bg-accent-ink"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Nueva venta
-            </Link>
+            {bloqueado ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={abrirAviso}
+                className="min-h-10 gap-1.5"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Nueva venta
+              </Button>
+            ) : (
+              <Link
+                href="/ventas/nueva"
+                className="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-md border border-transparent bg-accent px-3 text-sm font-semibold text-surface transition-colors duration-150 hover:bg-accent-ink"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Nueva venta
+              </Link>
+            )}
           </>
         }
       />

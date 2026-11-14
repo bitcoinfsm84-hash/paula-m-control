@@ -29,6 +29,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { Avatar } from "@/components/ui/avatar";
+import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
+import { BloqueoCard } from "@/components/suscripcion/BloqueoCard";
 import { Monograma } from "@/components/productos/Monograma";
 import { ProductoRapidoModal } from "@/components/productos/ProductoRapidoModal";
 import {
@@ -98,6 +100,7 @@ export default function NuevaVentaPage() {
   const { toast } = useToast();
   const { clientes, isLoading: cargandoClientes } = useClientes();
   const { productos, isLoading: cargandoProductos } = useProductos();
+  const { bloqueado, motivo, diasRestantes, abrirAviso } = useSuscripcion();
 
   const [modo, setModo] = useState<Modo>("producto");
   const [paso, setPaso] = useState(1);
@@ -358,11 +361,26 @@ export default function NuevaVentaPage() {
 
       setReciboVenta(datosBoleta);
     } catch (error) {
+      const mensaje = mensajeDeError(error);
+      // Carrera: el plan venció con el formulario ya abierto. La capa de datos
+      // frena el alta; mostramos el aviso de suscripción, no un error crudo.
+      if (/carg[aá] saldo/i.test(mensaje)) {
+        if (bloqueado) {
+          abrirAviso();
+        } else {
+          toast({
+            title: "Necesitás cargar saldo",
+            description: mensaje,
+            tone: "error",
+          });
+        }
+        return;
+      }
       toast({
         title: esPrestamo
           ? "No pudimos registrar el préstamo"
           : "No pudimos registrar la venta",
-        description: mensajeDeError(error),
+        description: mensaje,
         tone: "error",
       });
     } finally {
@@ -377,6 +395,26 @@ export default function NuevaVentaPage() {
     setReciboVenta(null);
     router.push("/ventas");
   };
+
+  // La guarda va después de todos los hooks: si el plan está vencido o sin
+  // saldo no montamos el formulario ni disparamos los datos de la venta.
+  if (bloqueado) {
+    return (
+      <div className="space-y-6 pb-8">
+        <PageHeader
+          backHref="/ventas"
+          eyebrow="Operaciones"
+          title="Nueva venta"
+          subtitle="Regularizá tu suscripción para volver a registrar ventas."
+        />
+        <BloqueoCard
+          motivo={motivo}
+          diasRestantes={diasRestantes}
+          titulo="No podés registrar ventas por ahora"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 pb-8">

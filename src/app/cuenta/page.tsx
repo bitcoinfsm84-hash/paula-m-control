@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   BadgeCheck,
+  ChevronRight,
   Cloud,
+  CreditCard,
   HardDrive,
   LogOut,
   Mail,
@@ -19,6 +21,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
+import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
+import { tonoEstadoSuscripcion } from "@/components/suscripcion/helpers";
 import { CatalogoPublicoCard } from "@/components/cuenta/CatalogoPublicoCard";
 import {
   ThemeColorPicker,
@@ -28,6 +32,11 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { sincronizarAhora } from "@/db/syncEngine";
 import { formatDateTime } from "@/lib/format";
+import {
+  etiquetaEstadoSuscripcion,
+  formatearUsd,
+  textoDiasRestantes,
+} from "@/lib/suscripcion";
 import { getSupabaseSessionConTiempo } from "@/lib/supabase/client";
 import { cerrarSesionCompleta } from "@/lib/sesionSalida";
 import { useSyncStatus } from "@/hooks/useData";
@@ -55,6 +64,14 @@ export default function CuentaPage() {
   const { toast } = useToast();
   const { theme, setTheme } = useTheme();
   const sync = useSyncStatus();
+  const {
+    suscripcion,
+    cargando: cargandoSuscripcion,
+    sinSql,
+    diasRestantes,
+    plan,
+    saldo,
+  } = useSuscripcion();
 
   const [email, setEmail] = useState<string | null>(null);
   const [nombre, setNombre] = useState<string | null>(null);
@@ -180,6 +197,79 @@ export default function CuentaPage() {
       </Card>
 
       <CatalogoPublicoCard />
+
+      <Card>
+        <div className="space-y-3 p-4 md:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CreditCard
+                className="h-5 w-5 text-accent"
+                aria-hidden="true"
+                strokeWidth={1.75}
+              />
+              <h2 className="text-h2 text-ink">Mi suscripción</h2>
+            </div>
+            <Badge
+              tone={
+                suscripcion
+                  ? tonoEstadoSuscripcion(suscripcion.estadoEfectivo)
+                  : "neutral"
+              }
+            >
+              {suscripcion
+                ? etiquetaEstadoSuscripcion(suscripcion.estadoEfectivo)
+                : cargandoSuscripcion
+                  ? "Cargando"
+                  : "Sin datos"}
+            </Badge>
+          </div>
+
+          {suscripcion ? (
+            <>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <p className="text-sm font-medium text-ink">
+                  {textoDiasRestantes(diasRestantes, suscripcion.vencida)}
+                </p>
+                <p className="text-sm text-ink-2">
+                  Saldo{" "}
+                  <span className="amount tabular text-h2 text-ink">
+                    {formatearUsd(saldo)}
+                  </span>
+                </p>
+              </div>
+              <p className="text-sm text-ink-3">
+                Plan {plan?.nombre ?? suscripcion.plan.nombre} ·{" "}
+                {formatearUsd(plan?.precioUsd ?? suscripcion.plan.precioUsd)}
+                /mes
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-ink-2">
+              {cargandoSuscripcion
+                ? "Cargando el estado de tu plan…"
+                : "Todavía no pudimos leer tu plan. Entrá a Mi suscripción para ver el detalle y reintentar."}
+            </p>
+          )}
+
+          {sinSql ? (
+            <p className="rounded-md border border-amber/40 bg-amber-soft/60 px-3 py-2 text-sm text-amber">
+              Falta aplicar el SQL de la Fase 4 (suscripciones) en Supabase.
+            </p>
+          ) : null}
+
+          <Link
+            href="/suscripcion"
+            className="focus-ring inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-accent hover:underline"
+          >
+            Ver mi suscripción
+            <ChevronRight
+              aria-hidden="true"
+              className="h-4 w-4"
+              strokeWidth={1.75}
+            />
+          </Link>
+        </div>
+      </Card>
 
       <Card>
         <div className="space-y-4 p-4 md:p-5">

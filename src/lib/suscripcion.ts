@@ -1,0 +1,217 @@
+/**
+ * Helpers puros de suscripciones (Fase 4).
+ *
+ * Sin React, Supabase ni Dexie: los usan la UI, el cache offline y los tests
+ * con `node --test`. El servidor calcula lo mismo en `mi_suscripcion()`; acá
+ * se replica para poder evaluar sin conexión (fecha de vencimiento, saldo y
+ * límites del plan).
+ */
+
+export type EstadoSuscripcion = "trial" | "activo" | "vencido";
+
+/** Por qué está bloqueada la cuenta (o "ok" si puede operar). */
+export type MotivoBloqueo = "ok" | "vencida" | "sin_saldo" | "sin_suscripcion";
+
+/** Roles que cuentan contra el límite del plan. */
+export type RolLimitado = "empleado" | "revendedor";
+
+export interface PlanSuscripcion {
+  id: string;
+  nombre: string;
+  precioUsd: number;
+  limiteEmpleados: number;
+  limiteRevendedores: number;
+  diasDuracion: number;
+  /** `false` = plan pausado (no se ofrece). `undefined` = se asume activo. */
+  activo?: boolean;
+}
+
+export interface UsoSuscripcion {
+  administradores: number;
+  empleados: number;
+  revendedores: number;
+}
+
+/** Suscripción lista para la UI (negocio + plan + estado calculado). */
+export interface Suscripcion {
+  negocioId: string;
+  nombreNegocio: string;
+  plan: PlanSuscripcion;
+  /** Estado guardado en la base. */
+  estado: EstadoSuscripcion;
+  /** Estado real (si la fecha ya pasó, `vencido`). */
+  estadoEfectivo: EstadoSuscripcion;
+  fechaInicio: string | null;
+  fechaVencimiento: string;
+  saldoDisponible: number;
+  diasRestantes: number;
+  vencida: boolean;
+  bloqueada: boolean;
+  motivo: MotivoBloqueo;
+  uso: UsoSuscripcion;
+  limites: { empleados: number; revendedores: number };
+  /** ISO de cuándo se leyó de la nube (o del cache). */
+  consultadoEn: string;
+}
+
+const TOLERANCIA_SALDO = 0.005;
+const MS_POR_DIA = 86_400_000;
+
+function fechaValida(valor: string | null | undefined): Date | null {
+  if (!valor) return null;
+  const fecha = new Date(valor);
+  return Number.isNaN(fecha.getTime()) ? null : fecha;
+}
+
+/**
+ * Días completos entre hoy y el vencimiento (0 si ya venció).
+ * Usa fechas locales para parecerse a `fecha_vencimiento::date - current_date`.
+ */
+export function diasRestantesHasta(
+  fechaVencimiento: string | null | undefined,
+  ahora: Date = new Date(),
+): number {
+  const vence = fechaValida(fechaVencimiento);
+  if (!vence) return 0;
+
+  const diaHoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+  const diaVence = new Date(
+    vence.getFullYear(),
+    vence.getMonth(),
+    vence.getDate(),
+  );
+  return Math.max(0, Math.round((diaVence.getTime() - diaHoy.getTime()) / MS_POR_DIA));
+}
+
+/** ¿La fecha de vencimiento ya pasó? */
+export function estaVencida(
+  fechaVencimiento: string | null | undefined,
+  ahora: Date = new Date(),
+): boolean {
+  const vence = fechaValida(fechaVencimiento);
+  if (!vence) return true;
+  return vence.getTime() <= ahora.getTime();
+}
+
+/**
+ * Calcula el estado real y el bloqueo a partir de los datos de la suscripción.
+ *
+ * Regla (igual que el SQL): una suscripción vencida bloquea; una `activa` con
+ * saldo 0 también (hay que recargar). El **trial** no se bloquea por saldo:
+ * los 45 días son gratuitos.
+ */
+export function evaluarSuscripcion(
+  datos: {
+    estado: EstadoSuscripcion;
+    fechaVencimiento: string | null | undefined;
+    saldoDisponible: number;
+  },
+  ahora: Date = new Date(),
+): {
+  estadoEfectivo: EstadoSuscripcion;
+  diasRestantes: number;
+  vencida: boolean;
+  bloqueada: boolean;
+  motivo: MotivoBloqueo;
+} {
+  const vencida = estaVencida(datos.fechaVencimiento, ahora);
+  const estadoEfectivo: EstadoSuscripcion = vencida ? "vencido" : datos.estado;
+  const sinSaldo =
+    estadoEfectivo === "activo" &&
+    Number(datos.saldoDisponible) <= TOLERANCIA_SALDO;
+
+  let motivo: MotivoBloqueo = "ok";
+  if (vencida) motivo = "vencida";
+  else if (sinSaldo) motivo = "sin_saldo";
+
+  return {
+    estadoEfectivo,
+    diasRestantes: diasRestantesHasta(datos.fechaVencimiento, ahora),
+    vencida,
+    bloqueada: motivo !== "ok",
+    motivo,
+  };
+}
+
+/** ¿El plan permite sumar un miembro más de ese rol? */
+export function puedeInvitarRol(
+  suscripcion: Suscripcion | null | undefined,
+  rol: RolLimitado,
+): { permitido: boolean; limite: number; usados: number; restantes: number } {
+  if (!suscripcion) {
+    // Sin datos (SQL sin aplicar o cargando) no bloqueamos la UI.
+    return { permitido: true, limite: 0, usados: 0, restantes: 0 };
+  }
+
+  const limite =
+    rol === "empleado"
+      ? suscripcion.limites.empleados
+      : suscripcion.limites.revendedores;
+  const usados =
+    rol === "empleado"
+      ? suscripcion.uso.empleados
+      : suscripcion.uso.revendedores;
+
+  const restantes = Math.max(0, limite - usados);
+  return { permitido: usados < limite, limite, usados, restantes };
+}
+
+/** Texto para el modal de bloqueo (el pedido usa este mensaje). */
+export function mensajeBloqueo(motivo: MotivoBloqueo): string {
+  switch (motivo) {
+    case "vencida":
+      return "Tu suscripción venció. Cargá saldo para seguir.";
+    case "sin_saldo":
+      return "No tenés saldo disponible. Cargá saldo para seguir.";
+    case "sin_suscripcion":
+      return "No pudimos leer tu suscripción. Revisá tu conexión e intentá de nuevo.";
+    default:
+      return "Tu suscripción está al día.";
+  }
+}
+
+/** Mensaje corto cuando el plan no permite otra persona. */
+export function mensajeLimitePlan(rol: RolLimitado, limite: number): string {
+  const persona = rol === "empleado" ? "empleadas" : "revendedoras";
+  if (limite <= 0) {
+    return `Tu plan actual no incluye ${persona}. Mejorá de plan para sumar gente.`;
+  }
+  return `Tu plan permite ${limite} ${persona} activas. Desactivá a alguien o mejorá de plan para sumar más.`;
+}
+
+/** Etiqueta visible del estado. */
+export function etiquetaEstadoSuscripcion(
+  estado: EstadoSuscripcion | null | undefined,
+): string {
+  if (estado === "trial") return "Prueba gratis";
+  if (estado === "activo") return "Activa";
+  if (estado === "vencido") return "Vencida";
+  return "Sin plan";
+}
+
+/** "12 días restantes" / "Vence hoy" / "Vencida". */
+export function textoDiasRestantes(
+  dias: number | null | undefined,
+  vencida = false,
+): string {
+  const total = Number.isFinite(dias) ? Math.max(0, Math.trunc(dias as number)) : 0;
+  if (vencida) return "Vencida";
+  if (total === 0) return "Vence hoy";
+  if (total === 1) return "1 día restante";
+  return `${total} días restantes`;
+}
+
+/** Precio en dólares para planes y saldo (US$ 7 / US$ 12,50). */
+export function formatearUsd(monto: number): string {
+  const valor = Number.isFinite(monto) ? monto : 0;
+  try {
+    return new Intl.NumberFormat("es-AR", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    }).format(valor);
+  } catch {
+    return `US$ ${valor}`;
+  }
+}

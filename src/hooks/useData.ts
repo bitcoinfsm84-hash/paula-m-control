@@ -46,6 +46,11 @@ import {
   idsVisibles,
   negocioParaEscritura,
 } from "@/lib/tenencia";
+import { mensajeBloqueo } from "@/lib/suscripcion";
+import {
+  motivoSuscripcionActual,
+  suscripcionBloqueada,
+} from "@/lib/suscripcionActual";
 import {
   DIAS_SEMANA_CORTOS,
   toISODate,
@@ -462,6 +467,16 @@ export function useClientes(filtro: FiltroClientes = "todas"): {
     isLoading: isLoading,
     error: error?.message ?? dbStatus.error,
   };
+}
+
+/**
+ * Fase 4: una suscripción vencida (o activa sin saldo) frena las altas de
+ * clientes y ventas. La UI muestra el modal antes; esto es la última barrera
+ * (por ejemplo, un formulario ya abierto cuando venció el plan).
+ */
+function verificarSuscripcionParaAlta(): void {
+  if (!suscripcionBloqueada()) return;
+  throw new Error(mensajeBloqueo(motivoSuscripcionActual() ?? "ok"));
 }
 
 /** Resultado "no hay nada que mostrar" de la ficha de cliente. */
@@ -1071,6 +1086,8 @@ export function crearClienteLocal(
   clienteData: ClienteInput,
   userId?: string,
 ) {
+  verificarSuscripcionParaAlta();
+
   return db.transaction("rw", [db.clientes, db.sync_queue], async () => {
     const ahora = new Date().toISOString();
     const uid = userIdDeEscritura(userId);
@@ -1166,6 +1183,8 @@ export async function crearVentaACreditoLocal(params: {
   notas?: string | null;
   userId?: string;
 }) {
+  verificarSuscripcionParaAlta();
+
   const userId = userIdDeEscritura(params.userId);
   const total = params.cuotas.reduce((sum, c) => sum + c.monto, 0);
   if (params.items.length === 0) {
