@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { AuthGate } from "@/components/auth/AuthGate";
 import { MigrationNotice } from "@/components/auth/MigrationNotice";
 import { SessionGuard } from "@/components/auth/SessionGuard";
+import { PerfilSync } from "@/components/perfil/PerfilSync";
 import { esRutaPublica } from "@/lib/authRoutes";
 import { AppHeader } from "./app-header";
 import { BottomNav } from "./bottom-nav";
@@ -76,6 +77,7 @@ function ProtectedShell({ children }: AppShellProps) {
           className="mx-auto w-full max-w-content flex-1 px-3 pb-24 pt-4 sm:px-4 lg:px-6 lg:pb-8 lg:pt-6 safe-b"
         >
           <SessionGuard />
+          <PerfilSync />
           <MigrationNotice />
           {children}
           <FooterLegal />

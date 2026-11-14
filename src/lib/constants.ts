@@ -38,6 +38,8 @@ export interface Settings {
   perfilDireccion: string;
   /** Foto de perfil como data URL (JPEG comprimido). */
   perfilFoto: string;
+  /** ISO de la última edición del perfil (para resolver conflictos con la nube). */
+  perfilActualizadoEn: string;
   /** Plantilla de WhatsApp para recordar la cuota que vence hoy. */
   plantillaHoy: string;
   /** Plantilla de WhatsApp para reclamar una cuota vencida. */
@@ -58,6 +60,7 @@ export const DEFAULT_SETTINGS: Settings = {
   perfilEmail: "",
   perfilDireccion: "",
   perfilFoto: "",
+  perfilActualizadoEn: "",
   plantillaHoy: PLANTILLA_HOY_DEFAULT,
   plantillaVencida: PLANTILLA_VENCIDA_DEFAULT,
   tema: "sistema",

@@ -67,8 +67,8 @@ Por decisión de producto, **todas las cuentas entran con Google**.
 - `/login`: único acceso (Google OAuth).
 - `/registro`: redirige a `/login` (se conserva por enlaces viejos).
 - `middleware.ts` + `AuthGate` + `authRoutes.ts`: rutas privadas exigen sesión.
-- El registro por teléfono quedó deshabilitado. `src/lib/supabase/authTelefono.ts`
-  y `src/lib/telefono.ts` quedan sin uso; se pueden borrar en una limpieza futura.
+- El registro por teléfono quedó deshabilitado. Los helpers
+  `src/lib/supabase/authTelefono.ts` y `src/lib/telefono.ts` fueron eliminados.
 
 ## 5. Perfil con foto y datos
 
@@ -76,6 +76,11 @@ Por decisión de producto, **todas las cuentas entran con Google**.
   teléfono de contacto.
 - Acceso desde el avatar de la cabecera y el riel de escritorio.
 - Guardado en la configuración local de cada cuenta (base por usuario).
+- **Sincronización en la nube:** al guardar se sube a `profiles` y al iniciar
+  sesión en otro equipo se baja la copia más nueva (`contacto_email`,
+  `perfil_direccion`, `foto_url`). Requiere correr
+  `supabase/migrations/20261114010000_perfil_nube.sql` (o el bloque de
+  `schema.sql`). Si el SQL no está aplicado, la app sigue funcionando en local.
 - Los comprobantes muestran la **foto** en el círculo superior y, en el pie,
   negocio, vendedor/a, teléfono, email y dirección.
 - `ReciboPreviewModal` y `RegistrarPagoModal` inyectan estos datos en todos los
@@ -118,8 +123,10 @@ overflow del documento). Mejora opcional: degradado/`scroll-snap`.
 
 ## 10. Pendientes
 
-1. **Commit:** el árbol tiene cambios de dos sesiones; coordinar y commitear junto.
-2. **Perfil en la nube:** hoy es local por cuenta; para sincronizar foto/datos
-   entre equipos hay que agregar columnas al perfil de Supabase.
-3. **Legal:** completar datos del titular.
-4. **Limpieza:** borrar `authTelefono.ts`/`telefono.ts` si no se usan.
+1. **SQL del perfil:** correr `supabase/migrations/20261114010000_perfil_nube.sql`
+   en Supabase para habilitar la sincronización de foto/datos. Sin eso, el
+   perfil sigue guardándose solo en el dispositivo.
+2. **Legal:** completar domicilio, CUIT y correo real en `src/lib/legal.ts`.
+3. **Commit:** los cambios nuevos ya están en el árbol local; commitear/pushear.
+4. **Hecho:** helpers de teléfono eliminados; perfil con sincronización en la nube
+   implementado.

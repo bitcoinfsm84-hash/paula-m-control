@@ -12,6 +12,12 @@ export interface Profile {
   nombre: string | null;
   negocio_nombre?: string;
   telefono?: string;
+  /** Email de contacto personal (distinto del email de Google). */
+  contacto_email?: string | null;
+  /** Dirección que se imprime en los comprobantes. */
+  perfil_direccion?: string | null;
+  /** Foto de perfil (data URL JPEG). */
+  foto_url?: string | null;
   rol: RolUsuario;
   creado_en: string;
   actualizado_en?: string;

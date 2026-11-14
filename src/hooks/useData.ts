@@ -12,7 +12,6 @@ import {
 import { useDbStatus } from "@/hooks/useDbStatus";
 import { useDexieLiveQueryWithTimeout } from "@/hooks/useLiveQueryWithTimeout";
 import {
-  DEFAULT_SETTINGS,
   DIAS_PREVISION,
   LAST_SYNC_KEY,
   SETTINGS_KEY,
@@ -20,6 +19,8 @@ import {
   USER_ID_LOCAL,
   type Settings,
 } from "@/lib/constants";
+import { subirPerfilNube } from "@/lib/perfilNube";
+import { decodificarSettings } from "@/lib/settingsLocal";
 import {
   TOLERANCIA_MONTO,
   aplicarPago,
@@ -145,15 +146,14 @@ export interface SyncStatus {
 
 const ahoraISO = () => new Date().toISOString();
 
-function decodificarSettings(valor: string | undefined): Settings {
-  if (!valor) return { ...DEFAULT_SETTINGS };
-  try {
-    const parseado = JSON.parse(valor) as Partial<Settings>;
-    return { ...DEFAULT_SETTINGS, ...parseado };
-  } catch {
-    return { ...DEFAULT_SETTINGS };
-  }
-}
+const CAMPOS_PERFIL: ReadonlyArray<keyof Settings> = [
+  "perfilNombre",
+  "perfilEmail",
+  "perfilDireccion",
+  "perfilFoto",
+  "negocioNombre",
+  "negocioTelefono",
+];
 
 /* -------------------------------------------------------------------------- */
 /* Lecturas                                                                    */
@@ -762,12 +762,21 @@ export function useSettings(): {
     const actual = decodificarSettings(
       (await db.settings.get(SETTINGS_KEY))?.value,
     );
-    const siguiente: Settings = { ...actual, ...parcial };
+    const tocaPerfil = CAMPOS_PERFIL.some((campo) => campo in parcial);
+    const siguiente: Settings = {
+      ...actual,
+      ...parcial,
+      ...(tocaPerfil ? { perfilActualizadoEn: ahoraISO() } : {}),
+    };
     await db.settings.put({
       key: SETTINGS_KEY,
       value: JSON.stringify(siguiente),
       updated_at: ahoraISO(),
     });
+    if (tocaPerfil) {
+      // La nube es opcional: si falla o no hay sesión, el guardado local vale.
+      void subirPerfilNube(siguiente).catch(() => undefined);
+    }
     return siguiente;
   };
 
