@@ -527,15 +527,15 @@ function crearHTML(data: ReciboData & { tipo: TipoComprobante }): string {
   return `
     <div id="${RECEIPT_ID}" style="width:${ANCHO}px;box-sizing:border-box;padding:40px;background:${FONDO};font-family:${SANS};color:${TEXTO};-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:geometricPrecision;">
       <div style="text-align:center;margin-bottom:20px;">
-        <div style="width:56px;height:56px;border-radius:50%;background-color:${paleta.acentoSuave};border:1px solid ${BORDE};margin:0 auto 16px auto;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.05);${
+        <div style="width:72px;height:72px;border-radius:50%;background-color:${paleta.acentoSuave};border:1px solid ${BORDE};margin:0 auto 16px auto;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.05);${
           fotoPerfil
-            ? `background-image:url('${fotoPerfil}');background-size:cover;background-position:center;background-repeat:no-repeat;`
+            ? `background-image:url('${fotoPerfil}');background-size:contain;background-position:center;background-repeat:no-repeat;`
             : `display:inline-flex;align-items:center;justify-content:center;`
         }">
           ${
             fotoPerfil
               ? ""
-              : `<span style="font-family:${SERIF};font-size:14px;font-weight:700;color:${DORADO};">PM</span>`
+              : `<span style="font-family:${SERIF};font-size:18px;font-weight:700;color:${DORADO};">PM</span>`
           }
         </div>
         <h1 style="font-family:${SERIF};font-size:24px;font-weight:700;color:${TEXTO};margin:0 0 8px 0;line-height:1.3;word-break:break-word;">${saludo}</h1>
