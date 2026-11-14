@@ -8,10 +8,22 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
 import { useToast } from "@/components/ui/toast";
+import {
+  ThemeColorPicker,
+  useTheme,
+  type TemaPreferencia,
+} from "@/components/ui/theme-toggle";
 import { useSettings } from "@/hooks/useData";
 import { comprimirFoto } from "@/lib/imagen";
 import { initials } from "@/lib/format";
+
+const MODOS_APARIENCIA: Array<{ value: string; label: string }> = [
+  { value: "light", label: "Día" },
+  { value: "dark", label: "Noche" },
+  { value: "system", label: "Sistema" },
+];
 
 interface FormularioPerfil {
   perfilNombre: string;
@@ -34,6 +46,7 @@ const VACIO: FormularioPerfil = {
 export default function PerfilPage() {
   const { toast } = useToast();
   const { settings, updateSettings, isLoading } = useSettings();
+  const { theme, setTheme } = useTheme();
   const [form, setForm] = useState<FormularioPerfil>(VACIO);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
@@ -301,6 +314,34 @@ export default function PerfilPage() {
               Guardar perfil
             </Button>
           </div>
+        </div>
+      </Card>
+
+      <Card id="apariencia" className="scroll-mt-24">
+        <div className="space-y-4 p-4 md:p-5">
+          <div>
+            <h2 className="text-h3 text-ink">Apariencia</h2>
+            <p className="mt-1 text-sm text-ink-2">
+              Elegí el tema de la app y de los comprobantes. Cada estilo tiene
+              su versión día y noche.
+            </p>
+          </div>
+
+          <Segmented
+            value={theme}
+            onChange={(valor) => setTheme(valor as TemaPreferencia)}
+            options={MODOS_APARIENCIA}
+            ariaLabel="Modo día o noche"
+          />
+
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-ink">Tema de la libreta</p>
+            <ThemeColorPicker />
+          </div>
+
+          <p className="text-xs text-ink-3">
+            Los comprobantes nuevos usan el tema activo de la app.
+          </p>
         </div>
       </Card>
 

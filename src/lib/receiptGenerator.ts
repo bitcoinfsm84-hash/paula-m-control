@@ -759,7 +759,6 @@ export async function compartirReciboWhatsApp(
   data: ReciboData & { tipo: TipoComprobante },
   blobImage?: Blob
 ): Promise<ResultadoCompartir> {
-  const mensaje = mensajeReciboTexto(data);
   const telefono = whatsappPhone(data.clienteTelefono);
 
   if (blobImage && typeof navigator !== "undefined" && typeof navigator.share === "function") {
@@ -781,7 +780,8 @@ export async function compartirReciboWhatsApp(
 
     if (puedeCompartirArchivo) {
       try {
-        await navigator.share({ title: "Comprobante", text: mensaje, files: [archivo] });
+        // Solo la imagen: sin texto/caption automático.
+        await navigator.share({ title: "Comprobante", files: [archivo] });
         return "compartido";
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return "cancelado";
@@ -790,9 +790,8 @@ export async function compartirReciboWhatsApp(
     }
   }
 
-  const url = telefono
-    ? `https://wa.me/${telefono}?text=${encodeURIComponent(mensaje)}`
-    : `https://wa.me/?text=${encodeURIComponent(mensaje)}`;
+  // Fallback: abrir el chat sin texto; la persona adjunta la imagen descargada.
+  const url = telefono ? `https://wa.me/${telefono}` : "https://wa.me/";
   window.open(url, "_blank", "noopener,noreferrer");
   return "whatsapp";
 }

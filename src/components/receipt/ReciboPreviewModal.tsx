@@ -14,7 +14,13 @@ import {
   type TipoComprobante,
 } from "@/lib/receiptGenerator";
 import { useToast } from "@/components/ui/toast";
-import { TEMAS_COLOR, useTheme } from "@/components/ui/theme-toggle";
+import { Segmented } from "@/components/ui/segmented";
+import {
+  TEMAS_COLOR,
+  ThemeColorPicker,
+  useTheme,
+  type TemaPreferencia,
+} from "@/components/ui/theme-toggle";
 import { useSettings } from "@/hooks/useData";
 
 export type ReciboConTipo = ReciboData & { tipo: TipoComprobante };
@@ -40,7 +46,7 @@ export function ReciboPreviewModal({
   onReciboGenerado,
 }: ReciboPreviewModalProps) {
   const { toast } = useToast();
-  const { colorTheme, resolvedTheme } = useTheme();
+  const { colorTheme, resolvedTheme, theme, setTheme } = useTheme();
   const { settings, isLoading: cargandoPerfil } = useSettings();
   const perfilRef = useRef(settings);
   perfilRef.current = settings;
@@ -201,19 +207,40 @@ export function ReciboPreviewModal({
     >
       <div className="space-y-4">
         {/* Selector de diseño */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2/60 px-3 py-2">
-          <p className="text-sm text-ink-2">
-            <span className="font-semibold text-ink">
-              Diseño: {temaActual.label}.
-            </span>{" "}
-            El comprobante usa el tema activo de la app, en día y en noche.
-          </p>
-          <Link
-            href="/cuenta"
-            className="focus-ring text-sm font-semibold text-accent underline-offset-4 hover:underline"
-          >
-            Cambiar tema
-          </Link>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2/60 px-3 py-2">
+            <p className="text-sm text-ink-2">
+              <span className="font-semibold text-ink">
+                Diseño: {temaActual.label}.
+              </span>{" "}
+              El comprobante usa el tema activo de la app, en día y en noche.
+            </p>
+            <Link
+              href="/perfil#apariencia"
+              className="focus-ring text-sm font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              Cambiar tema
+            </Link>
+          </div>
+
+          <details className="rounded-lg border border-line bg-surface-2/60 px-3 py-2">
+            <summary className="cursor-pointer text-sm font-semibold text-accent">
+              Elegir tema y modo
+            </summary>
+            <div className="mt-3 space-y-3">
+              <Segmented
+                value={theme}
+                onChange={(valor) => setTheme(valor as TemaPreferencia)}
+                options={[
+                  { value: "light", label: "Día" },
+                  { value: "dark", label: "Noche" },
+                  { value: "system", label: "Sistema" },
+                ]}
+                ariaLabel="Modo día o noche"
+              />
+              <ThemeColorPicker />
+            </div>
+          </details>
         </div>
 
         {/* Vista previa */}
