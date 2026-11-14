@@ -314,34 +314,34 @@ export default function PerfilPage() {
               Guardar perfil
             </Button>
           </div>
-        </div>
-      </Card>
 
-      <Card id="apariencia" className="scroll-mt-24">
-        <div className="space-y-4 p-4 md:p-5">
-          <div>
-            <h2 className="text-h3 text-ink">Apariencia</h2>
-            <p className="mt-1 text-sm text-ink-2">
-              Elegí el tema de la app y de los comprobantes. Cada estilo tiene
-              su versión día y noche.
+          <hr className="rule" />
+
+          <div id="apariencia" className="scroll-mt-24 space-y-4">
+            <div>
+              <h2 className="text-h3 text-ink">Apariencia</h2>
+              <p className="mt-1 text-sm text-ink-2">
+                Elegí el tema de la app y de los comprobantes. Cada estilo tiene
+                su versión día y noche.
+              </p>
+            </div>
+
+            <Segmented
+              value={theme}
+              onChange={(valor) => setTheme(valor as TemaPreferencia)}
+              options={MODOS_APARIENCIA}
+              ariaLabel="Modo día o noche"
+            />
+
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-ink">Tema de la libreta</p>
+              <ThemeColorPicker />
+            </div>
+
+            <p className="text-xs text-ink-3">
+              Los comprobantes nuevos usan el tema activo de la app.
             </p>
           </div>
-
-          <Segmented
-            value={theme}
-            onChange={(valor) => setTheme(valor as TemaPreferencia)}
-            options={MODOS_APARIENCIA}
-            ariaLabel="Modo día o noche"
-          />
-
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-ink">Tema de la libreta</p>
-            <ThemeColorPicker />
-          </div>
-
-          <p className="text-xs text-ink-3">
-            Los comprobantes nuevos usan el tema activo de la app.
-          </p>
         </div>
       </Card>
 

@@ -3,6 +3,7 @@ import {
   Package,
   ReceiptText,
   Scale,
+  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -24,6 +25,13 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Catálogo", href: "/productos", icon: Package },
   { label: "Balance", href: "/admin", icon: Scale },
 ];
+
+/** Acceso directo al perfil en la barra inferior (el riel ya tiene su bloque). */
+export const PERFIL_ITEM: NavItem = {
+  label: "Mi perfil",
+  href: "/perfil",
+  icon: UserRound,
+};
 
 export function isNavActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
