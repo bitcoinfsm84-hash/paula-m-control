@@ -124,16 +124,30 @@ export function CampanaNotificaciones({
       </button>
 
       {abierto ? (
-        <div
-          role="dialog"
-          aria-label="Notificaciones"
-          className={cn(
-            "absolute top-[calc(100%+8px)] z-50 w-[min(360px,calc(100vw-24px))] overflow-hidden rounded-lg border border-line bg-surface shadow-sheet",
-            alineacion === "derecha" ? "right-0" : "left-0",
-          )}
-        >
-          <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
-            <p className="flex-1 text-sm font-semibold text-ink">
+        <>
+          {/* Velo en móvil: un toque fuera cierra el panel. */}
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={cerrar}
+            className="fixed inset-0 z-40 cursor-default bg-ink/10 sm:hidden"
+          />
+
+          <div
+            role="dialog"
+            aria-label="Notificaciones"
+            className={cn(
+              // Móvil: fijo, con margen a cada lado y nunca más ancho que la pantalla.
+              "fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+3.75rem)] z-50",
+              "w-auto max-w-none overflow-hidden rounded-lg border border-line bg-surface shadow-sheet",
+              // Escritorio: vuelve a colgar de la campanita.
+              "sm:absolute sm:inset-x-auto sm:top-[calc(100%+8px)] sm:w-[360px]",
+              alineacion === "derecha" ? "sm:right-0" : "sm:left-0",
+            )}
+          >
+          <div className="flex items-center gap-1.5 border-b border-line px-4 py-3">
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
               Notificaciones
               {sinLeer > 0 ? (
                 <span className="ml-1.5 text-ink-3">({sinLeer})</span>
@@ -145,7 +159,7 @@ export function CampanaNotificaciones({
               onClick={() => void sonido.cambiar(!sonido.activo)}
               aria-label={sonido.activo ? "Silenciar avisos" : "Activar sonido"}
               title={sonido.activo ? "Sonido activado" : "Sonido silenciado"}
-              className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+              className="focus-ring inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
             >
               {sonido.activo ? (
                 <Volume2 aria-hidden="true" className="h-4 w-4" />
@@ -160,7 +174,7 @@ export function CampanaNotificaciones({
               disabled={sinLeer === 0}
               aria-label="Marcar todas como leídas"
               title="Marcar todas como leídas"
-              className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink disabled:opacity-40"
+              className="focus-ring inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink disabled:opacity-40"
             >
               <CheckCheck aria-hidden="true" className="h-4 w-4" />
             </button>
@@ -169,13 +183,13 @@ export function CampanaNotificaciones({
               type="button"
               onClick={cerrar}
               aria-label="Cerrar notificaciones"
-              className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+              className="focus-ring inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
             >
               <X aria-hidden="true" className="h-4 w-4" />
             </button>
           </div>
 
-          <ul className="max-h-[60vh] divide-y divide-line overflow-y-auto">
+          <ul className="max-h-[60vh] divide-y divide-line overflow-y-auto overscroll-contain">
             {lista.length === 0 ? (
               <li className="px-4 py-8 text-center">
                 <p className="text-sm font-medium text-ink">Todo al día</p>
@@ -193,7 +207,7 @@ export function CampanaNotificaciones({
                       cerrar();
                     }}
                     className={cn(
-                      "focus-ring flex items-start gap-3 px-3 py-3 transition-colors hover:bg-surface-2/70",
+                      "focus-ring flex items-start gap-3 px-4 py-3 transition-colors hover:bg-surface-2/70",
                       !aviso.leida_en && "bg-accent-soft/25",
                     )}
                   >
@@ -201,17 +215,17 @@ export function CampanaNotificaciones({
 
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline gap-2">
-                        <span className="truncate text-sm font-semibold text-ink">
+                        <span className="min-w-0 break-words text-sm font-semibold text-ink">
                           {aviso.titulo}
                         </span>
                         {!aviso.leida_en ? (
                           <span
                             aria-label="Sin leer"
-                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
+                            className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
                           />
                         ) : null}
                       </span>
-                      <span className="mt-0.5 block text-sm text-ink-2">
+                      <span className="mt-0.5 block break-words text-sm text-ink-2">
                         {aviso.detalle}
                       </span>
                       <span className="mt-1 block text-xs text-ink-3">
@@ -225,7 +239,7 @@ export function CampanaNotificaciones({
           </ul>
 
           {leidas > 0 ? (
-            <div className="border-t border-line px-3 py-2 text-right">
+            <div className="border-t border-line px-4 py-2.5 text-right">
               <button
                 type="button"
                 onClick={() => void limpiarLeidas()}
@@ -236,6 +250,7 @@ export function CampanaNotificaciones({
             </div>
           ) : null}
         </div>
+        </>
       ) : null}
     </div>
   );
