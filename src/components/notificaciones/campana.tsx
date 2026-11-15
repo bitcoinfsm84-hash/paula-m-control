@@ -8,8 +8,6 @@ import {
   CheckCheck,
   LifeBuoy,
   Package,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 
@@ -28,7 +26,6 @@ import {
 import {
   useNotificaciones,
   useNotificacionesSinLeer,
-  useSonidoNotificaciones,
 } from "@/hooks/useNotificaciones";
 import type { Notificacion } from "@/types/models";
 
@@ -77,7 +74,6 @@ export function CampanaNotificaciones({
 }) {
   const avisos = useNotificaciones();
   const sinLeer = useNotificacionesSinLeer();
-  const sonido = useSonidoNotificaciones();
   const { cargando: cargandoAcceso, rol } = useAcceso();
 
   const [abierto, setAbierto] = useState(false);
@@ -169,12 +165,10 @@ export function CampanaNotificaciones({
             role="dialog"
             aria-label="Notificaciones"
             className={cn(
-              // Móvil: fijo, con margen a cada lado y nunca más ancho que la pantalla.
-              "fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+3.75rem)] z-50",
-              "max-h-[calc(100dvh-6rem)] w-auto max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-line bg-surface shadow-sheet",
-              // Escritorio: vuelve a colgar de la campanita.
-              "sm:absolute sm:inset-x-auto sm:top-[calc(100%+8px)] sm:w-[min(22rem,calc(100vw-2rem))] sm:max-w-[22rem]",
-              alineacion === "derecha" ? "sm:right-0" : "sm:left-0",
+              "absolute z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-surface shadow-lg ring-1 ring-black/5",
+              alineacion === "derecha"
+                ? "right-0 top-[calc(100%+0.25rem)]"
+                : "left-full bottom-0 ml-2",
             )}
           >
           <div className="flex items-center gap-1.5 border-b border-line px-4 py-3">
@@ -185,19 +179,6 @@ export function CampanaNotificaciones({
               ) : null}
             </p>
 
-            <button
-              type="button"
-              onClick={() => void sonido.cambiar(!sonido.activo)}
-              aria-label={sonido.activo ? "Silenciar avisos" : "Activar sonido"}
-              title={sonido.activo ? "Sonido activado" : "Sonido silenciado"}
-              className="focus-ring inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
-            >
-              {sonido.activo ? (
-                <Volume2 aria-hidden="true" className="h-4 w-4" />
-              ) : (
-                <VolumeX aria-hidden="true" className="h-4 w-4" />
-              )}
-            </button>
 
             <button
               type="button"
@@ -220,7 +201,7 @@ export function CampanaNotificaciones({
             </button>
           </div>
 
-          <ul className="max-h-[55vh] divide-y divide-line overflow-y-auto overscroll-contain sm:max-h-[60vh]">
+          <ul className="max-h-80 divide-y divide-line overflow-y-auto overscroll-contain">
             {solicitudes.map((solicitud) => (
               <li key={solicitud.id}>
                 <button

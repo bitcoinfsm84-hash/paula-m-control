@@ -19,6 +19,7 @@ import { useSettings } from "@/hooks/useData";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { actualizarNegocio } from "@/lib/negocioNube";
 import { RegistroAccesos } from "@/components/cuenta/registro-accesos";
+import { BiometriaConfig } from "@/components/perfil/biometria-config";
 import { comprimirFoto } from "@/lib/imagen";
 import { initials } from "@/lib/format";
 import {
@@ -552,6 +553,8 @@ export default function PerfilPage() {
       </Card>
 
       <RegistroAccesos />
+
+      <BiometriaConfig />
 
       <p className="text-center text-xs text-ink-3">
         La foto y los datos se guardan en este dispositivo, dentro de tu cuenta.{" "}

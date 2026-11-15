@@ -32,6 +32,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SectionHeading } from "@/components/ui/section";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { SinPermiso } from "@/components/auth/SinPermiso";
+import { BalanceVault } from "@/components/balance/balance-vault";
 import { actualizarNegocio } from "@/lib/negocioNube";
 import { CatalogoPublicoCard } from "@/components/cuenta/CatalogoPublicoCard";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -1338,5 +1339,9 @@ export default function AdminPage() {
     );
   }
 
-  return <AdminContenido />;
+  return (
+    <BalanceVault>
+      <AdminContenido />
+    </BalanceVault>
+  );
 }
