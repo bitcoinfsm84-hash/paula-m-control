@@ -10,6 +10,7 @@ import type { Acceso } from "@/lib/accesoActual";
 import { getAccesoActual, esAdmin } from "@/lib/accesoActual";
 import { leerAccesoCache } from "@/lib/accesoNube";
 import { LAST_SYNC_KEY, USER_ID_LOCAL } from "@/lib/constants";
+import { registrarBackgroundSync } from "@/lib/backgroundSync";
 import { perteneceAlEquipo, type EquipoSync } from "@/lib/tenencia";
 import {
   getSupabaseClient,
@@ -141,11 +142,49 @@ export async function queueSyncOperation(
 }
 
 /** Dispara un intento de sincronización sin bloquear a quien llama. */
+/** Evento global para que la UI muestre el estado de la sincronización auto. */
+export const EVENTO_SYNC_AUTOMATICO = "pm:sync-auto";
+export type EstadoSyncAutomatico = "idle" | "subiendo" | "ok";
+
+function emitirEstadoSyncAutomatico(estado: EstadoSyncAutomatico): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent(EVENTO_SYNC_AUTOMATICO, { detail: { estado } }),
+  );
+}
+
+let temporizadorSyncAutomatico: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Dispara un intento de sincronización sin bloquear a quien llama.
+ *
+ * - No muestra toast: si falla, la operación queda en la cola.
+ * - Debounce de 300 ms para agrupar varias escrituras de una misma transacción.
+ * - Registra Background Sync para que el SO despierte la PWA al reconectar.
+ */
 export function intentarSincronizarEnSegundoPlano(): void {
+  // Se registra incluso si ahora no hay red: el navegador lo ejecuta al volver.
+  void registrarBackgroundSync();
+
   if (!esOnline() || !isSupabaseConfigured()) return;
-  void syncPendingQueue().catch(() => {
-    // El error queda en la cola con su backoff; no se propaga a la UI.
-  });
+
+  if (temporizadorSyncAutomatico) clearTimeout(temporizadorSyncAutomatico);
+  temporizadorSyncAutomatico = setTimeout(() => {
+    temporizadorSyncAutomatico = null;
+    if (!esOnline() || !isSupabaseConfigured()) return;
+
+    emitirEstadoSyncAutomatico("subiendo");
+    void syncPendingQueue()
+      .then((resultado) => {
+        emitirEstadoSyncAutomatico(
+          resultado.failedCount > 0 ? "idle" : "ok",
+        );
+      })
+      .catch(() => {
+        // El error queda en la cola con su backoff; no se propaga a la UI.
+        emitirEstadoSyncAutomatico("idle");
+      });
+  }, 300);
 }
 
 /* -------------------------------------------------------------------------- */

@@ -5,7 +5,7 @@
    - Resto (RSC/payloads): red primero con respaldo en caché.
    Los datos viven en IndexedDB; el SW sólo se ocupa del shell de la app. */
 
-const VERSION = "cc-v8";
+const VERSION = "cc-v9";
 const SHELL_CACHE = `credi-shell-${VERSION}`;
 const RUNTIME_CACHE = `credi-runtime-${VERSION}`;
 
@@ -64,6 +64,25 @@ self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") {
     self.skipWaiting();
   }
+});
+
+/* Background Sync: el sistema operativo despierta la PWA al reconectar.
+   El SW no tiene la sesión de Supabase; avisa a las pestañas abiertas para que
+   ejecuten sincronizarAhora() en el cliente. Si no hay pestañas, el aviso se
+   pierde y la cola se sube cuando el usuario vuelva a abrir la app. */
+self.addEventListener("sync", (event) => {
+  if (event.tag !== "pm-sync") return;
+  event.waitUntil(
+    (async () => {
+      const clientes = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      clientes.forEach((cliente) => {
+        cliente.postMessage({ type: "PM_SYNC_NOW" });
+      });
+    })(),
+  );
 });
 
 function isStaticAsset(url) {

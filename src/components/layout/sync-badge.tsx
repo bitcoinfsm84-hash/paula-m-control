@@ -5,6 +5,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { WifiOff } from "lucide-react";
 import { db } from "@/db/dexie";
 import { sincronizarAhora } from "@/db/syncEngine";
+import { escucharBackgroundSync } from "@/lib/backgroundSync";
+import { useSyncAutomatico } from "@/hooks/useSyncAutomatico";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +24,7 @@ export interface SyncBadgeProps {
  */
 export function SyncBadge({ className }: SyncBadgeProps) {
   const [online, setOnline] = React.useState(true);
+  const autoSync = useSyncAutomatico();
   const configured = React.useMemo(() => isSupabaseConfigured(), []);
 
   const pendientes = useLiveQuery(async () => {
@@ -53,9 +56,14 @@ export function SyncBadge({ className }: SyncBadgeProps) {
     // cambiado en otro dispositivo.
     if (navigator.onLine) void sincronizarAhora().catch(() => undefined);
 
+    const dejarDeEscuchar = escucharBackgroundSync(() => {
+      void sincronizarAhora().catch(() => undefined);
+    });
+
     return () => {
       window.removeEventListener("online", goOnline);
       window.removeEventListener("offline", goOffline);
+      dejarDeEscuchar();
     };
   }, []);
 
@@ -66,19 +74,27 @@ export function SyncBadge({ className }: SyncBadgeProps) {
     ? "Sin conexión"
     : !configured
       ? "Local"
-      : loading
-        ? "En línea"
-        : pending > 0
-          ? `${pending} por enviar`
-          : "Al día";
+      : autoSync === "subiendo"
+        ? "Subiendo cambios..."
+        : autoSync === "ok"
+          ? "Sincronizado"
+          : loading
+            ? "En línea"
+            : pending > 0
+              ? `${pending} por enviar`
+              : "Al día";
 
   const title = !online
     ? "Trabajando sin conexión: los cobros se guardan y se envían al reconectar."
     : !configured
       ? "Modo local: los datos viven en este dispositivo. Configurá Supabase en Acceso para sincronizar."
-      : pending > 0
-        ? `${pending} operación(es) esperando sincronización`
-        : "Todo sincronizado";
+      : autoSync === "subiendo"
+        ? "Estamos subiendo tus cambios a la nube."
+        : autoSync === "ok"
+          ? "Cambios sincronizados."
+          : pending > 0
+            ? `${pending} operación(es) esperando sincronización`
+            : "Todo sincronizado";
 
   return (
     <span
@@ -97,11 +113,15 @@ export function SyncBadge({ className }: SyncBadgeProps) {
             "h-1.5 w-1.5 shrink-0 rounded-full",
             !configured
               ? "bg-ink-3"
-              : loading
-                ? "bg-ink-3"
-                : pending > 0
-                  ? "bg-amber"
-                  : "bg-accent",
+              : autoSync === "subiendo"
+                ? "bg-amber"
+                : autoSync === "ok"
+                  ? "bg-accent"
+                  : loading
+                    ? "bg-ink-3"
+                    : pending > 0
+                      ? "bg-amber"
+                      : "bg-accent",
           )}
         />
       ) : (

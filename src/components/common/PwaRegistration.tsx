@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { registrarBackgroundSync } from "@/lib/backgroundSync";
+
 /**
  * Registra el service worker y muestra un aviso discreto cuando hay una
  * versión nueva lista para activarse. En desarrollo no se registra para no
@@ -27,6 +29,7 @@ export function PwaRegistration() {
     navigator.serviceWorker
       .register("/sw.js", { scope: "/" })
       .then((registration) => {
+        void registrarBackgroundSync();
         if (registration.waiting && navigator.serviceWorker.controller) {
           setWaiting(registration.waiting);
         }

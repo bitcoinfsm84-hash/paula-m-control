@@ -1,0 +1,50 @@
+/**
+ * Background Sync de la PWA.
+ *
+ * El Service Worker no puede hablar con Supabase usando la sesión de la app:
+ * la sesión vive en cookies/almacenamiento del cliente. Lo que hacemos es
+ * registrar el tag `pm-sync` y, cuando el sistema operativo lo despierta,
+ * pedirle a las pestañas abiertas que ejecuten la sincronización real.
+ *
+ * Si el navegador no soporta SyncManager, la app sigue usando el listener de
+ * `online` como fallback.
+ */
+
+const TAG = "pm-sync";
+
+type ServiceWorkerRegistrationConSync = ServiceWorkerRegistration & {
+  sync?: {
+    register: (tag: string) => Promise<void>;
+  };
+};
+
+export async function registrarBackgroundSync(): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (!("serviceWorker" in navigator)) return;
+
+  try {
+    // Evita esperar para siempre en desarrollo, donde el SW no se registra.
+    const existente = await navigator.serviceWorker.getRegistration();
+    if (!existente) return;
+
+    const registro = await navigator.serviceWorker.ready;
+    const sync = (registro as ServiceWorkerRegistrationConSync).sync;
+    if (!sync?.register) return;
+    await sync.register(TAG);
+  } catch {
+    // Safari/Firefox o contexto sin permiso: el fallback online sigue activo.
+  }
+}
+
+/** Escucha el aviso que manda el SW cuando el SO ejecuta Background Sync. */
+export function escucharBackgroundSync(handler: () => void): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  if (!("serviceWorker" in navigator)) return () => undefined;
+
+  const alRecibir = (evento: MessageEvent) => {
+    if (evento.data?.type === "PM_SYNC_NOW") handler();
+  };
+
+  navigator.serviceWorker.addEventListener("message", alRecibir);
+  return () => navigator.serviceWorker.removeEventListener("message", alRecibir);
+}

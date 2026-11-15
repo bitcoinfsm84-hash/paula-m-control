@@ -1139,6 +1139,7 @@ export function crearClienteLocal(
     const nuevoCliente = estamparEscritura(base, userId);
     await db.clientes.put(nuevoCliente);
     await encolarOperacion("clientes", "INSERT", nuevoCliente.id, nuevoCliente);
+    intentarSincronizarEnSegundoPlano();
     return nuevoCliente;
   });
 }
@@ -1187,6 +1188,7 @@ export function crearProductoLocal(
     nuevoProducto.id,
     productoSinCostoParaCola(nuevoProducto),
   );
+    intentarSincronizarEnSegundoPlano();
     return nuevoProducto;
   });
 }
@@ -1231,6 +1233,7 @@ export async function actualizarProductoLocal(
     productoId,
     productoSinCostoParaCola(actualizado),
   );
+    intentarSincronizarEnSegundoPlano();
     return actualizado;
   });
 }
@@ -1368,6 +1371,7 @@ export async function crearVentaACreditoLocal(params: {
       }
 
       await encolarOperacion("ventas", "INSERT", ventaId, venta);
+      intentarSincronizarEnSegundoPlano();
 
       return { venta, cuotas: cuotasParaGuardar };
     });
@@ -1553,6 +1557,7 @@ export async function actualizarClienteLocal(
 
     await db.clientes.put(actualizado);
     await encolarOperacion("clientes", "UPDATE", clienteId, actualizado);
+    intentarSincronizarEnSegundoPlano();
     return actualizado;
   });
 }

@@ -5,11 +5,13 @@ import { RefreshCw } from "lucide-react";
 
 import { useToast } from "@/components/ui/toast";
 import { sincronizarAhora } from "@/db/syncEngine";
+import { useSyncAutomatico } from "@/hooks/useSyncAutomatico";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 export function BotonSincronizar({ className }: { className?: string }) {
   const { toast } = useToast();
+  const autoSync = useSyncAutomatico();
   const [sincronizando, setSincronizando] = useState(false);
 
   const sincronizar = async () => {
@@ -74,8 +76,23 @@ export function BotonSincronizar({ className }: { className?: string }) {
         aria-hidden="true"
         className={cn("h-4 w-4 shrink-0", sincronizando && "animate-spin")}
       />
+      {autoSync !== "idle" ? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "h-1.5 w-1.5 shrink-0 rounded-full",
+            autoSync === "subiendo" ? "bg-amber" : "bg-accent",
+          )}
+        />
+      ) : null}
       <span className="hidden sm:inline">
-        {sincronizando ? "Sincronizando" : "Sincronizar"}
+        {autoSync === "subiendo"
+          ? "Subiendo..."
+          : autoSync === "ok"
+            ? "Sincronizado"
+            : sincronizando
+              ? "Sincronizando"
+              : "Sincronizar"}
       </span>
     </button>
   );
