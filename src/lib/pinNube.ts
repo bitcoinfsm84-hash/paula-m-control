@@ -115,7 +115,9 @@ export async function enviarEmailRecuperacionPin(): Promise<{
     const origen =
       typeof window !== "undefined" ? window.location.origin : undefined;
     const { error: envioError } = await cliente.auth.resetPasswordForEmail(email, {
-      redirectTo: origen ? `${origen}/admin?recuperarPin=1` : undefined,
+      redirectTo: origen
+        ? `${origen}/auth/callback?next=${encodeURIComponent("/admin?resetPin=1")}`
+        : undefined,
     });
     if (envioError) return { ok: false, email, error: envioError.message };
     return { ok: true, email };

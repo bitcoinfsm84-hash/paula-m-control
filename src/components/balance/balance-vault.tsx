@@ -50,6 +50,7 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
   const [desbloqueado, setDesbloqueado] = useState(false);
   const [tienePin, setTienePin] = useState<boolean | null>(null);
   const [pin, setPin] = useState("");
+  const [pinConfirmacion, setPinConfirmacion] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [procesando, setProcesando] = useState(false);
   const [puedeBiometria, setPuedeBiometria] = useState(false);
@@ -59,7 +60,11 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!usuarioId) return;
     try {
-      if (new URLSearchParams(window.location.search).get("recuperarPin") === "1") {
+      const parametros = new URLSearchParams(window.location.search);
+      if (
+        parametros.get("resetPin") === "1" ||
+        parametros.get("recuperarPin") === "1"
+      ) {
         setModoRecuperacion(true);
       }
     } catch {
@@ -115,6 +120,11 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
     setDesbloqueado(true);
   };
 
+  const creandoPin = tienePin === false || modoRecuperacion;
+  const pinValido = /^\d{4,6}$/.test(pin);
+  const pinesCoinciden = pin === pinConfirmacion;
+  const puedeCrearPin = pinValido && pinesCoinciden;
+
   const validarPin = async () => {
     if (!/^\d{4,6}$/.test(pin)) {
       setError("Ingresá un PIN de 4 a 6 dígitos.");
@@ -123,7 +133,13 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
     setProcesando(true);
     setError(null);
 
-    if (tienePin === false || modoRecuperacion) {
+    if (creandoPin && !pinesCoinciden) {
+      setProcesando(false);
+      setError("Los PINs no coinciden");
+      return;
+    }
+
+    if (creandoPin) {
       const guardado = await actualizarPinSeguridad(pin);
       setProcesando(false);
       if (!guardado.ok) {
@@ -131,6 +147,8 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
         return;
       }
       setTienePin(true);
+      setPin("");
+      setPinConfirmacion("");
       setPuedeBiometria(biometriaRegistrada(usuarioId ?? ""));
       if (modoRecuperacion) {
         window.history.replaceState(null, "", window.location.pathname);
@@ -216,7 +234,7 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
             Bóveda de Contabilidad Protegida
           </h1>
           <p className="mt-1 text-sm text-ink-2">
-            {tienePin === false || modoRecuperacion
+            {creandoPin
               ? "Creá un PIN para proteger tus métricas, ventas y caja."
               : "Ingresá tu PIN o usá la biometría para abrir el Balance."}
           </p>
@@ -225,7 +243,7 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
         <div className="space-y-4 p-5">
           <Field
             label={
-              tienePin === false || modoRecuperacion
+              creandoPin
                 ? "Crear PIN (4 a 6 dígitos)"
                 : "PIN de seguridad"
             }
@@ -249,6 +267,39 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
             />
           </Field>
 
+          {creandoPin ? (
+            <Field
+              label="Confirmar PIN"
+              htmlFor="boveda-pin-confirmacion"
+              hint="Repetí el mismo PIN para evitar bloqueos por error."
+            >
+              <Input
+                id="boveda-pin-confirmacion"
+                type="password"
+                inputMode="numeric"
+                autoComplete="new-password"
+                maxLength={6}
+                value={pinConfirmacion}
+                onChange={(evento) =>
+                  setPinConfirmacion(
+                    evento.target.value.replace(/\D/g, "").slice(0, 6),
+                  )
+                }
+                onKeyDown={(evento) => {
+                  if (evento.key === "Enter") void validarPin();
+                }}
+                placeholder="••••"
+                className="text-center font-mono text-2xl tracking-[0.4em]"
+              />
+            </Field>
+          ) : null}
+
+          {creandoPin && pinConfirmacion.length >= 4 && !pinesCoinciden ? (
+            <p role="alert" className="text-sm text-danger">
+              Los PINs no coinciden
+            </p>
+          ) : null}
+
           {error ? (
             <p role="alert" className="text-sm text-danger">
               {error}
@@ -259,12 +310,10 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
             fullWidth
             onClick={() => void validarPin()}
             loading={procesando}
-            disabled={pin.length < 4}
+            disabled={creandoPin ? !puedeCrearPin : pin.length < 4}
             iconLeft={<KeyRound className="h-4 w-4" />}
           >
-            {tienePin === false || modoRecuperacion
-              ? "Crear PIN y desbloquear"
-              : "Desbloquear"}
+            {creandoPin ? "Crear PIN y desbloquear" : "Desbloquear"}
           </Button>
 
           {tienePin !== false ? (

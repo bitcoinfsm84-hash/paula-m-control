@@ -26,6 +26,10 @@ export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
 
   const codigo = searchParams.get("code");
+  const tokenHash = searchParams.get("token_hash");
+  const tipoToken = searchParams.get("type");
+  const esRecuperacionPin =
+    tipoToken === "recovery" && Boolean(tokenHash);
   const next = rutaSegura(searchParams.get("next"), "/");
   const nextFinal = next.startsWith("/auth/") ? "/" : next;
 
@@ -36,7 +40,7 @@ export async function GET(request: NextRequest) {
     return volverAlLogin(origin, errorProveedor, descripcion);
   }
 
-  if (!codigo) {
+  if (!codigo && !esRecuperacionPin) {
     return volverAlLogin(origin, "sin_codigo");
   }
 
@@ -77,11 +81,31 @@ export async function GET(request: NextRequest) {
   });
 
   try {
-    const { error } = await supabase.auth.exchangeCodeForSession(codigo);
+    if (esRecuperacionPin && tokenHash) {
+      // Algunos templates de Supabase envían `token_hash` en lugar de `code`
+      // para recuperación. Verificamos el OTP de recuperación y dejamos la
+      // sesión en cookies antes de volver a la Bóveda.
+      const { error } = await supabase.auth.verifyOtp({
+        type: "recovery",
+        token_hash: tokenHash,
+      });
+      if (error) {
+        console.error(
+          "[auth/callback] no se pudo verificar la recuperación:",
+          error.message,
+        );
+        return volverAlLogin(origin, "recuperacion", error.message);
+      }
+    } else if (codigo) {
+      const { error } = await supabase.auth.exchangeCodeForSession(codigo);
 
-    if (error) {
-      console.error("[auth/callback] no se pudo canjear el código:", error.message);
-      return volverAlLogin(origin, "intercambio", error.message);
+      if (error) {
+        console.error(
+          "[auth/callback] no se pudo canjear el código:",
+          error.message,
+        );
+        return volverAlLogin(origin, "intercambio", error.message);
+      }
     }
   } catch (excepcion) {
     const mensaje =
