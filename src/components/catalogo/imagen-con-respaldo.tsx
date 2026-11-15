@@ -1,6 +1,12 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
+
+import {
+  esImagenExternaOptimizable,
+  urlProxyImagen,
+} from "./helpers";
 
 export interface ImagenConRespaldoProps {
   src: string;
@@ -14,14 +20,16 @@ export interface ImagenConRespaldoProps {
 }
 
 /**
- * Imagen pública con respaldo textual.
+ * Imagen pública con respaldo textual y tres intentos para fotos externas.
  *
- * Las fotos del catálogo viven en Storage (o vienen como data URL): si la URL
- * está rota, vence o la red falla, un `<img>` vacío deja un hueco gris. Acá, al
- * primer error, se reemplaza por el monograma del producto o del negocio.
+ * 1. `next/image` con el optimizador de Vercel (descarga server-side y sirve
+ *    same-origin).
+ * 2. `<img>` nativo directo al CDN.
+ * 3. Proxy same-origin `/api/imagen-remota` (para redes que bloquean el CDN).
+ * 4. Monograma si todo falla.
  *
- * Es el único componente de imagen con estado; el resto del catálogo sigue
- * siendo server-side.
+ * Las fotos de Supabase Storage/data URLs no pasan por el optimizador ni por el
+ * proxy: se renderizan nativas, como antes.
  */
 export function ImagenConRespaldo({
   src,
@@ -32,19 +40,50 @@ export function ImagenConRespaldo({
   loading = "lazy",
   decoding = "async",
 }: ImagenConRespaldoProps): React.ReactElement {
-  const [fallo, setFallo] = React.useState(false);
+  const [paso, setPaso] = React.useState(0);
 
   // Si cambia la URL (por ejemplo al navegar entre productos sin remontar),
   // volvemos a intentar cargar la nueva.
   React.useEffect(() => {
-    setFallo(false);
+    setPaso(0);
   }, [src]);
 
-  if (fallo) {
+  if (paso >= 3) {
     return (
       <span aria-hidden="true" className={respaldoClassName}>
         {respaldo}
       </span>
+    );
+  }
+
+  const externa = esImagenExternaOptimizable(src);
+  const proxy = externa ? urlProxyImagen(src) : null;
+
+  if (externa && paso === 0) {
+    return (
+      <Image
+        src={src}
+        alt={alt}
+        width={800}
+        height={1000}
+        sizes="(max-width: 640px) 90vw, (max-width: 1024px) 33vw, 25vw"
+        loading={loading}
+        className={className}
+        onError={() => setPaso(1)}
+      />
+    );
+  }
+
+  if (externa && paso === 2 && proxy) {
+    return (
+      <img
+        src={proxy}
+        alt={alt}
+        loading={loading}
+        decoding={decoding}
+        className={className}
+        onError={() => setPaso(3)}
+      />
     );
   }
 
@@ -54,8 +93,10 @@ export function ImagenConRespaldo({
       alt={alt}
       loading={loading}
       decoding={decoding}
+      // Algunos CDNs de fotos de prueba bloquean el hotlink por referer.
+      referrerPolicy="no-referrer"
       className={className}
-      onError={() => setFallo(true)}
+      onError={() => setPaso(externa ? 2 : 3)}
     />
   );
 }

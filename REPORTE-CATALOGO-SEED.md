@@ -147,7 +147,22 @@ la imagen para la vista previa (requiere internet en el dispositivo que previsua
 - Falta un E2E autenticado del panel; el catálogo público se probó con mock y
   tests puros.
 
-## 7. Cómo correr
+## 7. Fix posterior de imágenes externas
+
+Las fotos de Picsum pueden estar bloqueadas en algunas redes/hotlinks. Se agregó
+una cadena de tres intentos en `ImagenConRespaldo`:
+
+1. `next/image` con el optimizador de Vercel (remotePatterns para
+   `picsum.photos`, `fastly.picsum.photos` e `images.unsplash.com`).
+2. `<img>` nativo con `referrerPolicy="no-referrer"`.
+3. Proxy same-origin `/api/imagen-remota?url=...` (solo esos hosts).
+4. Monograma como último recurso.
+
+`next.config.mjs` declara los dominios y el proxy valida protocolo HTTPS + host
+permitido (sin SSRF a URLs arbitrarias). Build y tests verifican la configuración;
+si una red bloquea Picsum, el proxy de Vercel descarga la foto server-side.
+
+## 8. Cómo correr
 
 ```powershell
 .\.pgtest\pg.ps1 reset -Name mt_seed

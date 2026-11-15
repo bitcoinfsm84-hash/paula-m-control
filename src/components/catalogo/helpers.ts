@@ -53,6 +53,54 @@ export function imagenParaCompartir(
   return null;
 }
 
+const HOSTS_IMAGEN_EXTERNA = [
+  "picsum.photos",
+  "fastly.picsum.photos",
+  "images.unsplash.com",
+] as const;
+
+function hostImagenExterna(valor: string | null | undefined): string | null {
+  const url = urlImagenVisible(valor);
+  if (!url) return null;
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    const permitido = HOSTS_IMAGEN_EXTERNA.some(
+      (base) => host === base || host.endsWith(`.${base}`),
+    );
+    return permitido ? host : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * ¿La imagen externa se puede intentar optimizar con `next/image`?
+ *
+ * Sólo los dominios de las fotos de prueba están declarados en
+ * `images.remotePatterns`. El catálogo intenta primero la versión optimizada
+ * (Vercel la descarga y sirve same-origin) y, si falla, cae a un `<img>` nativo.
+ */
+export function esImagenExternaOptimizable(
+  valor: string | null | undefined,
+): boolean {
+  return hostImagenExterna(valor) !== null;
+}
+
+/**
+ * URL del proxy same-origin para las fotos de prueba.
+ *
+ * Último recurso si el navegador no puede llegar al CDN (red corporativa,
+ * bloqueo de hotlink, etc.). El route handler sólo acepta estos mismos hosts.
+ */
+export function urlProxyImagen(
+  valor: string | null | undefined,
+): string | null {
+  if (!hostImagenExterna(valor)) return null;
+  const url = urlImagenVisible(valor);
+  if (!url) return null;
+  return `/api/imagen-remota?url=${encodeURIComponent(url)}`;
+}
+
 /** "1 producto" / "N productos" / estado vacío, para encabezados y metadata. */
 export function textoProductos(cantidad: number): string {
   const total = Number.isFinite(cantidad)

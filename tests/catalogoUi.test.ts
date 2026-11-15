@@ -4,10 +4,12 @@ import assert from "node:assert/strict";
 import {
   categoriaVisible,
   descripcionCatalogo,
+  esImagenExternaOptimizable,
   imagenCompartible,
   imagenParaCompartir,
   textoProductos,
   urlImagenVisible,
+  urlProxyImagen,
 } from "../src/components/catalogo/helpers.ts";
 
 /**
@@ -124,4 +126,43 @@ test("categoriaVisible usa la categoría cargada o cae a Catálogo", () => {
   assert.equal(categoriaVisible({ categoria: "  Calzado  " }), "Calzado");
   assert.equal(categoriaVisible({ categoria: null }), "Catálogo");
   assert.equal(categoriaVisible({ categoria: "   " }), "Catálogo");
+});
+
+test("sólo las fotos de prueba usan el optimizador next/image", () => {
+  for (const url of [
+    "https://picsum.photos/seed/couture-01/800/1000",
+    "https://fastly.picsum.photos/id/10/800/1000.jpg",
+    "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=800&h=1000",
+  ]) {
+    assert.equal(esImagenExternaOptimizable(url), true, url);
+  }
+
+  for (const url of [
+    "https://proyecto.supabase.co/storage/v1/object/public/productos/x.jpg",
+    "https://otro-cdn.test/foto.jpg",
+    "data:image/jpeg;base64,AAAA",
+    "/imagenes/local.jpg",
+    "",
+    null,
+  ]) {
+    assert.equal(esImagenExternaOptimizable(url), false, String(url));
+    assert.equal(urlProxyImagen(url), null, String(url));
+  }
+});
+
+test("el proxy de imágenes solo acepta hosts permitidos", () => {
+  const original = "https://picsum.photos/seed/couture-01/800/1000";
+  const proxy = urlProxyImagen(original);
+  assert.equal(
+    proxy,
+    `/api/imagen-remota?url=${encodeURIComponent(original)}`,
+  );
+  assert.ok(proxy?.startsWith("/api/imagen-remota?url="));
+
+  assert.equal(
+    urlProxyImagen("https://images.unsplash.com/photo-1521572163474-6864f9cf17ab"),
+    "/api/imagen-remota?url=https%3A%2F%2Fimages.unsplash.com%2Fphoto-1521572163474-6864f9cf17ab",
+  );
+  assert.equal(urlProxyImagen("javascript:alert(1)"), null);
+  assert.equal(urlProxyImagen("https://evil.test/x.jpg"), null);
 });
