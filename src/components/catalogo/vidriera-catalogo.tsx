@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { Search, X } from "lucide-react";
+import { Search, SearchX, X } from "lucide-react";
 
 import {
   categoriasCatalogo,
@@ -43,6 +43,11 @@ export function VidrieraCatalogo({
     [visibles, busqueda, categoria],
   );
 
+  const limpiarFiltros = () => {
+    setBusqueda("");
+    setCategoria(null);
+  };
+
   return (
     <section aria-labelledby="vidriera" className="mt-6 sm:mt-8">
       <div className="flex items-baseline justify-between gap-4 border-b border-line pb-2">
@@ -54,28 +59,47 @@ export function VidrieraCatalogo({
         </p>
       </div>
 
-      <div className="mt-4 space-y-3">
+      <div className="sticky top-0 z-20 -mx-3 mt-4 space-y-3 border-b border-line/70 bg-paper/95 px-4 pb-3 pt-3 backdrop-blur-md sm:-mx-4 sm:px-4">
         <div className="relative">
           <Search
             aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
+            className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-3"
           />
           <input
             type="search"
             value={busqueda}
             onChange={(evento) => setBusqueda(evento.target.value)}
-            placeholder="Buscar por nombre, SKU o categoría"
+            placeholder="Buscar por nombre, SKU o categoría..."
             aria-label="Buscar productos por nombre, SKU o categoría"
-            className="focus-ring min-h-[44px] w-full rounded-full border border-line bg-surface py-2.5 pl-10 pr-10 text-sm text-ink placeholder:text-ink-3"
+            className="focus-ring min-h-[48px] w-full rounded-full border border-line bg-surface py-3 pl-11 pr-12 text-[15px] text-ink shadow-sm placeholder:text-ink-3"
           />
           {busqueda ? (
             <button
               type="button"
               onClick={() => setBusqueda("")}
               aria-label="Limpiar búsqueda"
-              className="focus-ring absolute right-2 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink"
+              className="focus-ring absolute right-0.5 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-ink-3 transition hover:bg-surface-2 hover:text-ink"
             >
-              <X aria-hidden="true" className="h-4 w-4" />
+              <X aria-hidden="true" className="h-5 w-5" />
+            </button>
+          ) : null}
+        </div>
+
+        <div
+          className="flex min-h-[20px] items-center justify-between gap-2 px-1"
+          aria-live="polite"
+        >
+          <p className="text-xs text-ink-3">
+            Mostrando <span className="font-medium text-ink-2">{filtrados.length}</span> de{" "}
+            {visibles.length}
+          </p>
+          {categoria ? (
+            <button
+              type="button"
+              onClick={() => setCategoria(null)}
+              className="focus-ring rounded-full px-2 py-1 text-xs font-medium text-accent hover:underline"
+            >
+              Quitar filtro
             </button>
           ) : null}
         </div>
@@ -107,12 +131,6 @@ export function VidrieraCatalogo({
         ) : null}
       </div>
 
-      <p className="sr-only" aria-live="polite">
-        {filtrados.length === 1
-          ? "1 producto encontrado"
-          : `${filtrados.length} productos encontrados`}
-      </p>
-
       <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-7 sm:mt-6 md:grid-cols-3 md:gap-x-4 md:gap-y-9 xl:grid-cols-4">
         {filtrados.map((producto) => (
           <li key={producto.id} className="min-w-0">
@@ -126,9 +144,24 @@ export function VidrieraCatalogo({
       </ul>
 
       {filtrados.length === 0 ? (
-        <p className="mt-6 rounded-md border border-line bg-surface px-4 py-6 text-center text-sm text-ink-2">
-          No encontramos productos con esa búsqueda.
-        </p>
+        <div className="mt-6 flex flex-col items-center rounded-xl border border-line bg-surface px-6 py-10 text-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-accent-soft text-accent">
+            <SearchX aria-hidden="true" className="h-7 w-7" strokeWidth={1.7} />
+          </span>
+          <h3 className="mt-4 font-display text-xl text-ink">
+            No encontramos nada con esa búsqueda
+          </h3>
+          <p className="mt-1 max-w-xs text-sm text-ink-2">
+            Probá con otra palabra o quitá el filtro de categoría.
+          </p>
+          <button
+            type="button"
+            onClick={limpiarFiltros}
+            className="focus-ring mt-5 inline-flex min-h-[44px] items-center justify-center rounded-md bg-ink px-5 text-sm font-semibold text-paper transition hover:bg-ink-2"
+          >
+            Limpiar búsqueda
+          </button>
+        </div>
       ) : null}
     </section>
   );

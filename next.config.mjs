@@ -12,10 +12,15 @@ const nextConfig = {
         hostname: "*.supabase.co",
         pathname: "/storage/v1/object/public/**",
       },
-      // Fotos de prueba del catálogo (Unsplash).
+      // Fotos de prueba del catálogo (Unsplash y LoremFlickr temático).
       {
         protocol: "https",
         hostname: "images.unsplash.com",
+        pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "loremflickr.com",
         pathname: "/**",
       },
     ],
