@@ -1,17 +1,22 @@
 import type { Metadata } from "next";
-import { Wallet } from "lucide-react";
 
-import { Proximamente } from "@/components/superadmin/proximamente";
+import { PageHeader } from "@/components/ui/page-header";
+import { SuscripcionesPanel } from "@/components/superadmin/suscripciones-panel";
 
-export const metadata: Metadata = { title: "Ingresos · Superadmin", robots: { index: false } };
+export const metadata: Metadata = {
+  title: "Ingresos · Superadmin",
+  robots: { index: false, follow: false },
+};
 
 export default function IngresosPage() {
   return (
-    <Proximamente
-      eyebrow="Superadmin / Ingresos"
-      title="Ingresos"
-      description="La vista de billing con MRR por plan, cobros, renovaciones y movimientos de billetera está en preparación. Las métricas principales ya viven en Overview."
-      icon={Wallet}
-    />
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Superadmin / Ingresos"
+        title="Ingresos"
+        subtitle="Planes, estado de cada negocio y billetera prepaga. El recibo se comparte con el dueño."
+      />
+      <SuscripcionesPanel />
+    </div>
   );
 }

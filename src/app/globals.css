@@ -345,6 +345,67 @@
     background-color: rgb(var(--surface));
   }
 
+  /* --------------------------------------------------------------------------
+     Tema propio del Superadmin.
+     Se define en el wrapper `[data-sa-tema]`; no altera `html` ni la libreta
+     privada. Los componentes del panel consumen los mismos tokens.
+     ------------------------------------------------------------------------ */
+
+  .sa-shell[data-sa-tema="light"] {
+    color-scheme: light;
+    --paper: 250 250 249;
+    --surface: 255 255 255;
+    --surface-2: 244 244 245;
+    --ink: 24 24 27;
+    --ink-2: 63 63 70;
+    --ink-3: 82 82 91;
+    --line: 228 228 231;
+    --line-strong: 212 212 216;
+    --accent: 5 150 105;
+    --accent-ink: 4 120 87;
+    --accent-soft: 236 253 245;
+    --amber: 180 83 9;
+    --amber-soft: 255 247 237;
+    --danger: 185 28 28;
+    --danger-soft: 254 242 242;
+    --success: 5 150 105;
+    --success-soft: 236 253 245;
+    --shadow-paper: 0 4px 6px -4px rgb(24 24 27 / 0.12), 0 12px 24px -18px rgb(24 24 27 / 0.25);
+    --shadow-sheet: 0 32px 80px -32px rgb(24 24 27 / 0.35);
+  }
+
+  .sa-shell[data-sa-tema="dark"] {
+    color-scheme: dark;
+    --paper: 9 9 11;
+    --surface: 24 24 27;
+    --surface-2: 39 39 42;
+    --ink: 244 244 245;
+    --ink-2: 161 161 170;
+    --ink-3: 161 161 170;
+    --line: 39 39 42;
+    --line-strong: 63 63 70;
+    --accent: 52 211 153;
+    --accent-ink: 167 243 208;
+    --accent-soft: 6 78 59;
+    --amber: 251 191 36;
+    --amber-soft: 69 45 10;
+    --danger: 248 113 113;
+    --danger-soft: 69 10 10;
+    --success: 52 211 153;
+    --success-soft: 6 78 59;
+    --shadow-paper: 0 4px 10px -6px rgb(0 0 0 / 0.65), 0 16px 30px -26px rgb(0 0 0 / 0.8);
+    --shadow-sheet: 0 32px 80px -32px rgb(0 0 0 / 0.9);
+  }
+
+  /* El panel usa tarjetas de alto contraste, no el papel cálido de la libreta. */
+  .sa-shell[data-sa-tema="light"] .shadow-paper {
+    box-shadow: var(--shadow-paper);
+  }
+
+  .sa-shell[data-sa-tema="dark"] .shadow-paper {
+    box-shadow: var(--shadow-paper);
+  }
+
   * {
     border-color: rgb(var(--line));
   }

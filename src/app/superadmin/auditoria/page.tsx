@@ -1,17 +1,21 @@
-import type { Metadata } from "next";
-import { ScrollText } from "lucide-react";
+"use client";
 
-import { Proximamente } from "@/components/superadmin/proximamente";
-
-export const metadata: Metadata = { title: "Auditoría · Superadmin", robots: { index: false } };
+import { PageHeader } from "@/components/ui/page-header";
+import { SeccionAuditoria } from "@/components/superadmin/fase1";
+import { useAccesoSuperadmin, useAppsNube } from "@/hooks/useUsuarios";
 
 export default function AuditoriaPage() {
+  const acceso = useAccesoSuperadmin();
+  const apps = useAppsNube(acceso.esSuperadmin === true);
+
   return (
-    <Proximamente
-      eyebrow="Superadmin / Auditoría"
-      title="Auditoría"
-      description="El trust center con filtros por fecha, actor y acción, detalle de cambios y exportación está en preparación. La auditoría actual sigue disponible en Configuración."
-      icon={ScrollText}
-    />
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Superadmin / Auditoría"
+        title="Auditoría"
+        subtitle="Quién hizo qué. Los eventos los escriben triggers del servidor."
+      />
+      <SeccionAuditoria apps={apps.resultado?.apps ?? []} />
+    </div>
   );
 }
