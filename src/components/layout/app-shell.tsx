@@ -111,6 +111,18 @@ function ProtectedShell({ children }: AppShellProps) {
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname() ?? "/";
 
+  // El panel de superadmin tiene su propio shell (sidebar oscuro). Evitamos
+  // montar el riel de la libreta para que la experiencia sea un command center.
+  if (pathname.startsWith("/superadmin")) {
+    return (
+      <AuthGate>
+        <AccesoProvider>
+          <SuscripcionProvider>{children}</SuscripcionProvider>
+        </AccesoProvider>
+      </AuthGate>
+    );
+  }
+
   if (esRutaPublica(pathname)) {
     // Landing y demo traen su propio footer comercial; evitamos duplicarlo.
     const mostrarFooter = !["/login", "/inicio", "/demo"].includes(pathname);

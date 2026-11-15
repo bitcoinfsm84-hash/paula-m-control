@@ -1,0 +1,516 @@
+"use client";
+
+import { useEffect, useId, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowUpRight,
+  BadgePercent,
+  Banknote,
+  CircleAlert,
+  CircleCheck,
+  Command,
+  Search,
+  Store,
+  TrendingUp,
+} from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { formatearUsd } from "@/lib/suscripcion";
+import {
+  obtenerMetricasSaas,
+  type MetricasSaas,
+} from "@/lib/metricasNube";
+import {
+  listarNegociosAdmin,
+  type NegocioAdmin,
+} from "@/lib/suscripcionNube";
+import { cn } from "@/lib/utils";
+import {
+  construirSerieMrr,
+  conversionTrial,
+  importeCompacto,
+  variacionSerie,
+  type PuntoMrr,
+} from "./serie";
+
+type Tono = "danger" | "amber" | "accent" | "neutral";
+
+interface Alerta {
+  id: string;
+  tono: Tono;
+  titulo: string;
+  detalle: string;
+  href: string;
+}
+
+function construirAlertas(negocios: readonly NegocioAdmin[]): Alerta[] {
+  const alertas: Alerta[] = [];
+
+  for (const negocio of negocios) {
+    const sus = negocio.suscripcion;
+    const href = "/superadmin/configuracion";
+    const nombre = negocio.nombreNegocio;
+
+    if (sus.estadoEfectivo === "vencido") {
+      alertas.push({
+        id: `${negocio.id}-vencido`,
+        tono: "danger",
+        titulo: `${nombre} está vencido`,
+        detalle: "Sin acceso al catálogo hasta regularizar el plan.",
+        href,
+      });
+      continue;
+    }
+
+    if (sus.estado === "trial") {
+      alertas.push({
+        id: `${negocio.id}-trial`,
+        tono: "amber",
+        titulo: `${nombre} está en prueba`,
+        detalle: `Quedan ${sus.diasRestantes} días de trial.`,
+        href,
+      });
+      continue;
+    }
+
+    if (sus.saldoDisponible <= 0) {
+      alertas.push({
+        id: `${negocio.id}-saldo`,
+        tono: "neutral",
+        titulo: `${nombre} no tiene saldo`,
+        detalle: "Cargá saldo para que pueda seguir operando.",
+        href,
+      });
+    }
+  }
+
+  const prioridad: Record<Tono, number> = {
+    danger: 0,
+    amber: 1,
+    neutral: 2,
+    accent: 3,
+  };
+
+  return alertas.sort((a, b) => prioridad[a.tono] - prioridad[b.tono]).slice(0, 5);
+}
+
+function Kpi({
+  etiqueta,
+  valor,
+  detalle,
+  icono: Icono,
+  oscuro = false,
+  tendencia,
+}: {
+  etiqueta: string;
+  valor: string;
+  detalle: string;
+  icono: typeof TrendingUp;
+  oscuro?: boolean;
+  tendencia?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "rounded-xl border p-4 sm:p-5",
+        oscuro
+          ? "border-ink bg-ink text-paper"
+          : "border-line bg-surface text-ink",
+      )}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <p
+          className={cn(
+            "text-[10px] font-semibold uppercase tracking-[0.16em]",
+            oscuro ? "text-paper/55" : "text-ink-3",
+          )}
+        >
+          {etiqueta}
+        </p>
+        <Icono
+          aria-hidden="true"
+          className={cn("h-4 w-4", oscuro ? "text-accent-soft" : "text-ink-3")}
+          strokeWidth={1.8}
+        />
+      </div>
+      <p
+        className={cn(
+          "tabular mt-4 font-display text-[clamp(1.7rem,3.3vw,2.35rem)] font-semibold leading-none",
+          oscuro ? "text-paper" : "text-ink",
+        )}
+      >
+        {valor}
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <p className={cn("text-xs", oscuro ? "text-paper/60" : "text-ink-3")}>
+          {detalle}
+        </p>
+        {tendencia ? (
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5 text-[10px] font-medium",
+              oscuro
+                ? "bg-paper/15 text-paper/80"
+                : "bg-accent-soft text-accent",
+            )}
+          >
+            {tendencia}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function MrrChart({ puntos }: { puntos: readonly PuntoMrr[] }) {
+  const id = useId().replace(/:/g, "");
+  const ancho = 760;
+  const alto = 290;
+  const margen = { top: 18, right: 16, bottom: 38, left: 56 };
+  const max = Math.max(...puntos.map((punto) => punto.valor), 1);
+  const escalaY = (valor: number) =>
+    alto - margen.bottom - (valor / max) * (alto - margen.top - margen.bottom);
+  const pasoX =
+    (ancho - margen.left - margen.right) / Math.max(1, puntos.length - 1);
+  const x = (indice: number) => margen.left + indice * pasoX;
+
+  const linea = puntos
+    .map((punto, indice) => `${indice === 0 ? "M" : "L"} ${x(indice)} ${escalaY(punto.valor)}`)
+    .join(" ");
+  const area = `${linea} L ${x(puntos.length - 1)} ${alto - margen.bottom} L ${x(0)} ${
+    alto - margen.bottom
+  } Z`;
+  const maxVariacion = Math.ceil(max / 1000) * 1000;
+
+  return (
+    <div className="mt-5">
+      <svg
+        viewBox={`0 0 ${ancho} ${alto}`}
+        className="h-auto w-full overflow-visible"
+        role="img"
+        aria-label="MRR de los últimos 12 meses"
+      >
+        <defs>
+          <linearGradient id={`mrr-${id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#0C5C46" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#0C5C46" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+
+        {[0, 1, 2, 3, 4].map((linea) => {
+          const valor = (maxVariacion / 4) * linea;
+          const y = escalaY(valor);
+          return (
+            <g key={linea}>
+              <line
+                x1={margen.left}
+                x2={ancho - margen.right}
+                y1={y}
+                y2={y}
+                stroke="#E5E1D8"
+                strokeDasharray={linea === 0 ? undefined : "3 5"}
+              />
+              <text
+                x={margen.left - 10}
+                y={y + 3}
+                textAnchor="end"
+                className="fill-ink-3 text-[10px] tabular"
+              >
+                {importeCompacto(valor)}
+              </text>
+            </g>
+          );
+        })}
+
+        <path d={area} fill={`url(#mrr-${id})`} />
+        <path
+          d={linea}
+          fill="none"
+          stroke="#0C5C46"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {puntos.map((punto, indice) => (
+          <g key={`${punto.etiqueta}-${indice}`}>
+            {indice === puntos.length - 1 ? (
+              <circle
+                cx={x(indice)}
+                cy={escalaY(punto.valor)}
+                r="5"
+                fill="#0C5C46"
+                stroke="#F4F1E9"
+                strokeWidth="2"
+              />
+            ) : null}
+            <circle
+              cx={x(indice)}
+              cy={escalaY(punto.valor)}
+              r="8"
+              fill="transparent"
+            >
+              <title>{`${punto.etiqueta}: ${formatearUsd(punto.valor)}`}</title>
+            </circle>
+            {indice % 2 === 0 || indice === puntos.length - 1 ? (
+              <text
+                x={x(indice)}
+                y={alto - 12}
+                textAnchor="middle"
+                className="fill-ink-3 text-[10px]"
+              >
+                {punto.etiqueta}
+              </text>
+            ) : null}
+          </g>
+        ))}
+      </svg>
+    </div>
+  );
+}
+
+function SkeletonOverview() {
+  return (
+    <div className="space-y-6" role="status" aria-label="Cargando Command Center">
+      <div className="h-8 w-56 animate-pulse rounded bg-surface-2" />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((item) => (
+          <div key={item} className="h-32 animate-pulse rounded-xl bg-surface-2" />
+        ))}
+      </div>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)]">
+        <div className="h-[360px] animate-pulse rounded-xl bg-surface-2" />
+        <div className="h-[360px] animate-pulse rounded-xl bg-surface-2" />
+      </div>
+    </div>
+  );
+}
+
+export function CommandCenter() {
+  const [metricas, setMetricas] = useState<MetricasSaas | null>(null);
+  const [negocios, setNegocios] = useState<NegocioAdmin[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let activo = true;
+
+    void (async () => {
+      const [resultadoMetricas, resultadoNegocios] = await Promise.all([
+        obtenerMetricasSaas(),
+        listarNegociosAdmin(),
+      ]);
+
+      if (!activo) return;
+
+      if (resultadoMetricas.ok && resultadoMetricas.metricas) {
+        setMetricas(resultadoMetricas.metricas);
+      } else {
+        setError(
+          resultadoMetricas.motivo === "sin_sql"
+            ? "Falta la RPC admin_metricas_saas. El gráfico usa una serie de demostración."
+            : resultadoMetricas.error ?? "No pudimos cargar las métricas.",
+        );
+      }
+
+      if (resultadoNegocios.ok) setNegocios(resultadoNegocios.negocios);
+
+      setCargando(false);
+    })();
+
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  const mrr = metricas?.mrrUsd ?? 0;
+  const activos = metricas?.negociosActivos ?? 0;
+  const trial = metricas?.negociosTrial ?? 0;
+  const serie = useMemo(() => construirSerieMrr(mrr), [mrr]);
+  const variacion = useMemo(() => variacionSerie(serie.puntos), [serie]);
+  const conversion = conversionTrial(activos, trial);
+  const alertas = useMemo(() => construirAlertas(negocios), [negocios]);
+
+  if (cargando) return <SkeletonOverview />;
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-3">
+            Superadmin / Overview
+          </p>
+          <h1 className="mt-1 font-display text-[clamp(2rem,4vw,3.3rem)] leading-[0.98] text-ink">
+            Command Center
+          </h1>
+          <p className="mt-2 max-w-xl text-sm text-ink-2">
+            El pulso de Paula M Control: ingresos recurrentes, cuentas y señales
+            para actuar antes de que un negocio se enfríe.
+          </p>
+        </div>
+
+        <div className="relative w-full xl:w-[330px]">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
+          />
+          <input
+            type="search"
+            placeholder="Buscar negocio, cuenta o acción…"
+            aria-label="Buscador global del Command Center"
+            className="focus-ring min-h-[44px] w-full rounded-full border border-line bg-surface py-2.5 pl-10 pr-14 text-sm text-ink shadow-sm placeholder:text-ink-3"
+          />
+          <span className="pointer-events-none absolute right-2 top-1/2 inline-flex -translate-y-1/2 items-center gap-1 rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] text-ink-3">
+            <Command aria-hidden="true" className="h-3 w-3" />K
+          </span>
+        </div>
+      </header>
+
+      {error ? (
+        <div className="flex items-start gap-2 rounded-lg border border-amber/30 bg-amber-soft/40 px-3 py-2.5 text-sm text-amber">
+          <CircleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>{error}</p>
+        </div>
+      ) : null}
+
+      <section aria-label="Indicadores principales" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi
+          etiqueta="MRR"
+          valor={formatearUsd(mrr)}
+          detalle="Ingreso recurrente mensual"
+          icono={TrendingUp}
+          oscuro
+          tendencia={`+${variacion}% en 12 meses`}
+        />
+        <Kpi
+          etiqueta="Negocios activos"
+          valor={String(activos)}
+          detalle={`de ${metricas?.negociosTotal ?? 0} cuentas`}
+          icono={Store}
+        />
+        <Kpi
+          etiqueta="Conversión trial"
+          valor={`${conversion}%`}
+          detalle={`${trial} cuentas en prueba`}
+          icono={BadgePercent}
+        />
+        <Kpi
+          etiqueta="Cobrado del mes"
+          valor={formatearUsd(mrr)}
+          detalle="según planes activos"
+          icono={Banknote}
+        />
+      </section>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)]">
+        <section className="rounded-xl border border-line bg-surface p-4 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-ink">MRR · últimos 12 meses</p>
+              <p className="mt-1 text-xs text-ink-3">
+                Serie estimada a partir del MRR actual. El historial real se
+                conectará con billing en la próxima fase.
+              </p>
+            </div>
+            <Badge tone="amber">Serie estimada</Badge>
+          </div>
+          <MrrChart puntos={serie.puntos} />
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+            <p className="flex items-center gap-1.5 text-xs text-ink-3">
+              <CircleCheck aria-hidden="true" className="h-3.5 w-3.5 text-accent" />
+              MRR activo · {metricas?.planes.length ?? 0} planes
+            </p>
+            <p className="text-xs text-ink-3">
+              Serie estimada a partir del MRR actual
+            </p>
+          </div>
+        </section>
+
+        <section className="flex flex-col rounded-xl border border-line bg-surface p-4 sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-ink">Alertas</p>
+              <p className="mt-1 text-xs text-ink-3">Lo que requiere una decisión.</p>
+            </div>
+            <Badge tone={alertas.length > 0 ? "amber" : "accent"}>
+              {alertas.length}
+            </Badge>
+          </div>
+
+          {alertas.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-soft text-accent">
+                <CircleCheck aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <p className="mt-3 text-sm font-medium text-ink">Todo en orden</p>
+              <p className="mt-1 max-w-[220px] text-xs text-ink-3">
+                No hay trials por vencer ni cuentas vencidas en este momento.
+              </p>
+            </div>
+          ) : (
+            <ul className="mt-4 flex-1 space-y-2">
+              {alertas.map((alerta) => (
+                <li key={alerta.id}>
+                  <Link
+                    href={alerta.href}
+                    className="group flex items-start gap-3 rounded-lg border border-line px-3 py-3 transition hover:border-line-strong hover:bg-surface-2/60"
+                  >
+                    <span
+                      className={cn(
+                        "mt-1 h-2 w-2 shrink-0 rounded-full",
+                        alerta.tono === "danger"
+                          ? "bg-danger"
+                          : alerta.tono === "amber"
+                            ? "bg-amber"
+                            : "bg-ink-3",
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-ink">
+                        {alerta.titulo}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-ink-3">
+                        {alerta.detalle}
+                      </span>
+                    </span>
+                    <ArrowUpRight
+                      aria-hidden="true"
+                      className="mt-1 h-3.5 w-3.5 shrink-0 text-ink-3 transition group-hover:text-ink"
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <Link
+            href="/superadmin/configuracion"
+            className="mt-4 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-line px-3 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
+          >
+            Ir a gestión
+            <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
+          </Link>
+        </section>
+      </div>
+
+      <section className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-xl border border-line bg-surface px-4 py-4 sm:grid-cols-4 sm:px-6">
+        {[
+          { label: "Clientes", value: metricas?.clientesTotal ?? 0 },
+          { label: "Productos", value: metricas?.productosTotal ?? 0 },
+          { label: "Ventas procesadas", value: metricas?.ventasTotal ?? 0 },
+          { label: "Negocios totales", value: metricas?.negociosTotal ?? 0 },
+        ].map((item) => (
+          <div key={item.label}>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+              {item.label}
+            </p>
+            <p className="tabular mt-1 font-display text-xl text-ink">
+              {item.value.toLocaleString("es-AR")}
+            </p>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
