@@ -192,6 +192,7 @@ export default function ClientesPage() {
           inputMode="search"
           placeholder="Buscar por nombre, teléfono o dirección"
           value={busqueda}
+          maxLength={80}
           onChange={(event) => setBusqueda(event.target.value)}
           className="min-h-11 pl-11"
         />

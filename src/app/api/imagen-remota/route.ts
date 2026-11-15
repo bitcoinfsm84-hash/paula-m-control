@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { MAX_IMAGEN_BYTES, detectarTipoImagen } from "@/lib/imagenes";
+
 /**
  * Proxy same-origin para fotos de prueba externas (Fase 11).
  *
@@ -62,14 +64,39 @@ export async function GET(request: Request) {
       );
     }
 
+    const declarado = Number(respuesta.headers.get("content-length") ?? "0");
+    if (Number.isFinite(declarado) && declarado > MAX_IMAGEN_BYTES) {
+      return NextResponse.json(
+        { error: "La imagen supera el máximo de 5 MB." },
+        { status: 413 },
+      );
+    }
+
     const datos = await respuesta.arrayBuffer();
+    if (datos.byteLength > MAX_IMAGEN_BYTES) {
+      return NextResponse.json(
+        { error: "La imagen supera el máximo de 5 MB." },
+        { status: 413 },
+      );
+    }
+
+    const tipoReal = detectarTipoImagen(
+      new Uint8Array(datos.slice(0, 12)),
+    );
+    if (!tipoReal) {
+      return NextResponse.json(
+        { error: "El archivo descargado no es una imagen válida." },
+        { status: 502 },
+      );
+    }
 
     return new NextResponse(datos, {
       status: 200,
       headers: {
-        "Content-Type": tipo,
+        "Content-Type": tipoReal,
         "Cache-Control": "public, max-age=86400, s-maxage=86400",
         "X-Content-Type-Options": "nosniff",
+        "Content-Length": String(datos.byteLength),
       },
     });
   } catch {

@@ -1,6 +1,7 @@
 "use client";
 
 import { getSupabaseClient, getSupabaseSession } from "@/lib/supabase/client";
+import { limpiarTextoBusqueda } from "@/lib/busqueda";
 
 /**
  * Auditoría y soporte del panel superadmin.
@@ -68,7 +69,7 @@ async function contexto() {
 
 /** Texto libre seguro para un filtro `ilike` (sin comodines ni separadores). */
 function limpiarTexto(texto: string): string {
-  return texto.replace(/[%,()*]/g, "").trim().slice(0, 80);
+  return limpiarTextoBusqueda(texto, 80);
 }
 
 export async function listarAuditoria(

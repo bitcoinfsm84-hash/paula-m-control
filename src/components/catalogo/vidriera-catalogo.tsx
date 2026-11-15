@@ -109,6 +109,7 @@ export function VidrieraCatalogo({
           <input
             type="search"
             value={busqueda}
+            maxLength={80}
             onChange={(evento) => setBusqueda(evento.target.value)}
             placeholder="Buscar por nombre, SKU o categoría..."
             aria-label="Buscar productos por nombre, SKU o categoría"

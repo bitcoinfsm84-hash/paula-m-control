@@ -1,13 +1,14 @@
 "use client";
 
 import { comprimirFoto } from "@/lib/imagen";
+import { MAX_IMAGEN_BYTES, validarArchivoImagen } from "@/lib/imagenes";
 import {
   getSupabaseClient,
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
 
 const BUCKET = "productos";
-const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_BYTES = MAX_IMAGEN_BYTES;
 
 export interface ResultadoSubidaImagen {
   ok: boolean;
@@ -42,11 +43,16 @@ export async function subirImagenProducto(
   archivo: File,
   negocioId: string | null | undefined,
 ): Promise<ResultadoSubidaImagen> {
-  if (!archivo.type.startsWith("image/")) {
-    return { ok: false, error: "Elegí una imagen JPG, PNG o WebP." };
+  const validacion = await validarArchivoImagen(archivo);
+  if (!validacion.ok) {
+    return {
+      ok: false,
+      error: validacion.error ?? "Elegí una imagen JPG, PNG o WebP válida.",
+    };
   }
+
   if (archivo.size > MAX_BYTES) {
-    return { ok: false, error: "La foto es muy grande: usá una imagen de hasta 8 MB." };
+    return { ok: false, error: "La foto es muy grande: usá una imagen de hasta 5 MB." };
   }
 
   let dataUrl: string;

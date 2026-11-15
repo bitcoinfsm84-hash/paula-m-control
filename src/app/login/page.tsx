@@ -127,6 +127,7 @@ export default function LoginPage() {
     configurado ? undefined : null,
   );
   const [procesando, setProcesando] = useState(false);
+  const [website, setWebsite] = useState("");
   const [error, setError] = useState("");
   const [detalleTecnico, setDetalleTecnico] = useState("");
   /**
@@ -198,6 +199,13 @@ export default function LoginPage() {
   }, [emailSesion, destino, salidaForzada]);
 
   const iniciarConGoogle = useCallback(async () => {
+    // Honeypot: una persona real nunca completa este campo oculto. Un bot que
+    // lo completa recibe un error genérico y no inicia el flujo.
+    if (website.trim()) {
+      setError("No pudimos completar el ingreso. Probá de nuevo en unos segundos.");
+      return;
+    }
+
     const cliente = getSupabaseClient();
     if (!cliente) {
       setError(
@@ -235,7 +243,7 @@ export default function LoginPage() {
       setError(mensajeHumano(null, mensaje));
       setDetalleTecnico(mensaje);
     }
-  }, [destino]);
+  }, [destino, website]);
 
   const sincronizar = useCallback(async () => {
     setProcesando(true);
@@ -461,6 +469,24 @@ export default function LoginPage() {
                 >
                   Continuar con Google
                 </Button>
+
+                {/* Honeypot anti-bots: display:none, sin foco y sin autocompletado. */}
+                <div
+                  aria-hidden="true"
+                  style={{ display: "none" }}
+                  className="hidden"
+                >
+                  <label htmlFor="login-website">No completar este campo</label>
+                  <input
+                    id="login-website"
+                    name="website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={website}
+                    onChange={(evento) => setWebsite(evento.target.value)}
+                  />
+                </div>
 
                 {error ? (
                   <div

@@ -5,6 +5,7 @@ import {
   esRutaPublica,
   rutaDeIngreso,
 } from "@/lib/authRoutes";
+import { crearLimitador } from "@/lib/rateLimit";
 
 /**
  * Puerta de entrada de la app.
@@ -22,6 +23,72 @@ import {
 
 const PLACEHOLDER =
   /placeholder|tu[-_]?proyecto|your[-_]?project|example|changeme|xxx+/i;
+
+/**
+ * Rate limiting básico por IP.
+ *
+ * - 5 intentos cada 15 minutos para login/registro.
+ * - 60 peticiones por minuto para APIs.
+ *
+ * Es memoria local: sirve para una instancia y para desarrollo. En producción
+ * distribuida hay que reemplazarlo por un store compartido.
+ */
+const limitadorAuth = crearLimitador({
+  limite: 5,
+  ventanaMs: 15 * 60 * 1000,
+});
+const limitadorApi = crearLimitador({
+  limite: 60,
+  ventanaMs: 60 * 1000,
+});
+
+function ipDe(request: NextRequest): string {
+  const reenviada = request.headers.get("x-forwarded-for");
+  if (reenviada) {
+    const primera = reenviada.split(",")[0]?.trim();
+    if (primera) return primera;
+  }
+  return request.headers.get("x-real-ip")?.trim() || "sin-ip";
+}
+
+function respuesta429(reintentarEnSegundos: number, mensaje: string) {
+  return NextResponse.json(
+    {
+      error: mensaje,
+      retry_after: reintentarEnSegundos,
+    },
+    {
+      status: 429,
+      headers: {
+        "Retry-After": String(reintentarEnSegundos),
+        "Cache-Control": "no-store",
+      },
+    },
+  );
+}
+
+/** Aplica el límite antes de tocar sesión, Supabase o cualquier dato. */
+function limitarPeticion(request: NextRequest): NextResponse | null {
+  const { pathname } = request.nextUrl;
+  const esAuth = pathname === "/login" || pathname === "/registro";
+  const esApi = pathname.startsWith("/api/");
+  if (!esAuth && !esApi) return null;
+
+  const ip = ipDe(request);
+  const clave = `${esAuth ? "auth" : "api"}:${ip}`;
+  const resultado = (esAuth ? limitadorAuth : limitadorApi).consumir(clave);
+
+  if (!resultado.permitido) {
+    return respuesta429(
+      resultado.reintentarEnSegundos,
+      esAuth
+        ? "Demasiados intentos de ingreso. Esperá unos minutos y volvé a probar."
+        : "Demasiadas solicitudes. Esperá un momento y volvé a intentar.",
+    );
+  }
+
+  return null;
+}
 
 interface ConfigSupabase {
   url: string;
@@ -100,6 +167,9 @@ async function validarSesion(request: NextRequest): Promise<{
 
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  const limitado = limitarPeticion(request);
+  if (limitado) return limitado;
 
   // Las rutas públicas no necesitan sesión ni red.
   if (esRutaPublica(pathname)) {
