@@ -58,6 +58,8 @@ interface RelacionNegocio {
   tema_catalogo?: string | null;
   /** Fase 24: feature flags por negocio. */
   modulos?: unknown;
+  /** Fase 34: Instagram público. */
+  instagram_url?: string | null;
 }
 
 interface FilaMembresia {
@@ -190,9 +192,9 @@ async function leerMembresia(
   // todavía no tiene esas columnas, la app debe seguir resolviendo el rol, así
   // que se reintenta con cada nivel de detalle hasta quedar en el mínimo.
   const completo =
-    "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modulos)";
+    "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modulos, instagram_url)";
   const sinTema =
-    "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, modulos)";
+    "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, modulos, instagram_url)";
   const sinLogo =
     "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono)";
   const minimo = "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio)";
@@ -327,6 +329,10 @@ function accesoDesdeMembresia(
         ? negocio.logo_url
         : null,
     temaCatalogo: normalizarTemaCatalogo(negocio?.tema_catalogo),
+    instagramUrl:
+      typeof negocio?.instagram_url === "string" && negocio.instagram_url
+        ? negocio.instagram_url
+        : null,
     modulos: normalizarModulos(negocio?.modulos),
     activo: fila.activo !== false,
     fuente: "nube",

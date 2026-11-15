@@ -127,6 +127,9 @@ export interface ProductoInput {
   variantes?: VarianteProducto[];
   precio_costo: number;
   precio_venta: number;
+  precio_oferta?: number | null;
+  etiquetas?: string[];
+  guia_talles?: string | null;
   stock_actual: number;
   imagen_url?: string | null;
 }

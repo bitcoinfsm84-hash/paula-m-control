@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CreditCard, RefreshCw, Ruler, Truck } from "lucide-react";
 
 import { AccionesProducto } from "@/components/catalogo/acciones-producto";
 import { ZoomImagenProducto } from "@/components/catalogo/zoom-imagen-producto";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
 import {
   categoriaVisible as categoriaPublica,
   descripcionProducto,
@@ -72,6 +73,7 @@ export function DetalleProductoPublico({
   const [colorSeleccionado, setColorSeleccionado] = useState<string | null>(
     variantes[0]?.color ?? null,
   );
+  const [guiaAbierta, setGuiaAbierta] = useState(false);
 
   const variante = variantes.find(
     (item) => item.color === colorSeleccionado,
@@ -81,6 +83,13 @@ export function DetalleProductoPublico({
   const disponibilidad = etiquetaDisponibilidad(producto.stock_actual);
   const categoria = categoriaPublica(producto.categoria) || "Catálogo";
   const codigo = producto.codigo?.trim();
+  const etiquetas = producto.etiquetas ?? [];
+  const oferta =
+    producto.precio_oferta != null &&
+    producto.precio_oferta > 0 &&
+    producto.precio_oferta < producto.precio_venta
+      ? producto.precio_oferta
+      : null;
 
   return (
     <div className="mt-6 grid gap-6 lg:mt-9 lg:grid-cols-[minmax(0,56fr)_minmax(0,44fr)] lg:items-start lg:gap-12">
@@ -88,13 +97,46 @@ export function DetalleProductoPublico({
 
       <div className="lg:pt-1">
         <p className="eyebrow">{categoria}</p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {etiquetas.includes("nuevo") ? (
+            <span className="rounded-full bg-accent px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-surface">
+              ¡Nuevo!
+            </span>
+          ) : null}
+          {oferta ? (
+            <span className="rounded-full bg-danger px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-surface">
+              ¡Oferta!
+            </span>
+          ) : null}
+          {etiquetas.includes("temporada") ? (
+            <span className="rounded-full bg-[#1E4E79] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
+              Nueva temporada
+            </span>
+          ) : null}
+          {etiquetas.includes("mas_vendido") ? (
+            <span className="rounded-full bg-amber px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-ink">
+              🔥 Más vendido
+            </span>
+          ) : null}
+        </div>
         <h1 className="mt-2 font-display text-display-sm text-ink">
           {producto.nombre}
         </h1>
 
-        <p className="amount mt-4 text-[2.25rem] font-bold text-ink lg:text-[2.75rem]">
-          {precioCatalogo(producto.precio_venta)}
-        </p>
+        {oferta ? (
+          <p className="mt-4 flex flex-wrap items-baseline gap-3">
+            <span className="text-lg text-ink-3 line-through">
+              {precioCatalogo(producto.precio_venta)}
+            </span>
+            <span className="amount text-[2.25rem] font-bold text-danger lg:text-[2.75rem]">
+              {precioCatalogo(oferta)}
+            </span>
+          </p>
+        ) : (
+          <p className="amount mt-4 text-[2.25rem] font-bold text-ink lg:text-[2.75rem]">
+            {precioCatalogo(producto.precio_venta)}
+          </p>
+        )}
 
         {disponibilidad ? (
           <Badge stamp tilt tone="danger" className="mt-4">
@@ -181,6 +223,32 @@ export function DetalleProductoPublico({
             colorSeleccionado={colorSeleccionado}
           />
 
+          <div className="grid grid-cols-3 gap-2 rounded-lg border border-line bg-surface-2/50 px-2 py-3 text-center">
+            <div className="flex flex-col items-center gap-1">
+              <Truck aria-hidden="true" className="h-4 w-4 text-accent" />
+              <span className="text-[11px] leading-tight text-ink-2">Envíos a todo el país</span>
+            </div>
+            <div className="flex flex-col items-center gap-1">
+              <CreditCard aria-hidden="true" className="h-4 w-4 text-accent" />
+              <span className="text-[11px] leading-tight text-ink-2">Cuotas sin interés</span>
+            </div>
+            <div className="flex flex-col items-center gap-1">
+              <RefreshCw aria-hidden="true" className="h-4 w-4 text-accent" />
+              <span className="text-[11px] leading-tight text-ink-2">Cambios sin problemas</span>
+            </div>
+          </div>
+
+          {producto.guia_talles ? (
+            <button
+              type="button"
+              onClick={() => setGuiaAbierta(true)}
+              className="focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-line bg-surface px-4 text-sm font-semibold text-ink transition hover:border-line-strong hover:bg-surface-2"
+            >
+              <Ruler aria-hidden="true" className="h-4 w-4" />
+              Ver Guía de Talles
+            </button>
+          ) : null}
+
           {referido ? (
             <p className="text-center text-xs text-ink-3">
               Te recomendó{" "}
@@ -204,6 +272,17 @@ export function DetalleProductoPublico({
           </Link>
         </div>
       </div>
+
+      <Sheet
+        open={guiaAbierta}
+        onClose={() => setGuiaAbierta(false)}
+        title="Guía de Talles"
+        description={`${producto.nombre} · medidas de referencia`}
+      >
+        <p className="whitespace-pre-line text-body text-ink-2">
+          {producto.guia_talles}
+        </p>
+      </Sheet>
     </div>
   );
 }

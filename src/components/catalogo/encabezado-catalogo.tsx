@@ -1,4 +1,4 @@
-import { MessageCircle } from "lucide-react";
+import { Instagram, MessageCircle } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { linkWhatsappNegocio, type NegocioCatalogo } from "@/lib/catalogo";
@@ -27,6 +27,10 @@ export function EncabezadoCatalogo({
     negocio.telefono,
     negocio.nombre_negocio,
   );
+  const instagram =
+    negocio.instagram_url && /^https:\/\//i.test(negocio.instagram_url)
+      ? negocio.instagram_url
+      : null;
 
   return (
     <header className="border-b border-line pb-7 sm:pb-8 lg:pb-10">
@@ -45,6 +49,7 @@ export function EncabezadoCatalogo({
           {negocio.nombre_negocio}
         </h1>
 
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
         {whatsapp ? (
           <a
             href={whatsapp}
@@ -63,6 +68,21 @@ export function EncabezadoCatalogo({
             Contactar por WhatsApp
           </a>
         ) : null}
+        {instagram ? (
+          <a
+            href={instagram}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "md" }),
+              "w-full shrink-0 gap-2 sm:w-auto",
+            )}
+          >
+            <Instagram aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+            Seguinos en Instagram
+          </a>
+        ) : null}
+        </div>
       </div>
     </header>
   );

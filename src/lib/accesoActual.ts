@@ -46,6 +46,8 @@ export interface Acceso {
   logoUrl?: string | null;
   /** Tema visual del catálogo público (Fase 18). */
   temaCatalogo?: TemaCatalogo | null;
+  /** Instagram configurado por el negocio (Fase 34). */
+  instagramUrl?: string | null;
   /** Feature flags del negocio (Fase 24). */
   modulos?: ModulosAcceso | null;
   /** La membresía está activa (una baja conserva el rol pero no da acceso). */

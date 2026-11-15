@@ -116,6 +116,12 @@ export interface Producto {
   variantes?: VarianteProducto[];
   precio_costo: number;
   precio_venta: number;
+  /** Precio promocional (Fase 34). */
+  precio_oferta?: number | null;
+  /** Etiquetas comerciales (Fase 34). */
+  etiquetas?: string[];
+  /** Guía de talles (Fase 34). */
+  guia_talles?: string | null;
   stock_actual: number;
   imagen_url: string | null;
   activo: boolean;

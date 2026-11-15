@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
-import { Camera, Check, ChevronDown, Mail, MapPin, Palette, Phone, ShieldCheck, Store, UserRound } from "lucide-react";
+import { Camera, Check, ChevronDown, Instagram, Mail, MapPin, Palette, Phone, ShieldCheck, Store, UserRound } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,7 @@ interface FormularioPerfil {
   perfilDireccion: string;
   negocioNombre: string;
   negocioTelefono: string;
+  instagramUrl: string;
   perfilFoto: string;
   logoNegocio: string;
   temaCatalogo: TemaCatalogo;
@@ -51,6 +52,7 @@ const VACIO: FormularioPerfil = {
   perfilDireccion: "",
   negocioNombre: "",
   negocioTelefono: "",
+  instagramUrl: "",
   perfilFoto: "",
   logoNegocio: "",
   temaCatalogo: TEMA_CATALOGO_DEFAULT,
@@ -79,6 +81,7 @@ export default function PerfilPage() {
       perfilDireccion: settings.perfilDireccion,
       negocioNombre: settings.negocioNombre,
       negocioTelefono: settings.negocioTelefono,
+      instagramUrl: negocio.instagramUrl ?? "",
       perfilFoto: settings.perfilFoto,
       logoNegocio: "",
       temaCatalogo: negocio.temaCatalogo,
@@ -89,16 +92,17 @@ export default function PerfilPage() {
   // local, para que la empleada vea el nombre/logo reales del negocio.
   useEffect(() => {
     if (inicializadoNegocio.current) return;
-    if (!negocio.nombre && !negocio.logoUrl && !negocio.telefono) return;
+    if (!negocio.nombre && !negocio.logoUrl && !negocio.telefono && !negocio.instagramUrl) return;
     inicializadoNegocio.current = true;
     setForm((actual) => ({
       ...actual,
       negocioNombre: negocio.nombre ?? actual.negocioNombre,
       negocioTelefono: negocio.telefono ?? actual.negocioTelefono,
+      instagramUrl: negocio.instagramUrl ?? actual.instagramUrl,
       logoNegocio: negocio.logoUrl ?? "",
       temaCatalogo: negocio.temaCatalogo,
     }));
-  }, [negocio.nombre, negocio.telefono, negocio.logoUrl]);
+  }, [negocio.nombre, negocio.telefono, negocio.logoUrl, negocio.instagramUrl]);
 
   const cambiar = (campo: keyof FormularioPerfil, valor: string) => {
     setForm((actual) => ({ ...actual, [campo]: valor }));
@@ -440,6 +444,29 @@ export default function PerfilPage() {
                 />
               </div>
             </Field>
+            <Field
+              label="Instagram del catálogo (opcional)"
+              htmlFor="perfil-instagram"
+              hint="Ej. https://www.instagram.com/tu-marca. Se muestra en el catálogo público."
+            >
+              <div className="relative">
+                <Instagram
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
+                  aria-hidden="true"
+                />
+                <Input
+                  id="perfil-instagram"
+                  type="url"
+                  className="pl-9"
+                  value={form.instagramUrl}
+                  onChange={(e) => cambiar("instagramUrl", e.target.value)}
+                  placeholder="https://www.instagram.com/tu-marca"
+                  disabled={!esAdmin}
+                  readOnly={!esAdmin}
+                />
+              </div>
+            </Field>
+
             <Field
               label="Tema del Catálogo Público"
               htmlFor="perfil-tema-catalogo"

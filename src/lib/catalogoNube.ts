@@ -1,6 +1,7 @@
 import {
   esSlugValido,
   normalizarSlug,
+  normalizarEtiquetas,
   normalizarVariantes,
   type CatalogoPublico,
   type NegocioCatalogo,
@@ -57,6 +58,7 @@ function parseNegocio(valor: unknown): NegocioCatalogo | null {
     telefono: texto(fila.telefono),
     logo_url: texto(fila.logo_url),
     tema_catalogo: normalizarTemaCatalogo(fila.tema_catalogo),
+  instagram_url: texto(fila.instagram_url),
   };
 }
 

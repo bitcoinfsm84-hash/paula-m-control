@@ -21,6 +21,7 @@ import {
   useProductos,
 } from "@/hooks/useData";
 import { CATEGORIAS_PRODUCTO } from "@/lib/constants";
+import { ETIQUETAS_PRODUCTO, type EtiquetaProducto } from "@/lib/catalogo";
 import { formatMoney } from "@/lib/format";
 import { codigoEnUso, normalizarCodigo } from "@/lib/producto";
 import { subirImagenProducto, eliminarImagenProductoAnterior } from "@/lib/storageProductos";
@@ -79,6 +80,15 @@ export function NuevoProductoModal({
   const [variantesTexto, setVariantesTexto] = useState(
     (producto?.variantes ?? []).map((variante) => variante.color).join(", "),
   );
+  const [etiquetas, setEtiquetas] = useState<EtiquetaProducto[]>(
+    (producto?.etiquetas ?? []).filter((etiqueta): etiqueta is EtiquetaProducto =>
+      (ETIQUETAS_PRODUCTO as readonly string[]).includes(etiqueta),
+    ),
+  );
+  const [precioOferta, setPrecioOferta] = useState(
+    producto?.precio_oferta != null ? String(producto.precio_oferta) : "",
+  );
+  const [guiaTalles, setGuiaTalles] = useState(producto?.guia_talles ?? "");
   const [subiendoFoto, setSubiendoFoto] = useState(false);
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
@@ -208,6 +218,15 @@ export function NuevoProductoModal({
       return;
     }
 
+    const ofertaNumero = numeroDe(precioOferta);
+    if (
+      etiquetas.includes("oferta") &&
+      (!precioOferta.trim() || ofertaNumero <= 0 || ofertaNumero >= ventaNumero)
+    ) {
+      setError("Ingresá un precio de oferta mayor a 0 y menor al precio de venta.");
+      return;
+    }
+
     setError("");
     setGuardando(true);
 
@@ -240,6 +259,9 @@ export function NuevoProductoModal({
       codigo: codigoNormalizado,
       descripcion: descripcion.trim() || null,
       variantes,
+      etiquetas,
+      precio_oferta: etiquetas.includes("oferta") ? ofertaNumero : null,
+      guia_talles: guiaTalles.trim() || null,
       precio_costo: esAdmin
         ? costoNumero
         : (producto?.precio_costo ?? 0),
@@ -477,6 +499,76 @@ export function NuevoProductoModal({
             />
           </Field>
         </div>
+
+        <div className="space-y-3 rounded-lg border border-line p-3">
+          <div>
+            <p className="text-sm font-semibold text-ink">Etiquetas comerciales</p>
+            <p className="mt-0.5 text-xs text-ink-3">
+              Se muestran como sellos sobre la foto del catálogo público.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ["nuevo", "Nuevo"],
+                ["oferta", "Oferta"],
+                ["temporada", "Nueva Temporada"],
+                ["mas_vendido", "El más vendido"],
+              ] as const
+            ).map(([valor, label]) => {
+              const activa = etiquetas.includes(valor);
+              return (
+                <button
+                  key={valor}
+                  type="button"
+                  aria-pressed={activa}
+                  onClick={() =>
+                    setEtiquetas((actuales) =>
+                      activa
+                        ? actuales.filter((etiqueta) => etiqueta !== valor)
+                        : [...actuales, valor],
+                    )
+                  }
+                  className={
+                    activa
+                      ? "focus-ring rounded-full border border-accent bg-accent-soft px-3 py-2 text-sm font-semibold text-accent"
+                      : "focus-ring rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-2 hover:border-line-strong"
+                  }
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          {etiquetas.includes("oferta") ? (
+            <Field label="Precio de oferta" htmlFor="producto-oferta" required>
+              <Input
+                id="producto-oferta"
+                type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                value={precioOferta}
+                onChange={(evento) => setPrecioOferta(evento.target.value)}
+                placeholder="0"
+              />
+            </Field>
+          ) : null}
+        </div>
+
+        <Field
+          label="Guía de talles (opcional)"
+          htmlFor="producto-guia-talles"
+          hint="Se muestra en la ficha pública. Ej. S: 80cm, M: 85cm, L: 90cm."
+        >
+          <Textarea
+            id="producto-guia-talles"
+            value={guiaTalles}
+            onChange={(evento) => setGuiaTalles(evento.target.value)}
+            placeholder="S: 80cm, M: 85cm, L: 90cm..."
+            rows={3}
+          />
+        </Field>
 
         <Field label="Stock actual" htmlFor="producto-stock">
           <Input

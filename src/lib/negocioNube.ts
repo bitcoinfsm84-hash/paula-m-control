@@ -578,6 +578,8 @@ export interface DatosNegocio {
   logoUrl?: string | null;
   /** Fase 18: tema forzado del catálogo público. */
   temaCatalogo?: TemaCatalogo;
+  /** Fase 34: Instagram del catálogo público. */
+  instagramUrl?: string | null;
 }
 
 export interface ResultadoActualizarNegocio {
@@ -637,6 +639,9 @@ export async function actualizarNegocio(
   if (datos.temaCatalogo !== undefined) {
     parche.tema_catalogo = datos.temaCatalogo;
   }
+  if (datos.instagramUrl !== undefined) {
+    parche.instagram_url = (datos.instagramUrl ?? "").trim() || null;
+  }
 
   const guardar = (cambios: Record<string, unknown>) =>
     cliente
@@ -653,6 +658,7 @@ export async function actualizarNegocio(
     const sinLogo = { ...parche };
     delete sinLogo.logo_url;
     delete sinLogo.tema_catalogo;
+    delete sinLogo.instagram_url;
     resultado = await guardar(sinLogo);
   }
 

@@ -51,6 +51,8 @@ export interface NegocioCatalogo {
   logo_url: string | null;
   /** Tema visual fijado por el negocio para su catálogo público (Fase 18). */
   tema_catalogo?: string | null;
+  /** Instagram configurado por la dueña (Fase 34). */
+  instagram_url?: string | null;
 }
 
 /** Producto tal como lo devuelve la RPC pública (sin costos ni user_id). */
@@ -71,6 +73,12 @@ export interface ProductoCatalogo {
   /** Colores disponibles y su foto opcional (Fase 17). */
   variantes?: VarianteCatalogo[];
   precio_venta: number;
+  /** Precio promocional (Fase 34). */
+  precio_oferta?: number | null;
+  /** Etiquetas comerciales (Fase 34). */
+  etiquetas?: string[];
+  /** Guía de talles libre (Fase 34). */
+  guia_talles?: string | null;
   stock_actual: number;
   imagen_url: string | null;
 }
@@ -295,6 +303,33 @@ export function mensajeCompartirCatalogo(
   return negocio
     ? `¡Hola! Te comparto el catálogo de ${negocio}:\n${url}`
     : `¡Hola! Te comparto mi catálogo:\n${url}`;
+}
+
+/** Etiquetas comerciales válidas (se guardan como texto en JSON). */
+export const ETIQUETAS_PRODUCTO = [
+  "nuevo",
+  "oferta",
+  "temporada",
+  "mas_vendido",
+] as const;
+
+export type EtiquetaProducto = (typeof ETIQUETAS_PRODUCTO)[number];
+
+export function normalizarEtiquetas(valor: unknown): EtiquetaProducto[] {
+  if (!Array.isArray(valor)) return [];
+  const vistas = new Set<string>();
+  const etiquetas: EtiquetaProducto[] = [];
+  for (const item of valor) {
+    const etiqueta = String(item ?? "").trim().toLowerCase();
+    if (
+      (ETIQUETAS_PRODUCTO as readonly string[]).includes(etiqueta) &&
+      !vistas.has(etiqueta)
+    ) {
+      vistas.add(etiqueta);
+      etiquetas.push(etiqueta as EtiquetaProducto);
+    }
+  }
+  return etiquetas;
 }
 
 /** Valida y limpia el JSON de variantes que llega de Supabase. */

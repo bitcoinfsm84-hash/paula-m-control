@@ -31,15 +31,55 @@ export function TarjetaProducto({
 }: TarjetaProductoProps) {
   const disponibilidad = etiquetaDisponibilidad(producto.stock_actual);
   const codigo = producto.codigo?.trim();
+  const etiquetas = producto.etiquetas ?? [];
+  const oferta =
+    producto.precio_oferta != null &&
+    producto.precio_oferta > 0 &&
+    producto.precio_oferta < producto.precio_venta
+      ? producto.precio_oferta
+      : null;
+
+  const badges = [
+    etiquetas.includes("nuevo") && {
+      label: "¡NUEVO!",
+      className: "bg-accent text-surface",
+    },
+    oferta && {
+      label: "¡OFERTA!",
+      className: "bg-danger text-surface",
+    },
+    etiquetas.includes("temporada") && {
+      label: "NUEVA TEMPORADA",
+      className: "bg-[#1E4E79] text-white",
+    },
+    etiquetas.includes("mas_vendido") && {
+      label: "🔥 MÁS VENDIDO",
+      className: "bg-amber text-ink",
+    },
+  ].filter(Boolean) as Array<{ label: string; className: string }>;
 
   return (
     <article className="catalogo-card group flex h-full flex-col overflow-hidden rounded-xl border border-line shadow-sm transition-[transform,box-shadow] duration-300 ease-paper hover:-translate-y-1 hover:shadow-md">
-      <Link
-        href={urlProducto(negocio.slug, producto.slug ?? producto.id, referido)}
-        className="focus-ring block overflow-hidden"
-      >
-        <ImagenProducto producto={producto} alt="" className="rounded-none" />
-      </Link>
+      <div className="relative">
+        <Link
+          href={urlProducto(negocio.slug, producto.slug ?? producto.id, referido)}
+          className="focus-ring block overflow-hidden"
+        >
+          <ImagenProducto producto={producto} alt="" className="rounded-none" />
+        </Link>
+        {badges.length > 0 ? (
+          <div className="pointer-events-none absolute left-2 top-2 z-10 flex max-w-[calc(100%-1rem)] flex-col items-start gap-1">
+            {badges.map((badge) => (
+              <span
+                key={badge.label}
+                className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wide shadow-sm ${badge.className}`}
+              >
+                {badge.label}
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </div>
 
       <div className="flex flex-1 flex-col p-3 pt-2.5 sm:p-4 sm:pt-3">
         <Link
@@ -52,9 +92,20 @@ export function TarjetaProducto({
         </Link>
 
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="amount text-[1.35rem] font-bold leading-none text-ink sm:text-[1.45rem]">
-            {precioCatalogo(producto.precio_venta)}
-          </span>
+          {oferta ? (
+            <span className="flex flex-wrap items-baseline gap-2">
+              <span className="text-sm text-ink-3 line-through">
+                {precioCatalogo(producto.precio_venta)}
+              </span>
+              <span className="amount text-[1.35rem] font-bold leading-none text-danger sm:text-[1.45rem]">
+                {precioCatalogo(oferta)}
+              </span>
+            </span>
+          ) : (
+            <span className="amount text-[1.35rem] font-bold leading-none text-ink sm:text-[1.45rem]">
+              {precioCatalogo(producto.precio_venta)}
+            </span>
+          )}
           {disponibilidad ? (
             <Badge tone="danger" className="shrink-0 text-[0.65rem]">
               {disponibilidad}
