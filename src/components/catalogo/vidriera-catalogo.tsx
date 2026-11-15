@@ -12,6 +12,7 @@ import {
   type ProductoCatalogo,
 } from "@/lib/catalogo";
 import { TarjetaProducto } from "./tarjeta-producto";
+import { CarruselDestacados } from "./CarruselDestacados";
 import {
   CarruselPromociones,
   type FiltroPromocion,
@@ -81,6 +82,12 @@ export function VidrieraCatalogo({
 
   return (
     <section aria-labelledby="vidriera" className="mt-6 sm:mt-8">
+      <CarruselDestacados
+        negocio={negocio}
+        productos={visibles}
+        referido={referido}
+      />
+
       <CarruselPromociones
         activo={filtroRapido}
         onSeleccionar={(filtro) =>

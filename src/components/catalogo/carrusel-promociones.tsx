@@ -53,7 +53,7 @@ const PROMOCIONES: Promocion[] = [
   {
     id: "temporada",
     eyebrow: "Nueva temporada",
-    titulo: "Colección 2024",
+    titulo: "Nueva Temporada",
     detalle: "Una selección para estrenar",
     fondo:
       "bg-gradient-to-br from-[#26323D] via-[#3E5363] to-[#718796]",
@@ -85,7 +85,7 @@ export function CarruselPromociones({
       </div>
 
       <ul
-        className="-mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-0 sm:px-0"
+        className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-0 sm:px-0"
         aria-label="Promociones del catálogo"
       >
         {PROMOCIONES.map((promo) => {
@@ -93,14 +93,14 @@ export function CarruselPromociones({
           const seleccionado = activo === promo.id;
 
           return (
-            <li key={promo.id} className="shrink-0 snap-start">
+            <li key={promo.id} className="shrink-0 snap-center">
             <button
               type="button"
               aria-pressed={seleccionado}
               aria-label={`Filtrar por ${promo.titulo}: ${promo.detalle}`}
               onClick={() => onSeleccionar(promo.id)}
               className={cn(
-                "group relative h-32 w-[86vw] shrink-0 snap-start overflow-hidden rounded-2xl border border-white/15 p-4 text-left text-white shadow-md transition duration-[var(--dur)] ease-paper hover:-translate-y-0.5 hover:shadow-lg focus-ring",
+                "group relative h-32 w-[86vw] shrink-0 snap-center overflow-hidden rounded-2xl border border-white/15 p-4 text-left text-white shadow-md transition duration-[var(--dur)] ease-paper hover:-translate-y-0.5 hover:shadow-lg focus-ring",
                 "sm:w-[300px]",
                 promo.fondo,
                 seleccionado && "ring-2 ring-ink ring-offset-2 ring-offset-paper",
