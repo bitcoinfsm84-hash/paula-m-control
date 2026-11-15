@@ -504,6 +504,13 @@ export default function ProductosPage() {
             const ganancia = esAdmin
               ? producto.precio_venta - producto.precio_costo
               : 0;
+            const etiquetas = producto.etiquetas ?? [];
+            const oferta =
+              producto.precio_oferta != null &&
+              producto.precio_oferta > 0 &&
+              producto.precio_oferta < producto.precio_venta
+                ? producto.precio_oferta
+                : null;
 
             return (
               <li key={producto.id} className="min-w-0">
@@ -533,6 +540,30 @@ export default function ProductosPage() {
                             </span>
                           ) : null}
                         </p>
+                        {etiquetas.length > 0 || oferta ? (
+                          <div className="flex flex-wrap gap-1">
+                            {etiquetas.includes("nuevo") ? (
+                              <span className="rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-surface">
+                                Nuevo
+                              </span>
+                            ) : null}
+                            {oferta ? (
+                              <span className="rounded-full bg-danger px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-surface">
+                                Oferta
+                              </span>
+                            ) : null}
+                            {etiquetas.includes("temporada") ? (
+                              <span className="rounded-full bg-[#1E4E79] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white">
+                                Temporada
+                              </span>
+                            ) : null}
+                            {etiquetas.includes("mas_vendido") ? (
+                              <span className="rounded-full bg-amber px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-ink">
+                                🔥 Más vendido
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : null}
                       </div>
                     </div>
 

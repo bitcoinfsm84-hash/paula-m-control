@@ -39,6 +39,14 @@ export function TarjetaProducto({
       ? producto.precio_oferta
       : null;
 
+  if (process.env.NODE_ENV !== "production") {
+    console.debug("[catalogo] producto", {
+      nombre: producto.nombre,
+      etiquetas,
+      precio_oferta: producto.precio_oferta,
+    });
+  }
+
   const badges = [
     etiquetas.includes("nuevo") && {
       label: "¡NUEVO!",

@@ -78,6 +78,12 @@ function parseProducto(valor: unknown): ProductoCatalogo | null {
     descripcion: texto(fila.descripcion),
     codigo: texto(fila.codigo),
     variantes: normalizarVariantes(fila.variantes),
+    etiquetas: normalizarEtiquetas(fila.etiquetas),
+    precio_oferta:
+      fila.precio_oferta === null || fila.precio_oferta === undefined
+        ? null
+        : numero(fila.precio_oferta),
+    guia_talles: texto(fila.guia_talles),
     precio_venta: numero(fila.precio_venta),
     stock_actual: Math.max(0, Math.trunc(numero(fila.stock_actual))),
     imagen_url: texto(fila.imagen_url),
