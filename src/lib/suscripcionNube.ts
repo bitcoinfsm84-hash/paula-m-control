@@ -1,4 +1,5 @@
 import { db } from "@/db/dexie";
+import { normalizarModulos, type ModulosNegocio } from "@/lib/modulosNube";
 import {
   evaluarSuscripcion,
   type EstadoSuscripcion,
@@ -177,12 +178,14 @@ function parseSuscripcion(valor: unknown): Suscripcion | null {
   if (!plan || !negocioId || !sus) return null;
 
   const estado = estadoDe(sus.estado);
+  const esLifetime = booleano(sus.es_lifetime);
   const fechaVencimiento = texto(sus.fecha_vencimiento);
   const saldoDisponible = Math.max(0, numero(sus.saldo_disponible));
   const evaluado = evaluarSuscripcion({
     estado,
     fechaVencimiento,
     saldoDisponible,
+    esLifetime,
   });
 
   const uso = usoDe(fila.uso);
@@ -192,6 +195,7 @@ function parseSuscripcion(valor: unknown): Suscripcion | null {
     negocioId,
     nombreNegocio,
     plan,
+    esLifetime,
     estado,
     estadoEfectivo: estadoDe(fila.estado_efectivo) ?? evaluado.estadoEfectivo,
     fechaInicio: texto(sus.fecha_inicio),
@@ -280,6 +284,7 @@ export interface NegocioAdmin {
   nombreNegocio: string;
   slug: string | null;
   creadoEn: string | null;
+  modulos: ModulosNegocio;
   dueno: {
     userId: string | null;
     email: string | null;
@@ -288,6 +293,7 @@ export interface NegocioAdmin {
   };
   plan: PlanSuscripcion | null;
   suscripcion: {
+    esLifetime: boolean;
     estado: EstadoSuscripcion;
     estadoEfectivo: EstadoSuscripcion;
     fechaInicio: string | null;
@@ -327,6 +333,7 @@ function parseNegocioAdmin(valor: unknown): NegocioAdmin | null {
     nombreNegocio: texto(fila.nombre_negocio) ?? "Negocio",
     slug: texto(fila.slug),
     creadoEn: texto(fila.creado_en),
+    modulos: normalizarModulos(fila.modulos),
     dueno: {
       userId: texto(dueno?.user_id),
       email: texto(dueno?.email),
@@ -335,6 +342,7 @@ function parseNegocioAdmin(valor: unknown): NegocioAdmin | null {
     },
     plan,
     suscripcion: {
+      esLifetime: booleano(sus?.es_lifetime),
       estado: estadoDe(sus?.estado),
       estadoEfectivo:
         texto(sus?.estado_efectivo) === null
@@ -618,6 +626,36 @@ export async function actualizarPlan(
     return {
       ok: false,
       error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
+/** Marca o desmarca un negocio como Founder/Lifetime (solo superadmin). */
+export async function marcarFounder(
+  negocioId: string,
+  esLifetime: boolean,
+): Promise<{ ok: boolean; error?: string; esLifetime?: boolean }> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, error: "Supabase no configurado." };
+  try {
+    const { data, error } = await cliente.rpc("admin_marcar_lifetime", {
+      p_negocio_id: negocioId,
+      p_es_lifetime: esLifetime,
+    });
+    if (error) return { ok: false, error: error.message };
+    const cuerpo = comoObjeto(data);
+    return {
+      ok: cuerpo?.ok !== false,
+      esLifetime: booleano(cuerpo?.es_lifetime),
+      error:
+        cuerpo?.ok === false
+          ? texto(cuerpo.detalle) ?? "No se pudo actualizar."
+          : undefined,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Error al actualizar.",
     };
   }
 }

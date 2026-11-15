@@ -73,7 +73,7 @@ export default function ProductosPage() {
   const { productos, isLoading, lowStockCount, valorVentaInventario } = useProductos();
   // La revendedora consulta precios: no edita el catálogo ni ve el costo.
   // El link público y el compartir por WhatsApp son para los tres roles.
-  const { editarProductos, esAdmin, slug } = useAcceso();
+  const { editarProductos, esAdmin, negocio, slug } = useAcceso();
   const { toast } = useToast();
 
   const [busqueda, setBusqueda] = useState("");
@@ -232,6 +232,22 @@ export default function ProductosPage() {
       setEliminando(false);
     }
   };
+
+  if (!negocio.modulos.catalogo) {
+    return (
+      <div className="space-y-6 pb-8">
+        <PageHeader eyebrow="Catálogo" title="Módulo desactivado" />
+        <Card className="p-8 text-center">
+          <Package aria-hidden="true" className="mx-auto h-8 w-8 text-ink-3" />
+          <h2 className="mt-3 font-display text-2xl text-ink">Catálogo desactivado</h2>
+          <p className="mx-auto mt-1 max-w-md text-sm text-ink-2">
+            La dueña desactivó este módulo desde el panel de Superadmin. Los datos
+            siguen guardados y podés reactivarlo cuando quieras.
+          </p>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 pb-8">

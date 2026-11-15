@@ -154,16 +154,19 @@ export function deserializarSuscripcion(
     const uso = usoDe(datos.uso);
     const estado = estadoDe(datos.estado);
     const saldoDisponible = Math.max(0, numero(datos.saldoDisponible));
+    const esLifetime = datos.esLifetime === true;
     const evaluado = evaluarSuscripcion({
       estado,
       fechaVencimiento,
       saldoDisponible,
+      esLifetime,
     });
 
     return {
       negocioId,
       nombreNegocio: texto(datos.nombreNegocio) ?? "",
       plan,
+      esLifetime,
       estado,
       estadoEfectivo: evaluado.estadoEfectivo,
       fechaInicio: texto(datos.fechaInicio),

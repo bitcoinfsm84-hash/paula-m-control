@@ -1,6 +1,7 @@
 import { db } from "@/db/dexie";
 import { leerSettings } from "@/lib/settingsLocal";
 import { normalizarTemaCatalogo } from "@/lib/temaCatalogo";
+import { normalizarModulos } from "@/lib/modulosNube";
 import {
   ACCESO_SETTINGS_KEY,
   deserializarAcceso,
@@ -55,6 +56,8 @@ interface RelacionNegocio {
   logo_url?: string | null;
   /** Fase 18: tema forzado del catálogo público. */
   tema_catalogo?: string | null;
+  /** Fase 24: feature flags por negocio. */
+  modulos?: unknown;
 }
 
 interface FilaMembresia {
@@ -187,9 +190,9 @@ async function leerMembresia(
   // todavía no tiene esas columnas, la app debe seguir resolviendo el rol, así
   // que se reintenta con cada nivel de detalle hasta quedar en el mínimo.
   const completo =
-    "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo)";
+    "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modulos)";
   const sinTema =
-    "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url)";
+    "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, modulos)";
   const sinLogo =
     "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono)";
   const minimo = "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio)";
@@ -197,6 +200,9 @@ async function leerMembresia(
   let resultado = await consultar(completo);
   if (resultado.error && esColumnaInexistente(resultado.error)) {
     resultado = await consultar(sinTema);
+  }
+  if (resultado.error && esColumnaInexistente(resultado.error)) {
+    resultado = await consultar("id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url)");
   }
   if (resultado.error && esColumnaInexistente(resultado.error)) {
     resultado = await consultar(sinLogo);
@@ -321,6 +327,7 @@ function accesoDesdeMembresia(
         ? negocio.logo_url
         : null,
     temaCatalogo: normalizarTemaCatalogo(negocio?.tema_catalogo),
+    modulos: normalizarModulos(negocio?.modulos),
     activo: fila.activo !== false,
     fuente: "nube",
     consultadoEn: new Date().toISOString(),

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, X } from "lucide-react";
 
 import { formatearUsd } from "@/lib/suscripcion";
+import { DEMO_METRICAS, useSuperadminDemo } from "@/components/superadmin/demo";
 import { calcularUnitEconomics } from "@/lib/saasMetricas";
 import {
   obtenerMetricasSaas,
@@ -16,7 +17,9 @@ export interface PitchModeProps {
 }
 
 export function PitchMode({ open, onClose }: PitchModeProps) {
-  const [metricas, setMetricas] = useState<MetricasSaas | null>(null);
+  const [metricasReales, setMetricas] = useState<MetricasSaas | null>(null);
+  const { demo } = useSuperadminDemo();
+  const metricas = demo ? DEMO_METRICAS : metricasReales;
   const [cargando, setCargando] = useState(false);
   const [cac, setCac] = useState(0);
 
@@ -62,6 +65,8 @@ export function PitchMode({ open, onClose }: PitchModeProps) {
       }
     };
   }, [open]);
+
+  const cargandoVista = demo ? false : cargando;
 
   const unit = useMemo(
     () =>
@@ -126,39 +131,39 @@ export function PitchMode({ open, onClose }: PitchModeProps) {
               label="MRR"
               value={formatearUsd(unit.mrrUsd)}
               hint="Ingreso recurrente mensual"
-              loading={cargando}
+              loading={cargandoVista}
               featured
             />
             <PitchNumber
               label="ARR"
               value={formatearUsd(unit.arrUsd)}
               hint="Proyección anual"
-              loading={cargando}
+              loading={cargandoVista}
             />
             <PitchNumber
               label="Churn"
               value={`${unit.churnPct.toFixed(1)}%`}
               hint="Negocios vencidos / total"
-              loading={cargando}
+              loading={cargandoVista}
             />
             <PitchNumber
               label="LTV"
               value={formatearUsd(unit.ltvUsd)}
               hint={`Ticket ${formatearUsd(unit.ticketPromedioUsd)} · ${unit.mesesRetencion.toFixed(0)} meses`}
-              loading={cargando}
+              loading={cargandoVista}
             />
             <PitchNumber
               label="Clientes activos"
               value={String(metricas?.negociosActivos ?? 0)}
               hint={`${metricas?.negociosTotal ?? 0} cuentas totales`}
-              loading={cargando}
+              loading={cargandoVista}
             />
           </div>
         </main>
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-5 text-xs text-zinc-500">
           <span>
-            {cargando ? "Actualizando métricas…" : "Datos de la plataforma en vivo"}
+            {cargandoVista ? "Actualizando métricas…" : demo ? "Datos de demostración · no tocan la base" : "Datos de la plataforma en vivo"}
           </span>
           <span className="inline-flex items-center gap-1.5">
             LTV/CAC{" "}

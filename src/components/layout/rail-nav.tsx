@@ -35,7 +35,9 @@ export function RailNav({ overdueCount }: RailNavProps) {
   const nombreNegocio = negocio.nombre;
   // Si ya hay rol (por ejemplo del cache offline) manda ese; si todavía no,
   // mostramos la nav de admin para no dejar la barra vacía.
-  const items = navItemsVisibles(rol ?? (cargando ? "admin" : null));
+  const items = navItemsVisibles(rol ?? (cargando ? "admin" : null)).filter(
+    (item) => item.href !== "/productos" || negocio.modulos.catalogo,
+  );
   const inicio = rutaInicioPara(rol);
   const puedeCrearVenta = rol !== "superadmin";
 

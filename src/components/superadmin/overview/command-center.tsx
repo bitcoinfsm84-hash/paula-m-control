@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatearUsd } from "@/lib/suscripcion";
 import { calcularUnitEconomics } from "@/lib/saasMetricas";
 import { ActividadEnVivo } from "./actividad-en-vivo";
+import { DEMO_METRICAS, useSuperadminDemo } from "@/components/superadmin/demo";
 import {
   obtenerMetricasSaas,
   type MetricasSaas,
@@ -287,7 +288,9 @@ function SkeletonOverview() {
 }
 
 export function CommandCenter() {
-  const [metricas, setMetricas] = useState<MetricasSaas | null>(null);
+  const [metricasReales, setMetricas] = useState<MetricasSaas | null>(null);
+  const { demo } = useSuperadminDemo();
+  const metricas = demo ? DEMO_METRICAS : metricasReales;
   const [negocios, setNegocios] = useState<NegocioAdmin[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -365,7 +368,7 @@ export function CommandCenter() {
     }
   };
 
-  if (cargando) return <SkeletonOverview />;
+  if (cargando && !demo) return <SkeletonOverview />;
 
   return (
     <div className="space-y-6">

@@ -22,10 +22,12 @@ export function BottomNav({ overdueCount }: BottomNavProps) {
   const pathname = usePathname() ?? "/";
   const liveOverdue = useOverdueCount();
   const overdue = overdueCount ?? liveOverdue;
-  const { cargando, rol } = useAcceso();
+  const { cargando, negocio, rol } = useAcceso();
   // Mientras el rol se resuelve mostramos la nav de admin: nunca una barra
   // vacía. Si ya hay rol (por ejemplo del cache offline), manda ese.
-  const items = navItemsVisibles(rol ?? (cargando ? "admin" : null));
+  const items = navItemsVisibles(rol ?? (cargando ? "admin" : null)).filter(
+    (item) => item.href !== "/productos" || negocio.modulos.catalogo,
+  );
 
   return (
     <nav

@@ -30,6 +30,7 @@ import {
 } from "@/lib/accesoNube";
 import { reclamarInvitacionPendiente } from "@/lib/negocioNube";
 import { normalizarTemaCatalogo, type TemaCatalogo } from "@/lib/temaCatalogo";
+import { normalizarModulos, type ModulosNegocio } from "@/lib/modulosNube";
 import { getSupabaseSessionConTiempo } from "@/lib/supabase/client";
 
 /**
@@ -99,6 +100,7 @@ export interface NegocioAcceso {
   slug: string | null;
   logoUrl: string | null;
   temaCatalogo: TemaCatalogo;
+  modulos: ModulosNegocio;
 }
 
 function negocioDe(acceso: Acceso | null): NegocioAcceso {
@@ -109,6 +111,7 @@ function negocioDe(acceso: Acceso | null): NegocioAcceso {
     slug: acceso?.slug ?? null,
     logoUrl: acceso?.logoUrl ?? null,
     temaCatalogo: normalizarTemaCatalogo(acceso?.temaCatalogo),
+    modulos: normalizarModulos(acceso?.modulos),
   };
 }
 

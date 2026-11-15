@@ -37,6 +37,8 @@ export interface Suscripcion {
   negocioId: string;
   nombreNegocio: string;
   plan: PlanSuscripcion;
+  /** Founder/Lifetime: no se bloquea por saldo ni vencimiento. */
+  esLifetime?: boolean;
   /** Estado guardado en la base. */
   estado: EstadoSuscripcion;
   /** Estado real (si la fecha ya pasó, `vencido`). */
@@ -105,6 +107,7 @@ export function evaluarSuscripcion(
     estado: EstadoSuscripcion;
     fechaVencimiento: string | null | undefined;
     saldoDisponible: number;
+    esLifetime?: boolean;
   },
   ahora: Date = new Date(),
 ): {
@@ -114,9 +117,15 @@ export function evaluarSuscripcion(
   bloqueada: boolean;
   motivo: MotivoBloqueo;
 } {
-  const vencida = estaVencida(datos.fechaVencimiento, ahora);
-  const estadoEfectivo: EstadoSuscripcion = vencida ? "vencido" : datos.estado;
+  const esLifetime = datos.esLifetime === true;
+  const vencida = esLifetime ? false : estaVencida(datos.fechaVencimiento, ahora);
+  const estadoEfectivo: EstadoSuscripcion = esLifetime
+    ? "activo"
+    : vencida
+      ? "vencido"
+      : datos.estado;
   const sinSaldo =
+    !esLifetime &&
     estadoEfectivo === "activo" &&
     Number(datos.saldoDisponible) <= TOLERANCIA_SALDO;
 

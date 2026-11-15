@@ -16,6 +16,12 @@ import type { RolEfectivo, RolNegocio } from "@/types/models";
  */
 
 /** Acceso resuelto de la cuenta logueada. */
+export interface ModulosAcceso {
+  catalogo: boolean;
+  variantes: boolean;
+  pitchMode: boolean;
+}
+
 export interface Acceso {
   /** auth.uid() de Supabase. */
   userId: string;
@@ -40,6 +46,8 @@ export interface Acceso {
   logoUrl?: string | null;
   /** Tema visual del catálogo público (Fase 18). */
   temaCatalogo?: TemaCatalogo | null;
+  /** Feature flags del negocio (Fase 24). */
+  modulos?: ModulosAcceso | null;
   /** La membresía está activa (una baja conserva el rol pero no da acceso). */
   activo: boolean;
   /** Origen del dato: nube, cache offline o modo legado (sin multi-tenant). */

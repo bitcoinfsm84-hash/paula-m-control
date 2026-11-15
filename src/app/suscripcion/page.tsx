@@ -8,6 +8,7 @@ import {
   CreditCard,
   MessageCircle,
   RefreshCw,
+  Ticket,
   Wallet,
 } from "lucide-react";
 
@@ -22,11 +23,13 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Field, Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { ProgressBar } from "@/components/ui/progress";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { canjearCupon } from "@/lib/cuponesNube";
 import { formatDateShort } from "@/lib/format";
 import {
   datosDeCobro,
@@ -110,9 +113,37 @@ export default function SuscripcionPage() {
   } = useSuscripcion();
   const { toast } = useToast();
   const [sheetAbierto, setSheetAbierto] = useState(false);
+  const [codigoPrepago, setCodigoPrepago] = useState("");
+  const [canjeando, setCanjeando] = useState(false);
 
   const abrirCobro = () => setSheetAbierto(true);
   const cerrarCobro = () => setSheetAbierto(false);
+
+  const canjear = async () => {
+    if (!codigoPrepago.trim()) return;
+    setCanjeando(true);
+    const resultado = await canjearCupon(codigoPrepago);
+    setCanjeando(false);
+    if (!resultado.ok) {
+      toast({
+        title: "No pudimos canjear el código",
+        description: resultado.error ?? "Verificá el código e intentá de nuevo.",
+        tone: "error",
+      });
+      return;
+    }
+    setCodigoPrepago("");
+    toast({
+      title: "Código canjeado",
+      description: `Sumamos ${resultado.diasAgregados ?? 0} días${
+        resultado.montoAgregado
+          ? ` y ${formatearUsd(resultado.montoAgregado)} de saldo`
+          : ""
+      }.`,
+      tone: "success",
+    });
+    await refrescar();
+  };
 
   const nombreDelNegocio = suscripcion?.nombreNegocio ?? nombreNegocio;
   const planActual = suscripcion?.plan ?? plan;
@@ -310,6 +341,11 @@ export default function SuscripcionPage() {
                   <h2 className="font-display text-title text-ink">
                     {planActual.nombre}
                   </h2>
+                  {suscripcion.esLifetime ? (
+                    <p className="mt-1 text-sm font-semibold text-amber">
+                      Plan Founder: Gratis para siempre
+                    </p>
+                  ) : null}
                 </div>
                 <Badge tone={tonoEstadoSuscripcion(suscripcion.estadoEfectivo)}>
                   {etiquetaEstadoSuscripcion(suscripcion.estadoEfectivo)}
@@ -421,7 +457,53 @@ export default function SuscripcionPage() {
                 >
                   Cargar Saldo
                 </Button>
-                {!COBRO.configurado ? (
+                <Card>
+        <div className="space-y-4 p-4 md:p-5">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+              <Ticket aria-hidden="true" className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="text-h3 text-ink">Canjear Código Prepago</h2>
+              <p className="mt-1 text-sm text-ink-2">
+                Ingresá el código que te compartió la plataforma para sumar días
+                o saldo a tu suscripción.
+              </p>
+            </div>
+          </div>
+          <form
+            className="flex flex-col gap-2 sm:flex-row sm:items-end"
+            onSubmit={(evento) => {
+              evento.preventDefault();
+              void canjear();
+            }}
+          >
+            <div className="min-w-0 flex-1">
+              <Field label="Código prepago" htmlFor="codigo-prepago">
+                <Input
+                  id="codigo-prepago"
+                  value={codigoPrepago}
+                  onChange={(evento) => setCodigoPrepago(evento.target.value.toUpperCase())}
+                  placeholder="PROMO-30D-ABCD"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="font-mono uppercase"
+                />
+              </Field>
+            </div>
+            <Button
+              type="submit"
+              loading={canjeando}
+              disabled={!codigoPrepago.trim()}
+              className="sm:mb-0"
+            >
+              Canjear
+            </Button>
+          </form>
+        </div>
+      </Card>
+
+      {!COBRO.configurado ? (
                   <p className="text-xs text-amber">
                     Faltan configurar los datos de cobro.
                   </p>

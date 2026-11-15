@@ -23,6 +23,10 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { PitchMode } from "@/components/superadmin/pitch-mode";
 import {
+  SuperadminDemoProvider,
+  SuperadminDemoToggle,
+} from "@/components/superadmin/demo";
+import {
   SuperadminThemeProvider,
   SuperadminThemeToggle,
 } from "@/components/superadmin/theme";
@@ -136,6 +140,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           >
             <Presentation aria-hidden="true" className="h-4 w-4" />
           </button>
+          <SuperadminDemoToggle className="hidden sm:inline-flex" />
           <SuperadminThemeToggle className="ml-1" />
         </div>
         <nav
@@ -170,6 +175,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             Superadmin / <span className="text-ink-2">{actual?.label ?? "Overview"}</span>
           </p>
           <div className="flex items-center gap-2">
+            <SuperadminDemoToggle />
             <button
               type="button"
               onClick={abrirPitch}
@@ -235,8 +241,10 @@ export default function SuperadminLayout({
   }
 
   return (
-    <SuperadminThemeProvider>
-      <Shell>{children}</Shell>
-    </SuperadminThemeProvider>
+    <SuperadminDemoProvider>
+      <SuperadminThemeProvider>
+        <Shell>{children}</Shell>
+      </SuperadminThemeProvider>
+    </SuperadminDemoProvider>
   );
 }
