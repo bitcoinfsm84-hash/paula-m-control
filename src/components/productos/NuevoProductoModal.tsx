@@ -57,7 +57,7 @@ export function NuevoProductoModal({
   onSuccess,
 }: NuevoProductoModalProps) {
   const { toast } = useToast();
-  const { negocioId } = useAcceso();
+  const { negocioId, esAdmin } = useAcceso();
   const { productos } = useProductos();
   const archivoRef = useRef<HTMLInputElement>(null);
   const esEdicion = Boolean(producto);
@@ -185,7 +185,7 @@ export function NuevoProductoModal({
       setError("El precio de venta tiene que ser mayor a cero.");
       return;
     }
-    if (costoNumero < 0) {
+    if (esAdmin && costoNumero < 0) {
       setError("El costo no puede ser negativo.");
       return;
     }
@@ -240,7 +240,9 @@ export function NuevoProductoModal({
       codigo: codigoNormalizado,
       descripcion: descripcion.trim() || null,
       variantes,
-      precio_costo: costoNumero,
+      precio_costo: esAdmin
+        ? costoNumero
+        : (producto?.precio_costo ?? 0),
       precio_venta: ventaNumero,
       stock_actual: stockNumero,
       imagen_url: imagenUrl.trim() || null,
@@ -278,7 +280,7 @@ export function NuevoProductoModal({
       description={
         esEdicion
           ? "Los cambios se aplican al catálogo y a las próximas ventas."
-          : "Sumá lo que vendés para controlar stock, costo y margen."
+          : "Sumá lo que vendés para controlar stock y precios."
       }
       footer={
         <div className="flex items-center justify-end gap-2">
@@ -436,19 +438,21 @@ export function NuevoProductoModal({
           />
         </Field>
 
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Precio de costo" htmlFor="producto-costo" hint="Opcional">
-            <Input
-              id="producto-costo"
-              type="number"
-              min="0"
-              step="0.01"
-              inputMode="decimal"
-              value={costo}
-              onChange={(evento) => setCosto(evento.target.value)}
-              placeholder="0"
-            />
-          </Field>
+        <div className={esAdmin ? "grid grid-cols-2 gap-3" : "grid gap-3"}>
+          {esAdmin ? (
+            <Field label="Precio de costo" htmlFor="producto-costo" hint="Opcional">
+              <Input
+                id="producto-costo"
+                type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                value={costo}
+                onChange={(evento) => setCosto(evento.target.value)}
+                placeholder="0"
+              />
+            </Field>
+          ) : null}
 
           <Field label="Precio de venta" htmlFor="producto-venta" required>
             <Input
@@ -477,7 +481,7 @@ export function NuevoProductoModal({
           />
         </Field>
 
-        {ventaNumero > 0 ? (
+        {esAdmin && ventaNumero > 0 ? (
           <p className="rounded-md border border-line bg-surface-2/50 px-3 py-2 text-sm text-ink-2 tabular">
             Margen del <span className="font-semibold text-ink">{margen}%</span> ·{" "}
             {formatMoney(ganancia)} de ganancia por unidad

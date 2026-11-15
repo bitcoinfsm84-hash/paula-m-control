@@ -661,6 +661,7 @@ export function useProductos(): {
   valorVentaInventario: number;
   error: string | null;
 } {
+  const { esAdmin: esAdminActual } = useAcceso();
   const dbStatus = useDbStatus();
   const { data: datos, isLoading, error } = useDexieLiveQueryWithTimeout<{
     productos: Producto[];
@@ -675,26 +676,32 @@ export function useProductos(): {
 
       productos.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 
-      const lowStockCount = productos.filter(
+      // La UI de empleadas/revendedoras nunca recibe el costo real: se enmascara
+      // en esta capa. El trigger F19 también impide que lo escriban.
+      const productosVisibles = esAdminActual
+        ? productos
+        : productos.map((producto) => ({ ...producto, precio_costo: 0 }));
+
+      const lowStockCount = productosVisibles.filter(
         (producto) => producto.stock_actual <= STOCK_BAJO_UMBRAL,
       ).length;
-      const valorInventario = productos.reduce(
+      const valorInventario = productosVisibles.reduce(
         (total, producto) => total + producto.precio_costo * producto.stock_actual,
         0,
       );
-      const valorVentaInventario = productos.reduce(
+      const valorVentaInventario = productosVisibles.reduce(
         (total, producto) => total + producto.precio_venta * producto.stock_actual,
         0,
       );
 
       return {
-        productos,
+        productos: productosVisibles,
         lowStockCount,
         valorInventario: redondear2(valorInventario),
         valorVentaInventario: redondear2(valorVentaInventario),
       };
     },
-    [],
+    [esAdminActual],
     {
       timeoutMs: 10_000,
       maxRetries: 2,
@@ -1166,6 +1173,9 @@ export async function actualizarProductoLocal(
   return db.transaction("rw", [db.productos, db.sync_queue], async () => {
     const actual = await db.productos.get(productoId);
     if (!actual) throw new Error("Producto no encontrado.");
+    const acceso = getAccesoActual();
+    const conservarCosto =
+      acceso !== null && !esAdmin(normalizarRolEfectivo(acceso.rol));
     const codigo = normalizarCodigo(datos.codigo);
     if (codigo) {
       const existentes = await db.productos.toArray();
@@ -1180,7 +1190,7 @@ export async function actualizarProductoLocal(
       codigo,
       descripcion: datos.descripcion?.trim() || null,
       variantes: datos.variantes ?? actual.variantes ?? [],
-      precio_costo: datos.precio_costo,
+      precio_costo: conservarCosto ? actual.precio_costo : datos.precio_costo,
       precio_venta: datos.precio_venta,
       stock_actual: datos.stock_actual,
       imagen_url: datos.imagen_url ?? null,

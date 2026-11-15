@@ -73,7 +73,7 @@ export default function ProductosPage() {
   const { productos, isLoading, lowStockCount, valorVentaInventario } = useProductos();
   // La revendedora consulta precios: no edita el catálogo ni ve el costo.
   // El link público y el compartir por WhatsApp son para los tres roles.
-  const { editarProductos, esRevendedor, slug } = useAcceso();
+  const { editarProductos, esAdmin, slug } = useAcceso();
   const { toast } = useToast();
 
   const [busqueda, setBusqueda] = useState("");
@@ -370,7 +370,7 @@ export default function ProductosPage() {
           <EmptyState
             icon={Package}
             title="Todavía no cargaste productos"
-            description="Cargá lo que vendés para controlar stock, costo y margen de cada venta."
+            description={esAdmin ? "Cargá lo que vendés para controlar stock, costo y margen de cada venta." : "Cargá lo que vendés para controlar stock y precios."}
             action={
               editarProductos ? (
                 <Button onClick={abrirNuevo} className="gap-2">
@@ -402,8 +402,10 @@ export default function ProductosPage() {
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {filtrados.map((producto) => {
-            const margen = margenPorcentual(producto);
-            const ganancia = producto.precio_venta - producto.precio_costo;
+            const margen = esAdmin ? margenPorcentual(producto) : 0;
+            const ganancia = esAdmin
+              ? producto.precio_venta - producto.precio_costo
+              : 0;
 
             return (
               <li key={producto.id} className="min-w-0">
@@ -446,7 +448,7 @@ export default function ProductosPage() {
                     </div>
 
                     <div className="flex items-center justify-between gap-2 border-t border-line pt-2">
-                      {esRevendedor ? (
+                      {!esAdmin ? (
                         <p className="min-w-0 truncate text-sm text-ink-2">
                           Precio de venta · stock {producto.stock_actual}
                         </p>
