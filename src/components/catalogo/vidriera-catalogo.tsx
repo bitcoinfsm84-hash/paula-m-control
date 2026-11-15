@@ -6,17 +6,12 @@ import { Check, ChevronDown, Search, SearchX, X } from "lucide-react";
 import {
   categoriasCatalogo,
   filtrarCatalogo,
-  filtrarPorPromocion,
   productosVisibles,
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
 import { TarjetaProducto } from "./tarjeta-producto";
 import { CarruselDestacados } from "./CarruselDestacados";
-import {
-  CarruselPromociones,
-  type FiltroPromocion,
-} from "./carrusel-promociones";
 
 export interface VidrieraCatalogoProps {
   negocio: NegocioCatalogo;
@@ -41,15 +36,14 @@ export function VidrieraCatalogo({
   const visibles = useMemo(() => productosVisibles(productos), [productos]);
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
   const [categoria, setCategoria] = useState<string | null>(null);
-  const [filtroRapido, setFiltroRapido] = useState<FiltroPromocion | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [menuCategorias, setMenuCategorias] = useState(false);
   const menuCategoriasRef = useRef<HTMLDivElement>(null);
 
-  const filtrados = useMemo(() => {
-    const base = filtrarCatalogo(visibles, busqueda, categoria);
-    return filtrarPorPromocion(base, filtroRapido);
-  }, [visibles, busqueda, categoria, filtroRapido]);
+  const filtrados = useMemo(
+    () => filtrarCatalogo(visibles, busqueda, categoria),
+    [visibles, busqueda, categoria],
+  );
 
   useEffect(() => {
     if (!menuCategorias) return;
@@ -77,7 +71,6 @@ export function VidrieraCatalogo({
   const limpiarFiltros = () => {
     setBusqueda("");
     setCategoria(null);
-    setFiltroRapido(null);
   };
 
   return (
@@ -86,13 +79,6 @@ export function VidrieraCatalogo({
         negocio={negocio}
         productos={visibles}
         referido={referido}
-      />
-
-      <CarruselPromociones
-        activo={filtroRapido}
-        onSeleccionar={(filtro) =>
-          setFiltroRapido((actual) => (actual === filtro ? null : filtro))
-        }
       />
 
       <div className="mt-7 flex items-baseline justify-between gap-4 border-b border-line pb-2 sm:mt-8">
@@ -139,13 +125,13 @@ export function VidrieraCatalogo({
             Mostrando <span className="font-medium text-ink-2">{filtrados.length}</span> de{" "}
             {visibles.length}
           </p>
-          {categoria || filtroRapido ? (
+          {categoria ? (
             <button
               type="button"
-              onClick={limpiarFiltros}
+              onClick={() => setCategoria(null)}
               className="focus-ring rounded-full px-2 py-1 text-xs font-medium text-accent hover:underline"
             >
-              Quitar filtros
+              Quitar filtro
             </button>
           ) : null}
         </div>

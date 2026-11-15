@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import {
   precioCatalogo,
@@ -22,11 +22,11 @@ export interface CarruselDestacadosProps {
 }
 
 /**
- * Hero slider de productos destacados.
+ * Carrusel de productos destacados estilo MercadoLibre.
  *
- * Prioriza productos con etiqueta `mas_vendido` u `oferta`; si no hay, usa los
- * primeros productos con foto. Rota cada 4 segundos, se puede deslizar en
- * móvil y pausa al interactuar. Respeta `prefers-reduced-motion`.
+ * La foto va completa (object-contain) sobre un fondo claro y la información
+ * debajo, en una tarjeta sólida. En móvil se ve una tarjeta al 85% del ancho;
+ * en escritorio entran 3 o 4. Prioriza más vendidos/ofertas y rota cada 4 s.
  */
 export function CarruselDestacados({
   negocio,
@@ -49,7 +49,7 @@ export function CarruselDestacados({
       );
     });
 
-    return (prioridad.length > 0 ? prioridad : conFoto).slice(0, 5);
+    return (prioridad.length > 0 ? prioridad : conFoto).slice(0, 8);
   }, [productos]);
 
   const [indice, setIndice] = useState(0);
@@ -66,9 +66,12 @@ export function CarruselDestacados({
       if (total === 0) return;
       const siguiente = (destino + total) % total;
       const track = trackRef.current;
-      if (track) {
+      const tarjeta = track?.children[siguiente] as HTMLElement | undefined;
+      if (track && tarjeta) {
+        const centrado =
+          tarjeta.offsetLeft - (track.clientWidth - tarjeta.clientWidth) / 2;
         track.scrollTo({
-          left: siguiente * track.clientWidth,
+          left: Math.max(0, centrado),
           behavior: "smooth",
         });
       }
@@ -102,10 +105,17 @@ export function CarruselDestacados({
     const alScrollear = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const ancho = track.clientWidth;
-        if (!ancho) return;
-        const nuevo = Math.round(track.scrollLeft / ancho);
-        setIndice(Math.max(0, Math.min(total - 1, nuevo)));
+        const tarjetas = Array.from(track.children) as HTMLElement[];
+        let cercana = 0;
+        let distancia = Number.POSITIVE_INFINITY;
+        tarjetas.forEach((tarjeta, posicion) => {
+          const actual = Math.abs(tarjeta.offsetLeft - track.scrollLeft);
+          if (actual < distancia) {
+            distancia = actual;
+            cercana = posicion;
+          }
+        });
+        setIndice(cercana);
       });
     };
 
@@ -137,143 +147,148 @@ export function CarruselDestacados({
       onPointerEnter={() => setPausado(true)}
       onPointerLeave={() => setPausado(false)}
     >
-      <div className="relative h-64 overflow-hidden rounded-none border border-line bg-surface-2 shadow-md sm:h-80 sm:rounded-2xl">
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <div>
+          <h2 className="eyebrow">Destacados</h2>
+          <p className="mt-1 text-sm text-ink-2">Lo que más están eligiendo.</p>
+        </div>
+        <span className="hidden text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-3 sm:block">
+          Deslizá para ver más
+        </span>
+      </div>
+
+      <div className="relative">
         <div
           ref={trackRef}
-          className="flex h-full w-full snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="-mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-0 sm:px-0"
           onTouchStart={pausarPorToque}
-          aria-live={pausado ? "polite" : "off"}
         >
-          {destacados.map((producto, posicion) => (
-            <Link
-              key={producto.id}
-              href={urlProducto(
-                negocio.slug,
-                producto.slug ?? producto.id,
-                referido,
-              )}
-              className="focus-ring relative h-full min-w-full snap-center overflow-hidden"
-              aria-label={`Ver ${producto.nombre}`}
-            >
-              <div className="absolute inset-0">
-                <ImagenConRespaldo
-                  src={urlImagenVisible(producto.imagen_url) ?? ""}
-                  alt={producto.nombre}
-                  respaldo={initials(producto.nombre) || "PM"}
-                  loading={posicion === activo ? "eager" : "lazy"}
-                  className="h-full w-full object-cover"
-                  respaldoClassName="flex h-full w-full items-center justify-center bg-accent-soft font-display text-6xl font-semibold text-accent"
-                />
-              </div>
+          {destacados.map((producto) => {
+            const oferta =
+              producto.precio_oferta != null &&
+              producto.precio_oferta > 0 &&
+              producto.precio_oferta < producto.precio_venta
+                ? producto.precio_oferta
+                : null;
+            const esVendido = (producto.etiquetas ?? []).some((etiqueta) =>
+              etiqueta.toLowerCase().includes("vendido"),
+            );
+            const esNuevo = (producto.etiquetas ?? []).some((etiqueta) =>
+              etiqueta.toLowerCase().includes("nuevo"),
+            );
 
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent"
-              />
+            return (
+              <Link
+                key={producto.id}
+                href={urlProducto(
+                  negocio.slug,
+                  producto.slug ?? producto.id,
+                  referido,
+                )}
+                className="focus-ring group flex w-[85vw] shrink-0 snap-center flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-sm transition duration-[var(--dur)] ease-paper hover:-translate-y-0.5 hover:shadow-md sm:w-[280px]"
+                aria-label={`Ver ${producto.nombre}`}
+              >
+                <div className="relative aspect-square w-full overflow-hidden bg-[#f4f4f2]">
+                  <ImagenConRespaldo
+                    src={urlImagenVisible(producto.imagen_url) ?? ""}
+                    alt={producto.nombre}
+                    respaldo={initials(producto.nombre) || "PM"}
+                    loading="lazy"
+                    className="h-full w-full object-contain p-2"
+                    respaldoClassName="flex h-full w-full items-center justify-center bg-[#f4f4f2] font-display text-5xl font-semibold text-ink-3"
+                  />
 
-              <div className="absolute inset-x-0 bottom-0 z-10 p-4 pb-9 text-white sm:p-6">
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur-sm">
-                    <Sparkles aria-hidden="true" className="h-3 w-3" />
-                    Destacado
-                  </span>
-                  {producto.etiquetas?.some((etiqueta) =>
-                    etiqueta.toLowerCase().includes("vendido"),
-                  ) ? (
-                    <span className="rounded-full bg-amber px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-ink">
-                      Más vendido
-                    </span>
-                  ) : null}
-                  {producto.precio_oferta != null &&
-                  producto.precio_oferta > 0 &&
-                  producto.precio_oferta < producto.precio_venta ? (
-                    <span className="rounded-full bg-danger px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white">
-                      Oferta
-                    </span>
+                  {esNuevo || oferta || esVendido ? (
+                    <div className="absolute left-2 top-2 z-10 flex max-w-[calc(100%-1rem)] flex-wrap gap-1">
+                      {oferta ? (
+                        <span className="rounded-full bg-danger px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-white shadow-sm">
+                          Oferta
+                        </span>
+                      ) : null}
+                      {esNuevo ? (
+                        <span className="rounded-full bg-accent px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-white shadow-sm">
+                          Nuevo
+                        </span>
+                      ) : null}
+                      {esVendido ? (
+                        <span className="rounded-full bg-amber px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-ink shadow-sm">
+                          Más vendido
+                        </span>
+                      ) : null}
+                    </div>
                   ) : null}
                 </div>
 
-                <h2 className="max-w-[90%] truncate font-display text-2xl font-semibold leading-tight sm:text-3xl">
-                  {producto.nombre}
-                </h2>
-                <p className="mt-1 flex flex-wrap items-baseline gap-2 text-white/90">
-                  {producto.precio_oferta != null &&
-                  producto.precio_oferta > 0 &&
-                  producto.precio_oferta < producto.precio_venta ? (
-                    <>
-                      <span className="text-sm line-through text-white/60">
+                <div className="flex flex-1 flex-col gap-1.5 p-3">
+                  <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug text-ink group-hover:underline group-hover:underline-offset-4">
+                    {producto.nombre}
+                  </h3>
+
+                  <div className="mt-auto flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    {oferta ? (
+                      <>
+                        <span className="text-sm text-ink-3 line-through">
+                          {precioCatalogo(producto.precio_venta)}
+                        </span>
+                        <span className="amount text-xl font-bold leading-none text-danger">
+                          {precioCatalogo(oferta)}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="amount text-xl font-bold leading-none text-ink">
                         {precioCatalogo(producto.precio_venta)}
                       </span>
-                      <span className="amount text-xl font-bold text-white">
-                        {precioCatalogo(producto.precio_oferta)}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="amount text-xl font-bold text-white">
-                      {precioCatalogo(producto.precio_venta)}
-                    </span>
-                  )}
-                  <span className="text-xs text-white/70">Ver ficha →</span>
-                </p>
-              </div>
-            </Link>
-          ))}
+                    )}
+                  </div>
+
+                  <span className="text-[11px] font-medium text-accent">
+                    Ver producto →
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
         </div>
 
         {total > 1 ? (
-          <>
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center justify-center gap-2 p-4 sm:hidden">
-              {destacados.map((producto, posicion) => (
-                <span
-                  key={producto.id}
-                  aria-hidden="true"
-                  className={cn(
-                    "h-1.5 rounded-full transition-all",
-                    posicion === activo
-                      ? "w-5 bg-white"
-                      : "w-1.5 bg-white/40",
-                  )}
-                />
-              ))}
-            </div>
-
-            <div className="absolute right-3 top-3 z-20 flex gap-1.5 sm:right-4 sm:top-4">
+          <div className="mt-2 flex items-center justify-center gap-1.5">
+            {destacados.map((producto, posicion) => (
               <button
+                key={producto.id}
                 type="button"
-                onClick={() => irA(activo - 1)}
-                aria-label="Producto anterior"
-                className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/25 text-white backdrop-blur-sm transition hover:bg-black/40"
-              >
-                <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => irA(activo + 1)}
-                aria-label="Producto siguiente"
-                className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/25 text-white backdrop-blur-sm transition hover:bg-black/40"
-              >
-                <ChevronRight aria-hidden="true" className="h-4 w-4" />
-              </button>
-            </div>
+                onClick={() => irA(posicion)}
+                aria-label={`Ir al producto ${posicion + 1}`}
+                aria-current={posicion === activo}
+                className={cn(
+                  "h-1.5 rounded-full transition-all",
+                  posicion === activo
+                    ? "w-5 bg-ink"
+                    : "w-1.5 bg-line-strong hover:bg-ink-3",
+                )}
+              />
+            ))}
+          </div>
+        ) : null}
 
-            <div className="absolute left-3 top-3 z-20 hidden items-center gap-1.5 sm:left-4 sm:top-4 sm:flex">
-              {destacados.map((producto, posicion) => (
-                <button
-                  key={producto.id}
-                  type="button"
-                  onClick={() => irA(posicion)}
-                  aria-label={`Ir al producto ${posicion + 1}`}
-                  aria-current={posicion === activo}
-                  className={cn(
-                    "h-1.5 rounded-full transition-all",
-                    posicion === activo
-                      ? "w-5 bg-white"
-                      : "w-1.5 bg-white/40 hover:bg-white/70",
-                  )}
-                />
-              ))}
-            </div>
-          </>
+        {total > 1 ? (
+          <div className="pointer-events-none absolute inset-y-0 right-0 hidden items-center sm:flex">
+            <button
+              type="button"
+              onClick={() => irA(activo - 1)}
+              aria-label="Producto anterior"
+              className="pointer-events-auto focus-ring mr-1 inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface/95 text-ink shadow-sm transition hover:bg-surface-2"
+            >
+              <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => irA(activo + 1)}
+              aria-label="Producto siguiente"
+              className="pointer-events-auto focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface/95 text-ink shadow-sm transition hover:bg-surface-2"
+            >
+              <ChevronRight aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </div>
         ) : null}
       </div>
     </section>
