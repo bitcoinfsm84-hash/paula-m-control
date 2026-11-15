@@ -524,6 +524,41 @@ export function filtrarCatalogo(
   );
 }
 
+export type FiltroPromocion =
+  | "ofertas"
+  | "novedades"
+  | "vendidos"
+  | "temporada";
+
+/** Filtra la grilla por las píldoras rápidas del catálogo. */
+export function filtrarPorPromocion(
+  productos: readonly ProductoCatalogo[],
+  filtro: FiltroPromocion | null | undefined,
+): ProductoCatalogo[] {
+  if (!filtro) return [...productos];
+
+  return productos.filter((producto) => {
+    const etiquetas = (producto.etiquetas ?? []).map((etiqueta) =>
+      etiqueta.toLowerCase(),
+    );
+    if (filtro === "novedades") {
+      return etiquetas.some((etiqueta) => etiqueta.includes("nuevo"));
+    }
+    if (filtro === "temporada") {
+      return etiquetas.some((etiqueta) => etiqueta.includes("temporada"));
+    }
+    if (filtro === "vendidos") {
+      return etiquetas.some((etiqueta) => etiqueta.includes("vendido"));
+    }
+    return (
+      etiquetas.some((etiqueta) => etiqueta.includes("oferta")) ||
+      (producto.precio_oferta != null &&
+        producto.precio_oferta > 0 &&
+        producto.precio_oferta < producto.precio_venta)
+    );
+  });
+}
+
 
 /** Solo productos publicables: stock > 0 (además del filtro de la RPC). */
 export function productosVisibles(

@@ -34,22 +34,29 @@ export function CarruselDestacados({
   referido,
 }: CarruselDestacadosProps) {
   const destacados = useMemo(() => {
-    const conFoto = productos.filter(
-      (producto) =>
-        Boolean(producto.imagen_url?.trim()) && producto.stock_actual > 0,
+    const elegibles = productos.filter(
+      (producto) => producto.stock_actual > 0,
+    );
+    const conFoto = elegibles.filter((producto) =>
+      Boolean(producto.imagen_url?.trim()),
     );
 
-    const prioridad = conFoto.filter((producto) => {
+    const etiquetados = elegibles.filter((producto) => {
       const etiquetas = (producto.etiquetas ?? []).map((etiqueta) =>
         etiqueta.toLowerCase(),
       );
       return etiquetas.some(
         (etiqueta) =>
-          etiqueta.includes("vendido") || etiqueta.includes("oferta"),
+          etiqueta.includes("vendido") ||
+          etiqueta.includes("oferta") ||
+          etiqueta.includes("nuevo") ||
+          etiqueta.includes("temporada"),
       );
     });
 
-    return (prioridad.length > 0 ? prioridad : conFoto).slice(0, 8);
+    // Todos los productos con etiqueta promocional; si no hay ninguno,
+    // mostramos los que tienen foto. No se recorta el array.
+    return etiquetados.length > 0 ? etiquetados : conFoto;
   }, [productos]);
 
   const [indice, setIndice] = useState(0);

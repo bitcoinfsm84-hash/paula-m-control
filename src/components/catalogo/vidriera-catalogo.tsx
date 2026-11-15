@@ -6,7 +6,9 @@ import { Check, ChevronDown, Search, SearchX, X } from "lucide-react";
 import {
   categoriasCatalogo,
   filtrarCatalogo,
+  filtrarPorPromocion,
   productosVisibles,
+  type FiltroPromocion,
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
@@ -36,13 +38,18 @@ export function VidrieraCatalogo({
   const visibles = useMemo(() => productosVisibles(productos), [productos]);
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
   const [categoria, setCategoria] = useState<string | null>(null);
+  const [filtroRapido, setFiltroRapido] = useState<FiltroPromocion | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [menuCategorias, setMenuCategorias] = useState(false);
   const menuCategoriasRef = useRef<HTMLDivElement>(null);
 
   const filtrados = useMemo(
-    () => filtrarCatalogo(visibles, busqueda, categoria),
-    [visibles, busqueda, categoria],
+    () =>
+      filtrarPorPromocion(
+        filtrarCatalogo(visibles, busqueda, categoria),
+        filtroRapido,
+      ),
+    [visibles, busqueda, categoria, filtroRapido],
   );
 
   useEffect(() => {
@@ -71,6 +78,7 @@ export function VidrieraCatalogo({
   const limpiarFiltros = () => {
     setBusqueda("");
     setCategoria(null);
+    setFiltroRapido(null);
   };
 
   return (
@@ -80,6 +88,39 @@ export function VidrieraCatalogo({
         productos={visibles}
         referido={referido}
       />
+
+      <div
+        className="mt-5 flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="Filtros rápidos"
+      >
+        {(
+          [
+            [null, "Todas"],
+            ["ofertas", "Ofertas"],
+            ["novedades", "Novedades"],
+            ["vendidos", "Más vendidos"],
+            ["temporada", "Nueva temporada"],
+          ] as const
+        ).map(([valor, label]) => {
+          const activo = filtroRapido === valor;
+          return (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={activo}
+              onClick={() => setFiltroRapido(valor)}
+              className={
+                activo
+                  ? "focus-ring rounded-full border border-accent bg-accent px-3 py-2 text-sm font-semibold text-surface"
+                  : "focus-ring rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
+              }
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
 
       <div className="mt-7 flex items-baseline justify-between gap-4 border-b border-line pb-2 sm:mt-8">
         <h2 id="vidriera" className="eyebrow">
@@ -125,13 +166,13 @@ export function VidrieraCatalogo({
             Mostrando <span className="font-medium text-ink-2">{filtrados.length}</span> de{" "}
             {visibles.length}
           </p>
-          {categoria ? (
+          {categoria || filtroRapido ? (
             <button
               type="button"
-              onClick={() => setCategoria(null)}
+              onClick={limpiarFiltros}
               className="focus-ring rounded-full px-2 py-1 text-xs font-medium text-accent hover:underline"
             >
-              Quitar filtro
+              Quitar filtros
             </button>
           ) : null}
         </div>
