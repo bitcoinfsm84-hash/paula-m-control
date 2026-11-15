@@ -2,20 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
-import { ArrowRight } from "lucide-react";
-
-import { AccionesProducto } from "@/components/catalogo/acciones-producto";
+import { DetalleProductoPublico } from "@/components/catalogo/detalle-producto-publico";
 import { LogoNegocio } from "@/components/catalogo/logo-negocio";
-import { ZoomImagenProducto } from "@/components/catalogo/zoom-imagen-producto";
-import {
-  categoriaVisible,
-  imagenParaCompartir,
-} from "@/components/catalogo/helpers";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { imagenParaCompartir } from "@/components/catalogo/helpers";
 import {
   descripcionProducto,
-  etiquetaDisponibilidad,
   esUuidProducto,
   normalizarReferido,
   precioCatalogo,
@@ -23,7 +14,6 @@ import {
   urlProducto,
 } from "@/lib/catalogo";
 import { obtenerProductoPublico } from "@/lib/catalogoNube";
-import { cn } from "@/lib/utils";
 
 /**
  * Ficha pública de un producto.
@@ -113,9 +103,6 @@ export default async function ProductoPublicoPage({
   }
 
   const { negocio, producto } = datos;
-  const disponibilidad = etiquetaDisponibilidad(producto.stock_actual);
-  const categoria = categoriaVisible(producto);
-  const codigo = producto.codigo?.trim();
   const urlVolver = referido
     ? `${urlCatalogo(negocio.slug)}?ref=${encodeURIComponent(referido)}`
     : urlCatalogo(negocio.slug);
@@ -137,75 +124,13 @@ export default async function ProductoPublicoPage({
         </Link>
       </nav>
 
-      <div className="mt-6 grid gap-6 lg:mt-9 lg:grid-cols-[minmax(0,56fr)_minmax(0,44fr)] lg:items-start lg:gap-12">
-        <ZoomImagenProducto producto={producto} />
+      <DetalleProductoPublico
+        negocio={negocio}
+        producto={producto}
+        referido={referido}
+        urlVolver={urlVolver}
+      />
 
-        <div className="lg:pt-1">
-          <p className="eyebrow">{categoria}</p>
-          <h1 className="mt-2 font-display text-display-sm text-ink">
-            {producto.nombre}
-          </h1>
-
-          <p className="amount mt-4 text-[2.25rem] font-bold text-ink lg:text-[2.75rem]">
-            {precioCatalogo(producto.precio_venta)}
-          </p>
-
-          {disponibilidad ? (
-            <Badge stamp tilt tone="danger" className="mt-4">
-              {disponibilidad}
-            </Badge>
-          ) : (
-            <p className="mt-4 flex items-center gap-2 text-sm text-ink-2">
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-accent"
-              />
-              Disponible
-            </p>
-          )}
-
-          {codigo ? (
-            <p className="mt-3 text-sm text-ink-3">
-              Código:{" "}
-              <span className="font-mono text-ink-2">{codigo}</span>
-            </p>
-          ) : null}
-
-          <p className="mt-5 max-w-prose text-body text-ink-2">
-            {descripcionProducto(producto)}
-          </p>
-
-          <div className="mt-7 space-y-3">
-            <AccionesProducto
-              negocio={negocio}
-              producto={producto}
-              referido={referido}
-            />
-
-            {referido ? (
-              <p className="text-center text-xs text-ink-3">
-                Te recomendó{" "}
-                <span className="font-semibold text-ink-2">{referido}</span>
-              </p>
-            ) : null}
-
-            <Link
-              href={urlVolver}
-              className={cn(
-                buttonVariants({ variant: "outline", size: "md" }),
-                "w-full gap-2",
-              )}
-            >
-              Ver todo el catálogo
-              <ArrowRight
-                aria-hidden="true"
-                className="h-4 w-4"
-                strokeWidth={1.75}
-              />
-            </Link>
-          </div>
-        </div>
-      </div>
     </article>
   );
 }

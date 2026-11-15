@@ -10,6 +10,7 @@ import {
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
+import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { TarjetaProducto } from "./tarjeta-producto";
 
@@ -37,11 +38,22 @@ export function VidrieraCatalogo({
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
   const [categoria, setCategoria] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState("");
+  const [categoriasAbiertas, setCategoriasAbiertas] = useState(false);
 
   const filtrados = useMemo(
     () => filtrarCatalogo(visibles, busqueda, categoria),
     [visibles, busqueda, categoria],
   );
+
+  const MAX_CATEGORIAS_VISIBLES = 7;
+  const categoriasBase =
+    categorias.length > MAX_CATEGORIAS_VISIBLES
+      ? categorias.slice(0, MAX_CATEGORIAS_VISIBLES)
+      : categorias;
+  const categoriasMostradas =
+    categoria && !categoriasBase.includes(categoria)
+      ? [...categoriasBase, categoria]
+      : categoriasBase;
 
   const limpiarFiltros = () => {
     setBusqueda("");
@@ -59,7 +71,7 @@ export function VidrieraCatalogo({
         </p>
       </div>
 
-      <div className="sticky top-0 z-20 -mx-3 mt-4 space-y-3 border-b border-line/70 bg-paper/95 px-4 pb-3 pt-3 backdrop-blur-md sm:-mx-4 sm:px-4">
+      <div className="sticky top-[env(safe-area-inset-top)] z-20 -mx-3 mt-4 space-y-3 border-b border-line/70 bg-paper/95 px-4 pb-3 pt-3 backdrop-blur-md sm:-mx-4 sm:px-4">
         <div className="relative">
           <Search
             aria-hidden="true"
@@ -103,33 +115,73 @@ export function VidrieraCatalogo({
             </button>
           ) : null}
         </div>
-
-        {categorias.length > 0 ? (
-          <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div
-              role="group"
-              aria-label="Filtrar por categoría"
-              className="flex w-max items-center gap-2"
-            >
-              <BotonFiltro
-                activo={categoria === null}
-                onClick={() => setCategoria(null)}
-              >
-                Todas
-              </BotonFiltro>
-              {categorias.map((nombre) => (
-                <BotonFiltro
-                  key={nombre}
-                  activo={categoria === nombre}
-                  onClick={() => setCategoria(nombre)}
-                >
-                  {nombre}
-                </BotonFiltro>
-              ))}
-            </div>
-          </div>
-        ) : null}
       </div>
+
+      {categorias.length > 0 ? (
+        <div className="mt-3">
+          <div
+            role="group"
+            aria-label="Filtrar por categoría"
+            className="flex flex-wrap items-center gap-2"
+          >
+            <BotonFiltro
+              activo={categoria === null}
+              onClick={() => setCategoria(null)}
+            >
+              Todas
+            </BotonFiltro>
+            {categoriasMostradas.map((nombre) => (
+              <BotonFiltro
+                key={nombre}
+                activo={categoria === nombre}
+                onClick={() => setCategoria(nombre)}
+              >
+                {nombre}
+              </BotonFiltro>
+            ))}
+            {categorias.length > MAX_CATEGORIAS_VISIBLES ? (
+              <button
+                type="button"
+                onClick={() => setCategoriasAbiertas(true)}
+                className="focus-ring inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-dashed border-line px-4 text-sm font-medium text-ink-2 transition hover:border-ink-3 hover:text-ink"
+              >
+                Ver todas ({categorias.length})
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      <Sheet
+        open={categoriasAbiertas}
+        onClose={() => setCategoriasAbiertas(false)}
+        title="Categorías"
+        description="Filtrá la vidriera por categoría."
+      >
+        <div className="flex flex-wrap gap-2">
+          <BotonFiltro
+            activo={categoria === null}
+            onClick={() => {
+              setCategoria(null);
+              setCategoriasAbiertas(false);
+            }}
+          >
+            Todas
+          </BotonFiltro>
+          {categorias.map((nombre) => (
+            <BotonFiltro
+              key={nombre}
+              activo={categoria === nombre}
+              onClick={() => {
+                setCategoria(nombre);
+                setCategoriasAbiertas(false);
+              }}
+            >
+              {nombre}
+            </BotonFiltro>
+          ))}
+        </div>
+      </Sheet>
 
       <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-7 sm:mt-6 md:grid-cols-3 md:gap-x-4 md:gap-y-9 xl:grid-cols-4">
         {filtrados.map((producto) => (

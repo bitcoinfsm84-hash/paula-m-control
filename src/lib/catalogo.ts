@@ -52,6 +52,11 @@ export interface NegocioCatalogo {
 }
 
 /** Producto tal como lo devuelve la RPC pública (sin costos ni user_id). */
+export interface VarianteCatalogo {
+  color: string;
+  imagen?: string | null;
+}
+
 export interface ProductoCatalogo {
   id: string;
   /** Slug legible para la URL de la ficha; puede faltar en respuestas viejas. */
@@ -61,6 +66,8 @@ export interface ProductoCatalogo {
   descripcion: string | null;
   /** SKU/código interno (Fase 10). Puede ser null en productos viejos. */
   codigo?: string | null;
+  /** Colores disponibles y su foto opcional (Fase 17). */
+  variantes?: VarianteCatalogo[];
   precio_venta: number;
   stock_actual: number;
   imagen_url: string | null;
@@ -241,12 +248,16 @@ export function mensajeCompraProducto(
   precio: number,
   url: string,
   referido?: string | null,
+  color?: string | null,
 ): string {
   const nombre = nombreProducto.trim();
   const sku = (codigo ?? "").trim();
   const ref = normalizarReferido(referido);
+  const colorLimpio = (color ?? "").trim();
   const conSku = sku ? `${nombre} (${sku})` : nombre;
-  const base = `¡Hola! Vi este producto en tu catálogo y me interesa: ${conSku}. Precio: ${precioCatalogo(precio)}. Link: ${url.trim()}`;
+  const base = colorLimpio
+    ? `¡Hola! Quiero comprar ${nombre} en color ${colorLimpio}${sku ? ` (${sku})` : ""}. Precio: ${precioCatalogo(precio)}. Link: ${url.trim()}`
+    : `¡Hola! Vi este producto en tu catálogo y me interesa: ${conSku}. Precio: ${precioCatalogo(precio)}. Link: ${url.trim()}`;
   return ref ? `${base} Me lo recomendó ${ref}.` : base;
 }
 
@@ -258,10 +269,18 @@ export function linkWhatsappCompraProducto(
   precio: number,
   url: string,
   referido?: string | null,
+  color?: string | null,
 ): string | null {
   return linkWhatsapp(
     telefono,
-    mensajeCompraProducto(nombreProducto, codigo, precio, url, referido),
+    mensajeCompraProducto(
+      nombreProducto,
+      codigo,
+      precio,
+      url,
+      referido,
+      color,
+    ),
   );
 }
 
@@ -274,6 +293,40 @@ export function mensajeCompartirCatalogo(
   return negocio
     ? `¡Hola! Te comparto el catálogo de ${negocio}:\n${url}`
     : `¡Hola! Te comparto mi catálogo:\n${url}`;
+}
+
+/** Valida y limpia el JSON de variantes que llega de Supabase. */
+export function normalizarVariantes(valor: unknown): VarianteCatalogo[] {
+  if (!Array.isArray(valor)) return [];
+
+  const vistas = new Set<string>();
+  const variantes: VarianteCatalogo[] = [];
+
+  for (const item of valor) {
+    if (variantes.length >= 12) break;
+    if (typeof item !== "object" || item === null) continue;
+
+    const fila = item as Record<string, unknown>;
+    const color = typeof fila.color === "string" ? fila.color.trim() : "";
+    if (!color || color.length > 40) continue;
+
+    const clave = color.toLowerCase();
+    if (vistas.has(clave)) continue;
+    vistas.add(clave);
+
+    const imagen =
+      typeof fila.imagen === "string" &&
+      /^(https?:\/\/|data:image\/(?:png|jpe?g|webp|gif);base64,)/i.test(
+        fila.imagen.trim(),
+      ) &&
+      fila.imagen.trim().length <= 500_000
+        ? fila.imagen.trim()
+        : null;
+
+    variantes.push({ color, imagen });
+  }
+
+  return variantes;
 }
 
 /** Descripción para la ficha pública: la cargada o un fallback honesto. */

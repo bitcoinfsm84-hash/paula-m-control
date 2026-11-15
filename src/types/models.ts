@@ -93,6 +93,13 @@ export interface Cliente {
   updated_at?: string;
 }
 
+export interface VarianteProducto {
+  /** Color visible para la clienta (ej. "Negro"). */
+  color: string;
+  /** Foto opcional de esta variante. */
+  imagen?: string | null;
+}
+
 export interface Producto {
   id: string;
   user_id: string;
@@ -105,6 +112,8 @@ export interface Producto {
   slug?: string | null;
   /** Descripción libre para el catálogo público (opcional). */
   descripcion?: string | null;
+  /** Colores/variantes disponibles (Fase 17). */
+  variantes?: VarianteProducto[];
   precio_costo: number;
   precio_venta: number;
   stock_actual: number;

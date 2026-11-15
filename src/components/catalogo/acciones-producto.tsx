@@ -50,6 +50,8 @@ export interface AccionesProductoProps {
   producto: ProductoCatalogo;
   /** Nombre de quien recomendó (se usa solo en el mensaje, no en la URL). */
   referido?: string | null;
+  /** Color elegido en la ficha (Fase 17); viaja en el mensaje de WhatsApp. */
+  colorSeleccionado?: string | null;
 }
 
 /**
@@ -69,6 +71,7 @@ export function AccionesProducto({
   negocio,
   producto,
   referido,
+  colorSeleccionado,
 }: AccionesProductoProps) {
   const [origen, setOrigen] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
@@ -96,6 +99,7 @@ export function AccionesProducto({
     producto.precio_venta,
     url,
     referido,
+    colorSeleccionado,
   );
 
   async function copiarLink() {

@@ -76,6 +76,9 @@ export function NuevoProductoModal({
     producto ? String(producto.stock_actual) : "1",
   );
   const [imagenUrl, setImagenUrl] = useState(producto?.imagen_url ?? "");
+  const [variantesTexto, setVariantesTexto] = useState(
+    (producto?.variantes ?? []).map((variante) => variante.color).join(", "),
+  );
   const [subiendoFoto, setSubiendoFoto] = useState(false);
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
@@ -208,11 +211,35 @@ export function NuevoProductoModal({
     setError("");
     setGuardando(true);
 
+    const existentesPorColor = new Map(
+      (producto?.variantes ?? []).map((variante) => [
+        variante.color.toLowerCase(),
+        variante,
+      ]),
+    );
+    const vistos = new Set<string>();
+    const variantes = variantesTexto
+      .split(",")
+      .map((color) => color.trim())
+      .filter((color) => {
+        if (!color || color.length > 40) return false;
+        const clave = color.toLowerCase();
+        if (vistos.has(clave)) return false;
+        vistos.add(clave);
+        return true;
+      })
+      .slice(0, 12)
+      .map((color) => ({
+        color,
+        imagen: existentesPorColor.get(color.toLowerCase())?.imagen ?? null,
+      }));
+
     const datos = {
       nombre: nombre.trim(),
       categoria: categoriaLimpia,
       codigo: codigoNormalizado,
       descripcion: descripcion.trim() || null,
+      variantes,
       precio_costo: costoNumero,
       precio_venta: ventaNumero,
       stock_actual: stockNumero,
@@ -392,6 +419,20 @@ export function NuevoProductoModal({
             onChange={(evento) => setDescripcion(evento.target.value)}
             placeholder="Ej. Vestido largo de gasa, talle M, disponible en negro y rosa."
             rows={3}
+          />
+        </Field>
+
+        <Field
+          label="Colores disponibles (opcional)"
+          htmlFor="producto-variantes"
+          hint="Separá los colores con coma. Ej. Negro, Azul, Rojo. La clienta podrá elegirlos en la ficha pública."
+        >
+          <Input
+            id="producto-variantes"
+            value={variantesTexto}
+            onChange={(evento) => setVariantesTexto(evento.target.value)}
+            placeholder="Negro, Azul, Rojo"
+            autoComplete="off"
           />
         </Field>
 

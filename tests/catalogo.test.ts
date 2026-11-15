@@ -27,6 +27,7 @@ import {
   mensajeProductoConReferido,
   normalizarReferido,
   normalizarSlug,
+  normalizarVariantes,
   normalizarWhatsapp,
   precioCatalogo,
   productosVisibles,
@@ -412,7 +413,39 @@ test("el link con ?ref propaga la atribución a la ficha y al mensaje", () => {
   assert.doesNotMatch(decodeURIComponent(sinRef.split("?text=")[1]), /recomendó/);
 });
 
-test("el mensaje de compra incluye nombre, SKU, precio y link exactos", () => {
+test("normaliza variantes y descarta colores vacíos o imágenes peligrosas", () => {
+    const variantes = normalizarVariantes([
+      { color: " Negro ", imagen: "https://cdn.test/negro.jpg" },
+      { color: "negro", imagen: "https://cdn.test/duplicado.jpg" },
+      { color: "Azul", imagen: "javascript:alert(1)" },
+      { color: "", imagen: "https://cdn.test/vacia.jpg" },
+      "Rojo",
+    ]);
+
+    assert.deepEqual(variantes, [
+      { color: "Negro", imagen: "https://cdn.test/negro.jpg" },
+      { color: "Azul", imagen: null },
+    ]);
+    assert.deepEqual(normalizarVariantes(null), []);
+  });
+
+  test("el mensaje de compra incluye el color elegido", () => {
+    const url = "https://paula.app/catalogo/couture-boutique/prod-1";
+    const mensaje = mensajeCompraProducto(
+      "Blusa de seda",
+      "VES-001",
+      15900,
+      url,
+      null,
+      "Negro",
+    );
+
+    assert.ok(mensaje.includes("Quiero comprar Blusa de seda en color Negro"));
+    assert.ok(mensaje.includes("VES-001"));
+    assert.ok(mensaje.includes(url));
+  });
+
+  test("el mensaje de compra incluye nombre, SKU, precio y link exactos", () => {
   const url = "https://paula.app/catalogo/couture-boutique/prod-1";
   const precio = precioCatalogo(15900);
 

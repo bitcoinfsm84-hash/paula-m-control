@@ -1,6 +1,7 @@
 import {
   esSlugValido,
   normalizarSlug,
+  normalizarVariantes,
   type CatalogoPublico,
   type NegocioCatalogo,
   type ProductoCatalogo,
@@ -72,6 +73,7 @@ function parseProducto(valor: unknown): ProductoCatalogo | null {
     categoria: texto(fila.categoria),
     descripcion: texto(fila.descripcion),
     codigo: texto(fila.codigo),
+    variantes: normalizarVariantes(fila.variantes),
     precio_venta: numero(fila.precio_venta),
     stock_actual: Math.max(0, Math.trunc(numero(fila.stock_actual))),
     imagen_url: texto(fila.imagen_url),

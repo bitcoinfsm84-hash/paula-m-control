@@ -71,6 +71,7 @@ import type {
   MetodoPago,
   Pago,
   Producto,
+  VarianteProducto,
   Venta,
   VentaConRelaciones,
   VentaItem,
@@ -122,6 +123,8 @@ export interface ProductoInput {
   codigo?: string | null;
   /** Descripción libre para la ficha del catálogo público (opcional). */
   descripcion?: string | null;
+  /** Colores/variantes disponibles (Fase 17). */
+  variantes?: VarianteProducto[];
   precio_costo: number;
   precio_venta: number;
   stock_actual: number;
@@ -1139,6 +1142,7 @@ export function crearProductoLocal(
       codigo,
       // Opcional para el catálogo público; Dexie guarda el campo sin migrar.
       descripcion: productoData.descripcion?.trim() || null,
+      variantes: productoData.variantes ?? [],
       precio_costo: productoData.precio_costo,
       precio_venta: productoData.precio_venta,
       stock_actual: productoData.stock_actual,
@@ -1175,6 +1179,7 @@ export async function actualizarProductoLocal(
       categoria: datos.categoria,
       codigo,
       descripcion: datos.descripcion?.trim() || null,
+      variantes: datos.variantes ?? actual.variantes ?? [],
       precio_costo: datos.precio_costo,
       precio_venta: datos.precio_venta,
       stock_actual: datos.stock_actual,
