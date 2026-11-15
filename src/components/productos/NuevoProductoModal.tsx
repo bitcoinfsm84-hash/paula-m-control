@@ -23,7 +23,7 @@ import {
 import { CATEGORIAS_PRODUCTO } from "@/lib/constants";
 import { formatMoney } from "@/lib/format";
 import { codigoEnUso, normalizarCodigo } from "@/lib/producto";
-import { subirImagenProducto } from "@/lib/storageProductos";
+import { subirImagenProducto, eliminarImagenProductoAnterior } from "@/lib/storageProductos";
 import type { Producto } from "@/types/models";
 
 interface NuevoProductoModalProps {
@@ -258,6 +258,15 @@ export function NuevoProductoModal({
         description: `${guardado.nombre} · ${formatMoney(guardado.precio_venta)}`,
         tone: "success",
       });
+
+      if (
+        producto?.imagen_url &&
+        guardado.imagen_url &&
+        guardado.imagen_url !== producto.imagen_url &&
+        /^https?:\/\//i.test(guardado.imagen_url)
+      ) {
+        void eliminarImagenProductoAnterior(producto.imagen_url, negocioId);
+      }
 
       onSuccess?.(guardado);
       onClose();

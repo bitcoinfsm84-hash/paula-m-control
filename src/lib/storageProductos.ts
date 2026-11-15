@@ -100,3 +100,34 @@ export async function subirImagenProducto(
 }
 
 export { BUCKET as BUCKET_PRODUCTOS };
+
+/**
+ * Borra una foto anterior SOLO si pertenece al negocio actual.
+ *
+ * Las URLs importadas de otro negocio se dejan intactas: nunca se borra el
+ * archivo original de otra tienda. Si la URL es data: o no es del bucket
+ * `productos`, no se hace nada.
+ */
+export async function eliminarImagenProductoAnterior(
+  url: string | null | undefined,
+  negocioId: string | null | undefined,
+): Promise<void> {
+  if (!url || !negocioId || !isSupabaseConfigured()) return;
+
+  let path: string | null = null;
+  try {
+    const parsed = new URL(url);
+    const marcador = "/storage/v1/object/public/productos/";
+    if (!parsed.pathname.includes(marcador)) return;
+    const crudo = parsed.pathname.split(marcador)[1] ?? "";
+    path = decodeURIComponent(crudo);
+  } catch {
+    return;
+  }
+
+  if (!path || !path.startsWith(`${negocioId}/`)) return;
+
+  const cliente = getSupabaseClient();
+  if (!cliente) return;
+  await cliente.storage.from(BUCKET).remove([path]).catch(() => undefined);
+}

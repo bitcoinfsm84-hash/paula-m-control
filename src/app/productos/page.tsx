@@ -27,6 +27,7 @@ import { Monograma } from "@/components/productos/Monograma";
 import { construirCategorias } from "@/components/productos/categorias";
 import { NuevoProductoModal } from "@/components/productos/NuevoProductoModal";
 import { ImportExportProductos } from "@/components/productos/import-export-productos";
+import { ReemplazarFotoProducto } from "@/components/productos/reemplazar-foto-producto";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import {
   eliminarProductoLocal,
@@ -552,6 +553,10 @@ export default function ProductosPage() {
                         ) : null}
                         {editarProductos ? (
                           <>
+                            <ReemplazarFotoProducto
+                              producto={producto}
+                              negocioId={negocio.id}
+                            />
                             <Button
                               size="icon"
                               variant="ghost"
