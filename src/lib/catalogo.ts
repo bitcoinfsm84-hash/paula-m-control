@@ -281,7 +281,7 @@ export function descripcionProducto(producto: ProductoCatalogo): string {
   const propia = producto.descripcion?.trim();
   if (propia) return propia;
 
-  const categoria = producto.categoria?.trim();
+  const categoria = categoriaVisible(producto.categoria);
   if (categoria) {
     return `Un producto de ${categoria} de la colección. Consultanos por talles, colores y disponibilidad.`;
   }
@@ -309,14 +309,58 @@ export function etiquetaDisponibilidad(stock: number): string | null {
 }
 
 /** Categorías cargadas, únicas y ordenadas alfabéticamente (sin vacías). */
+/** Categorías de relleno que no aportan valor a la vidriera pública. */
+const CATEGORIAS_GENERICAS = new Set([
+  "autos",
+  "camping",
+  "electro",
+  "electronica",
+  "general",
+]);
+
+/**
+ * Categoría visible en la vidriera. Las categorías de relleno se agrupan en
+ * "Otros" para que no ensucien los filtros; las vacías se descartan.
+ */
+export function categoriaVisible(
+  categoria: string | null | undefined,
+): string {
+  const limpia = (categoria ?? "").trim();
+  if (!limpia) return "";
+  const clave = normalizarBusqueda(limpia);
+  return CATEGORIAS_GENERICAS.has(clave) ? "Otros" : limpia;
+}
+
+/** Orden estable: categoría A-Z y, dentro de ella, nombre A-Z. */
+export function compararCategoriaNombre(
+  a: { categoria?: string | null; nombre: string },
+  b: { categoria?: string | null; nombre: string },
+): number {
+  const porCategoria = categoriaVisible(a.categoria).localeCompare(
+    categoriaVisible(b.categoria),
+    "es",
+    { sensitivity: "base" },
+  );
+  if (porCategoria !== 0) return porCategoria;
+  return a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" });
+}
+
+/** Copia ordenada por categoría y nombre, sin mutar la lista original. */
+export function ordenarProductosCatalogo<
+  T extends { categoria?: string | null; nombre: string },
+>(productos: readonly T[]): T[] {
+  return [...productos].sort(compararCategoriaNombre);
+}
+
+/** Categorías cargadas, únicas y ordenadas alfabéticamente (sin vacías). */
 export function categoriasCatalogo(
   productos: readonly ProductoCatalogo[],
 ): string[] {
   const vistas = new Map<string, string>();
   for (const producto of productos) {
-    const categoria = producto.categoria?.trim();
+    const categoria = categoriaVisible(producto.categoria);
     if (!categoria) continue;
-    const clave = categoria.toLowerCase();
+    const clave = normalizarBusqueda(categoria);
     if (!vistas.has(clave)) vistas.set(clave, categoria);
   }
   return Array.from(vistas.values()).sort((a, b) =>
@@ -326,17 +370,17 @@ export function categoriasCatalogo(
 
 /**
  * Filtra la vidriera por categoría. `null`, "" o "Todas" devuelven todo.
- * La comparación ignora mayúsculas/acentos de espacios; el valor visible es el
- * que devuelve `categoriasCatalogo`.
+ * La comparación agrupa las categorías genéricas en "Otros".
  */
 export function filtrarProductosPorCategoria(
   productos: readonly ProductoCatalogo[],
   categoria: string | null | undefined,
 ): ProductoCatalogo[] {
-  const buscada = (categoria ?? "").trim().toLowerCase();
+  const buscada = normalizarBusqueda(categoria);
   if (!buscada || buscada === "todas") return [...productos];
   return productos.filter(
-    (producto) => producto.categoria?.trim().toLowerCase() === buscada,
+    (producto) =>
+      normalizarBusqueda(categoriaVisible(producto.categoria)) === buscada,
   );
 }
 
@@ -364,6 +408,7 @@ export function buscarProductos(
       producto.nombre,
       producto.codigo,
       producto.categoria,
+      categoriaVisible(producto.categoria),
     ];
     return campos.some((campo) => normalizarBusqueda(campo).includes(buscado));
   });
@@ -385,8 +430,11 @@ export function filtrarCatalogo(
 export function productosVisibles(
   productos: readonly ProductoCatalogo[],
 ): ProductoCatalogo[] {
-  return productos.filter(
-    (producto) => Number.isFinite(producto.stock_actual) && producto.stock_actual > 0,
+  return ordenarProductosCatalogo(
+    productos.filter(
+      (producto) =>
+        Number.isFinite(producto.stock_actual) && producto.stock_actual > 0,
+    ),
   );
 }
 

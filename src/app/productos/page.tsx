@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ChevronDown,
   Globe,
   MessageCircle,
   Package,
@@ -36,6 +37,7 @@ import {
 } from "@/hooks/useData";
 import { CATEGORIAS_PRODUCTO } from "@/lib/constants";
 import {
+  compararCategoriaNombre,
   linkWhatsappCompartir,
   mensajeCompartirProducto,
   urlAbsoluta,
@@ -46,6 +48,7 @@ import { formatMoney } from "@/lib/format";
 import type { Producto } from "@/types/models";
 
 const TODAS = "Todas";
+type OrdenProductos = "categoria" | "nombre";
 
 function margenPorcentual(producto: Producto): number {
   if (producto.precio_venta <= 0) return 0;
@@ -75,6 +78,7 @@ export default function ProductosPage() {
 
   const [busqueda, setBusqueda] = useState("");
   const [categoria, setCategoria] = useState(TODAS);
+  const [orden, setOrden] = useState<OrdenProductos>("categoria");
   const [soloStockBajo, setSoloStockBajo] = useState(false);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [aperturas, setAperturas] = useState(0);
@@ -102,8 +106,11 @@ export default function ProductosPage() {
         const coincideStock = !soloStockBajo || producto.stock_actual <= 3;
         return coincideTexto && coincideCategoria && coincideStock;
       })
-      .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
-  }, [productos, busqueda, categoria, soloStockBajo]);
+      .sort((a, b) => {
+        if (orden === "categoria") return compararCategoriaNombre(a, b);
+        return a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" });
+      });
+  }, [productos, busqueda, categoria, orden, soloStockBajo]);
 
   const abrirNuevo = () => {
     // Defensa en profundidad: la UI ya oculta el botón, pero un handler
@@ -124,7 +131,7 @@ export default function ProductosPage() {
   const compartirCatalogo = () => {
     const disponibles = productos
       .filter((producto) => producto.activo && producto.stock_actual > 0)
-      .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+      .sort(compararCategoriaNombre);
 
     if (disponibles.length === 0) {
       toast({
@@ -285,23 +292,50 @@ export default function ProductosPage() {
       ) : null}
 
       <div className="space-y-3">
-        <Field label="Buscar en el catálogo" htmlFor="buscar-producto">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <Input
-              id="buscar-producto"
-              value={busqueda}
-              onChange={(evento) => setBusqueda(evento.target.value)}
-              placeholder="Nombre o categoría"
-              className="pl-9"
-              autoComplete="off"
-            />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="min-w-0 flex-1">
+            <Field label="Buscar en el catálogo" htmlFor="buscar-producto">
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <Input
+                  id="buscar-producto"
+                  value={busqueda}
+                  onChange={(evento) => setBusqueda(evento.target.value)}
+                  placeholder="Nombre o categoría"
+                  className="pl-9"
+                  autoComplete="off"
+                />
+              </div>
+            </Field>
           </div>
-        </Field>
+
+          <div className="w-full sm:w-56">
+            <Field label="Ordenar por" htmlFor="orden-productos">
+              <div className="relative">
+                <select
+                  id="orden-productos"
+                  value={orden}
+                  onChange={(evento) =>
+                    setOrden(evento.target.value as OrdenProductos)
+                  }
+                  aria-label="Ordenar productos"
+                  className="focus-ring h-11 w-full appearance-none rounded-md border border-line bg-surface pl-3 pr-9 text-body text-ink transition-colors hover:border-line-strong"
+                >
+                  <option value="categoria">Categoría</option>
+                  <option value="nombre">Nombre (A-Z)</option>
+                </select>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
+                />
+              </div>
+            </Field>
+          </div>
+        </div>
 
         <div
           className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"

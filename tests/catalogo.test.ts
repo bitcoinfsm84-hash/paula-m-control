@@ -6,6 +6,9 @@ import {
   categoriasCatalogo,
   buscarProductos,
   filtrarCatalogo,
+  categoriaVisible,
+  compararCategoriaNombre,
+  ordenarProductosCatalogo,
   descripcionProducto,
   esSlugValido,
   esUuidProducto,
@@ -311,7 +314,43 @@ test("las categorías de la barra de filtros son únicas y ordenadas", () => {
   assert.deepEqual(categoriasCatalogo([]), []);
 });
 
-test("el filtro por categoría es instantáneo y tolera mayúsculas", () => {
+test("las categorías genéricas se agrupan en Otros y no ensucian filtros", () => {
+    const productos = [
+      productoDe("1", "Producto General", "General", 3),
+      productoDe("2", "Licuadora", "Electro", 3),
+      productoDe("3", "Blusa", "Ropa", 3),
+      productoDe("4", "Cartera", "Accesorios & Carteras", 3),
+    ];
+
+    assert.deepEqual(categoriasCatalogo(productos), [
+      "Accesorios & Carteras",
+      "Otros",
+      "Ropa",
+    ]);
+    assert.equal(categoriaVisible("General"), "Otros");
+    assert.equal(categoriaVisible("Electro"), "Otros");
+    assert.equal(categoriaVisible("Ropa"), "Ropa");
+    assert.equal(categoriaVisible("   "), "");
+  });
+
+  test("el catálogo ordena por categoría y luego por nombre", () => {
+    const productos = [
+      productoDe("1", "Zapatilla", "Calzado", 3),
+      productoDe("2", "Blusa", "Ropa", 3),
+      productoDe("3", "Aros", "Accesorios & Carteras", 3),
+      productoDe("4", "Camisa", "Ropa", 3),
+      productoDe("5", "Bota", "Calzado", 3),
+    ];
+
+    assert.deepEqual(
+      ordenarProductosCatalogo(productos).map((producto) => producto.nombre),
+      ["Aros", "Bota", "Zapatilla", "Blusa", "Camisa"],
+    );
+    assert.ok(compararCategoriaNombre(productos[1]!, productos[3]!) < 0);
+    assert.ok(compararCategoriaNombre(productos[1]!, productos[2]!) > 0);
+  });
+
+  test("el filtro por categoría es instantáneo y tolera mayúsculas", () => {
   const productos = [
     productoDe("1", "Blusa", "Carteras", 3),
     productoDe("2", "Perfume", "Perfumes", 3),
