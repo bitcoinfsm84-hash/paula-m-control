@@ -1,12 +1,8 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 
-import {
-  esImagenExternaOptimizable,
-  urlProxyImagen,
-} from "./helpers";
+import { esImagenExternaOptimizable, urlProxyImagen } from "./helpers";
 
 export interface ImagenConRespaldoProps {
   src: string;
@@ -20,16 +16,14 @@ export interface ImagenConRespaldoProps {
 }
 
 /**
- * Imagen pública con respaldo textual y tres intentos para fotos externas.
+ * Imagen pública con respaldo textual y dos intentos para fotos externas.
  *
- * 1. `next/image` con el optimizador de Vercel (descarga server-side y sirve
- *    same-origin).
- * 2. `<img>` nativo directo al CDN.
- * 3. Proxy same-origin `/api/imagen-remota` (para redes que bloquean el CDN).
- * 4. Monograma si todo falla.
+ * Se usa `<img>` nativo a propósito: las fotos del catálogo vienen de Supabase
+ * Storage, data URLs o CDNs externos y no queremos que el optimizador de
+ * Next.js / Vercel las bloquee o las sirva con un tamaño inesperado.
  *
- * Las fotos de Supabase Storage/data URLs no pasan por el optimizador ni por el
- * proxy: se renderizan nativas, como antes.
+ * El monograma se pinta siempre detrás de la foto; la foto se superpone cuando
+ * el navegador la decodifica. Si falla, el respaldo ya está visible.
  */
 export function ImagenConRespaldo({
   src,
@@ -41,13 +35,9 @@ export function ImagenConRespaldo({
   decoding = "async",
 }: ImagenConRespaldoProps): React.ReactElement {
   const [paso, setPaso] = React.useState(0);
-  const [cargada, setCargada] = React.useState(false);
 
-  // Si cambia la URL (por ejemplo al navegar entre productos sin remontar),
-  // volvemos a intentar cargar la nueva.
   React.useEffect(() => {
     setPaso(0);
-    setCargada(false);
   }, [src]);
 
   if (paso >= 3) {
@@ -62,8 +52,7 @@ export function ImagenConRespaldo({
   const proxy = externa ? urlProxyImagen(src) : null;
   const clasesImagen = [
     className,
-    "relative z-10 transition-opacity duration-300 ease-paper",
-    cargada ? "opacity-100" : "opacity-0",
+    "relative z-10",
   ]
     .filter(Boolean)
     .join(" ");
@@ -80,25 +69,6 @@ export function ImagenConRespaldo({
     </span>
   );
 
-  if (externa && paso === 0) {
-    return (
-      <>
-        {respaldoVisible}
-        <Image
-          src={src}
-          alt={alt}
-          width={800}
-          height={1000}
-          sizes="(max-width: 640px) 90vw, (max-width: 1024px) 33vw, 25vw"
-          loading={loading}
-          className={clasesImagen}
-          onLoad={() => setCargada(true)}
-          onError={() => setPaso(1)}
-        />
-      </>
-    );
-  }
-
   if (externa && paso === 2 && proxy) {
     return (
       <>
@@ -109,7 +79,6 @@ export function ImagenConRespaldo({
           loading={loading}
           decoding={decoding}
           className={clasesImagen}
-          onLoad={() => setCargada(true)}
           onError={() => setPaso(3)}
         />
       </>
@@ -124,10 +93,9 @@ export function ImagenConRespaldo({
         alt={alt}
         loading={loading}
         decoding={decoding}
-        // Algunos CDNs de fotos de prueba bloquean el hotlink por referer.
+        // Algunos CDNs de fotos bloquean el hotlink por referer.
         referrerPolicy="no-referrer"
         className={clasesImagen}
-        onLoad={() => setCargada(true)}
         onError={() => setPaso(externa ? 2 : 3)}
       />
     </>

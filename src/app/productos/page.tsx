@@ -28,10 +28,6 @@ import { construirCategorias } from "@/components/productos/categorias";
 import { NuevoProductoModal } from "@/components/productos/NuevoProductoModal";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import {
-  ReciboPreviewModal,
-  type ReciboConTipo,
-} from "@/components/receipt/ReciboPreviewModal";
-import {
   eliminarProductoLocal,
   useProductos,
 } from "@/hooks/useData";
@@ -85,7 +81,6 @@ export default function ProductosPage() {
   const [enEdicion, setEnEdicion] = useState<Producto | null>(null);
   const [aEliminar, setAEliminar] = useState<Producto | null>(null);
   const [eliminando, setEliminando] = useState(false);
-  const [reciboCatalogo, setReciboCatalogo] = useState<ReciboConTipo | null>(null);
 
   const categorias = useMemo(() => {
     return construirCategorias(
@@ -128,33 +123,60 @@ export default function ProductosPage() {
     setModalAbierto(true);
   };
 
-  const compartirCatalogo = () => {
-    const disponibles = productos
-      .filter((producto) => producto.activo && producto.stock_actual > 0)
-      .sort(compararCategoriaNombre);
+  const urlCatalogoAbsoluta = (): string | null => {
+    if (!slug) return null;
+    const siteUrl =
+      process.env.NEXT_PUBLIC_SITE_URL ??
+      "https://paula-m-control-app.vercel.app";
+    return urlAbsoluta(urlCatalogo(slug), siteUrl);
+  };
 
-    if (disponibles.length === 0) {
+  const compartirCatalogo = async () => {
+    const url = urlCatalogoAbsoluta();
+    if (!url) {
       toast({
-        title: "No hay productos disponibles",
-        description: "Cargá stock o activá productos para compartir el catálogo.",
+        title: "Todavía no hay link público",
+        description:
+          "Aplicá el SQL de la Fase 2.1 en Supabase y volvé a abrir la app.",
         tone: "info",
       });
       return;
     }
 
-    setReciboCatalogo({
-      tipo: "catalogo",
-      clienteNombre: "",
-      montoPagado: 0,
-      fechaPago: new Date(),
-      metodoPago: "CATÁLOGO",
-      comprobanteId: `CATALOGO-${Date.now().toString(36).toUpperCase()}`,
-      productos: disponibles.map((producto) => ({
-        nombre: producto.nombre,
-        precio: producto.precio_venta,
-        stock: producto.stock_actual,
-      })),
-    });
+    try {
+      await navigator.clipboard.writeText(url);
+      toast({
+        title: "Link del catálogo copiado",
+        description: url,
+        tone: "success",
+      });
+    } catch {
+      toast({
+        title: "No pudimos copiar el link",
+        description: url,
+        tone: "error",
+      });
+    }
+  };
+
+  const compartirCatalogoWhatsApp = () => {
+    const url = urlCatalogoAbsoluta();
+    if (!url) {
+      toast({
+        title: "Todavía no hay link público",
+        description:
+          "Aplicá el SQL de la Fase 2.1 en Supabase y volvé a abrir la app.",
+        tone: "info",
+      });
+      return;
+    }
+
+    const texto = `¡Hola! Mirá mi catálogo online: ${url}`;
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(texto)}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
   };
 
   const abrirCatalogoPublico = () => {
@@ -168,7 +190,14 @@ export default function ProductosPage() {
       return;
     }
 
-    window.open(urlCatalogo(slug), "_blank", "noopener,noreferrer");
+    const siteUrl =
+      process.env.NEXT_PUBLIC_SITE_URL ??
+      "https://paula-m-control-app.vercel.app";
+    window.open(
+      urlAbsoluta(urlCatalogo(slug), siteUrl),
+      "_blank",
+      "noopener,noreferrer",
+    );
   };
 
   /**
@@ -263,9 +292,21 @@ export default function ProductosPage() {
         }
         action={
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={compartirCatalogo} className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => void compartirCatalogo()}
+              className="gap-2"
+            >
               <Share2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               Compartir catálogo
+            </Button>
+            <Button
+              variant="outline"
+              onClick={compartirCatalogoWhatsApp}
+              className="gap-2"
+            >
+              <MessageCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              Enviar por WhatsApp
             </Button>
             <Button
               variant="outline"
@@ -547,12 +588,6 @@ export default function ProductosPage() {
           onClose={cerrarModal}
         />
       ) : null}
-
-      <ReciboPreviewModal
-        open={Boolean(reciboCatalogo)}
-        recibo={reciboCatalogo}
-        onClose={() => setReciboCatalogo(null)}
-      />
 
       <ConfirmDialog
         open={Boolean(aEliminar)}

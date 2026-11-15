@@ -53,10 +53,10 @@ export async function generateMetadata({
   const descripcion = `${precioCatalogo(producto.precio_venta)}${
     codigo ? ` · Código ${codigo}` : ""
   } · ${descripcionProducto(producto)}`;
-  const imagen = imagenParaCompartir([
-    producto.imagen_url,
-    negocio.logo_url,
-  ]);
+  const imagen = imagenParaCompartir(
+    [producto.imagen_url, negocio.logo_url],
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://paula-m-control-app.vercel.app",
+  );
 
   return {
     title: titulo,

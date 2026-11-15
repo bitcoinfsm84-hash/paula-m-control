@@ -63,10 +63,10 @@ export async function generateMetadata({
     // Si no hay un WhatsApp válido, la metadata no promete ese canal.
     linkWhatsappNegocio(negocio.telefono, negocio.nombre_negocio) !== null,
   );
-  const imagen = imagenParaCompartir([
-    negocio.logo_url,
-    ...visibles.map((producto) => producto.imagen_url),
-  ]);
+  const imagen = imagenParaCompartir(
+    [negocio.logo_url, ...visibles.map((producto) => producto.imagen_url)],
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://paula-m-control-app.vercel.app",
+  );
 
   return {
     title: titulo,

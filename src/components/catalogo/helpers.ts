@@ -36,18 +36,28 @@ export function urlImagenVisible(
  */
 export function imagenCompartible(
   valor: string | null | undefined,
+  baseUrl?: string,
 ): string | null {
   const url = urlImagenVisible(valor);
   if (!url) return null;
-  return /^https?:\/\//i.test(url) ? url : null;
+  if (/^https?:\/\//i.test(url)) return url;
+  if (baseUrl && /^\/(?!\/)/.test(url)) {
+    try {
+      return new URL(url, baseUrl).toString();
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 /** Primera imagen compartible entre las candidatas (logo, fotos, …). */
 export function imagenParaCompartir(
   candidatas: Array<string | null | undefined>,
+  baseUrl?: string,
 ): string | null {
   for (const candidata of candidatas) {
-    const url = imagenCompartible(candidata);
+    const url = imagenCompartible(candidata, baseUrl);
     if (url) return url;
   }
   return null;
