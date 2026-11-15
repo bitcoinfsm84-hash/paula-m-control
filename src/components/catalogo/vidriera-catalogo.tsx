@@ -6,11 +6,16 @@ import { Check, ChevronDown, Search, SearchX, X } from "lucide-react";
 import {
   categoriasCatalogo,
   filtrarCatalogo,
+  filtrarPorPromocion,
   productosVisibles,
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
 import { TarjetaProducto } from "./tarjeta-producto";
+import {
+  CarruselPromociones,
+  type FiltroPromocion,
+} from "./carrusel-promociones";
 
 export interface VidrieraCatalogoProps {
   negocio: NegocioCatalogo;
@@ -35,29 +40,14 @@ export function VidrieraCatalogo({
   const visibles = useMemo(() => productosVisibles(productos), [productos]);
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
   const [categoria, setCategoria] = useState<string | null>(null);
-  const [filtroRapido, setFiltroRapido] = useState<
-    "novedades" | "ofertas" | "temporada" | null
-  >(null);
+  const [filtroRapido, setFiltroRapido] = useState<FiltroPromocion | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [menuCategorias, setMenuCategorias] = useState(false);
   const menuCategoriasRef = useRef<HTMLDivElement>(null);
 
   const filtrados = useMemo(() => {
     const base = filtrarCatalogo(visibles, busqueda, categoria);
-    if (!filtroRapido) return base;
-    return base.filter((producto) => {
-      if (filtroRapido === "novedades") {
-        return (producto.etiquetas ?? []).includes("nuevo");
-      }
-      if (filtroRapido === "temporada") {
-        return (producto.etiquetas ?? []).includes("temporada");
-      }
-      return (
-        producto.precio_oferta != null &&
-        producto.precio_oferta > 0 &&
-        producto.precio_oferta < producto.precio_venta
-      );
-    });
+    return filtrarPorPromocion(base, filtroRapido);
   }, [visibles, busqueda, categoria, filtroRapido]);
 
   useEffect(() => {
@@ -91,7 +81,14 @@ export function VidrieraCatalogo({
 
   return (
     <section aria-labelledby="vidriera" className="mt-6 sm:mt-8">
-      <div className="flex items-baseline justify-between gap-4 border-b border-line pb-2">
+      <CarruselPromociones
+        activo={filtroRapido}
+        onSeleccionar={(filtro) =>
+          setFiltroRapido((actual) => (actual === filtro ? null : filtro))
+        }
+      />
+
+      <div className="mt-7 flex items-baseline justify-between gap-4 border-b border-line pb-2 sm:mt-8">
         <h2 id="vidriera" className="eyebrow">
           Vidriera
         </h2>
@@ -135,13 +132,13 @@ export function VidrieraCatalogo({
             Mostrando <span className="font-medium text-ink-2">{filtrados.length}</span> de{" "}
             {visibles.length}
           </p>
-          {categoria ? (
+          {categoria || filtroRapido ? (
             <button
               type="button"
-              onClick={() => setCategoria(null)}
+              onClick={limpiarFiltros}
               className="focus-ring rounded-full px-2 py-1 text-xs font-medium text-accent hover:underline"
             >
-              Quitar filtro
+              Quitar filtros
             </button>
           ) : null}
         </div>
@@ -214,35 +211,6 @@ export function VidrieraCatalogo({
             ))}
           </div>
         ) : null}
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filtros rápidos">
-        {(
-          [
-            ["novedades", "Novedades"],
-            ["ofertas", "Ofertas"],
-            ["temporada", "Nueva Temporada"],
-          ] as const
-        ).map(([valor, label]) => {
-          const activo = filtroRapido === valor;
-          return (
-            <button
-              key={valor}
-              type="button"
-              aria-pressed={activo}
-              onClick={() =>
-                setFiltroRapido((actual) => (actual === valor ? null : valor))
-              }
-              className={
-                activo
-                  ? "focus-ring rounded-full border border-accent bg-accent-soft px-3 py-2 text-sm font-semibold text-accent"
-                  : "focus-ring rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-2 hover:border-line-strong"
-              }
-            >
-              {label}
-            </button>
-          );
-        })}
       </div>
 
       <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-7 sm:mt-6 md:grid-cols-3 md:gap-x-4 md:gap-y-9 xl:grid-cols-4">

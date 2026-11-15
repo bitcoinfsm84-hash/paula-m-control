@@ -326,7 +326,9 @@ export function normalizarEtiquetas(valor: unknown): EtiquetaProducto[] {
   const vistas = new Set<string>();
   const etiquetas: EtiquetaProducto[] = [];
   for (const item of valor) {
-    const etiqueta = String(item ?? "").trim().toLowerCase();
+    const cruda = String(item ?? "").trim().toLowerCase();
+    const etiqueta =
+      cruda.includes("vendido") ? "mas_vendido" : cruda;
     if (
       (ETIQUETAS_PRODUCTO as readonly string[]).includes(etiqueta) &&
       !vistas.has(etiqueta)
@@ -520,6 +522,47 @@ export function filtrarCatalogo(
     filtrarProductosPorCategoria(productos, categoria),
     texto,
   );
+}
+
+export type FiltroPromocion =
+  | "ofertas"
+  | "novedades"
+  | "vendidos"
+  | "temporada";
+
+/**
+ * Filtros de las promociones del catálogo. La comparación de etiquetas es
+ * inclusiva y case-insensitive para no depender de variantes como
+ * "mas_vendido", "más vendido" o "vendido".
+ */
+export function filtrarPorPromocion(
+  productos: readonly ProductoCatalogo[],
+  filtro: FiltroPromocion | null | undefined,
+): ProductoCatalogo[] {
+  if (!filtro) return [...productos];
+
+  return productos.filter((producto) => {
+    const etiquetas = (producto.etiquetas ?? []).map((etiqueta) =>
+      etiqueta.toLowerCase(),
+    );
+
+    if (filtro === "novedades") {
+      return etiquetas.some((etiqueta) => etiqueta.includes("nuevo"));
+    }
+    if (filtro === "temporada") {
+      return etiquetas.some((etiqueta) => etiqueta.includes("temporada"));
+    }
+    if (filtro === "vendidos") {
+      return etiquetas.some((etiqueta) => etiqueta.includes("vendido"));
+    }
+
+    return (
+      etiquetas.some((etiqueta) => etiqueta.includes("oferta")) ||
+      (producto.precio_oferta != null &&
+        producto.precio_oferta > 0 &&
+        producto.precio_oferta < producto.precio_venta)
+    );
+  });
 }
 
 /** Solo productos publicables: stock > 0 (además del filtro de la RPC). */
