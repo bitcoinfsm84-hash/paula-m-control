@@ -29,9 +29,11 @@ export function BotonSincronizar({ className }: { className?: string }) {
         toast({
           title: "Error al sincronizar",
           description:
-            resultado.failedCount > 0
-              ? `${resultado.failedCount} cambio(s) no se pudieron subir.`
-              : "No pudimos bajar los últimos cambios de la nube.",
+            resultado.failedCount > 0 && resultado.lastError
+              ? `${resultado.failedCount} cambio(s): ${resultado.lastError}`
+              : resultado.failedCount > 0
+                ? `${resultado.failedCount} cambio(s) no se pudieron subir.`
+                : "No pudimos bajar los últimos cambios de la nube.",
           tone: "error",
         });
         return;

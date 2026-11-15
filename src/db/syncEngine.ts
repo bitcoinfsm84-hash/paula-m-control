@@ -7,7 +7,7 @@ import {
   type SyncTable,
 } from "@/db/dexie";
 import type { Acceso } from "@/lib/accesoActual";
-import { getAccesoActual } from "@/lib/accesoActual";
+import { getAccesoActual, esAdmin } from "@/lib/accesoActual";
 import { leerAccesoCache } from "@/lib/accesoNube";
 import { LAST_SYNC_KEY, USER_ID_LOCAL } from "@/lib/constants";
 import { perteneceAlEquipo, type EquipoSync } from "@/lib/tenencia";
@@ -62,6 +62,8 @@ const TABLAS_SYNC: readonly SyncTable[] = [
 export interface ResultadoSincronizacion {
   successCount: number;
   failedCount: number;
+  /** Último error real de PostgreSQL/Supabase, si hubo. */
+  lastError?: string;
 }
 
 export interface SyncState {
@@ -350,6 +352,12 @@ async function ejecutarSincronizacion(): Promise<ResultadoSincronizacion> {
   // Contexto de pertenencia: por negocio (multi-tenant) o por usuario (legado).
   const contexto = await contextoDeEquipo(userId);
 
+  // Fase 28: las empleadas/revendedoras no reciben ni envían `precio_costo`.
+  // Al omitirlo en INSERT/UPDATE, PostgreSQL conserva el costo original o
+  // aplica el default; además se evita el trigger F19 que rechaza 0/null.
+  const acceso = getAccesoActual();
+  const omitirCosto = Boolean(acceso && !esAdmin(acceso.rol));
+
   // Lo cargado offline pasa a nombre del usuario real antes de subir.
   await claimLocalData(userId);
 
@@ -360,6 +368,7 @@ async function ejecutarSincronizacion(): Promise<ResultadoSincronizacion> {
 
   let successCount = 0;
   let failedCount = 0;
+  let lastError: string | undefined;
   const ahoraMs = Date.now();
 
   for (const item of pendientes) {
@@ -381,7 +390,10 @@ async function ejecutarSincronizacion(): Promise<ResultadoSincronizacion> {
           .eq("id", item.recordId);
         if (error) throw new Error(error.message);
       } else {
-        const base = comoRegistro(item.payload);
+        const base = { ...comoRegistro(item.payload) };
+        if (item.table === "productos" && omitirCosto) {
+          delete base.precio_costo;
+        }
 
         // No pisamos la autoría de una fila válida: la empleada escribe con SU
         // uid y cambiarlo la haría pasar por Paula. Solo completamos el
@@ -426,6 +438,7 @@ async function ejecutarSincronizacion(): Promise<ResultadoSincronizacion> {
       failedCount += 1;
       const reintentos = item.retryCount + 1;
       const mensaje = mensajeDeError(error);
+      lastError = mensaje;
       const fecha = new Date().toISOString();
 
       if (reintentos >= MAX_REINTENTOS_SYNC) {
@@ -458,7 +471,7 @@ async function ejecutarSincronizacion(): Promise<ResultadoSincronizacion> {
     await guardarUltimaSincronizacion(new Date().toISOString());
   }
 
-  return { successCount, failedCount };
+  return { successCount, failedCount, lastError };
 }
 
 /** Reinicia los fallidos definitivos y vuelve a intentar. Devuelve cuántos. */
@@ -729,6 +742,26 @@ export async function pullDataFromSupabase(): Promise<boolean> {
 }
 
 /** Reclama datos locales, sube la cola y baja lo del negocio (o usuario). */
+/** Borra las operaciones fallidas definitivas de la cola local. */
+export async function limpiarColaErrores(): Promise<number> {
+  try {
+    await openDatabase();
+  } catch {
+    return 0;
+  }
+  return db.sync_queue.where("status").equals("failed").delete();
+}
+
+/** Destraba la cola y fuerza una bajada fresca desde Supabase. */
+export async function limpiarColaErroresYRecargar(): Promise<{
+  eliminados: number;
+  pullOk: boolean;
+}> {
+  const eliminados = await limpiarColaErrores();
+  const pullOk = await pullDataFromSupabase();
+  return { eliminados, pullOk };
+}
+
 export async function sincronizarAhora(): Promise<ResultadoSincronizacionCompleta> {
   try {
     await openDatabase();

@@ -213,6 +213,20 @@ function estamparEscritura<T extends object>(
   return estamparTenencia(registro, efectivo, extra ?? {});
 }
 
+/**
+ * Fase 28: para empleadas/revendedoras el payload de productos no lleva
+ * `precio_costo`. El costo real lo conserva el trigger F19 en Supabase.
+ */
+function productoSinCostoParaCola(producto: Producto): Record<string, unknown> {
+  const acceso = getAccesoActual();
+  if (!acceso || esAdmin(normalizarRolEfectivo(acceso.rol))) {
+    return producto as unknown as Record<string, unknown>;
+  }
+  const copia = { ...producto } as unknown as Record<string, unknown>;
+  delete copia.precio_costo;
+  return copia;
+}
+
 const CAMPOS_PERFIL: ReadonlyArray<keyof Settings> = [
   "perfilNombre",
   "perfilEmail",
@@ -1161,7 +1175,12 @@ export function crearProductoLocal(
 
     const nuevoProducto = estamparEscritura(base, userId);
     await db.productos.put(nuevoProducto);
-    await encolarOperacion("productos", "INSERT", nuevoProducto.id, nuevoProducto);
+    await encolarOperacion(
+    "productos",
+    "INSERT",
+    nuevoProducto.id,
+    productoSinCostoParaCola(nuevoProducto),
+  );
     return nuevoProducto;
   });
 }
@@ -1197,7 +1216,12 @@ export async function actualizarProductoLocal(
       updated_at: new Date().toISOString(),
     };
     await db.productos.put(actualizado);
-    await encolarOperacion("productos", "UPDATE", productoId, actualizado);
+    await encolarOperacion(
+    "productos",
+    "UPDATE",
+    productoId,
+    productoSinCostoParaCola(actualizado),
+  );
     return actualizado;
   });
 }

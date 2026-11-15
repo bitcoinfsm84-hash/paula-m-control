@@ -58,7 +58,10 @@ import {
   useSyncStatus,
 } from "@/hooks/useData";
 import { useAccesoSuperadmin } from "@/hooks/useUsuarios";
-import { sincronizarAhora } from "@/db/syncEngine";
+import {
+  limpiarColaErroresYRecargar,
+  sincronizarAhora,
+} from "@/db/syncEngine";
 import { clearLocalData } from "@/db/seedLocalData";
 import { cerrarSesion } from "@/lib/supabase/client";
 import {
@@ -913,6 +916,7 @@ function SeccionCuenta() {
   const [negocioTelefono, setNegocioTelefono] = useState(settings.negocioTelefono);
   const [guardando, setGuardando] = useState(false);
   const [sincronizando, setSincronizando] = useState(false);
+  const [limpiandoCola, setLimpiandoCola] = useState(false);
   const [cerrandoSesion, setCerrandoSesion] = useState(false);
   const [confirmandoBorrado, setConfirmandoBorrado] = useState(false);
   const [textoBorrado, setTextoBorrado] = useState("");
@@ -975,11 +979,14 @@ function SeccionCuenta() {
 
       toast({
         title: "Sincronización terminada",
-        description: `${resultado.successCount} ${
-          resultado.successCount === 1 ? "operación subida" : "operaciones subidas"
-        }${resultado.failedCount > 0 ? ` · ${resultado.failedCount} con error` : ""}${
-          resultado.pullOk ? " · datos actualizados" : ""
-        }.`,
+        description:
+          resultado.failedCount > 0 && resultado.lastError
+            ? `${resultado.failedCount} con error: ${resultado.lastError}`
+            : `${resultado.successCount} ${
+                resultado.successCount === 1
+                  ? "operación subida"
+                  : "operaciones subidas"
+              }${resultado.pullOk ? " · datos actualizados" : ""}.`,
         tone: resultado.failedCount > 0 ? "error" : "success",
       });
     } catch (error) {
@@ -990,6 +997,28 @@ function SeccionCuenta() {
       });
     } finally {
       setSincronizando(false);
+    }
+  };
+
+  const limpiarCola = async () => {
+    setLimpiandoCola(true);
+    try {
+      const resultado = await limpiarColaErroresYRecargar();
+      toast({
+        title: "Cola de errores limpiada",
+        description: `${resultado.eliminados} cambio(s) fallido(s) eliminado(s). ${
+          resultado.pullOk ? "Datos recargados desde Supabase." : "No se pudo recargar desde Supabase."
+        }`,
+        tone: resultado.pullOk ? "success" : "error",
+      });
+    } catch (error) {
+      toast({
+        title: "No pudimos limpiar la cola",
+        description: mensajeCorto(error),
+        tone: "error",
+      });
+    } finally {
+      setLimpiandoCola(false);
     }
   };
 
@@ -1173,6 +1202,18 @@ function SeccionCuenta() {
               <LogIn className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               Ir a mi cuenta
             </Link>
+
+            {sync.failedCount > 0 ? (
+              <Button
+                variant="danger"
+                onClick={() => void limpiarCola()}
+                loading={limpiandoCola}
+                className="gap-2"
+              >
+                <AlertTriangle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                Limpiar cola de errores
+              </Button>
+            ) : null}
 
             {sync.authenticated ? (
               <Button
