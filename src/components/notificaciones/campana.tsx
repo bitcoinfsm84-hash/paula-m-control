@@ -165,7 +165,7 @@ export function CampanaNotificaciones({
             role="dialog"
             aria-label="Notificaciones"
             className={cn(
-              "absolute z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-surface shadow-lg ring-1 ring-black/5",
+              "absolute right-0 z-[100] mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-surface shadow-xl",
               alineacion === "derecha"
                 ? "right-0 top-[calc(100%+0.25rem)]"
                 : "left-full bottom-0 ml-2",
@@ -201,7 +201,7 @@ export function CampanaNotificaciones({
             </button>
           </div>
 
-          <ul className="max-h-80 divide-y divide-line overflow-y-auto overscroll-contain">
+          <ul className="max-h-[60vh] divide-y divide-line overflow-y-auto overscroll-contain">
             {solicitudes.map((solicitud) => (
               <li key={solicitud.id}>
                 <button

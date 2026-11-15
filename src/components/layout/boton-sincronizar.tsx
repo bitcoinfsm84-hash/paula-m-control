@@ -1,0 +1,78 @@
+"use client";
+
+import { useState } from "react";
+import { RefreshCw } from "lucide-react";
+
+import { useToast } from "@/components/ui/toast";
+import { sincronizarAhora } from "@/db/syncEngine";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
+
+export function BotonSincronizar({ className }: { className?: string }) {
+  const { toast } = useToast();
+  const [sincronizando, setSincronizando] = useState(false);
+
+  const sincronizar = async () => {
+    if (!isSupabaseConfigured()) {
+      toast({
+        title: "Error al sincronizar",
+        description: "Supabase no está configurado en esta instalación.",
+        tone: "error",
+      });
+      return;
+    }
+
+    setSincronizando(true);
+    try {
+      const resultado = await sincronizarAhora();
+      if (resultado.failedCount > 0 || !resultado.pullOk) {
+        toast({
+          title: "Error al sincronizar",
+          description:
+            resultado.failedCount > 0
+              ? `${resultado.failedCount} cambio(s) no se pudieron subir.`
+              : "No pudimos bajar los últimos cambios de la nube.",
+          tone: "error",
+        });
+        return;
+      }
+      toast({
+        title: "Catálogo actualizado en la nube",
+        description:
+          resultado.successCount > 0
+            ? `${resultado.successCount} cambio(s) sincronizado(s).`
+            : "Todo estaba al día.",
+        tone: "success",
+      });
+    } catch (error) {
+      toast({
+        title: "Error al sincronizar",
+        description:
+          error instanceof Error ? error.message : "Probá de nuevo.",
+        tone: "error",
+      });
+    } finally {
+      setSincronizando(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={() => void sincronizar()}
+      disabled={sincronizando}
+      aria-label={sincronizando ? "Sincronizando" : "Forzar sincronización"}
+      title="Forzar sincronización"
+      className={cn(
+        "focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 transition-colors hover:border-line-strong hover:text-ink disabled:cursor-wait disabled:opacity-60",
+        className,
+      )}
+    >
+      <RefreshCw
+        aria-hidden="true"
+        className={cn("h-4 w-4 shrink-0", sincronizando && "animate-spin")}
+      />
+      <span>{sincronizando ? "Sincronizando" : "Sincronizar"}</span>
+    </button>
+  );
+}

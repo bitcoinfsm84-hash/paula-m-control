@@ -8,6 +8,7 @@ import { CampanaNotificaciones } from "@/components/notificaciones/campana";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { cn } from "@/lib/utils";
 import { NegocioAvatar } from "./negocio-avatar";
+import { BotonSincronizar } from "./boton-sincronizar";
 import { ProfileButton } from "./profile-link";
 import { RolBadge } from "./rol-badge";
 import { SyncBadge } from "./sync-badge";
@@ -43,7 +44,7 @@ export function AppHeader({
   return (
     <header
       className={cn(
-        "safe-pt sticky top-0 z-30 border-b border-line bg-paper",
+        "safe-pt sticky top-0 z-50 border-b border-line bg-paper",
         className,
       )}
     >
@@ -85,6 +86,7 @@ export function AppHeader({
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {title ? null : <SyncBadge className="mr-1" />}
           {action}
+          {title ? null : <BotonSincronizar />}
           <CampanaNotificaciones />
           <ProfileButton />
           <ThemeToggle />

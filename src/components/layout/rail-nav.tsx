@@ -10,6 +10,7 @@ import { CampanaNotificaciones } from "@/components/notificaciones/campana";
 import { rutaInicioPara } from "@/lib/navAcceso";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./brand-mark";
+import { BotonSincronizar } from "./boton-sincronizar";
 import { NegocioAvatar } from "./negocio-avatar";
 import { isNavActive, navItemsVisibles } from "./nav-items";
 import { RailProfileLink } from "./profile-link";
@@ -137,6 +138,7 @@ export function RailNav({ overdueCount }: RailNavProps) {
         <div className="flex items-center justify-between gap-2 px-1">
           <SyncBadge />
           <div className="flex items-center gap-1.5">
+            <BotonSincronizar />
             <CampanaNotificaciones alineacion="izquierda" />
             <ThemeToggle />
           </div>

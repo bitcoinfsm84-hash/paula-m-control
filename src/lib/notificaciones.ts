@@ -19,9 +19,6 @@ import type { Notificacion } from "@/types/models";
  * - Leído/no leído se guarda aparte y no se pisa en cada barrido.
  */
 
-/** Clave de ajustes para el sonido. */
-export const SONIDO_KEY = "app.notificaciones.sonido";
-
 /** Tope de avisos para no inundar la campanita en carteras grandes. */
 const MAXIMO_AVISOS = 60;
 
@@ -32,104 +29,6 @@ interface Candidata {
   detalle: string;
   href: string;
   severidad: Notificacion["severidad"];
-}
-
-/* -------------------------------------------------------------------------- */
-/* Sonido                                                                     */
-/* -------------------------------------------------------------------------- */
-
-let contextoAudio: AudioContext | null = null;
-
-function obtenerContextoAudio(): AudioContext | null {
-  if (typeof window === "undefined") return null;
-
-  const ventana = window as unknown as {
-    AudioContext?: typeof AudioContext;
-    webkitAudioContext?: typeof AudioContext;
-  };
-  const Constructor = ventana.AudioContext ?? ventana.webkitAudioContext;
-  if (!Constructor) return null;
-
-  if (!contextoAudio) {
-    try {
-      contextoAudio = new Constructor();
-    } catch {
-      return null;
-    }
-  }
-
-  return contextoAudio;
-}
-
-/**
- * Desbloquea el audio con el primer gesto del usuario.
- * Los navegadores no dejan sonar nada antes de una interacción.
- */
-export function desbloquearAudio(): void {
-  const contexto = obtenerContextoAudio();
-  if (contexto && contexto.state === "suspended") {
-    void contexto.resume().catch(() => undefined);
-  }
-}
-
-/** Dos tonos cortos: suena a "ding" sin depender de un archivo. */
-export async function reproducirAviso(): Promise<void> {
-  const contexto = obtenerContextoAudio();
-  if (!contexto) return;
-
-  if (contexto.state === "suspended") {
-    try {
-      await contexto.resume();
-    } catch {
-      return;
-    }
-  }
-
-  const ahora = contexto.currentTime;
-
-  for (const [indice, frecuencia] of [880, 1174.66].entries()) {
-    const inicio = ahora + indice * 0.16;
-    const oscilador = contexto.createOscillator();
-    const ganancia = contexto.createGain();
-
-    oscilador.type = "sine";
-    oscilador.frequency.value = frecuencia;
-    ganancia.gain.setValueAtTime(0.0001, inicio);
-    ganancia.gain.exponentialRampToValueAtTime(0.18, inicio + 0.02);
-    ganancia.gain.exponentialRampToValueAtTime(0.0001, inicio + 0.14);
-
-    oscilador.connect(ganancia);
-    ganancia.connect(contexto.destination);
-    oscilador.start(inicio);
-    oscilador.stop(inicio + 0.16);
-  }
-}
-
-/* -------------------------------------------------------------------------- */
-/* Preferencia de sonido                                                      */
-/* -------------------------------------------------------------------------- */
-
-/** Sonido activado por defecto. */
-export async function leerSonido(): Promise<boolean> {
-  try {
-    const fila = await db.settings.get(SONIDO_KEY);
-    if (!fila) return true;
-    return fila.value !== "off";
-  } catch {
-    return true;
-  }
-}
-
-export async function guardarSonido(activo: boolean): Promise<void> {
-  try {
-    await db.settings.put({
-      key: SONIDO_KEY,
-      value: activo ? "on" : "off",
-      updated_at: new Date().toISOString(),
-    });
-  } catch {
-    /* sin persistencia: la sesión actual mantiene el estado */
-  }
 }
 
 /* -------------------------------------------------------------------------- */
