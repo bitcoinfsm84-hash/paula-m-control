@@ -37,13 +37,13 @@ import {
 import {
   esEmailValido,
   etiquetaEstado,
-  etiquetaRol,
   mensajeInvitacion,
   nombreDesdeEmail,
 } from "@/lib/negocio";
 import { cn } from "@/lib/utils";
 import {
   accionMiembro,
+  etiquetaMiembro,
   ordenarMiembros,
   resumenEquipo,
   tonoMensajeAccion,
@@ -690,9 +690,9 @@ function EquipoContenido() {
                             {nombre}
                           </p>
                           <Badge
-                            tone={miembro.rol === "admin" ? "accent" : "neutral"}
+                            tone={miembro.esDueno ? "accent" : "neutral"}
                           >
-                            {etiquetaRol(miembro.rol)}
+                            {etiquetaMiembro(miembro)}
                           </Badge>
                           <Badge tone={miembro.activo ? "accent" : "danger"}>
                             {etiquetaEstado(miembro.activo)}

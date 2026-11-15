@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   accionMiembro,
+  etiquetaMiembro,
   ordenarMiembros,
   resumenEquipo,
   tonoMensajeAccion,
@@ -120,4 +121,19 @@ test("tonoMensajeAccion: los bloqueos esperados son avisos ámbar", () => {
   }
   assert.equal(tonoMensajeAccion(false, "error"), "error");
   assert.equal(tonoMensajeAccion(false, null), "error");
+});
+
+test("la etiqueta distingue dueña real de co-admin", () => {
+  assert.equal(
+    etiquetaMiembro(miembro("paula", { rol: "admin", esDueno: true })),
+    "Dueña",
+  );
+  assert.equal(
+    etiquetaMiembro(miembro("franco", { rol: "admin", esDueno: false })),
+    "Co-admin",
+  );
+  assert.equal(
+    etiquetaMiembro(miembro("empleada", { rol: "empleado" })),
+    "Empleada",
+  );
 });

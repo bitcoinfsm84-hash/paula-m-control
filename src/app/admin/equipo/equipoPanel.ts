@@ -22,6 +22,20 @@ export interface MiembroPanel {
 /** Acción disponible sobre una fila de la lista. */
 export type AccionMiembro = "ninguna" | "desactivar" | "reactivar";
 
+/**
+ * Etiqueta de la fila. Sólo el `dueno_id` real es "Dueña"; un admin invitado
+ * es "Co-admin", aunque tenga el mismo rol técnico `admin`.
+ */
+export function etiquetaMiembro(
+  miembro: Pick<MiembroPanel, "rol" | "esDueno">,
+): string {
+  if (miembro.esDueno) return "Dueña";
+  if (miembro.rol === "admin") return "Co-admin";
+  if (miembro.rol === "empleado") return "Empleada";
+  if (miembro.rol === "revendedor") return "Revendedora";
+  return "Sin rol";
+}
+
 /** Tono del aviso inline (éxito, advertencia ámbar o error rojo). */
 export type TonoMensajeEquipo = "success" | "aviso" | "error";
 
