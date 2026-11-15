@@ -140,9 +140,9 @@ export function CampanaNotificaciones({
             className={cn(
               // Móvil: fijo, con margen a cada lado y nunca más ancho que la pantalla.
               "fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+3.75rem)] z-50",
-              "w-auto max-w-none overflow-hidden rounded-lg border border-line bg-surface shadow-sheet",
+              "max-h-[calc(100dvh-6rem)] w-auto max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-line bg-surface shadow-sheet",
               // Escritorio: vuelve a colgar de la campanita.
-              "sm:absolute sm:inset-x-auto sm:top-[calc(100%+8px)] sm:w-[360px]",
+              "sm:absolute sm:inset-x-auto sm:top-[calc(100%+8px)] sm:w-[min(22rem,calc(100vw-2rem))] sm:max-w-[22rem]",
               alineacion === "derecha" ? "sm:right-0" : "sm:left-0",
             )}
           >
@@ -189,7 +189,7 @@ export function CampanaNotificaciones({
             </button>
           </div>
 
-          <ul className="max-h-[60vh] divide-y divide-line overflow-y-auto overscroll-contain">
+          <ul className="max-h-[55vh] divide-y divide-line overflow-y-auto overscroll-contain sm:max-h-[60vh]">
             {lista.length === 0 ? (
               <li className="px-4 py-8 text-center">
                 <p className="text-sm font-medium text-ink">Todo al día</p>

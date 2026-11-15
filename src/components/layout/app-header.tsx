@@ -9,6 +9,7 @@ import { useAcceso } from "@/components/auth/AccesoProvider";
 import { cn } from "@/lib/utils";
 import { NegocioAvatar } from "./negocio-avatar";
 import { ProfileButton } from "./profile-link";
+import { RolBadge } from "./rol-badge";
 import { SyncBadge } from "./sync-badge";
 
 export interface AppHeaderProps {
@@ -77,6 +78,7 @@ export function AppHeader({
             <span className="truncate font-display text-[1.0625rem] font-semibold tracking-tight text-ink">
               {marca}
             </span>
+            <RolBadge />
           </Link>
         )}
 

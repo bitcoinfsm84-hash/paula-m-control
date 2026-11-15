@@ -7,13 +7,13 @@ import { useAcceso } from "@/components/auth/AccesoProvider";
 import { buttonVariants } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { CampanaNotificaciones } from "@/components/notificaciones/campana";
-import { ETIQUETA_ROL } from "@/lib/accesoActual";
 import { rutaInicioPara } from "@/lib/navAcceso";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./brand-mark";
 import { NegocioAvatar } from "./negocio-avatar";
 import { isNavActive, navItemsVisibles } from "./nav-items";
 import { RailProfileLink } from "./profile-link";
+import { RolBadge } from "./rol-badge";
 import { SyncBadge } from "./sync-badge";
 import { useOverdueCount } from "./use-overdue-count";
 
@@ -39,11 +39,8 @@ export function RailNav({ overdueCount }: RailNavProps) {
   const inicio = rutaInicioPara(rol);
   const puedeCrearVenta = rol !== "superadmin";
 
-  const subtitulo = nombreNegocio?.trim()
-    ? `${nombreNegocio.trim()} · ${ETIQUETA_ROL[rol ?? "admin"]}`
-    : rol === "superadmin"
-      ? "Panel de soporte · Superadmin"
-      : "Libreta de cobros";
+  const subtitulo =
+    rol === "superadmin" ? "Panel de soporte" : "Libreta de cobros";
 
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col overflow-y-auto border-r border-line bg-paper px-4 py-6 lg:flex">
@@ -60,6 +57,7 @@ export function RailNav({ overdueCount }: RailNavProps) {
           <span className="eyebrow mt-1.5 block truncate text-ink-2">
             {subtitulo}
           </span>
+          <RolBadge className="mt-1.5" />
         </span>
       </Link>
 

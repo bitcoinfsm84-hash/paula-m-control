@@ -23,7 +23,7 @@ export function LogoNegocio({
 }: LogoNegocioProps) {
   const logo = urlImagenVisible(negocio.logo_url);
   const marco = cn(
-    "flex shrink-0 select-none items-center justify-center overflow-hidden rounded-sm border border-line bg-surface-2",
+    "relative flex shrink-0 select-none items-center justify-center overflow-hidden rounded-sm border border-line bg-surface-2",
     className,
   );
 

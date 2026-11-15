@@ -62,53 +62,74 @@ export function ImagenConRespaldo({
   const proxy = externa ? urlProxyImagen(src) : null;
   const clasesImagen = [
     className,
-    "transition-opacity duration-300 ease-paper",
+    "relative z-10 transition-opacity duration-300 ease-paper",
     cargada ? "opacity-100" : "opacity-0",
   ]
     .filter(Boolean)
     .join(" ");
 
+  const respaldoVisible = (
+    <span
+      aria-hidden="true"
+      style={{ position: "absolute", inset: 0 }}
+      className={["flex items-center justify-center", respaldoClassName]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      {respaldo}
+    </span>
+  );
+
   if (externa && paso === 0) {
     return (
-      <Image
-        src={src}
-        alt={alt}
-        width={800}
-        height={1000}
-        sizes="(max-width: 640px) 90vw, (max-width: 1024px) 33vw, 25vw"
-        loading={loading}
-        className={clasesImagen}
-        onLoad={() => setCargada(true)}
-        onError={() => setPaso(1)}
-      />
+      <>
+        {respaldoVisible}
+        <Image
+          src={src}
+          alt={alt}
+          width={800}
+          height={1000}
+          sizes="(max-width: 640px) 90vw, (max-width: 1024px) 33vw, 25vw"
+          loading={loading}
+          className={clasesImagen}
+          onLoad={() => setCargada(true)}
+          onError={() => setPaso(1)}
+        />
+      </>
     );
   }
 
   if (externa && paso === 2 && proxy) {
     return (
-      <img
-        src={proxy}
-        alt={alt}
-        loading={loading}
-        decoding={decoding}
-        className={clasesImagen}
-        onLoad={() => setCargada(true)}
-        onError={() => setPaso(3)}
-      />
+      <>
+        {respaldoVisible}
+        <img
+          src={proxy}
+          alt={alt}
+          loading={loading}
+          decoding={decoding}
+          className={clasesImagen}
+          onLoad={() => setCargada(true)}
+          onError={() => setPaso(3)}
+        />
+      </>
     );
   }
 
   return (
-    <img
-      src={src}
-      alt={alt}
-      loading={loading}
-      decoding={decoding}
-      // Algunos CDNs de fotos de prueba bloquean el hotlink por referer.
-      referrerPolicy="no-referrer"
-      className={clasesImagen}
-      onLoad={() => setCargada(true)}
-      onError={() => setPaso(externa ? 2 : 3)}
-    />
+    <>
+      {respaldoVisible}
+      <img
+        src={src}
+        alt={alt}
+        loading={loading}
+        decoding={decoding}
+        // Algunos CDNs de fotos de prueba bloquean el hotlink por referer.
+        referrerPolicy="no-referrer"
+        className={clasesImagen}
+        onLoad={() => setCargada(true)}
+        onError={() => setPaso(externa ? 2 : 3)}
+      />
+    </>
   );
 }

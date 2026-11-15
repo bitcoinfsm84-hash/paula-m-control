@@ -33,8 +33,19 @@ function FooterLegal() {
       <Link href="/aviso-legal" className="hover:text-ink hover:underline">
         Aviso legal y privacidad
       </Link>
+      <p className="mt-2">
+        <a
+          href="https://www.instagram.com/jacinto.cards"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-xs text-ink-3 transition-colors hover:text-ink hover:underline"
+        >
+          Creado por @Jacinto.cards
+        </a>
+      </p>
     </footer>
   );
+
 }
 
 /** Pantallas que se pueden ver sin cuenta (login, legales, PWA). */
