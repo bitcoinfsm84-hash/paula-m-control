@@ -18,7 +18,7 @@ ejecutan en producción.
 | Producto agotado (stock 0) | **1** |
 | Categorías | **5** |
 | SKU únicos (`COU-*`) | **21** |
-| Fotos | 21 URLs Picsum verticales `800×1000` (4:5) |
+| Fotos | 21 URLs Unsplash verticales `800×1000` (4:5) |
 
 Distribución por categoría (productos del seed):
 
@@ -41,7 +41,7 @@ Distribución por categoría (productos del seed):
 
 - 21 productos, 20 con stock > 0, 1 con stock 0.
 - 5 categorías, 21 SKU únicos.
-- Las 21 imágenes son `https://picsum.photos/seed/couture-*/800/1000`.
+- Las 21 imágenes son de `https://images.unsplash.com/photo-*` con `auto=format&fit=crop&w=800&h=1000&q=80`.
 - Como `anon`, `catalogo_publico('paula-m-control')` devuelve los **20 visibles**.
 - El producto agotado **no aparece** en el JSON.
 - Un producto conserva su `codigo` y categoría en la RPC.
@@ -115,11 +115,11 @@ Con `?ref=Ana` agrega al final: `Me lo recomendó Ana.`
 
 - `og:title` con nombre + precio.
 - `og:description` con precio + `Código <SKU>` + descripción.
-- `og:image` con la foto del producto (en el seed, URLs Picsum absolutas y
+- `og:image` con la foto del producto (en el seed, URLs Unsplash absolutas y
   accesibles), fallback al logo del negocio.
 - `twitter:card`, canonical sin `?ref`.
 
-Como las fotos del seed son `https://picsum.photos/...`, WhatsApp puede descargar
+Como las fotos del seed son `https://images.unsplash.com/...`, WhatsApp puede descargar
 la imagen para la vista previa (requiere internet en el dispositivo que previsualiza).
 
 ---
@@ -138,7 +138,7 @@ la imagen para la vista previa (requiere internet en el dispositivo que previsua
 
 ## 6. Notas / límites
 
-- El seed es para **local/staging**, no producción. Usa Picsum; sin internet las
+- El seed es para **local/staging**, no producción. Usa Unsplash; sin internet las
   fotos no cargan, pero el monograma de respaldo sigue funcionando.
 - Si ya existen productos con los mismos SKU `COU-*`, el seed puede fallar por el
   índice único; usar una base limpia o cambiar los códigos.
@@ -149,8 +149,8 @@ la imagen para la vista previa (requiere internet en el dispositivo que previsua
 
 ## 7. Fix posterior de imágenes externas
 
-Las fotos de Picsum pueden estar bloqueadas en algunas redes/hotlinks. Se agregó
-una cadena de tres intentos en `ImagenConRespaldo`:
+Las fotos de Picsum pueden estar bloqueadas en algunas redes/hotlinks. El seed
+ahora usa **Unsplash**; además se agregó una cadena de tres intentos en `ImagenConRespaldo`:
 
 1. `next/image` con el optimizador de Vercel (remotePatterns para
    `picsum.photos`, `fastly.picsum.photos` e `images.unsplash.com`).
@@ -159,8 +159,8 @@ una cadena de tres intentos en `ImagenConRespaldo`:
 4. Monograma como último recurso.
 
 `next.config.mjs` declara los dominios y el proxy valida protocolo HTTPS + host
-permitido (sin SSRF a URLs arbitrarias). Build y tests verifican la configuración;
-si una red bloquea Picsum, el proxy de Vercel descarga la foto server-side.
+permitido (sin SSRF a URLs arbitrarias). El seed y la demo usan Unsplash; si una
+red bloquea el CDN, el proxy de Vercel descarga la foto server-side.
 
 ## 8. Cómo correr
 

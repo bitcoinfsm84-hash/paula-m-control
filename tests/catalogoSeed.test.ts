@@ -26,9 +26,9 @@ test("el seed inserta 21 productos con 5 categorías", () => {
 test("el seed incluye stock 0, 1 y 2 y fotos verticales 4:5", () => {
   assert.match(sql, /stock_actual[^;]*0/);
   assert.match(sql, /COU-ROP-005/);
-  assert.match(sql, /picsum\.photos\/seed\/couture-21\/800\/1000/);
-  const fotos = sql.match(/picsum\.photos\/seed\/couture-\d+\/800\/1000/g) ?? [];
-  assert.equal(fotos.length, 21, "cada producto debe tener su foto 800x1000");
+  assert.match(sql, /images\.unsplash\.com\/photo-/);
+  const fotos = sql.match(/images\.unsplash\.com\/photo-[^?]+\?auto=format&fit=crop&w=800&h=1000&q=80/g) ?? [];
+  assert.equal(fotos.length, 21, "cada producto debe tener su foto Unsplash 4:5");
 });
 
 test("los SKU del seed son únicos", () => {

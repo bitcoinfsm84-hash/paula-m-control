@@ -61,8 +61,8 @@ begin
     select count(*) into v_c
       from public.productos
      where id::text like 'e0000000-0000-4000-8000-%'
-       and imagen_url like 'https://picsum.photos/seed/couture-%/800/1000';
-    perform pg_temp.seed_ok(v_c = 21, 'todos usan fotos verticales 800x1000');
+       and imagen_url like 'https://images.unsplash.com/photo-%?auto=format&fit=crop&w=800&h=1000&q=80';
+    perform pg_temp.seed_ok(v_c = 21, 'todos usan fotos Unsplash verticales 800x1000');
 
     execute 'set local role anon';
     perform set_config('request.jwt.claims', '{"role":"anon"}', true);

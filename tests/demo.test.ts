@@ -17,7 +17,10 @@ test("la demo tiene 20 productos con fotos, SKU y 5 categorías", () => {
   assert.equal(new Set(DEMO_PRODUCTOS.map((p) => p.codigo)).size, 20);
   assert.equal(new Set(DEMO_PRODUCTOS.map((p) => p.categoria)).size, 5);
   for (const producto of DEMO_PRODUCTOS) {
-    assert.match(producto.imagen, /^https:\/\/picsum\.photos\/seed\/couture-\d{2}\/800\/1000$/);
+    assert.match(
+      producto.imagen,
+      /^https:\/\/images\.unsplash\.com\/photo-[^?]+\?auto=format&fit=crop&w=800&h=1000&q=80$/,
+    );
     assert.ok(producto.precio > 0);
     assert.ok(producto.stock > 0);
   }
