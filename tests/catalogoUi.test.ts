@@ -128,21 +128,21 @@ test("categoriaVisible usa la categoría cargada o cae a Catálogo", () => {
   assert.equal(categoriaVisible({ categoria: "   " }), "Catálogo");
 });
 
-test("sólo Unsplash y LoremFlickr usan el optimizador next/image", () => {
+test("sólo las fotos curadas de Unsplash usan el optimizador", () => {
   for (const url of [
     "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=800&h=1000",
     "https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=800&q=80",
-    "https://loremflickr.com/800/1000/dress?lock=12345",
   ]) {
     assert.equal(esImagenExternaOptimizable(url), true, url);
   }
 
   for (const url of [
     "https://picsum.photos/seed/couture-01/800/1000",
-    "https://fastly.picsum.photos/id/10/800/1000.jpg",
+    "https://loremflickr.com/800/1000/dress?lock=12345",
     "https://proyecto.supabase.co/storage/v1/object/public/productos/x.jpg",
     "https://otro-cdn.test/foto.jpg",
     "data:image/jpeg;base64,AAAA",
+    "/catalogo/ropa-1.jpg",
     "/imagenes/local.jpg",
     "",
     null,
@@ -152,7 +152,7 @@ test("sólo Unsplash y LoremFlickr usan el optimizador next/image", () => {
   }
 });
 
-test("el proxy de imágenes acepta Unsplash y LoremFlickr", () => {
+test("el proxy de imágenes acepta solo Unsplash", () => {
   const original =
     "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=800&q=80";
   const proxy = urlProxyImagen(original);
@@ -162,11 +162,7 @@ test("el proxy de imágenes acepta Unsplash y LoremFlickr", () => {
   );
   assert.ok(proxy?.startsWith("/api/imagen-remota?url="));
 
-  const flickr = "https://loremflickr.com/800/1000/dress?lock=12345";
-  assert.equal(
-    urlProxyImagen(flickr),
-    `/api/imagen-remota?url=${encodeURIComponent(flickr)}`,
-  );
+  assert.equal(urlProxyImagen("https://loremflickr.com/800/1000/dress?lock=1"), null);
   assert.equal(urlProxyImagen("https://picsum.photos/seed/x/800/1000"), null);
   assert.equal(urlProxyImagen("javascript:alert(1)"), null);
   assert.equal(urlProxyImagen("https://evil.test/x.jpg"), null);

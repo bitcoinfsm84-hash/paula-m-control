@@ -55,7 +55,6 @@ export function imagenParaCompartir(
 
 const HOSTS_IMAGEN_EXTERNA = [
   "images.unsplash.com",
-  "loremflickr.com",
 ] as const;
 
 function hostImagenExterna(valor: string | null | undefined): string | null {

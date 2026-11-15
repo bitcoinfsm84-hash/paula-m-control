@@ -10,7 +10,6 @@ import { NextResponse } from "next/server";
 
 const HOSTS_PERMITIDOS = new Set([
   "images.unsplash.com",
-  "loremflickr.com",
 ]);
 
 function hostPermitido(hostname: string): boolean {
