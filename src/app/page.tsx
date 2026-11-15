@@ -236,6 +236,7 @@ export default function RadarDelDiaPage() {
             ) : (
               <Link
                 href="/ventas/nueva"
+            data-soporte-accion=""
                 className="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-md border border-transparent bg-accent px-3 text-sm font-semibold text-surface transition-colors duration-150 hover:bg-accent-ink"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />

@@ -20,6 +20,8 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 
 export const SOPORTE_KEY = "pm.soporte.sesion";
 
+export type TipoAccesoSoporte = "lectura" | "escritura";
+
 export interface SesionSoporte {
   impersonacionId: string;
   actorEmail: string | null;
@@ -27,12 +29,14 @@ export interface SesionSoporte {
   expiraEn: string;
   accessToken: string;
   refreshToken: string;
+  tipoAcceso: TipoAccesoSoporte;
 }
 
 export interface ResultadoInicio {
   ok: boolean;
   actionLink?: string;
   redirectTo?: string;
+  tipoAcceso?: TipoAccesoSoporte;
   error?: string;
   expiraEn?: string;
   targetEmail?: string;
@@ -57,6 +61,7 @@ function leerCrudo(): SesionSoporte | null {
       expiraEn: String(datos.expiraEn ?? ""),
       accessToken: String(datos.accessToken),
       refreshToken: String(datos.refreshToken),
+      tipoAcceso: datos.tipoAcceso === "escritura" ? "escritura" : "lectura",
     };
   } catch {
     return null;
@@ -87,6 +92,8 @@ interface RespuestaFuncion {
   ok?: boolean;
   error?: string;
   hashed_token?: string;
+  tipo_acceso?: string;
+  solicitud_id?: string;
   email?: string;
   action_link?: string;
   expira_en?: string;
@@ -157,6 +164,7 @@ export async function iniciarImpersonacion(
       expiraEn: String(respuesta.expira_en ?? ""),
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token,
+      tipoAcceso: "lectura",
     };
 
     window.localStorage.setItem(SOPORTE_KEY, JSON.stringify(guardada));
@@ -245,6 +253,107 @@ export async function salirDeSoporte(): Promise<{
       ok: false,
       error:
         error instanceof Error ? error.message : "No pudimos volver a tu cuenta.",
+    };
+  }
+}
+
+/**
+ * Inicia una impersonación consentida con la solicitud y el código de 6 dígitos.
+ * No se puede llamar sin que la dueña haya aprobado la solicitud.
+ */
+export async function iniciarImpersonacionConCodigo(
+  solicitudId: string,
+  codigo: string,
+): Promise<ResultadoInicio> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, error: "Supabase no está configurado." };
+
+  const { data: sesionActual } = await cliente.auth.getSession();
+  const tokens = sesionActual?.session;
+  if (!tokens?.access_token || !tokens.refresh_token) {
+    return { ok: false, error: "No hay sesión activa para guardar." };
+  }
+
+  try {
+    const { data, error } = await cliente.functions.invoke("impersonar", {
+      body: {
+        accion: "iniciar",
+        solicitud_id: solicitudId,
+        codigo: codigo.trim(),
+      },
+    });
+
+    if (error) {
+      let detalle: string | undefined;
+      try {
+        const contexto = (error as { context?: { json?: () => Promise<unknown> } })
+          .context;
+        if (contexto?.json) {
+          const cuerpo = (await contexto.json()) as RespuestaFuncion;
+          detalle = cuerpo?.error;
+        }
+      } catch {
+        /* sin detalle */
+      }
+      return { ok: false, error: detalle ?? error.message };
+    }
+
+    const respuesta = (data ?? {}) as RespuestaFuncion;
+    if (!respuesta.ok || (!respuesta.hashed_token && !respuesta.action_link)) {
+      return {
+        ok: false,
+        error: respuesta.error ?? "La función no devolvió un token de acceso.",
+      };
+    }
+
+    const tipoAcceso: TipoAccesoSoporte =
+      respuesta.tipo_acceso === "lectura" ? "lectura" : "escritura";
+
+    const guardada: SesionSoporte = {
+      impersonacionId: String(respuesta.impersonacion_id ?? ""),
+      actorEmail: sesionActual.session?.user?.email ?? null,
+      targetEmail: String(respuesta.target_email ?? ""),
+      expiraEn: String(respuesta.expira_en ?? ""),
+      accessToken: tokens.access_token,
+      refreshToken: tokens.refresh_token,
+      tipoAcceso,
+    };
+    window.localStorage.setItem(SOPORTE_KEY, JSON.stringify(guardada));
+
+    if (respuesta.hashed_token) {
+      const { error: verifyError } = await cliente.auth.verifyOtp({
+        token_hash: respuesta.hashed_token,
+        type: "magiclink",
+      });
+      if (verifyError) {
+        return {
+          ok: false,
+          error: `No pudimos abrir la sesión de soporte: ${verifyError.message}`,
+        };
+      }
+      return {
+        ok: true,
+        redirectTo: "/",
+        tipoAcceso,
+        expiraEn: guardada.expiraEn,
+        targetEmail: guardada.targetEmail,
+      };
+    }
+
+    return {
+      ok: true,
+      actionLink: respuesta.action_link,
+      tipoAcceso,
+      expiraEn: guardada.expiraEn,
+      targetEmail: guardada.targetEmail,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "No pudimos iniciar la impersonación consentida.",
     };
   }
 }

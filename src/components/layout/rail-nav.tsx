@@ -66,6 +66,7 @@ export function RailNav({ overdueCount }: RailNavProps) {
       {puedeCrearVenta ? (
         <Link
           href="/ventas/nueva"
+          data-soporte-accion=""
           className={cn(
             buttonVariants({ variant: "primary", size: "md" }),
             "mt-6 w-full",

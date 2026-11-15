@@ -754,3 +754,11 @@
     background-clip: content-box;
   }
 }
+
+
+/* Fase 25: en una sesión de soporte de solo lectura no se pueden ejecutar
+   acciones de escritura. El botón de salir del soporte lleva
+   data-soporte-permitido y queda visible. */
+html[data-soporte="lectura"] [data-soporte-accion]:not([data-soporte-permitido]) {
+  display: none !important;
+}

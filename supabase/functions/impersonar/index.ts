@@ -143,45 +143,76 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return json({ ok: true });
   }
 
-  // 4. Iniciar: acepta email (contrato nuevo) o target_user_id (compatibilidad).
-  const email = texto(cuerpo.email).toLowerCase();
-  const targetIdPedido = texto(cuerpo.target_user_id);
-  const motivo = texto(cuerpo.motivo);
+  // 4. Consentimiento obligatorio: solicitud aprobada + código de 6 dígitos.
+  const solicitudId = texto(cuerpo.solicitud_id);
+  const codigo = texto(cuerpo.codigo);
 
-  if (!email && !targetIdPedido) {
-    return json({ error: "Falta email o target_user_id" }, 400);
-  }
-  if (motivo.length < MOTIVO_MINIMO) {
-    return json({ error: `Escribí un motivo (mínimo ${MOTIVO_MINIMO} caracteres)` }, 400);
-  }
-
-  let consulta = admin
-    .from("usuarios")
-    .select("user_id, email, rol")
-    .limit(1);
-
-  consulta = targetIdPedido
-    ? consulta.eq("user_id", targetIdPedido)
-    : consulta.eq("email", email);
-
-  const { data: target, error: targetError } = await consulta.maybeSingle();
-
-  if (targetError) return json({ error: targetError.message }, 500);
-  if (!target) {
+  if (!solicitudId || !codigo) {
     return json(
-      { error: email ? "No existe una cuenta con ese email" : "La cuenta no existe" },
-      404,
+      {
+        error:
+          "Hace falta una solicitud de soporte aprobada y el código de 6 dígitos de la dueña.",
+      },
+      403,
     );
   }
 
-  const targetId = String(target.user_id);
+  const { data: solicitud, error: solicitudError } = await admin
+    .from("solicitudes_soporte")
+    .select(
+      "id, negocio_id, superadmin_id, motivo, codigo_6_digitos, tipo_acceso, estado, expira_en, usado_en",
+    )
+    .eq("id", solicitudId)
+    .maybeSingle();
+
+  if (solicitudError) return json({ error: solicitudError.message }, 500);
+  if (!solicitud) return json({ error: "No encontramos la solicitud de soporte" }, 404);
+  if (solicitud.superadmin_id !== actor.id) {
+    return json({ error: "Esa solicitud no pertenece a tu usuario" }, 403);
+  }
+  if (solicitud.estado !== "aprobado") {
+    return json({ error: "La dueña todavía no aprobó esta solicitud" }, 403);
+  }
+  if (solicitud.usado_en) {
+    return json({ error: "Ese código ya fue utilizado" }, 409);
+  }
+  if (!solicitud.expira_en || new Date(solicitud.expira_en).getTime() <= Date.now()) {
+    return json({ error: "El código venció. Pedí uno nuevo a la dueña." }, 410);
+  }
+  if (codigo.trim() !== String(solicitud.codigo_6_digitos ?? "").trim()) {
+    return json({ error: "Código de soporte incorrecto" }, 403);
+  }
+  if (solicitud.tipo_acceso !== "lectura" && solicitud.tipo_acceso !== "escritura") {
+    return json({ error: "La solicitud no tiene un modo de acceso válido" }, 409);
+  }
+
+  const { data: negocio, error: negocioError } = await admin
+    .from("negocios")
+    .select("id, dueno_id, nombre_negocio")
+    .eq("id", solicitud.negocio_id)
+    .maybeSingle();
+
+  if (negocioError) return json({ error: negocioError.message }, 500);
+  if (!negocio?.dueno_id) return json({ error: "No encontramos al dueño del negocio" }, 404);
+
+  const { data: targetData, error: targetError } =
+    await admin.auth.admin.getUserById(negocio.dueno_id);
+
+  const target = targetData?.user;
+  if (targetError || !target?.email) {
+    return json(
+      { error: "No pudimos resolver el email del dueño para crear la sesión" },
+      409,
+    );
+  }
+
+  const targetId = String(target.id);
   const targetEmail = texto(target.email).toLowerCase();
+  const motivo = texto(solicitud.motivo);
+  const tipoAcceso = solicitud.tipo_acceso;
 
   if (targetId === actor.id) {
     return json({ error: "No podés impersonarte a vos mismo" }, 400);
-  }
-  if (!targetEmail) {
-    return json({ error: "La cuenta no tiene email para generar la sesión" }, 409);
   }
 
   // No acumular sesiones de soporte abiertas del mismo actor.
@@ -219,6 +250,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       target_email: targetEmail,
       motivo,
       expira_en: expiraEn,
+      solicitud_id: solicitud.id,
+      tipo_acceso: tipoAcceso,
     })
     .select("id")
     .single();
@@ -260,6 +293,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
   }
 
+  await admin
+    .from("solicitudes_soporte")
+    .update({ usado_en: new Date().toISOString() })
+    .eq("id", solicitudId)
+    .is("usado_en", null);
+
   await admin.from("audit_log").insert({
     actor_user_id: actor.id,
     actor_email: actor.email ?? null,
@@ -272,7 +311,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       impersonacion_id: creada.id,
       expira_en: expiraEn,
       minutos: MINUTOS,
-      rol_objetivo: target.rol ?? null,
+      tipo_acceso: tipoAcceso,
+      solicitud_id: solicitudId,
     },
   });
 
@@ -282,6 +322,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     expira_en: expiraEn,
     target_email: targetEmail,
     target_user_id: targetId,
+    tipo_acceso: tipoAcceso,
+    solicitud_id: solicitudId,
     hashed_token: hashedToken,
     action_link: actionLink,
     minutos: MINUTOS,

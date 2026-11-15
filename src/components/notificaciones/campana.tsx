@@ -6,13 +6,20 @@ import {
   Bell,
   CalendarClock,
   CheckCheck,
+  LifeBuoy,
   Package,
   Volume2,
   VolumeX,
   X,
 } from "lucide-react";
 
+import { useAcceso } from "@/components/auth/AccesoProvider";
 import { cn } from "@/lib/utils";
+import {
+  listarSolicitudesSoporte,
+  type SolicitudSoporte,
+} from "@/lib/soporteConsentimientoNube";
+import { SolicitudSoporteModal } from "./solicitud-soporte-modal";
 import {
   limpiarLeidas,
   marcarLeida,
@@ -71,8 +78,11 @@ export function CampanaNotificaciones({
   const avisos = useNotificaciones();
   const sinLeer = useNotificacionesSinLeer();
   const sonido = useSonidoNotificaciones();
+  const { cargando: cargandoAcceso, rol } = useAcceso();
 
   const [abierto, setAbierto] = useState(false);
+  const [solicitudes, setSolicitudes] = useState<SolicitudSoporte[]>([]);
+  const [solicitudAbierta, setSolicitudAbierta] = useState<SolicitudSoporte | null>(null);
   const contenedor = useRef<HTMLDivElement>(null);
 
   const cerrar = useCallback(() => setAbierto(false), []);
@@ -95,8 +105,29 @@ export function CampanaNotificaciones({
     };
   }, [abierto, cerrar]);
 
+  useEffect(() => {
+    if (cargandoAcceso || rol !== "admin") {
+      setSolicitudes([]);
+      return;
+    }
+
+    let activo = true;
+    const cargar = async () => {
+      const resultado = await listarSolicitudesSoporte();
+      if (activo && resultado.ok) setSolicitudes(resultado.solicitudes);
+    };
+
+    void cargar();
+    const intervalo = window.setInterval(() => void cargar(), 30_000);
+    return () => {
+      activo = false;
+      window.clearInterval(intervalo);
+    };
+  }, [cargandoAcceso, rol]);
+
   const lista = avisos ?? [];
   const leidas = lista.filter((aviso) => aviso.leida_en).length;
+  const nuevas = sinLeer + solicitudes.length;
 
   return (
     <div ref={contenedor} className={cn("relative", className)}>
@@ -104,8 +135,8 @@ export function CampanaNotificaciones({
         type="button"
         onClick={() => setAbierto((previo) => !previo)}
         aria-label={
-          sinLeer > 0
-            ? `Notificaciones: ${sinLeer} sin leer`
+          nuevas > 0
+            ? `Notificaciones: ${nuevas} sin leer`
             : "Notificaciones"
         }
         aria-expanded={abierto}
@@ -113,12 +144,12 @@ export function CampanaNotificaciones({
         className="focus-ring relative inline-flex h-11 w-11 items-center justify-center rounded-md text-ink-2 transition-colors duration-[var(--dur)] ease-paper hover:bg-surface-2 hover:text-ink"
       >
         <Bell aria-hidden="true" className="h-[18px] w-[18px]" />
-        {sinLeer > 0 ? (
+        {nuevas > 0 ? (
           <span
             aria-hidden="true"
             className="tabular absolute right-1.5 top-1.5 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-danger px-1 text-[10px] font-bold leading-none text-surface"
           >
-            {sinLeer > 99 ? "99+" : sinLeer}
+            {nuevas > 99 ? "99+" : nuevas}
           </span>
         ) : null}
       </button>
@@ -149,8 +180,8 @@ export function CampanaNotificaciones({
           <div className="flex items-center gap-1.5 border-b border-line px-4 py-3">
             <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
               Notificaciones
-              {sinLeer > 0 ? (
-                <span className="ml-1.5 text-ink-3">({sinLeer})</span>
+              {nuevas > 0 ? (
+                <span className="ml-1.5 text-ink-3">({nuevas})</span>
               ) : null}
             </p>
 
@@ -190,7 +221,36 @@ export function CampanaNotificaciones({
           </div>
 
           <ul className="max-h-[55vh] divide-y divide-line overflow-y-auto overscroll-contain sm:max-h-[60vh]">
-            {lista.length === 0 ? (
+            {solicitudes.map((solicitud) => (
+              <li key={solicitud.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSolicitudAbierta(solicitud);
+                    setAbierto(false);
+                  }}
+                  className="focus-ring flex w-full items-start gap-3 bg-danger-soft/60 px-4 py-3 text-left transition-colors hover:bg-danger-soft"
+                >
+                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-md bg-danger text-surface">
+                    <LifeBuoy aria-hidden="true" className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-danger">
+                      Solicitud de soporte técnico
+                    </span>
+                    <span className="mt-0.5 block break-words text-sm text-ink">
+                      El equipo de soporte técnico quiere ingresar por este motivo:
+                      {" "}
+                      {solicitud.motivo}
+                    </span>
+                    <span className="mt-1 block text-xs text-ink-2">
+                      Tocá para generar el código de 6 dígitos.
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+            {lista.length === 0 && solicitudes.length === 0 ? (
               <li className="px-4 py-8 text-center">
                 <p className="text-sm font-medium text-ink">Todo al día</p>
                 <p className="mt-1 text-sm text-ink-2">
@@ -252,6 +312,12 @@ export function CampanaNotificaciones({
         </div>
         </>
       ) : null}
+
+      <SolicitudSoporteModal
+        solicitud={solicitudAbierta}
+        open={Boolean(solicitudAbierta)}
+        onClose={() => setSolicitudAbierta(null)}
+      />
     </div>
   );
 }

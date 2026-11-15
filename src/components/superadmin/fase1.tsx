@@ -33,7 +33,8 @@ import {
   type EventoAuditoria,
   type ResumenCuenta,
 } from "@/lib/auditoriaNube";
-import { iniciarImpersonacion } from "@/lib/impersonacionNube";
+import { iniciarImpersonacionConCodigo } from "@/lib/impersonacionNube";
+import { crearSolicitudSoportePorUsuario } from "@/lib/soporteConsentimientoNube";
 
 /** Tono del badge según la familia de la acción. */
 function tonoAccion(accion: string): BadgeTone {
@@ -215,6 +216,9 @@ export function SeccionSoporte({ cuentas }: { cuentas: UsuarioNube[] }) {
   const [cargando, setCargando] = useState(false);
   const [resumen, setResumen] = useState<ResumenCuenta | null>(null);
   const [entrando, setEntrando] = useState(false);
+  const [solicitando, setSolicitando] = useState(false);
+  const [solicitudId, setSolicitudId] = useState<string | null>(null);
+  const [codigo, setCodigo] = useState("");
 
   const ver = useCallback(async () => {
     if (!userId) {
@@ -251,8 +255,7 @@ export function SeccionSoporte({ cuentas }: { cuentas: UsuarioNube[] }) {
     });
   }, [motivo, toast, userId]);
 
-  /** Impersonación real: pide el link a la Edge Function y redirige. */
-  const entrar = useCallback(async () => {
+  const solicitar = useCallback(async () => {
     if (!userId) {
       toast({ title: "Elegí una cuenta", tone: "error" });
       return;
@@ -260,34 +263,64 @@ export function SeccionSoporte({ cuentas }: { cuentas: UsuarioNube[] }) {
     if (motivo.trim().length < 3) {
       toast({
         title: "Motivo obligatorio",
-        description:
-          "La impersonación siempre pide motivo: queda registrada con tu email.",
+        description: "La dueña necesita saber por qué pedís acceso.",
         tone: "error",
       });
       return;
     }
 
-    setEntrando(true);
-    const cuenta = cuentas.find((item) => item.user_id === userId);
-    const resultado = await iniciarImpersonacion(
-      userId,
-      motivo,
-      cuenta?.email ?? undefined,
-    );
-    setEntrando(false);
+    setSolicitando(true);
+    const resultado = await crearSolicitudSoportePorUsuario(userId, motivo);
+    setSolicitando(false);
 
-    if (!resultado.ok || (!resultado.actionLink && !resultado.redirectTo)) {
+    if (!resultado.ok || !resultado.solicitudId) {
       toast({
-        title: "No pudimos entrar como esa cuenta",
+        title: "No pudimos solicitar acceso",
         description: resultado.error ?? "Probá de nuevo.",
         tone: "error",
       });
       return;
     }
 
-    // Guardamos la sesión propia antes de salir (lo hace iniciarImpersonacion).
-    window.location.assign(resultado.actionLink ?? resultado.redirectTo ?? "/");
+    setSolicitudId(resultado.solicitudId);
+    setCodigo("");
+    toast({
+      title: "Solicitud enviada",
+      description:
+        "Pedile a la dueña que entre a su campanita y genere el código de 6 dígitos.",
+      tone: "success",
+    });
   }, [motivo, toast, userId]);
+
+  const entrarConCodigo = useCallback(async () => {
+    if (!solicitudId) return;
+    if (!/^\d{6}$/.test(codigo.trim())) {
+      toast({
+        title: "Código inválido",
+        description: "Ingresá los 6 dígitos que te dio la dueña.",
+        tone: "error",
+      });
+      return;
+    }
+
+    setEntrando(true);
+    const resultado = await iniciarImpersonacionConCodigo(
+      solicitudId,
+      codigo,
+    );
+    setEntrando(false);
+
+    if (!resultado.ok || (!resultado.actionLink && !resultado.redirectTo)) {
+      toast({
+        title: "No pudimos entrar como esa cuenta",
+        description: resultado.error ?? "El código puede haber vencido.",
+        tone: "error",
+      });
+      return;
+    }
+
+    window.location.assign(resultado.actionLink ?? resultado.redirectTo ?? "/");
+  }, [codigo, solicitudId, toast]);
 
   return (
     <section className="space-y-4">
@@ -339,19 +372,50 @@ export function SeccionSoporte({ cuentas }: { cuentas: UsuarioNube[] }) {
 
           <Button
             variant="outline"
-            onClick={() => void entrar()}
-            loading={entrando}
+            onClick={() => void solicitar()}
+            loading={solicitando}
             disabled={!userId}
             iconLeft={<LifeBuoy className="h-4 w-4" />}
           >
-            Entrar como esta cuenta (15 min)
+            Solicitar Acceso
           </Button>
         </div>
 
+        {solicitudId ? (
+          <div className="space-y-3 rounded-lg border border-amber/30 bg-amber-soft/40 p-3">
+            <Field
+              label="Ingresá el código de 6 dígitos que te dio la dueña"
+              htmlFor="soporte-codigo"
+              hint="El código vence a los 15 minutos de ser generado."
+            >
+              <Input
+                id="soporte-codigo"
+                value={codigo}
+                onChange={(evento) =>
+                  setCodigo(evento.target.value.replace(/\D/g, "").slice(0, 6))
+                }
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                placeholder="847291"
+                className="font-mono text-lg tracking-[0.3em]"
+              />
+            </Field>
+            <Button
+              onClick={() => void entrarConCodigo()}
+              loading={entrando}
+              disabled={codigo.length !== 6}
+              iconLeft={<LifeBuoy className="h-4 w-4" />}
+            >
+              Validar código e ingresar
+            </Button>
+          </div>
+        ) : null}
+
         <p className="text-sm text-ink-3">
-          “Entrar como” abre una sesión real de esa cuenta por 15 minutos y queda
-          auditada con tu email y el motivo. Arriba de la app vas a ver el aviso
-          para salir.
+          “Solicitar Acceso” avisa a la dueña desde su campanita. Ella decide si
+          autoriza lectura o escritura y genera un código de 6 dígitos. La sesión
+          dura 15 minutos y queda auditada.
         </p>
 
         {resumen ? (
