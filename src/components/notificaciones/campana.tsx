@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   Bell,
@@ -80,6 +81,7 @@ export function CampanaNotificaciones({
   const [solicitudes, setSolicitudes] = useState<SolicitudSoporte[]>([]);
   const [solicitudAbierta, setSolicitudAbierta] = useState<SolicitudSoporte | null>(null);
   const contenedor = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
 
   const cerrar = useCallback(() => setAbierto(false), []);
 
@@ -87,7 +89,13 @@ export function CampanaNotificaciones({
     if (!abierto) return;
 
     const alClicFuera = (evento: MouseEvent) => {
-      if (!contenedor.current?.contains(evento.target as Node)) cerrar();
+      const objetivo = evento.target as Node;
+      if (
+        !contenedor.current?.contains(objetivo) &&
+        !panel.current?.contains(objetivo)
+      ) {
+        cerrar();
+      }
     };
     const alEscape = (evento: KeyboardEvent) => {
       if (evento.key === "Escape") cerrar();
@@ -150,28 +158,30 @@ export function CampanaNotificaciones({
         ) : null}
       </button>
 
-      {abierto ? (
-        <>
-          {/* Velo en móvil: un toque fuera cierra el panel. */}
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-hidden="true"
-            onClick={cerrar}
-            className="fixed inset-0 z-40 cursor-default bg-ink/10 sm:hidden"
-          />
+      {abierto && typeof document !== "undefined"
+        ? createPortal(
+            <>
+              {/* Velo móvil: cierra al tocar fuera. En escritorio se usa el clic fuera. */}
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                onClick={cerrar}
+                className="fixed inset-0 z-[998] cursor-default bg-ink/10 sm:hidden"
+              />
 
-          <div
-            role="dialog"
-            aria-label="Notificaciones"
-            className={cn(
-              "absolute right-0 mt-2 w-[calc(100vw-32px)] overflow-hidden rounded-xl border border-line bg-surface shadow-xl sm:w-80",
-              "z-[100]",
-              alineacion === "derecha"
-                ? "top-[calc(100%+0.5rem)]"
-                : "top-[calc(100%+0.5rem)] sm:bottom-0 sm:left-full sm:right-auto sm:top-auto sm:ml-2",
-            )}
-          >
+              <div
+                ref={panel}
+                role="dialog"
+                aria-label="Notificaciones"
+                className={cn(
+                  // Portal al body: ningún overflow-hidden, transform o
+                  // stacking context del header/riel puede tapar el panel.
+                  "fixed left-auto right-4 top-16 z-[999] flex max-h-[calc(100dvh-5rem)] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-xl",
+                  alineacion === "izquierda" &&
+                    "lg:bottom-6 lg:left-[264px] lg:right-auto lg:top-auto",
+                )}
+              >
           <div className="flex items-center gap-1.5 border-b border-line px-4 py-3">
             <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
               Notificaciones
@@ -291,9 +301,11 @@ export function CampanaNotificaciones({
               </button>
             </div>
           ) : null}
-        </div>
-        </>
-      ) : null}
+              </div>
+            </>,
+            document.body,
+          )
+        : null}
 
       <SolicitudSoporteModal
         solicitud={solicitudAbierta}
