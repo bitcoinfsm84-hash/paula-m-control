@@ -1,4 +1,7 @@
 -- ============================================================================
+-- ⚠️ OBSOLETO: este script usaba Picsum. NO EJECUTAR.
+-- Usar `supabase/sql/emergencia-unsplash-bulk.sql` (solo Unsplash).
+-- ============================================================================
 -- REACTIVAR CATÁLOGO COMPLETO + FOTO ÚNICA POR PRODUCTO
 -- ============================================================================
 -- Seguro: NO borra filas. Solo:

@@ -12,18 +12,7 @@ const nextConfig = {
         hostname: "*.supabase.co",
         pathname: "/storage/v1/object/public/**",
       },
-      // Fotos de prueba del catálogo (seed local/staging).
-      {
-        protocol: "https",
-        hostname: "picsum.photos",
-        pathname: "/**",
-      },
-      // Picsum redirige a su CDN de Fastly; se permite por si se usa la URL final.
-      {
-        protocol: "https",
-        hostname: "fastly.picsum.photos",
-        pathname: "/**",
-      },
+      // Fotos de prueba del catálogo (Unsplash).
       {
         protocol: "https",
         hostname: "images.unsplash.com",

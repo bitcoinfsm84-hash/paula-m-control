@@ -54,8 +54,6 @@ export function imagenParaCompartir(
 }
 
 const HOSTS_IMAGEN_EXTERNA = [
-  "picsum.photos",
-  "fastly.picsum.photos",
   "images.unsplash.com",
 ] as const;
 

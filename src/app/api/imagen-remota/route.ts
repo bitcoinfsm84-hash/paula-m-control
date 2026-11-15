@@ -9,15 +9,11 @@ import { NextResponse } from "next/server";
  */
 
 const HOSTS_PERMITIDOS = new Set([
-  "picsum.photos",
-  "fastly.picsum.photos",
   "images.unsplash.com",
 ]);
 
 function hostPermitido(hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  if (HOSTS_PERMITIDOS.has(host)) return true;
-  return host.endsWith(".picsum.photos");
+  return HOSTS_PERMITIDOS.has(hostname.toLowerCase());
 }
 
 export async function GET(request: Request) {
