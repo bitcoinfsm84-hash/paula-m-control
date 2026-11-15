@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -97,6 +97,10 @@ function mensajeDeError(error: unknown): string {
 
 export default function NuevaVentaPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const productoIdUrl = searchParams.get("producto_id");
+  const clienteIdUrl = searchParams.get("cliente_id");
+  const precargaHecha = useRef(false);
   const { toast } = useToast();
   const { clientes, isLoading: cargandoClientes } = useClientes();
   const { productos, isLoading: cargandoProductos } = useProductos();
@@ -132,6 +136,74 @@ export default function NuevaVentaPage() {
     () => new Map(productos.map((producto) => [producto.id, producto])),
     [productos],
   );
+
+  // Fase 33: deep link desde el catálogo. Precarga una sola vez el producto
+  // y, si viene, el cliente. No pisa un carrito que ya exista.
+  useEffect(() => {
+    if (precargaHecha.current) return;
+
+    if (!productoIdUrl && !clienteIdUrl) {
+      precargaHecha.current = true;
+      return;
+    }
+    if (cargandoProductos || cargandoClientes) return;
+
+    const producto = productoIdUrl
+      ? productos.find((fila) => fila.id === productoIdUrl)
+      : null;
+    const clienteValido = clienteIdUrl
+      ? clientes.find((fila) => fila.id === clienteIdUrl)
+      : null;
+
+    if (clienteValido) setClienteId(clienteValido.id);
+
+    if (producto) {
+      if (producto.stock_actual > 0) {
+        setItems((previos) =>
+          previos.some((item) => item.productoId === producto.id)
+            ? previos
+            : [
+                ...previos,
+                {
+                  productoId: producto.id,
+                  nombre: producto.nombre,
+                  precioUnitario: producto.precio_venta,
+                  cantidad: 1,
+                },
+              ],
+        );
+        toast({
+          title: "Producto precargado",
+          description: `${producto.nombre} ya está en el carrito.`,
+          tone: "success",
+        });
+      } else {
+        toast({
+          title: "Producto sin stock",
+          description: "No se agregó al carrito porque no tiene unidades.",
+          tone: "error",
+        });
+      }
+    } else if (productoIdUrl) {
+      toast({
+        title: "No encontramos el producto",
+        description: "Puede haber sido dado de baja o no pertenece a tu catálogo.",
+        tone: "error",
+      });
+    }
+
+    if (clienteValido && producto) setPaso(2);
+    else if (clienteValido && !productoIdUrl) setPaso(2);
+    precargaHecha.current = true;
+  }, [
+    cargandoClientes,
+    cargandoProductos,
+    clienteIdUrl,
+    clientes,
+    productoIdUrl,
+    productos,
+    toast,
+  ]);
 
   const subtotalProductos = useMemo(
     () =>

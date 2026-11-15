@@ -90,8 +90,10 @@ export function AccionesProducto({
   const rutaCanonica = urlProducto(
     negocio.slug,
     producto.slug ?? producto.id,
+    referido,
   );
-  const url = origen ? urlAbsoluta(rutaCanonica, origen) : rutaCanonica;
+  const rutaVenta = `${rutaCanonica}${rutaCanonica.includes("?") ? "&" : "?"}vender=1`;
+  const url = origen ? urlAbsoluta(rutaVenta, origen) : rutaVenta;
   const whatsapp = linkWhatsappCompraProducto(
     negocio.telefono,
     producto.nombre,
@@ -106,7 +108,7 @@ export function AccionesProducto({
     const absoluta =
       typeof window !== "undefined"
         ? urlAbsoluta(
-            urlProducto(negocio.slug, producto.slug ?? producto.id),
+            rutaVenta,
             window.location.origin,
           )
         : url;
