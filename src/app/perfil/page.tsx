@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
-import { Camera, Check, ChevronDown, Mail, MapPin, Palette, Phone, Store, UserRound } from "lucide-react";
+import { Camera, Check, ChevronDown, Mail, MapPin, Palette, Phone, ShieldCheck, Store, UserRound } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import {
 import { useSettings } from "@/hooks/useData";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { actualizarNegocio } from "@/lib/negocioNube";
+import { RegistroAccesos } from "@/components/cuenta/registro-accesos";
 import { comprimirFoto } from "@/lib/imagen";
 import { initials } from "@/lib/format";
 import {
@@ -526,6 +527,31 @@ export default function PerfilPage() {
           </div>
         </div>
       </Card>
+
+      <Card>
+        <div className="space-y-3 p-4 md:p-5">
+          <div className="flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+              <ShieldCheck aria-hidden="true" className="h-6 w-6" />
+            </span>
+            <div>
+              <h2 className="text-h3 text-ink">Privacidad y Seguridad de Datos</h2>
+              <p className="mt-1 text-sm leading-relaxed text-ink-2">
+                Tus ventas, clientes y ganancias están encriptados. El
+                Superadministrador del sistema NO tiene acceso a tu contabilidad,
+                solo al estado de tu suscripción.
+              </p>
+            </div>
+          </div>
+          <p className="flex items-center gap-2 rounded-md border border-accent/20 bg-accent-soft/40 px-3 py-2 text-xs text-ink-2">
+            <ShieldCheck aria-hidden="true" className="h-4 w-4 shrink-0 text-accent" />
+            Tus datos financieros están aislados por negocio mediante RLS. El
+            soporte técnico solo puede ver el estado de la cuenta.
+          </p>
+        </div>
+      </Card>
+
+      <RegistroAccesos />
 
       <p className="text-center text-xs text-ink-3">
         La foto y los datos se guardan en este dispositivo, dentro de tu cuenta.{" "}

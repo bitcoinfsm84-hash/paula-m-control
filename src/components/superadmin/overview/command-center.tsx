@@ -14,6 +14,8 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { formatearUsd } from "@/lib/suscripcion";
+import { calcularUnitEconomics } from "@/lib/saasMetricas";
+import { ActividadEnVivo } from "./actividad-en-vivo";
 import {
   obtenerMetricasSaas,
   type MetricasSaas,
@@ -289,6 +291,16 @@ export function CommandCenter() {
   const [negocios, setNegocios] = useState<NegocioAdmin[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cac, setCac] = useState(0);
+
+  useEffect(() => {
+    try {
+      const guardado = Number(window.localStorage.getItem("pm.sa.cac") ?? 0);
+      if (Number.isFinite(guardado) && guardado >= 0) setCac(guardado);
+    } catch {
+      /* almacenamiento bloqueado */
+    }
+  }, []);
 
   useEffect(() => {
     let activo = true;
@@ -324,10 +336,34 @@ export function CommandCenter() {
   const mrr = metricas?.mrrUsd ?? 0;
   const activos = metricas?.negociosActivos ?? 0;
   const trial = metricas?.negociosTrial ?? 0;
+  const vencidos = metricas?.negociosVencidos ?? 0;
+  const totalNegocios = metricas?.negociosTotal ?? 0;
+  const unit = useMemo(
+    () =>
+      calcularUnitEconomics({
+        mrrUsd: mrr,
+        activos,
+        vencidos,
+        total: totalNegocios,
+        cacUsd: cac,
+      }),
+    [mrr, activos, vencidos, totalNegocios, cac],
+  );
   const serie = useMemo(() => construirSerieMrr(mrr), [mrr]);
   const variacion = useMemo(() => variacionSerie(serie.puntos), [serie]);
   const conversion = conversionTrial(activos, trial);
   const alertas = useMemo(() => construirAlertas(negocios), [negocios]);
+
+  const guardarCac = (valor: string) => {
+    const numero = Number(valor.replace(",", "."));
+    const siguiente = Number.isFinite(numero) ? Math.max(0, numero) : 0;
+    setCac(siguiente);
+    try {
+      window.localStorage.setItem("pm.sa.cac", String(siguiente));
+    } catch {
+      /* almacenamiento bloqueado */
+    }
+  };
 
   if (cargando) return <SkeletonOverview />;
 
@@ -387,6 +423,99 @@ export function CommandCenter() {
           detalle="según planes activos"
           icono={Banknote}
         />
+      </section>
+
+      <section
+        aria-label="Unit economics"
+        className="grid gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2 xl:grid-cols-4 sm:p-5"
+      >
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+            ARR
+          </p>
+          <p className="tabular mt-1 font-display text-2xl text-ink">
+            {formatearUsd(unit.arrUsd)}
+          </p>
+          <p className="mt-1 text-xs text-ink-3">MRR × 12 meses</p>
+        </div>
+
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+            Churn rate
+          </p>
+          <p
+            className={cn(
+              "tabular mt-1 font-display text-2xl",
+              unit.saludChurn === "negative"
+                ? "text-danger"
+                : unit.saludChurn === "warning"
+                  ? "text-amber"
+                  : "text-accent",
+            )}
+          >
+            {unit.churnPct.toFixed(1)}%
+          </p>
+          <p className="mt-1 text-xs text-ink-3">negocios vencidos / total</p>
+        </div>
+
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+            LTV estimado
+          </p>
+          <p
+            className={cn(
+              "tabular mt-1 font-display text-2xl",
+              unit.saludLtv === "negative"
+                ? "text-danger"
+                : unit.saludLtv === "warning"
+                  ? "text-amber"
+                  : "text-ink",
+            )}
+          >
+            {formatearUsd(unit.ltvUsd)}
+          </p>
+          <p className="mt-1 text-xs text-ink-3">
+            ticket {formatearUsd(unit.ticketPromedioUsd)} × {unit.mesesRetencion.toFixed(0)} meses
+          </p>
+        </div>
+
+        <div>
+          <label
+            htmlFor="cac-inversor"
+            className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3"
+          >
+            CAC manual
+          </label>
+          <div className="relative mt-1">
+            <span className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-sm text-ink-3">
+              US$
+            </span>
+            <input
+              id="cac-inversor"
+              type="number"
+              min="0"
+              step="1"
+              value={cac || ""}
+              onChange={(event) => guardarCac(event.target.value)}
+              placeholder="0"
+              className="focus-ring h-9 w-full border-b border-line bg-transparent pl-8 text-xl font-semibold tabular text-ink outline-none placeholder:text-ink-3"
+            />
+          </div>
+          <p
+            className={cn(
+              "mt-1 text-xs",
+              unit.saludLtv === "negative"
+                ? "text-danger"
+                : unit.saludLtv === "warning"
+                  ? "text-amber"
+                  : "text-ink-3",
+            )}
+          >
+            {unit.ltvCac === null
+              ? "Cargá el CAC para calcular LTV/CAC"
+              : `LTV/CAC ${unit.ltvCac.toFixed(1)}×`}
+          </p>
+        </div>
       </section>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)]">
@@ -472,7 +601,7 @@ export function CommandCenter() {
           )}
 
           <Link
-            href="/superadmin/configuracion"
+            href="/superadmin/negocios"
             className="mt-4 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-line px-3 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
           >
             Ir a gestión
@@ -480,6 +609,8 @@ export function CommandCenter() {
           </Link>
         </section>
       </div>
+
+      <ActividadEnVivo />
 
       <section className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-xl border border-line bg-surface px-4 py-4 sm:grid-cols-4 sm:px-6">
         {[
