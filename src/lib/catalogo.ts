@@ -331,6 +331,47 @@ export function filtrarProductosPorCategoria(
   );
 }
 
+/** Normaliza texto de búsqueda: minúsculas y sin acentos. */
+function normalizarBusqueda(valor: string | null | undefined): string {
+  return (valor ?? "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+/**
+ * Busca en nombre, SKU (`codigo`) y categoría, en tiempo real.
+ * Vacío devuelve todos los productos.
+ */
+export function buscarProductos(
+  productos: readonly ProductoCatalogo[],
+  texto: string | null | undefined,
+): ProductoCatalogo[] {
+  const buscado = normalizarBusqueda(texto);
+  if (!buscado) return [...productos];
+  return productos.filter((producto) => {
+    const campos = [
+      producto.nombre,
+      producto.codigo,
+      producto.categoria,
+    ];
+    return campos.some((campo) => normalizarBusqueda(campo).includes(buscado));
+  });
+}
+
+/** Combina buscador + píldora de categoría (ambos filtros a la vez). */
+export function filtrarCatalogo(
+  productos: readonly ProductoCatalogo[],
+  texto: string | null | undefined,
+  categoria: string | null | undefined,
+): ProductoCatalogo[] {
+  return buscarProductos(
+    filtrarProductosPorCategoria(productos, categoria),
+    texto,
+  );
+}
+
 /** Solo productos publicables: stock > 0 (además del filtro de la RPC). */
 export function productosVisibles(
   productos: readonly ProductoCatalogo[],

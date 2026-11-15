@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import { Search, X } from "lucide-react";
 
 import {
   categoriasCatalogo,
-  filtrarProductosPorCategoria,
+  filtrarCatalogo,
   productosVisibles,
   type NegocioCatalogo,
   type ProductoCatalogo,
@@ -35,10 +36,11 @@ export function VidrieraCatalogo({
   const visibles = useMemo(() => productosVisibles(productos), [productos]);
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
   const [categoria, setCategoria] = useState<string | null>(null);
+  const [busqueda, setBusqueda] = useState("");
 
   const filtrados = useMemo(
-    () => filtrarProductosPorCategoria(visibles, categoria),
-    [visibles, categoria],
+    () => filtrarCatalogo(visibles, busqueda, categoria),
+    [visibles, busqueda, categoria],
   );
 
   return (
@@ -52,36 +54,63 @@ export function VidrieraCatalogo({
         </p>
       </div>
 
-      {categorias.length > 0 ? (
-        <div className="-mx-4 mt-4 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div
-            role="group"
-            aria-label="Filtrar por categoría"
-            className="flex w-max items-center gap-2"
-          >
-            <BotonFiltro
-              activo={categoria === null}
-              onClick={() => setCategoria(null)}
+      <div className="mt-4 space-y-3">
+        <div className="relative">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
+          />
+          <input
+            type="search"
+            value={busqueda}
+            onChange={(evento) => setBusqueda(evento.target.value)}
+            placeholder="Buscar por nombre, SKU o categoría"
+            aria-label="Buscar productos por nombre, SKU o categoría"
+            className="focus-ring min-h-[44px] w-full rounded-full border border-line bg-surface py-2.5 pl-10 pr-10 text-sm text-ink placeholder:text-ink-3"
+          />
+          {busqueda ? (
+            <button
+              type="button"
+              onClick={() => setBusqueda("")}
+              aria-label="Limpiar búsqueda"
+              className="focus-ring absolute right-2 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink"
             >
-              Todas
-            </BotonFiltro>
-            {categorias.map((nombre) => (
-              <BotonFiltro
-                key={nombre}
-                activo={categoria === nombre}
-                onClick={() => setCategoria(nombre)}
-              >
-                {nombre}
-              </BotonFiltro>
-            ))}
-          </div>
+              <X aria-hidden="true" className="h-4 w-4" />
+            </button>
+          ) : null}
         </div>
-      ) : null}
+
+        {categorias.length > 0 ? (
+          <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div
+              role="group"
+              aria-label="Filtrar por categoría"
+              className="flex w-max items-center gap-2"
+            >
+              <BotonFiltro
+                activo={categoria === null}
+                onClick={() => setCategoria(null)}
+              >
+                Todas
+              </BotonFiltro>
+              {categorias.map((nombre) => (
+                <BotonFiltro
+                  key={nombre}
+                  activo={categoria === nombre}
+                  onClick={() => setCategoria(nombre)}
+                >
+                  {nombre}
+                </BotonFiltro>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
 
       <p className="sr-only" aria-live="polite">
         {filtrados.length === 1
-          ? "1 producto en esta categoría"
-          : `${filtrados.length} productos en esta categoría`}
+          ? "1 producto encontrado"
+          : `${filtrados.length} productos encontrados`}
       </p>
 
       <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-7 sm:mt-6 md:grid-cols-3 md:gap-x-4 md:gap-y-9 xl:grid-cols-4">
@@ -98,7 +127,7 @@ export function VidrieraCatalogo({
 
       {filtrados.length === 0 ? (
         <p className="mt-6 rounded-md border border-line bg-surface px-4 py-6 text-center text-sm text-ink-2">
-          No hay productos en esta categoría.
+          No encontramos productos con esa búsqueda.
         </p>
       ) : null}
     </section>

@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { whatsappPhone } from "../src/lib/format.ts";
 import {
   categoriasCatalogo,
+  buscarProductos,
+  filtrarCatalogo,
   descripcionProducto,
   esSlugValido,
   etiquetaDisponibilidad,
@@ -271,11 +273,13 @@ function productoDe(
   nombre: string,
   categoria: string | null,
   stock: number,
+  codigo: string | null = null,
 ): ProductoCatalogo {
   return {
     id,
     nombre,
     categoria,
+    codigo,
     descripcion: null,
     precio_venta: 1000,
     stock_actual: stock,
@@ -437,4 +441,51 @@ test("el link de compra usa el WhatsApp del negocio y el mismo mensaje", () => {
     linkWhatsappCompraProducto(null, "Blusa de seda", "VES-001", 15900, url),
     null,
   );
+});
+
+test("el buscador filtra por nombre, SKU y categoría sin acentos", () => {
+  const productos = [
+    productoDe("1", "Cartera de cuero cognac", "Accesorios", 2, "COU-ACC-001"),
+    productoDe("2", "Perfume Ámbar", "Perfumes", 4, "COU-PER-001"),
+    productoDe("3", "Vestido midi de satén", "Ropa", 5, "COU-ROP-001"),
+  ];
+
+  assert.deepEqual(
+    buscarProductos(productos, "cartera").map((p) => p.id),
+    ["1"],
+  );
+  assert.deepEqual(
+    buscarProductos(productos, "cou-per").map((p) => p.id),
+    ["2"],
+  );
+  assert.deepEqual(
+    buscarProductos(productos, "ambar").map((p) => p.id),
+    ["2"],
+  );
+  assert.deepEqual(
+    buscarProductos(productos, "ropa").map((p) => p.id),
+    ["3"],
+  );
+  assert.equal(buscarProductos(productos, "   ").length, 3);
+  assert.equal(buscarProductos(productos, "no existe").length, 0);
+});
+
+test("buscador y píldora de categoría se combinan", () => {
+  const productos = [
+    productoDe("1", "Cartera de cuero", "Accesorios", 2, "COU-ACC-001"),
+    productoDe("2", "Aros de plata", "Accesorios", 8, "COU-ACC-002"),
+    productoDe("3", "Vestido midi", "Ropa", 5, "COU-ROP-001"),
+  ];
+
+  assert.deepEqual(
+    filtrarCatalogo(productos, "aros", "Accesorios").map((p) => p.id),
+    ["2"],
+  );
+  // Buscar algo de otra categoría con el filtro activo no lo muestra.
+  assert.equal(filtrarCatalogo(productos, "vestido", "Accesorios").length, 0);
+  assert.deepEqual(
+    filtrarCatalogo(productos, "", "Accesorios").map((p) => p.id),
+    ["1", "2"],
+  );
+  assert.equal(filtrarCatalogo(productos, "", null).length, 3);
 });
