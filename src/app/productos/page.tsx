@@ -26,6 +26,7 @@ import { useToast } from "@/components/ui/toast";
 import { Monograma } from "@/components/productos/Monograma";
 import { construirCategorias } from "@/components/productos/categorias";
 import { NuevoProductoModal } from "@/components/productos/NuevoProductoModal";
+import { ImportExportProductos } from "@/components/productos/import-export-productos";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import {
   eliminarProductoLocal,
@@ -69,7 +70,7 @@ export default function ProductosPage() {
   const { productos, isLoading, lowStockCount, valorVentaInventario } = useProductos();
   // La revendedora consulta precios: no edita el catálogo ni ve el costo.
   // El link público y el compartir por WhatsApp son para los tres roles.
-  const { editarProductos, esAdmin, negocio, slug } = useAcceso();
+  const { acceso, editarProductos, esAdmin, negocio, slug } = useAcceso();
   const { toast } = useToast();
 
   const [busqueda, setBusqueda] = useState("");
@@ -292,6 +293,13 @@ export default function ProductosPage() {
         }
         action={
           <div className="flex flex-wrap gap-2">
+            {esAdmin ? (
+              <ImportExportProductos
+                productos={productos}
+                negocioId={negocio.id}
+                userId={acceso?.userId ?? null}
+              />
+            ) : null}
             <Button
               variant="outline"
               onClick={() => void compartirCatalogo()}
