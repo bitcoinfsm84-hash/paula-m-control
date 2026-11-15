@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { esRutaPublica, rutaDeIngreso } from "@/lib/authRoutes";
+import {
+  destinoRaizPublica,
+  esRutaPublica,
+  rutaDeIngreso,
+} from "@/lib/authRoutes";
 
 /**
  * Puerta de entrada de la app.
@@ -54,6 +58,18 @@ function tieneCookieDeSesion(request: NextRequest): boolean {
 
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  // Raíz pública (Fase 12): sin sesión, `/` lleva a la landing; con sesión,
+  // `/` sigue siendo el dashboard de la libreta. Se usa redirect (no rewrite)
+  // porque el shell del cliente decide el layout según `usePathname`: un
+  // rewrite dejaría el pathname en `/` y montaría `AuthGate`.
+  const destinoRaiz = destinoRaizPublica(
+    pathname,
+    tieneCookieDeSesion(request),
+  );
+  if (destinoRaiz) {
+    return NextResponse.redirect(new URL(destinoRaiz, request.url));
+  }
 
   if (esRutaPublica(pathname)) {
     return NextResponse.next();

@@ -789,3 +789,12 @@ CREATE POLICY "impersonaciones_select_super" ON public.impersonaciones
 -- negocio/rol con f10_puede_escribir_foto; revendedor y anon solo leen.
 -- Migración formal: supabase/migrations/20261123000000_storage_roles.sql
 -- Documentación: CATALOGO-PUBLICO.md
+
+-- ==============================================================================
+-- 29. MÉTRICAS SAAS PARA SUPERADMIN (FASE 12) - PASO SIGUIENTE
+-- ==============================================================================
+--     supabase/sql/fase12-metricas-saas.sql
+-- RPC `admin_metricas_saas()`: MRR de planes activos, negocios activos/trial/
+-- vencidos, ventas/clientes/productos globales y desglose por plan.
+-- Sólo superadmin; no expone datos personales.
+-- Migración formal: supabase/migrations/20261125000000_metricas_saas.sql

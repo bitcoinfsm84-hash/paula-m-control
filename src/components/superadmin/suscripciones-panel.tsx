@@ -19,6 +19,7 @@ import { NegociosCard } from "./suscripciones/negocios-card";
 import { PlanesCard } from "./suscripciones/planes-card";
 import { ReciboSheet, type ReciboPago } from "./suscripciones/recibo-sheet";
 import { pareceFaltaSql } from "./suscripciones/panelHelpers";
+import { MetricasSaas } from "./metricas-saas";
 
 /**
  * Panel de Suscripciones y billetera (Fase 4) para el superadmin.
@@ -185,6 +186,8 @@ export function SuscripcionesPanel() {
           </Button>
         }
       />
+
+      <MetricasSaas />
 
       <PlanesCard
         planes={planes}

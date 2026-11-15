@@ -150,16 +150,20 @@ entrar y las pantallas de la libreta quedan cerradas.
     Incluye la Fase 10 (SKU + bucket + RPC) y la 10.1 (políticas de Storage por
     rol) en orden, sin tocar `storage.objects` con `ALTER TABLE`. No ejecutes
     archivos con “test” en el nombre en Supabase.
-11. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
+11. Para el cockpit de inversores, ejecutá
+    [`supabase/sql/fase12-metricas-saas.sql`](./supabase/sql/fase12-metricas-saas.sql):
+    crea `admin_metricas_saas()` (MRR, activos/trial/vencidos, ventas, clientes
+    y productos, sólo superadmin).
+12. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
     Google Cloud siguiendo [`AUTENTICACION-GOOGLE.md`](./AUTENTICACION-GOOGLE.md).
-12. Copiá `.env.example` a `.env.local` y completá:
+13. Copiá `.env.example` a `.env.local` y completá:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
 ```
 
-13. En **Authentication → URL Configuration** agregá la URL del sitio y
+14. En **Authentication → URL Configuration** agregá la URL del sitio y
    `https://TU-APP.vercel.app/auth/callback` (y `http://localhost:3000/auth/callback`
    para desarrollo).
 

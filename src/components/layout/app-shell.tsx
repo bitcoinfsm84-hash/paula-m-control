@@ -112,8 +112,10 @@ export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname() ?? "/";
 
   if (esRutaPublica(pathname)) {
+    // Landing y demo traen su propio footer comercial; evitamos duplicarlo.
+    const mostrarFooter = !["/login", "/inicio", "/demo"].includes(pathname);
     return (
-      <PublicShell mostrarFooter={pathname !== "/login"}>
+      <PublicShell mostrarFooter={mostrarFooter}>
         {children}
       </PublicShell>
     );

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  destinoRaizPublica,
   esRutaPublica,
   normalizarRuta,
   rutaDeIngreso,
@@ -28,6 +29,10 @@ test("las rutas públicas se pueden abrir sin sesión", () => {
     "/invitacion",
     "/invitacion/0f4c2b8e-1111-4111-8111-111111111111",
     "/invitacion/0f4c2b8e-1111-4111-8111-111111111111/",
+    // Landing comercial y demo (Fase 12).
+    "/inicio",
+    "/inicio/",
+    "/demo",
   ]) {
     assert.equal(esRutaPublica(ruta), true, `esperaba pública: ${ruta}`);
   }
@@ -39,6 +44,8 @@ test("una ruta que empieza como el catálogo o la invitación pero no lo es sigu
     "/catalogo-privado",
     "/invitaciones",
     "/invitacion-privada",
+    "/inicios",
+    "/demos",
   ]) {
     assert.equal(esRutaPublica(ruta), false, `esperaba privada: ${ruta}`);
   }
@@ -79,6 +86,19 @@ test("rutaSegura solo acepta destinos internos", () => {
   assert.equal(rutaSegura("clientes"), "/");
   assert.equal(rutaSegura(null), "/");
   assert.equal(rutaSegura(undefined, "/admin"), "/admin");
+});
+
+test("la raíz sin sesión va a la landing y con sesión al dashboard", () => {
+  assert.equal(destinoRaizPublica("/", false), "/inicio");
+  assert.equal(destinoRaizPublica("", false), "/inicio");
+  assert.equal(destinoRaizPublica("/?utm=ig", false), "/inicio");
+
+  // Con sesión, `/` sigue siendo el dashboard.
+  assert.equal(destinoRaizPublica("/", true), null);
+
+  // Otras rutas no se tocan desde esta regla.
+  assert.equal(destinoRaizPublica("/clientes", false), null);
+  assert.equal(destinoRaizPublica("/inicio", false), null);
 });
 
 test("rutaDeIngreso conserva pathname y búsqueda", () => {

@@ -23,6 +23,9 @@ export const RUTAS_PUBLICAS: readonly string[] = [
   "/catalogo",
   // Invitación por link: la persona que la recibe puede no tener sesión todavía.
   "/invitacion",
+  // Landing comercial y demo pública (Fase 12).
+  "/inicio",
+  "/demo",
 ];
 
 /** Prefijos públicos (el callback de OAuth, los iconos, el catálogo y las invitaciones). */
@@ -86,4 +89,18 @@ export function rutaSegura(
 export function rutaDeIngreso(pathname: string, search = ""): string {
   const destino = `${normalizarRuta(pathname)}${search ?? ""}`;
   return `/login?next=${encodeURIComponent(destino)}`;
+}
+
+/**
+ * Destino de la raíz pública (Fase 12).
+ *
+ * `/` es el dashboard para quien tiene sesión, pero sin sesión mostramos la
+ * landing comercial. Devuelve `/inicio` solo en ese caso; el middleware decide
+ * el `NextResponse.redirect`. Es puro para poder testearlo sin NextRequest.
+ */
+export function destinoRaizPublica(
+  pathname: string,
+  tieneSesion: boolean,
+): string | null {
+  return normalizarRuta(pathname) === "/" && !tieneSesion ? "/inicio" : null;
 }
