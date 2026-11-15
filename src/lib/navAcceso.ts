@@ -40,6 +40,7 @@ export const DESTINOS_NAV: readonly DestinoNav[] = [
   { href: "/clientes", etiqueta: "Clientes", roles: ROLES_LIBRETA },
   { href: "/ventas", etiqueta: "Ventas", roles: ROLES_LIBRETA },
   { href: "/productos", etiqueta: "Catálogo", roles: ROLES_LIBRETA },
+  { href: "/rendimiento", etiqueta: "Mi rendimiento", roles: ["revendedor"] },
   { href: "/admin", etiqueta: "Balance", roles: ["admin"] },
   { href: RUTA_SUPERADMIN, etiqueta: "Superadmin", roles: ["superadmin"] },
 ];

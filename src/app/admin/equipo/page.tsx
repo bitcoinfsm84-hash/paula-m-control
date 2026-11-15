@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  actualizarComision,
+  listarComisionesEquipo,
+} from "@/lib/rendimientoNube";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
@@ -9,6 +13,7 @@ import {
   RotateCcw,
   UserPlus,
   UserX,
+  Percent,
 } from "lucide-react";
 
 import { useAcceso } from "@/components/auth/AccesoProvider";
@@ -21,6 +26,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Input } from "@/components/ui/input";
+import { Sheet } from "@/components/ui/sheet";
 import { PageHeader } from "@/components/ui/page-header";
 import { Segmented } from "@/components/ui/segmented";
 import { ListSkeleton } from "@/components/ui/skeleton";
@@ -165,6 +171,10 @@ function EquipoContenido() {
 
   const [aDesactivar, setADesactivar] = useState<MiembroEquipo | null>(null);
   const [accionando, setAccionando] = useState<string | null>(null);
+  const [comisiones, setComisiones] = useState<Map<string, number>>(new Map());
+  const [comisionMiembro, setComisionMiembro] = useState<MiembroEquipo | null>(null);
+  const [porcentajeComision, setPorcentajeComision] = useState("0");
+  const [guardandoComision, setGuardandoComision] = useState(false);
   const [avisoAccion, setAvisoAccion] = useState<{
     tono: TonoMensajeEquipo;
     texto: string;
@@ -217,6 +227,12 @@ function EquipoContenido() {
     void cargar();
   }, [cargar]);
 
+  useEffect(() => {
+    void listarComisionesEquipo().then((resultado) => {
+      if (resultado.ok) setComisiones(resultado.comisiones);
+    });
+  }, []);
+
   /**
    * Invitaciones por link sin usar (Fase 6).
    *
@@ -256,6 +272,41 @@ function EquipoContenido() {
   useEffect(() => {
     void cargarPendientes();
   }, [cargarPendientes]);
+
+  const abrirComision = (miembro: MiembroEquipo) => {
+    setComisionMiembro(miembro);
+    setPorcentajeComision(String(comisiones.get(miembro.usuarioId) ?? 0));
+  };
+
+  const guardarComision = async () => {
+    if (!comisionMiembro) return;
+    const valor = Number(porcentajeComision.replace(",", "."));
+    if (!Number.isFinite(valor) || valor < 0 || valor > 100) {
+      toast({ title: "Ingresá un porcentaje entre 0 y 100", tone: "error" });
+      return;
+    }
+    setGuardandoComision(true);
+    const resultado = await actualizarComision(
+      comisionMiembro.usuarioId,
+      valor,
+    );
+    setGuardandoComision(false);
+    if (!resultado.ok) {
+      toast({
+        title: "No pudimos guardar la comisión",
+        description: resultado.error,
+        tone: "error",
+      });
+      return;
+    }
+    setComisiones((actual) => {
+      const siguiente = new Map(actual);
+      siguiente.set(comisionMiembro.usuarioId, valor);
+      return siguiente;
+    });
+    toast({ title: "Comisión actualizada", tone: "success" });
+    setComisionMiembro(null);
+  };
 
   const resumen = resumenEquipo(miembros);
   const nombreDelNegocio = nombreNegocioNube ?? nombreNegocio;
@@ -757,6 +808,44 @@ function EquipoContenido() {
           ) : null}
         </Card>
       )}
+
+      <Sheet
+        open={Boolean(comisionMiembro)}
+        onClose={() => setComisionMiembro(null)}
+        title="Comisión de la revendedora"
+        description={
+          comisionMiembro
+            ? `Porcentaje que retiene ${nombreVisible(comisionMiembro)} de sus ventas.`
+            : ""
+        }
+      >
+        <div className="space-y-4">
+          <Field
+            label="Porcentaje de comisión"
+            htmlFor="equipo-comision"
+            hint="Ej. 15 para que retenga el 15% y transfiera el 85%."
+          >
+            <Input
+              id="equipo-comision"
+              type="number"
+              min="0"
+              max="100"
+              step="0.5"
+              inputMode="decimal"
+              value={porcentajeComision}
+              onChange={(evento) => setPorcentajeComision(evento.target.value)}
+            />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setComisionMiembro(null)}>
+              Cancelar
+            </Button>
+            <Button onClick={() => void guardarComision()} loading={guardandoComision}>
+              Guardar comisión
+            </Button>
+          </div>
+        </div>
+      </Sheet>
 
       <ConfirmDialog
         open={Boolean(aDesactivar)}

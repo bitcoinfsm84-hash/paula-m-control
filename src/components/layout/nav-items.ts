@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  ChartNoAxesCombined,
   Package,
   ReceiptText,
   Scale,
@@ -26,6 +27,7 @@ const ICONOS: Record<string, LucideIcon> = {
   "/clientes": Users,
   "/ventas": ReceiptText,
   "/productos": Package,
+  "/rendimiento": ChartNoAxesCombined,
   "/admin": Scale,
   "/superadmin": ShieldCheck,
 };

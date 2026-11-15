@@ -35,6 +35,7 @@ import { SinPermiso } from "@/components/auth/SinPermiso";
 import { BalanceVault } from "@/components/balance/balance-vault";
 import { actualizarNegocio } from "@/lib/negocioNube";
 import { CatalogoPublicoCard } from "@/components/cuenta/CatalogoPublicoCard";
+import { LiquidacionesRevendedoras } from "@/components/admin/liquidaciones-revendedoras";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -79,12 +80,13 @@ import { cerrarCajaLocal, calcularCierreDelDia, obtenerHistorialCierres } from "
 
 const DIAS_CORTOS = ["D", "L", "M", "M", "J", "V", "S"] as const;
 
-type Seccion = "balance" | "reportes" | "mensajes" | "cuenta";
+type Seccion = "balance" | "reportes" | "mensajes" | "liquidaciones" | "cuenta";
 
 const SECCIONES: Array<{ value: Seccion; label: string }> = [
   { value: "balance", label: "Balance" },
   { value: "reportes", label: "Reportes" },
   { value: "mensajes", label: "Mensajes" },
+  { value: "liquidaciones", label: "Liquidación Revendedoras" },
   { value: "cuenta", label: "Cuenta" },
 ];
 
@@ -152,6 +154,7 @@ function AdminContenido() {
       {seccion === "balance" ? <SeccionBalance /> : null}
       {seccion === "reportes" ? <SeccionReportes /> : null}
       {seccion === "mensajes" ? <SeccionMensajes /> : null}
+      {seccion === "liquidaciones" ? <LiquidacionesRevendedoras /> : null}
       {seccion === "cuenta" ? <SeccionCuenta /> : null}
     </div>
   );

@@ -46,6 +46,8 @@ export interface MiembroEquipo {
   activo: boolean;
   creadoEn: string | null;
   esDueno: boolean;
+  /** Fase 36: % de comisión de la revendedora. */
+  porcentajeComision?: number;
 }
 
 export interface ResultadoEquipo {

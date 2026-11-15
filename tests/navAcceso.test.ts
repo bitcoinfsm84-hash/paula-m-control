@@ -44,11 +44,11 @@ test("empleada y revendedora ven la libreta pero nunca Balance", () => {
   for (const rol of ["empleado", "revendedor"] as const) {
     const hrefs = navPermitida(rol);
 
-    assert.deepEqual(
-      hrefs,
-      ["/", "/clientes", "/ventas", "/productos"],
-      `navegación de ${rol}`,
-    );
+    const esperado =
+      rol === "revendedor"
+        ? ["/", "/clientes", "/ventas", "/productos", "/rendimiento"]
+        : ["/", "/clientes", "/ventas", "/productos"];
+    assert.deepEqual(hrefs, esperado, `navegación de ${rol}`);
     assert.equal(hrefs.includes("/admin"), false, `${rol} no ve Balance`);
     assert.equal(
       hrefs.includes(RUTA_SUPERADMIN),
