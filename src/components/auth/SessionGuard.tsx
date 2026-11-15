@@ -21,7 +21,6 @@ import {
   getSupabaseClient,
   getSupabaseSessionConTiempo,
   isSupabaseConfigured,
-  tieneCookieDeSesionSupabase,
 } from "@/lib/supabase/client";
 import { asegurarUsuarioNube } from "@/lib/usuariosNube";
 
@@ -98,10 +97,8 @@ export function SessionGuard() {
       inicializado = true;
 
       if (!uid) {
-        // Si hay cookie pero Supabase no respondió (sin red), no expulsamos a
-        // alguien que ya había entrado: AuthGate y RLS deciden el resto.
-        if (tieneCookieDeSesionSupabase()) return;
-
+        // No hay sesión verificable: no dejamos pasar por una cookie cuyo
+        // nombre "parece" de Supabase.
         if (getActiveUserId() !== GUEST_USER_ID) clearActiveUser();
         irAlLogin();
         return;

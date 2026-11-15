@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
 import {
-  destinoRaizPublica,
   esRutaPublica,
   rutaDeIngreso,
 } from "@/lib/authRoutes";
@@ -48,37 +48,74 @@ function leerConfiguracion(): ConfigSupabase | null {
   return { url, anonKey };
 }
 
-/** ¿Hay una cookie de sesión de Supabase? (incluye cookies trozadas `.0`, `.1`). */
-function tieneCookieDeSesion(request: NextRequest): boolean {
+/** ¿Hay una cookie de sesión de Supabase? (incluye cookies trozadas `.0`, `.1`).
+ *  Es solo una pista para evitar ir a la red cuando NO hay ninguna cookie:
+ *  la autenticación real siempre se valida con `auth.getUser()`. */
+function hayCookieDeSesion(request: NextRequest): boolean {
   return request.cookies.getAll().some(({ name }) => {
     if (!name.startsWith("sb-")) return false;
     return name.endsWith("-auth-token") || name.includes("-auth-token.");
   });
 }
 
-export function middleware(request: NextRequest) {
-  const { pathname, search } = request.nextUrl;
+/**
+ * Valida la firma de la sesión contra Supabase, no solo la existencia de una
+ * cookie. Devuelve la respuesta con las cookies que Supabase haya refrescado.
+ */
+async function validarSesion(request: NextRequest): Promise<{
+  autenticado: boolean;
+  respuesta: NextResponse;
+}> {
+  const config = leerConfiguracion();
+  const respuesta = NextResponse.next({ request });
 
-  // Raíz pública (Fase 12): sin sesión, `/` lleva a la landing; con sesión,
-  // `/` sigue siendo el dashboard de la libreta. Se usa redirect (no rewrite)
-  // porque el shell del cliente decide el layout según `usePathname`: un
-  // rewrite dejaría el pathname en `/` y montaría `AuthGate`.
-  const destinoRaiz = destinoRaizPublica(
-    pathname,
-    tieneCookieDeSesion(request),
-  );
-  if (destinoRaiz) {
-    return NextResponse.redirect(new URL(destinoRaiz, request.url));
+  if (!config) {
+    return { autenticado: false, respuesta };
   }
 
+  const supabase = createServerClient(config.url, config.anonKey, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll: (
+        cookies: Array<{
+          name: string;
+          value: string;
+          options: CookieOptions;
+        }>,
+      ) => {
+        cookies.forEach(({ name, value, options }) => {
+          respuesta.cookies.set(name, value, options);
+        });
+      },
+    },
+  });
+
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    return { autenticado: Boolean(data.user) && !error, respuesta };
+  } catch {
+    return { autenticado: false, respuesta };
+  }
+}
+
+export async function middleware(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+
+  // Las rutas públicas no necesitan sesión ni red.
   if (esRutaPublica(pathname)) {
     return NextResponse.next();
   }
 
   const config = leerConfiguracion();
+  const hayCookie = hayCookieDeSesion(request);
+
+  // Raíz sin cookie: landing pública, sin ir a Supabase.
+  if (pathname === "/" && !hayCookie) {
+    return NextResponse.redirect(new URL("/inicio", request.url));
+  }
 
   if (!config) {
-    // En desarrollo (npm run dev) se permite el modo local para poder trabajar.
+    // En desarrollo se permite el modo local para poder trabajar.
     if (process.env.NODE_ENV !== "production") {
       return NextResponse.next();
     }
@@ -88,13 +125,28 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(login);
   }
 
-  if (!tieneCookieDeSesion(request)) {
+  // Sin cookie no puede haber sesión válida: evitamos una llamada de red.
+  if (!hayCookie) {
     return NextResponse.redirect(
       new URL(rutaDeIngreso(pathname, search), request.url),
     );
   }
 
-  return NextResponse.next();
+  // La cookie puede ser falsa: se valida el JWT contra Supabase.
+  const { autenticado, respuesta } = await validarSesion(request);
+
+  if (!autenticado) {
+    // La raíz vuelve a la landing; el resto, al login.
+    if (pathname === "/") {
+      return NextResponse.redirect(new URL("/inicio", request.url));
+    }
+    return NextResponse.redirect(
+      new URL(rutaDeIngreso(pathname, search), request.url),
+    );
+  }
+
+  // `/` con sesión válida sigue siendo el dashboard.
+  return respuesta;
 }
 
 export const config = {

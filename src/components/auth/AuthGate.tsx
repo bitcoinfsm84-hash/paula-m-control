@@ -8,9 +8,8 @@ import { BrandMark } from "@/components/layout/brand-mark";
 import { rutaDeIngreso } from "@/lib/authRoutes";
 import {
   getSupabaseClient,
-  getSupabaseSessionConTiempo,
+  getSupabaseUserConTiempo,
   isSupabaseConfigured,
-  tieneCookieDeSesionSupabase,
 } from "@/lib/supabase/client";
 
 type Estado = "revisando" | "adentro" | "afuera";
@@ -44,10 +43,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     };
 
     (async () => {
-      const sesion = await getSupabaseSessionConTiempo(6000);
+      const usuario = await getSupabaseUserConTiempo(6000);
       if (cancelado) return;
 
-      if (sesion || tieneCookieDeSesionSupabase()) {
+      if (usuario) {
         setEstado("adentro");
         return;
       }

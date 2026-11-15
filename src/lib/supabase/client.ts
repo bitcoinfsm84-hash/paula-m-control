@@ -1,5 +1,10 @@
 import { createBrowserClient } from "@supabase/ssr";
-import type { AuthError, Session, SupabaseClient } from "@supabase/supabase-js";
+import type {
+  AuthError,
+  Session,
+  SupabaseClient,
+  User,
+} from "@supabase/supabase-js";
 
 /**
  * Cliente de Supabase de CrediControl.
@@ -124,14 +129,34 @@ export async function getSupabaseSessionConTiempo(
  *
  * Incluye las cookies trozadas que usa @supabase/ssr (`...-auth-token.0`, etc.).
  */
-export function tieneCookieDeSesionSupabase(): boolean {
-  if (typeof document === "undefined") return false;
+/**
+ * Usuario validado por Supabase (firma del JWT), con límite de tiempo.
+ *
+ * A diferencia de `getSession`, `getUser` consulta al servidor y no acepta una
+ * cookie/localStorage falsos. Es la comprobación que usa AuthGate.
+ */
+export async function getSupabaseUserConTiempo(
+  ms = 5000,
+): Promise<User | null> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return null;
 
-  return document.cookie.split(";").some((parte) => {
-    const nombre = parte.split("=")[0]?.trim() ?? "";
-    if (!nombre.startsWith("sb-")) return false;
-    return nombre.endsWith("-auth-token") || nombre.includes("-auth-token.");
-  });
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+
+  try {
+    return await Promise.race([
+      cliente.auth
+        .getUser()
+        .then(({ data, error }) => (error ? null : data.user)),
+      new Promise<null>((resolver) => {
+        temporizador = setTimeout(() => resolver(null), ms);
+      }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    if (temporizador) clearTimeout(temporizador);
+  }
 }
 
 function mensajeDeError(error: AuthError): string {
