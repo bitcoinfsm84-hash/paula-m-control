@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { DetalleProductoPublico } from "@/components/catalogo/detalle-producto-publico";
+import { BannerIntencionVenta } from "@/components/catalogo/banner-intencion-venta";
 import { LogoNegocio } from "@/components/catalogo/logo-negocio";
+import { VolverAlCatalogo } from "@/components/catalogo/volver-al-catalogo";
 import { TemaCatalogo } from "@/components/catalogo/tema-catalogo";
 import { imagenParaCompartir } from "@/components/catalogo/helpers";
 import {
@@ -111,6 +113,9 @@ export default async function ProductoPublicoPage({
   return (
     <TemaCatalogo tema={negocio.tema_catalogo}>
       <article className="pb-4 sm:pb-6">
+      <div className="mb-2">
+        <VolverAlCatalogo fallbackHref={urlVolver} />
+      </div>
       <nav aria-label="Catálogo" className="border-b border-line pb-4">
         <Link
           href={urlVolver}
@@ -132,6 +137,19 @@ export default async function ProductoPublicoPage({
         referido={referido}
         urlVolver={urlVolver}
       />
+
+      {consulta.vender === "1" ? (
+        <BannerIntencionVenta
+          productoId={producto.id}
+          negocioId={negocio.id}
+          negocioSlug={negocio.slug}
+          clienteId={
+            typeof consulta.cliente_id === "string"
+              ? consulta.cliente_id
+              : null
+          }
+        />
+      ) : null}
 
       </article>
     </TemaCatalogo>

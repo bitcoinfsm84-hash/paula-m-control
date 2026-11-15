@@ -195,7 +195,7 @@ export function DetalleProductoPublico({
               "w-full gap-2",
             )}
           >
-            Ver todo el catálogo
+            Ir al inicio del catálogo
             <ArrowRight
               aria-hidden="true"
               className="h-4 w-4"
