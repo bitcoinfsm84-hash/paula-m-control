@@ -32,6 +32,7 @@ export interface SesionSoporte {
 export interface ResultadoInicio {
   ok: boolean;
   actionLink?: string;
+  redirectTo?: string;
   error?: string;
   expiraEn?: string;
   targetEmail?: string;
@@ -85,6 +86,8 @@ export function limpiarSesionSoporte(): void {
 interface RespuestaFuncion {
   ok?: boolean;
   error?: string;
+  hashed_token?: string;
+  email?: string;
   action_link?: string;
   expira_en?: string;
   target_email?: string;
@@ -98,6 +101,7 @@ interface RespuestaFuncion {
 export async function iniciarImpersonacion(
   targetUserId: string,
   motivo: string,
+  targetEmail?: string,
 ): Promise<ResultadoInicio> {
   const cliente = getSupabaseClient();
   if (!cliente) return { ok: false, error: "Supabase no está configurado." };
@@ -111,7 +115,12 @@ export async function iniciarImpersonacion(
 
   try {
     const { data, error } = await cliente.functions.invoke("impersonar", {
-      body: { accion: "iniciar", target_user_id: targetUserId, motivo },
+      body: {
+        accion: "iniciar",
+        target_user_id: targetUserId,
+        email: targetEmail,
+        motivo,
+      },
     });
 
     if (error) {
@@ -132,7 +141,7 @@ export async function iniciarImpersonacion(
 
     const respuesta = (data ?? {}) as RespuestaFuncion;
 
-    if (!respuesta.ok || !respuesta.action_link) {
+    if (!respuesta.ok || (!respuesta.hashed_token && !respuesta.action_link)) {
       return {
         ok: false,
         error:
@@ -152,6 +161,29 @@ export async function iniciarImpersonacion(
 
     window.localStorage.setItem(SOPORTE_KEY, JSON.stringify(guardada));
 
+    // Flujo preferido: canjear el hashed_token sin depender de redirect URLs.
+    if (respuesta.hashed_token) {
+      const { error: verifyError } = await cliente.auth.verifyOtp({
+        token_hash: respuesta.hashed_token,
+        type: "magiclink",
+      });
+
+      if (verifyError) {
+        return {
+          ok: false,
+          error: `No pudimos abrir la sesión de soporte: ${verifyError.message}`,
+        };
+      }
+
+      return {
+        ok: true,
+        redirectTo: "/",
+        expiraEn: guardada.expiraEn,
+        targetEmail: guardada.targetEmail,
+      };
+    }
+
+    // Compatibilidad con el flujo anterior de magic link.
     return {
       ok: true,
       actionLink: respuesta.action_link,

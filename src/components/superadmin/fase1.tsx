@@ -268,10 +268,15 @@ export function SeccionSoporte({ cuentas }: { cuentas: UsuarioNube[] }) {
     }
 
     setEntrando(true);
-    const resultado = await iniciarImpersonacion(userId, motivo);
+    const cuenta = cuentas.find((item) => item.user_id === userId);
+    const resultado = await iniciarImpersonacion(
+      userId,
+      motivo,
+      cuenta?.email ?? undefined,
+    );
     setEntrando(false);
 
-    if (!resultado.ok || !resultado.actionLink) {
+    if (!resultado.ok || (!resultado.actionLink && !resultado.redirectTo)) {
       toast({
         title: "No pudimos entrar como esa cuenta",
         description: resultado.error ?? "Probá de nuevo.",
@@ -281,7 +286,7 @@ export function SeccionSoporte({ cuentas }: { cuentas: UsuarioNube[] }) {
     }
 
     // Guardamos la sesión propia antes de salir (lo hace iniciarImpersonacion).
-    window.location.assign(resultado.actionLink);
+    window.location.assign(resultado.actionLink ?? resultado.redirectTo ?? "/");
   }, [motivo, toast, userId]);
 
   return (

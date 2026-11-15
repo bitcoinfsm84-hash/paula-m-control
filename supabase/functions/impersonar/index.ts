@@ -1,32 +1,39 @@
 // Supabase Edge Function: impersonar
 //
-// Soporte real: un superadmin entra como otra cuenta durante 15 minutos.
+// Entrar como otra cuenta durante 15 minutos (soporte real).
 //
-// Por qué una Edge Function: para firmar una sesión de otra persona hace falta
-// la service role key, que NUNCA puede estar en el navegador. Acá se usa del
-// lado del servidor, se valida que quien llama sea superadmin, se crea un link
-// de un solo uso (magic link) y se deja todo registrado en `audit_log`.
+// Seguridad:
+//   - Valida el JWT del llamador con la anon key.
+//   - Usa la service role SOLO del lado servidor para consultar el rol y
+//     generar el magic link.
+//   - Nunca acepta un rol enviado por el navegador.
+//   - Deja registro en `impersonaciones` y `audit_log`.
 //
 // Desplegar:
-//   supabase functions deploy impersonar --no-verify-jwt
-// (con --no-verify-jwt porque validamos el JWT a mano para poder responder JSON
-//  en vez de un 401 pelado; igual verificamos con auth.getUser()).
+//   supabase functions deploy impersonar --project-ref <PROJECT_REF> --no-verify-jwt
 //
-// Variables: SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY las
-// inyecta Supabase solo. Opcional: SITE_URL (por defecto el de los redirects).
+// `--no-verify-jwt` es necesario porque validamos el JWT a mano y queremos
+// devolver JSON incluso cuando falta o es inválido. La función igual verifica
+// la sesión con auth.getUser().
+//
+// Secrets necesarios:
+//   SUPABASE_URL
+//   SUPABASE_ANON_KEY
+//   SUPABASE_SERVICE_ROLE_KEY
+//   SITE_URL (recomendado; URL pública de la app)
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+    "authorization, x-client-info, apikey, content-type, x-supabase-api-version, accept, origin",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Max-Age": "86400",
+  Vary: "Origin",
 };
 
-/** Minutos que dura una impersonación. */
 const MINUTOS = 15;
-/** Motivo mínimo, para que el registro sirva de algo. */
 const MOTIVO_MINIMO = 3;
 
 function json(cuerpo: Record<string, unknown>, status = 200): Response {
@@ -36,10 +43,16 @@ function json(cuerpo: Record<string, unknown>, status = 200): Response {
   });
 }
 
+function texto(valor: unknown): string {
+  return typeof valor === "string" ? valor.trim() : "";
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
+  // El preflight NUNCA debe pasar por la validación de sesión.
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: CORS_HEADERS });
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
+
   if (req.method !== "POST") {
     return json({ error: "Método no permitido" }, 405);
   }
@@ -52,7 +65,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return json({ error: "Faltan variables de entorno de Supabase" }, 500);
   }
 
-  // 1) ¿Quién llama? Validamos el JWT del que pide la impersonación.
+  // 1. Validar la sesión del que llama.
   const authHeader = req.headers.get("Authorization") ?? "";
   const jwt = authHeader.replace(/^Bearer\s+/i, "").trim();
   if (!jwt) return json({ error: "Falta la sesión" }, 401);
@@ -66,7 +79,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const actor = authData?.user;
   if (authError || !actor) return json({ error: "Sesión inválida" }, 401);
 
-  // 2) ¿Es superadmin? (service role: salta RLS a propósito)
+  // 2. Cliente administrador: salta RLS a propósito y nunca llega al navegador.
   const admin = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -84,30 +97,28 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return json({ error: "Solo un superadmin puede impersonar" }, 403);
   }
 
-  // 3) Acción
-  const cuerpo = await req.json().catch(() => ({} as Record<string, unknown>));
-  const accion = String(cuerpo.accion ?? "iniciar");
+  const cuerpo = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const accion = texto(cuerpo.accion) || "iniciar";
 
-  /* ------------------------------------------------------------ finalizar */
+  // 3. Finalizar una impersonación existente.
   if (accion === "finalizar") {
-    const impersonacionId = String(cuerpo.impersonacion_id ?? "");
+    const impersonacionId = texto(cuerpo.impersonacion_id);
     if (!impersonacionId) {
       return json({ error: "Falta impersonacion_id" }, 400);
     }
 
-    const { data: fila } = await admin
+    const { data: fila, error: filaError } = await admin
       .from("impersonaciones")
       .select("id, actor_user_id, target_email, estado")
       .eq("id", impersonacionId)
       .maybeSingle();
 
+    if (filaError) return json({ error: filaError.message }, 500);
     if (!fila) return json({ error: "No encontramos esa impersonación" }, 404);
     if (fila.actor_user_id !== actor.id) {
       return json({ error: "Esa impersonación no es tuya" }, 403);
     }
-    if (fila.estado !== "activa") {
-      return json({ ok: true, ya_finalizada: true });
-    }
+    if (fila.estado !== "activa") return json({ ok: true, ya_finalizada: true });
 
     const { error: updateError } = await admin
       .from("impersonaciones")
@@ -117,9 +128,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       })
       .eq("id", impersonacionId);
 
-    if (updateError) {
-      return json({ error: updateError.message }, 500);
-    }
+    if (updateError) return json({ error: updateError.message }, 500);
 
     await admin.from("audit_log").insert({
       actor_user_id: actor.id,
@@ -134,41 +143,60 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return json({ ok: true });
   }
 
-  /* -------------------------------------------------------------- iniciar */
-  const targetId = String(cuerpo.target_user_id ?? "");
-  const motivo = String(cuerpo.motivo ?? "").trim();
+  // 4. Iniciar: acepta email (contrato nuevo) o target_user_id (compatibilidad).
+  const email = texto(cuerpo.email).toLowerCase();
+  const targetIdPedido = texto(cuerpo.target_user_id);
+  const motivo = texto(cuerpo.motivo);
 
-  if (!targetId) return json({ error: "Falta target_user_id" }, 400);
-  if (motivo.length < MOTIVO_MINIMO) {
-    return json({ error: "Escribí un motivo (mínimo 3 caracteres)" }, 400);
+  if (!email && !targetIdPedido) {
+    return json({ error: "Falta email o target_user_id" }, 400);
   }
+  if (motivo.length < MOTIVO_MINIMO) {
+    return json({ error: `Escribí un motivo (mínimo ${MOTIVO_MINIMO} caracteres)` }, 400);
+  }
+
+  let consulta = admin
+    .from("usuarios")
+    .select("user_id, email, rol")
+    .limit(1);
+
+  consulta = targetIdPedido
+    ? consulta.eq("user_id", targetIdPedido)
+    : consulta.eq("email", email);
+
+  const { data: target, error: targetError } = await consulta.maybeSingle();
+
+  if (targetError) return json({ error: targetError.message }, 500);
+  if (!target) {
+    return json(
+      { error: email ? "No existe una cuenta con ese email" : "La cuenta no existe" },
+      404,
+    );
+  }
+
+  const targetId = String(target.user_id);
+  const targetEmail = texto(target.email).toLowerCase();
+
   if (targetId === actor.id) {
     return json({ error: "No podés impersonarte a vos mismo" }, 400);
   }
-
-  const { data: target } = await admin
-    .from("usuarios")
-    .select("user_id, email, rol")
-    .eq("user_id", targetId)
-    .maybeSingle();
-
-  if (!target) return json({ error: "La cuenta no existe" }, 404);
-  if (!target.email) {
+  if (!targetEmail) {
     return json({ error: "La cuenta no tiene email para generar la sesión" }, 409);
   }
 
-  // No acumulamos impersonaciones abiertas del mismo actor.
+  // No acumular sesiones de soporte abiertas del mismo actor.
   const ahora = new Date().toISOString();
-  const { data: abiertas } = await admin
+  const { data: abiertas, error: abiertasError } = await admin
     .from("impersonaciones")
     .select("id, expira_en")
     .eq("actor_user_id", actor.id)
     .eq("estado", "activa");
 
+  if (abiertasError) return json({ error: abiertasError.message }, 500);
+
   const activas = (abiertas ?? []).filter(
     (fila) => String(fila.expira_en) > ahora,
   );
-
   if (activas.length > 0) {
     return json(
       {
@@ -188,7 +216,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       actor_user_id: actor.id,
       actor_email: actor.email ?? null,
       target_user_id: targetId,
-      target_email: target.email,
+      target_email: targetEmail,
       motivo,
       expira_en: expiraEn,
     })
@@ -202,25 +230,21 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
   }
 
-  // Link de un solo uso. Vuelve a /auth/impersonar, que canjea el token.
-  const siteUrl =
-    Deno.env.get("SITE_URL") ?? Deno.env.get("SITE_URL_FALLBACK") ?? "";
-  const redirectTo = siteUrl
-    ? `${siteUrl.replace(/\/$/, "")}/auth/impersonar`
-    : undefined;
+  // 5. Magic link. El navegador puede consumir hashed_token con verifyOtp o,
+  // como fallback, abrir action_link.
+  const siteUrl = (Deno.env.get("SITE_URL") ?? "").replace(/\/$/, "");
+  const redirectTo = siteUrl ? `${siteUrl}/auth/impersonar` : undefined;
 
-  const { data: enlace, error: enlaceError } = await admin.auth.admin.generateLink(
-    {
-      type: "magiclink",
-      email: target.email,
-      options: redirectTo ? { redirectTo } : undefined,
-    },
-  );
+  const { data: enlace, error: enlaceError } = await admin.auth.admin.generateLink({
+    type: "magiclink",
+    email: targetEmail,
+    options: redirectTo ? { redirectTo } : undefined,
+  });
 
-  const actionLink = enlace?.properties?.action_link;
+  const actionLink = enlace?.properties?.action_link ?? null;
+  const hashedToken = enlace?.properties?.hashed_token ?? null;
 
-  if (enlaceError || !actionLink) {
-    // Si falló, no dejamos la impersonación colgada como activa.
+  if (enlaceError || (!actionLink && !hashedToken)) {
     await admin
       .from("impersonaciones")
       .update({ estado: "expirada", finalizada_en: ahora })
@@ -230,7 +254,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       {
         error:
           enlaceError?.message ??
-          "Supabase no devolvió el link de acceso. Revisá que el correo esté confirmado.",
+          "Supabase no devolvió un token de acceso. Revisá que el correo esté confirmado.",
       },
       500,
     );
@@ -242,7 +266,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     accion: "impersonacion_inicio",
     entidad: "usuarios",
     entidad_id: targetId,
-    entidad_email: target.email,
+    entidad_email: targetEmail,
     detalle: {
       motivo,
       impersonacion_id: creada.id,
@@ -254,10 +278,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   return json({
     ok: true,
-    action_link: actionLink,
     impersonacion_id: creada.id,
     expira_en: expiraEn,
-    target_email: target.email,
+    target_email: targetEmail,
+    target_user_id: targetId,
+    hashed_token: hashedToken,
+    action_link: actionLink,
     minutos: MINUTOS,
   });
 });
