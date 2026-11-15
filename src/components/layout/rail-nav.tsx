@@ -137,11 +137,11 @@ export function RailNav({ overdueCount }: RailNavProps) {
 
         <div className="flex items-center justify-between gap-2 px-1">
           <SyncBadge />
-          <div className="flex items-center gap-1.5">
-            <BotonSincronizar />
-            <CampanaNotificaciones alineacion="izquierda" />
-            <ThemeToggle />
-          </div>
+          <BotonSincronizar />
+        </div>
+        <div className="relative z-50 flex items-center justify-end gap-1.5 px-1">
+          <ThemeToggle />
+          <CampanaNotificaciones alineacion="izquierda" />
         </div>
       </div>
     </aside>

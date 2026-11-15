@@ -44,7 +44,7 @@ export function AppHeader({
   return (
     <header
       className={cn(
-        "safe-pt sticky top-0 z-50 border-b border-line bg-paper",
+        "safe-pt relative z-50 sticky top-0 border-b border-line bg-paper",
         className,
       )}
     >
@@ -83,8 +83,8 @@ export function AppHeader({
           </Link>
         )}
 
-        <div className="ml-auto flex shrink-0 items-center gap-1.5">
-          {title ? null : <SyncBadge className="mr-1" />}
+        <div className="relative z-50 ml-auto flex shrink-0 items-center gap-2">
+          {title ? null : <SyncBadge className="mr-1 hidden sm:inline-flex" />}
           {action}
           {title ? null : <BotonSincronizar />}
           <CampanaNotificaciones />

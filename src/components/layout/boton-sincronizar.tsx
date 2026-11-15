@@ -74,7 +74,9 @@ export function BotonSincronizar({ className }: { className?: string }) {
         aria-hidden="true"
         className={cn("h-4 w-4 shrink-0", sincronizando && "animate-spin")}
       />
-      <span>{sincronizando ? "Sincronizando" : "Sincronizar"}</span>
+      <span className="hidden sm:inline">
+        {sincronizando ? "Sincronizando" : "Sincronizar"}
+      </span>
     </button>
   );
 }

@@ -281,7 +281,7 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
       aria-pressed={isDark}
       title={isDark ? "Activar tema claro" : "Activar tema oscuro"}
       className={cn(
-        "focus-ring inline-flex h-11 w-11 items-center justify-center rounded-md text-ink-3",
+        "focus-ring relative z-50 inline-flex h-11 w-11 items-center justify-center rounded-md text-ink-3",
         "transition-colors duration-[var(--dur)] ease-paper hover:bg-surface-2 hover:text-ink",
         className,
       )}

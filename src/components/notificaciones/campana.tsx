@@ -165,10 +165,11 @@ export function CampanaNotificaciones({
             role="dialog"
             aria-label="Notificaciones"
             className={cn(
-              "absolute right-0 z-[100] mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-surface shadow-xl",
+              "absolute right-0 mt-2 w-[calc(100vw-32px)] overflow-hidden rounded-xl border border-line bg-surface shadow-xl sm:w-80",
+              "z-[100]",
               alineacion === "derecha"
-                ? "right-0 top-[calc(100%+0.25rem)]"
-                : "left-full bottom-0 ml-2",
+                ? "top-[calc(100%+0.5rem)]"
+                : "top-[calc(100%+0.5rem)] sm:bottom-0 sm:left-full sm:right-auto sm:top-auto sm:ml-2",
             )}
           >
           <div className="flex items-center gap-1.5 border-b border-line px-4 py-3">
