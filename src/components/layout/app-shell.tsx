@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { AuthGate } from "@/components/auth/AuthGate";
 import { AccesoProvider } from "@/components/auth/AccesoProvider";
+import { CargaInicialDatos } from "@/components/auth/CargaInicialDatos";
 import { SuscripcionProvider } from "@/components/auth/SuscripcionProvider";
 import { AvisoMultitenant } from "@/components/auth/AvisoMultitenant";
 import { MigrationNotice } from "@/components/auth/MigrationNotice";
@@ -95,6 +96,7 @@ function ProtectedShell({ children }: AppShellProps) {
             id="contenido"
             className="mx-auto w-full max-w-content flex-1 px-3 pb-24 pt-4 sm:px-4 lg:px-6 lg:pb-8 lg:pt-6 safe-b"
           >
+            <CargaInicialDatos />
             <SessionGuard />
             <PerfilSync />
             <MotorNotificaciones />
