@@ -516,7 +516,7 @@ export default function NuevaVentaPage() {
       </div>
 
       {/* Pasos */}
-      <ol className="flex items-center gap-1 sm:gap-2" aria-label="Pasos de la operación">
+      <ol className="grid w-full grid-cols-3 gap-1 sm:flex sm:items-center sm:gap-2" aria-label="Pasos de la operación">
         {PASOS.map((pasoActual, indice) => {
           const completado = paso > pasoActual.numero;
           const activo = paso === pasoActual.numero;
@@ -528,13 +528,13 @@ export default function NuevaVentaPage() {
               puedeContinuarPaso2);
 
           return (
-            <li key={pasoActual.numero} className="flex flex-1 items-center gap-2">
+            <li key={pasoActual.numero} className="flex min-w-0 items-center gap-1 sm:flex-1 sm:gap-2">
               <button
                 type="button"
                 onClick={() => irAPaso(pasoActual.numero)}
                 disabled={!habilitado}
                 aria-current={activo ? "step" : undefined}
-                className={`focus-ring flex min-h-[44px] flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors sm:flex-none ${
+                className={`focus-ring flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-1.5 text-left transition-colors sm:gap-2 sm:px-2 ${
                   activo
                     ? "bg-surface"
                     : completado
@@ -543,7 +543,7 @@ export default function NuevaVentaPage() {
                 } disabled:cursor-not-allowed disabled:opacity-60`}
               >
                 <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border text-sm font-semibold tabular ${
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border text-xs font-semibold tabular sm:h-7 sm:w-7 sm:text-sm ${
                     activo
                       ? "border-accent bg-accent-soft text-accent"
                       : completado
@@ -557,7 +557,7 @@ export default function NuevaVentaPage() {
                     pasoActual.numero
                   )}
                 </span>
-                <span className="text-sm font-semibold">{pasoActual.label}</span>
+                <span className="min-w-0 truncate text-[11px] font-semibold sm:text-sm">{pasoActual.label}</span>
               </button>
               {indice < PASOS.length - 1 ? (
                 <span className="hidden h-px flex-1 bg-line sm:block" aria-hidden="true" />
@@ -687,9 +687,9 @@ export default function NuevaVentaPage() {
           {paso === 2 && !esPrestamo ? (
             <Card>
               <div className="p-4 md:p-5 space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-h2 text-ink">¿Qué se lleva?</h2>
-                  <Badge tone="outline">
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <h2 className="min-w-0 flex-1 text-h2 text-ink">¿Qué se lleva?</h2>
+                  <Badge tone="outline" className="shrink-0">
                     {items.length === 0
                       ? "Vacío"
                       : `${items.length} en la venta`}
@@ -746,7 +746,8 @@ export default function NuevaVentaPage() {
                     No hay productos que coincidan con “{buscarProducto}”.
                   </p>
                 ) : (
-                  <ul className="max-h-[20rem] overflow-y-auto rounded-md border border-line">
+                  <div className="w-full min-w-0 overflow-hidden rounded-md border border-line">
+                    <ul className="max-h-[20rem] w-full overflow-y-auto">
                     {productosFiltrados.map((producto) => {
                       const enCarrito =
                         items.find((item) => item.productoId === producto.id)?.cantidad ?? 0;
@@ -755,8 +756,10 @@ export default function NuevaVentaPage() {
 
                       return (
                         <li key={producto.id} className="ledger-row">
-                          <div className="flex items-center gap-3 px-3 py-2.5">
-                            <Monograma nombre={producto.nombre} size={38} />
+                          <div className="flex w-full min-w-0 items-center justify-between gap-3 px-3 py-2.5">
+                            <div className="shrink-0">
+                              <Monograma nombre={producto.nombre} size={38} />
+                            </div>
                             <div className="min-w-0 flex-1">
                               <p className="truncate font-semibold text-ink">
                                 {producto.nombre}
@@ -785,7 +788,7 @@ export default function NuevaVentaPage() {
                                     ? `No queda más stock de ${producto.nombre}`
                                     : `Agregar ${producto.nombre}`
                               }
-                              className="shrink-0 gap-1"
+                              className="shrink-0 gap-1 px-2 sm:px-3"
                             >
                               <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                               Agregar
@@ -795,6 +798,7 @@ export default function NuevaVentaPage() {
                       );
                     })}
                   </ul>
+                  </div>
                 )}
 
                 <div className="space-y-2">
