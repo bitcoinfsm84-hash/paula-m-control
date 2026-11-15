@@ -27,6 +27,7 @@ import { Monograma } from "@/components/productos/Monograma";
 import { construirCategorias } from "@/components/productos/categorias";
 import { NuevoProductoModal } from "@/components/productos/NuevoProductoModal";
 import { ImportExportProductos } from "@/components/productos/import-export-productos";
+import { MasAcciones } from "@/components/productos/mas-acciones";
 import { ReemplazarFotoProducto } from "@/components/productos/reemplazar-foto-producto";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import {
@@ -282,58 +283,71 @@ export default function ProductosPage() {
 
   return (
     <div className="space-y-6 pb-8">
-      <PageHeader
-        eyebrow="Catálogo"
-        title="Productos y stock"
-        subtitle={
-          isLoading
-            ? "Cargando el catálogo…"
-            : `${productos.length} ${
-                productos.length === 1 ? "producto" : "productos"
-              } · ${formatMoney(valorVentaInventario)} a precio de venta`
-        }
-        action={
-          <div className="flex flex-wrap gap-2">
+      <header className="mb-6 flex w-full flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow">Catálogo</p>
+          <h1 className="mt-1 whitespace-nowrap text-3xl font-semibold text-ink">
+            Productos y stock
+          </h1>
+          <p className="mt-1 text-sm text-ink-3">
+            {isLoading
+              ? "Cargando el catálogo…"
+              : `${productos.length} ${
+                  productos.length === 1 ? "producto" : "productos"
+                } · ${formatMoney(valorVentaInventario)} a precio de venta`}
+          </p>
+        </div>
+
+        <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:items-center">
+          {editarProductos ? (
+            <Button
+              onClick={abrirNuevo}
+              className="w-full justify-center gap-2 md:w-auto"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              Nuevo producto
+            </Button>
+          ) : null}
+
+          <MasAcciones>
             {esAdmin ? (
               <ImportExportProductos
                 productos={productos}
                 negocioId={negocio.id}
                 userId={acceso?.userId ?? null}
+                enMenu
               />
             ) : null}
-            <Button
-              variant="outline"
+            <button
+              type="button"
+              role="menuitem"
               onClick={() => void compartirCatalogo()}
-              className="gap-2"
+              className="focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm text-ink transition-colors hover:bg-surface-2"
             >
-              <Share2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              <Share2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
               Compartir catálogo
-            </Button>
-            <Button
-              variant="outline"
+            </button>
+            <button
+              type="button"
+              role="menuitem"
               onClick={compartirCatalogoWhatsApp}
-              className="gap-2"
+              className="focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm text-ink transition-colors hover:bg-surface-2"
             >
-              <MessageCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              <MessageCircle className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
               Enviar por WhatsApp
-            </Button>
-            <Button
-              variant="outline"
+            </button>
+            <button
+              type="button"
+              role="menuitem"
               onClick={abrirCatalogoPublico}
-              className="gap-2"
+              className="focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm text-ink transition-colors hover:bg-surface-2"
             >
-              <Globe className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              <Globe className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
               Catálogo público
-            </Button>
-            {editarProductos ? (
-              <Button onClick={abrirNuevo} className="gap-2">
-                <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                Nuevo producto
-              </Button>
-            ) : null}
-          </div>
-        }
-      />
+            </button>
+          </MasAcciones>
+        </div>
+      </header>
 
       {!isLoading && lowStockCount > 0 ? (
         <div className="flex items-start gap-2 rounded-md border border-amber/40 bg-amber-soft/60 px-3 py-2.5 text-sm text-amber">

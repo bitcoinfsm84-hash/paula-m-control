@@ -65,11 +65,14 @@ export function ImportExportProductos({
   negocioId,
   userId,
   onImported,
+  enMenu = false,
 }: {
   productos: Producto[];
   negocioId: string | null;
   userId: string | null;
   onImported?: () => void;
+  /** Cuando true, los botones se muestran como ítems de un menú. */
+  enMenu?: boolean;
 }) {
   const { toast } = useToast();
   const input = useRef<HTMLInputElement>(null);
@@ -222,15 +225,19 @@ export function ImportExportProductos({
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={exportar} className="gap-2">
+      <div className={enMenu ? "flex flex-col gap-1" : "flex flex-wrap gap-2"}>
+        <Button
+          variant={enMenu ? "ghost" : "outline"}
+          onClick={exportar}
+          className={enMenu ? "w-full justify-start gap-2" : "gap-2"}
+        >
           <FileDown className="h-4 w-4" aria-hidden="true" />
           Exportar Catálogo
         </Button>
         <Button
-          variant="outline"
+          variant={enMenu ? "ghost" : "outline"}
           onClick={() => setAbierto(true)}
-          className="gap-2"
+          className={enMenu ? "w-full justify-start gap-2" : "gap-2"}
         >
           <FileUp className="h-4 w-4" aria-hidden="true" />
           Importar Catálogo
