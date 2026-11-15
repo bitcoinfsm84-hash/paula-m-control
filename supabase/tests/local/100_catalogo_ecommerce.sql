@@ -15,7 +15,7 @@
 --   * SKU duplicado en el mismo negocio falla (23505, 'ABC-1' vs 'abc-1');
 --     el mismo código en otro negocio se permite.
 --   * RPC públicas con `codigo` (9 claves por producto), sin exponer
---     pin_contabilidad/user_id/costos. Contrato anterior intacto (negocio 5 claves).
+--     pin_contabilidad/user_id/costos. Contrato anterior intacto (negocio 6 claves con tema).
 --   * Storage: bucket 'productos' público, RLS y políticas SELECT/INSERT/
 --     UPDATE/DELETE con la convención de path <negocio_id>/<archivo>;
 --     admin y empleado activo escriben en SU negocio; revendedor y anon no.
@@ -311,7 +311,7 @@ begin
     perform pg_temp.ok(v_cat->'negocio'->>'slug' = 'paula-m-control',
         'el negocio mantiene su contrato (slug)');
     select count(*) into v_c from jsonb_object_keys(v_cat->'negocio');
-    perform pg_temp.ok(v_c = 5, 'el objeto negocio mantiene sus 5 claves');
+    perform pg_temp.ok(v_c = 6, 'el objeto negocio mantiene sus 6 claves (incluye tema_catalogo)');
 
     -- El producto de prueba aparece con su código; hay 3 visibles.
     perform pg_temp.ok(jsonb_array_length(v_cat->'productos') = 3,

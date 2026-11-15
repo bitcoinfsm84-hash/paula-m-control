@@ -220,6 +220,131 @@
     --accent-soft: 42 51 28;
   }
 
+  /* --------------------------------------------------------------------------
+     Tema independiente del catálogo público (Fase 18).
+     El wrapper `[data-catalogo-tema]` lo inyecta el Server Component con el
+     valor de `negocios.tema_catalogo`; nunca lee la preferencia del visitante.
+     `:has` permite que el shell y el footer públicos hereden el mismo papel.
+     ------------------------------------------------------------------------ */
+
+  body:has([data-catalogo-tema]) {
+    background-color: rgb(var(--paper));
+    color: rgb(var(--ink));
+  }
+
+  body:has([data-catalogo-tema="libreta"]) {
+    color-scheme: light;
+    --paper: 244 241 233;
+    --surface: 252 250 245;
+    --surface-2: 240 236 225;
+    --ink: 25 23 18;
+    --ink-2: 87 83 74;
+    --ink-3: 133 127 114;
+    --line: 221 214 199;
+    --line-strong: 199 190 169;
+    --accent: 12 92 70;
+    --accent-ink: 8 64 47;
+    --accent-soft: 228 238 231;
+    --amber: 154 91 6;
+    --amber-soft: 246 233 206;
+    --danger: 156 43 32;
+    --danger-soft: 246 227 223;
+    --success: 12 92 70;
+    --success-soft: 228 238 231;
+  }
+
+  body:has([data-catalogo-tema="noir"]) {
+    color-scheme: dark;
+    --paper: 11 11 12;
+    --surface: 21 21 23;
+    --surface-2: 30 30 33;
+    --ink: 244 241 232;
+    --ink-2: 188 183 170;
+    --ink-3: 140 135 123;
+    --line: 44 44 48;
+    --line-strong: 61 61 66;
+    --accent: 212 175 55;
+    --accent-ink: 240 218 140;
+    --accent-soft: 42 36 22;
+    --amber: 224 166 75;
+    --amber-soft: 51 40 15;
+    --danger: 228 133 122;
+    --danger-soft: 51 26 23;
+    --success: 111 195 160;
+    --success-soft: 28 51 42;
+  }
+
+  body:has([data-catalogo-tema="tinta"]) {
+    color-scheme: light;
+    --paper: 232 238 242;
+    --surface: 247 250 252;
+    --surface-2: 221 231 239;
+    --ink: 20 32 46;
+    --ink-2: 63 78 94;
+    --ink-3: 107 122 137;
+    --line: 203 216 226;
+    --line-strong: 174 194 210;
+    --accent: 30 78 121;
+    --accent-ink: 22 57 89;
+    --accent-soft: 217 230 242;
+    --amber: 154 91 6;
+    --amber-soft: 246 233 206;
+    --danger: 156 43 32;
+    --danger-soft: 246 227 223;
+    --success: 12 92 70;
+    --success-soft: 228 238 231;
+  }
+
+  body:has([data-catalogo-tema="rose"]) {
+    color-scheme: light;
+    --paper: 248 239 238;
+    --surface: 255 251 250;
+    --surface-2: 243 227 229;
+    --ink: 58 36 40;
+    --ink-2: 98 70 76;
+    --ink-3: 139 110 115;
+    --line: 231 210 213;
+    --line-strong: 213 182 187;
+    --accent: 163 77 93;
+    --accent-ink: 128 54 70;
+    --accent-soft: 246 225 228;
+    --amber: 154 91 6;
+    --amber-soft: 246 233 206;
+    --danger: 156 43 32;
+    --danger-soft: 246 227 223;
+    --success: 12 92 70;
+    --success-soft: 228 238 231;
+  }
+
+  body:has([data-catalogo-tema="bosque"]) {
+    color-scheme: light;
+    --paper: 240 238 227;
+    --surface: 250 248 240;
+    --surface-2: 232 229 214;
+    --ink: 36 37 26;
+    --ink-2: 75 79 59;
+    --ink-3: 118 122 100;
+    --line: 216 211 192;
+    --line-strong: 194 188 165;
+    --accent: 91 107 47;
+    --accent-ink: 68 82 32;
+    --accent-soft: 230 231 211;
+    --amber: 154 91 6;
+    --amber-soft: 246 233 206;
+    --danger: 156 43 32;
+    --danger-soft: 246 227 223;
+    --success: 12 92 70;
+    --success-soft: 228 238 231;
+  }
+
+  .catalogo-card {
+    background-color: #ffffff;
+  }
+
+  body:has([data-catalogo-tema="noir"]) .catalogo-card {
+    background-color: rgb(var(--surface));
+  }
+
   * {
     border-color: rgb(var(--line));
   }
@@ -314,7 +439,7 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.14em;
-    color: rgb(var(--ink-3));
+    color: rgb(var(--ink-2));
   }
 
   .tabular {
@@ -469,6 +594,24 @@
   }
 }
 
+@keyframes cc-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes cc-sheet-down {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
 @keyframes cc-shimmer {
   0% {
     background-position: 200% 0;
@@ -490,9 +633,21 @@
   animation: cc-sheet-up 240ms var(--ease) both;
 }
 
+.animate-fade-out {
+  animation: cc-fade-out 150ms var(--ease) both;
+}
+
+.animate-sheet-out {
+  animation: cc-sheet-down 150ms var(--ease) both;
+}
+
 @media (min-width: 640px) {
   .animate-sheet {
     animation: cc-rise 220ms var(--ease) both;
+  }
+
+  .animate-sheet-out {
+    animation: cc-fade-out 150ms var(--ease) both;
   }
 }
 

@@ -8,6 +8,7 @@ import {
   type ProductoCatalogoDetalle,
 } from "@/lib/catalogo";
 import { getSupabasePublico } from "@/lib/supabase/publico";
+import { normalizarTemaCatalogo } from "@/lib/temaCatalogo";
 
 /**
  * Lectura del catálogo público contra las RPC de Supabase.
@@ -55,6 +56,7 @@ function parseNegocio(valor: unknown): NegocioCatalogo | null {
     slug,
     telefono: texto(fila.telefono),
     logo_url: texto(fila.logo_url),
+    tema_catalogo: normalizarTemaCatalogo(fila.tema_catalogo),
   };
 }
 

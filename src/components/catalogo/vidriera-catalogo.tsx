@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
-import { Search, SearchX, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, Search, SearchX, X } from "lucide-react";
 
 import {
   categoriasCatalogo,
@@ -10,8 +10,6 @@ import {
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
-import { Sheet } from "@/components/ui/sheet";
-import { cn } from "@/lib/utils";
 import { TarjetaProducto } from "./tarjeta-producto";
 
 export interface VidrieraCatalogoProps {
@@ -38,22 +36,36 @@ export function VidrieraCatalogo({
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
   const [categoria, setCategoria] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState("");
-  const [categoriasAbiertas, setCategoriasAbiertas] = useState(false);
+  const [menuCategorias, setMenuCategorias] = useState(false);
+  const menuCategoriasRef = useRef<HTMLDivElement>(null);
 
   const filtrados = useMemo(
     () => filtrarCatalogo(visibles, busqueda, categoria),
     [visibles, busqueda, categoria],
   );
 
-  const MAX_CATEGORIAS_VISIBLES = 7;
-  const categoriasBase =
-    categorias.length > MAX_CATEGORIAS_VISIBLES
-      ? categorias.slice(0, MAX_CATEGORIAS_VISIBLES)
-      : categorias;
-  const categoriasMostradas =
-    categoria && !categoriasBase.includes(categoria)
-      ? [...categoriasBase, categoria]
-      : categoriasBase;
+  useEffect(() => {
+    if (!menuCategorias) return;
+
+    const alTocarFuera = (evento: MouseEvent) => {
+      if (
+        menuCategoriasRef.current &&
+        !menuCategoriasRef.current.contains(evento.target as Node)
+      ) {
+        setMenuCategorias(false);
+      }
+    };
+    const alPresionarEscape = (evento: KeyboardEvent) => {
+      if (evento.key === "Escape") setMenuCategorias(false);
+    };
+
+    document.addEventListener("mousedown", alTocarFuera);
+    document.addEventListener("keydown", alPresionarEscape);
+    return () => {
+      document.removeEventListener("mousedown", alTocarFuera);
+      document.removeEventListener("keydown", alPresionarEscape);
+    };
+  }, [menuCategorias]);
 
   const limpiarFiltros = () => {
     setBusqueda("");
@@ -66,7 +78,7 @@ export function VidrieraCatalogo({
         <h2 id="vidriera" className="eyebrow">
           Vidriera
         </h2>
-        <p className="text-xs text-ink-3">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-2">
           {visibles.length === 1 ? "1 producto" : `${visibles.length} productos`}
         </p>
       </div>
@@ -117,71 +129,74 @@ export function VidrieraCatalogo({
         </div>
       </div>
 
-      {categorias.length > 0 ? (
-        <div className="mt-3">
-          <div
-            role="group"
-            aria-label="Filtrar por categoría"
-            className="flex flex-wrap items-center gap-2"
-          >
-            <BotonFiltro
-              activo={categoria === null}
-              onClick={() => setCategoria(null)}
-            >
-              Todas
-            </BotonFiltro>
-            {categoriasMostradas.map((nombre) => (
-              <BotonFiltro
-                key={nombre}
-                activo={categoria === nombre}
-                onClick={() => setCategoria(nombre)}
-              >
-                {nombre}
-              </BotonFiltro>
-            ))}
-            {categorias.length > MAX_CATEGORIAS_VISIBLES ? (
-              <button
-                type="button"
-                onClick={() => setCategoriasAbiertas(true)}
-                className="focus-ring inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-dashed border-line px-4 text-sm font-medium text-ink-2 transition hover:border-ink-3 hover:text-ink"
-              >
-                Ver todas ({categorias.length})
-              </button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      <Sheet
-        open={categoriasAbiertas}
-        onClose={() => setCategoriasAbiertas(false)}
-        title="Categorías"
-        description="Filtrá la vidriera por categoría."
+      <div
+        ref={menuCategoriasRef}
+        className="relative z-30 mt-3 w-full sm:max-w-xs"
       >
-        <div className="flex flex-wrap gap-2">
-          <BotonFiltro
-            activo={categoria === null}
-            onClick={() => {
-              setCategoria(null);
-              setCategoriasAbiertas(false);
-            }}
+        <button
+          type="button"
+          onClick={() => setMenuCategorias((abierto) => !abierto)}
+          aria-haspopup="listbox"
+          aria-expanded={menuCategorias}
+          aria-controls="menu-categorias"
+          className="focus-ring flex min-h-[48px] w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 text-left text-sm font-medium text-ink shadow-sm transition-colors hover:border-line-strong"
+        >
+          <span className="flex min-w-0 items-center gap-2.5">
+            <span className="eyebrow shrink-0 text-[9px]">Categoría</span>
+            <span className="truncate">{categoria ?? "Todas las categorías"}</span>
+          </span>
+          <ChevronDown
+            aria-hidden="true"
+            className={`h-4 w-4 shrink-0 text-ink-2 transition-transform ${
+              menuCategorias ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+
+        {menuCategorias ? (
+          <div
+            id="menu-categorias"
+            role="listbox"
+            aria-label="Todas las categorías"
+            className="absolute left-0 right-0 top-[calc(100%+0.4rem)] z-40 max-h-72 overflow-y-auto rounded-xl border border-line bg-surface p-1.5 shadow-sheet"
           >
-            Todas
-          </BotonFiltro>
-          {categorias.map((nombre) => (
-            <BotonFiltro
-              key={nombre}
-              activo={categoria === nombre}
+            <button
+              type="button"
+              role="option"
+              aria-selected={categoria === null}
               onClick={() => {
-                setCategoria(nombre);
-                setCategoriasAbiertas(false);
+                setCategoria(null);
+                setMenuCategorias(false);
               }}
+              className="focus-ring flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-ink transition-colors hover:bg-surface-2"
             >
-              {nombre}
-            </BotonFiltro>
-          ))}
-        </div>
-      </Sheet>
+              Todas las categorías
+              {categoria === null ? (
+                <Check aria-hidden="true" className="h-4 w-4 text-accent" />
+              ) : null}
+            </button>
+
+            {categorias.map((nombre) => (
+              <button
+                key={nombre}
+                type="button"
+                role="option"
+                aria-selected={categoria === nombre}
+                onClick={() => {
+                  setCategoria(nombre);
+                  setMenuCategorias(false);
+                }}
+                className="focus-ring flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-ink transition-colors hover:bg-surface-2"
+              >
+                <span className="truncate">{nombre}</span>
+                {categoria === nombre ? (
+                  <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-accent" />
+                ) : null}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
 
       <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-7 sm:mt-6 md:grid-cols-3 md:gap-x-4 md:gap-y-9 xl:grid-cols-4">
         {filtrados.map((producto) => (
@@ -216,31 +231,5 @@ export function VidrieraCatalogo({
         </div>
       ) : null}
     </section>
-  );
-}
-
-function BotonFiltro({
-  activo,
-  onClick,
-  children,
-}: {
-  activo: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={activo}
-      onClick={onClick}
-      className={cn(
-        "focus-ring inline-flex min-h-[44px] shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors duration-[var(--dur)] ease-paper",
-        activo
-          ? "border-ink bg-ink text-paper"
-          : "border-line bg-surface text-ink-2 hover:border-ink-3 hover:text-ink",
-      )}
-    >
-      {children}
-    </button>
   );
 }

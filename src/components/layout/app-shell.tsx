@@ -46,7 +46,7 @@ function PublicShell({
     <div className="min-h-dvh bg-paper">
       <main
         id="contenido"
-        className="mx-auto w-full max-w-content px-3 pb-10 pt-6 sm:px-4 lg:px-6"
+        className="mx-auto w-full max-w-content px-3 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pl-[calc(0.75rem+env(safe-area-inset-left))] pr-[calc(0.75rem+env(safe-area-inset-right))] pt-[calc(1.5rem+env(safe-area-inset-top))] sm:pl-[calc(1rem+env(safe-area-inset-left))] sm:pr-[calc(1rem+env(safe-area-inset-right))] lg:pl-[calc(1.5rem+env(safe-area-inset-left))] lg:pr-[calc(1.5rem+env(safe-area-inset-right))]"
       >
         {children}
         {mostrarFooter ? <FooterLegal /> : null}

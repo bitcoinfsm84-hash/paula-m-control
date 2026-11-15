@@ -1,5 +1,6 @@
 import { db } from "@/db/dexie";
 import { leerSettings } from "@/lib/settingsLocal";
+import { normalizarTemaCatalogo } from "@/lib/temaCatalogo";
 import {
   ACCESO_SETTINGS_KEY,
   deserializarAcceso,
@@ -52,6 +53,8 @@ interface RelacionNegocio {
   telefono?: string | null;
   /** Fase 5: logo del negocio (fuente de la identidad visual). */
   logo_url?: string | null;
+  /** Fase 18: tema forzado del catálogo público. */
+  tema_catalogo?: string | null;
 }
 
 interface FilaMembresia {
@@ -184,12 +187,17 @@ async function leerMembresia(
   // todavía no tiene esas columnas, la app debe seguir resolviendo el rol, así
   // que se reintenta con cada nivel de detalle hasta quedar en el mínimo.
   const completo =
+    "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo)";
+  const sinTema =
     "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url)";
   const sinLogo =
     "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono)";
   const minimo = "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio)";
 
   let resultado = await consultar(completo);
+  if (resultado.error && esColumnaInexistente(resultado.error)) {
+    resultado = await consultar(sinTema);
+  }
   if (resultado.error && esColumnaInexistente(resultado.error)) {
     resultado = await consultar(sinLogo);
   }
@@ -312,6 +320,7 @@ function accesoDesdeMembresia(
       typeof negocio?.logo_url === "string" && negocio.logo_url
         ? negocio.logo_url
         : null,
+    temaCatalogo: normalizarTemaCatalogo(negocio?.tema_catalogo),
     activo: fila.activo !== false,
     fuente: "nube",
     consultadoEn: new Date().toISOString(),

@@ -33,7 +33,7 @@ export function TarjetaProducto({
   const codigo = producto.codigo?.trim();
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-md transition-[transform,box-shadow] duration-300 ease-paper hover:-translate-y-1 hover:shadow-xl dark:bg-surface">
+    <article className="catalogo-card group flex h-full flex-col overflow-hidden rounded-xl border border-line shadow-sm transition-[transform,box-shadow] duration-300 ease-paper hover:-translate-y-1 hover:shadow-md">
       <Link
         href={urlProducto(negocio.slug, producto.slug ?? producto.id, referido)}
         className="focus-ring block overflow-hidden"

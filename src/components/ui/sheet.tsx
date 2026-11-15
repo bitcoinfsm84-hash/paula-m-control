@@ -101,6 +101,25 @@ export function Sheet({
 
   const titleId = React.useId();
   const descriptionId = React.useId();
+  const [render, setRender] = React.useState(open);
+  const [closing, setClosing] = React.useState(false);
+
+  React.useEffect(() => {
+    if (open) {
+      setRender(true);
+      setClosing(false);
+      return;
+    }
+    if (!render) return;
+
+    setClosing(true);
+    const timer = window.setTimeout(() => {
+      setRender(false);
+      setClosing(false);
+    }, 160);
+
+    return () => window.clearTimeout(timer);
+  }, [open, render]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -174,11 +193,17 @@ export function Sheet({
     };
   }, [open]);
 
-  if (!open) return null;
+  if (!render) return null;
 
   return (
-    <div className="fixed inset-0 z-50" role="presentation">
-      <div className="absolute inset-0 animate-fade bg-ink/40" aria-hidden="true" />
+    <div className={cn("fixed inset-0 z-50", closing && "pointer-events-none")}>
+      <div
+        className={cn(
+          "absolute inset-0 bg-ink/40",
+          closing ? "animate-fade-out" : "animate-fade",
+        )}
+        aria-hidden="true"
+      />
 
       <div
         className="absolute inset-0 flex items-end justify-center sm:items-center sm:p-6"
@@ -195,7 +220,8 @@ export function Sheet({
           aria-label={title ? undefined : "Diálogo"}
           tabIndex={-1}
           className={cn(
-            "animate-sheet relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-xl border border-line bg-surface shadow-sheet outline-none sm:max-h-[86dvh] sm:rounded-xl",
+            "relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-xl border border-line bg-surface shadow-sheet outline-none sm:max-h-[86dvh] sm:rounded-xl",
+            closing ? "animate-sheet-out" : "animate-sheet",
             sizeClasses[size],
             className,
           )}

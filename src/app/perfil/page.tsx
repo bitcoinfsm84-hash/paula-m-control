@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
-import { Camera, Check, Mail, MapPin, Phone, Store, UserRound } from "lucide-react";
+import { Camera, Check, ChevronDown, Mail, MapPin, Palette, Phone, Store, UserRound } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,11 @@ import { useAcceso } from "@/components/auth/AccesoProvider";
 import { actualizarNegocio } from "@/lib/negocioNube";
 import { comprimirFoto } from "@/lib/imagen";
 import { initials } from "@/lib/format";
+import {
+  TEMAS_CATALOGO,
+  TEMA_CATALOGO_DEFAULT,
+  type TemaCatalogo,
+} from "@/lib/temaCatalogo";
 
 const MODOS_APARIENCIA: Array<{ value: string; label: string }> = [
   { value: "light", label: "Día" },
@@ -35,6 +40,7 @@ interface FormularioPerfil {
   negocioTelefono: string;
   perfilFoto: string;
   logoNegocio: string;
+  temaCatalogo: TemaCatalogo;
 }
 
 const VACIO: FormularioPerfil = {
@@ -45,6 +51,7 @@ const VACIO: FormularioPerfil = {
   negocioTelefono: "",
   perfilFoto: "",
   logoNegocio: "",
+  temaCatalogo: TEMA_CATALOGO_DEFAULT,
 };
 
 export default function PerfilPage() {
@@ -72,6 +79,7 @@ export default function PerfilPage() {
       negocioTelefono: settings.negocioTelefono,
       perfilFoto: settings.perfilFoto,
       logoNegocio: "",
+      temaCatalogo: negocio.temaCatalogo,
     });
   }, [isLoading, settings]);
 
@@ -86,6 +94,7 @@ export default function PerfilPage() {
       negocioNombre: negocio.nombre ?? actual.negocioNombre,
       negocioTelefono: negocio.telefono ?? actual.negocioTelefono,
       logoNegocio: negocio.logoUrl ?? "",
+      temaCatalogo: negocio.temaCatalogo,
     }));
   }, [negocio.nombre, negocio.telefono, negocio.logoUrl]);
 
@@ -156,6 +165,7 @@ export default function PerfilPage() {
           nombre: form.negocioNombre.trim() || "Paula M control",
           telefono: form.negocioTelefono.trim(),
           logoUrl: form.logoNegocio.trim(),
+          temaCatalogo: form.temaCatalogo,
         });
         negocioOk = resultado.ok;
         if (!resultado.ok) {
@@ -428,6 +438,39 @@ export default function PerfilPage() {
                 />
               </div>
             </Field>
+            <Field
+              label="Tema del Catálogo Público"
+              htmlFor="perfil-tema-catalogo"
+              hint="La clienta ve este tema siempre, aunque su teléfono esté en modo claro u oscuro. No cambia el tema privado de la libreta."
+            >
+              <div className="relative">
+                <Palette
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
+                  aria-hidden="true"
+                />
+                <select
+                  id="perfil-tema-catalogo"
+                  value={form.temaCatalogo}
+                  onChange={(e) =>
+                    cambiar("temaCatalogo", e.target.value as TemaCatalogo)
+                  }
+                  disabled={!esAdmin}
+                  aria-label="Tema del catálogo público"
+                  className="focus-ring h-11 w-full appearance-none rounded-md border border-line bg-surface pl-9 pr-9 text-body text-ink transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {TEMAS_CATALOGO.map((tema) => (
+                    <option key={tema.id} value={tema.id}>
+                      {tema.label} — {tema.description}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
+                />
+              </div>
+            </Field>
+
             <p className="text-xs text-ink-3">
               {esAdmin
                 ? "Estos datos se guardan en tu negocio y los usan todas las personas del equipo."

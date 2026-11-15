@@ -8,8 +8,6 @@ import {
   Banknote,
   CircleAlert,
   CircleCheck,
-  Command,
-  Search,
   Store,
   TrendingUp,
 } from "lucide-react";
@@ -192,8 +190,8 @@ function MrrChart({ puntos }: { puntos: readonly PuntoMrr[] }) {
       >
         <defs>
           <linearGradient id={`mrr-${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0C5C46" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#0C5C46" stopOpacity="0" />
+            <stop offset="0%" stopColor="rgb(var(--accent))" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="rgb(var(--accent))" stopOpacity="0" />
           </linearGradient>
         </defs>
 
@@ -207,7 +205,7 @@ function MrrChart({ puntos }: { puntos: readonly PuntoMrr[] }) {
                 x2={ancho - margen.right}
                 y1={y}
                 y2={y}
-                stroke="#E5E1D8"
+                stroke="rgb(var(--line))"
                 strokeDasharray={linea === 0 ? undefined : "3 5"}
               />
               <text
@@ -226,7 +224,7 @@ function MrrChart({ puntos }: { puntos: readonly PuntoMrr[] }) {
         <path
           d={linea}
           fill="none"
-          stroke="#0C5C46"
+          stroke="rgb(var(--accent))"
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -239,8 +237,8 @@ function MrrChart({ puntos }: { puntos: readonly PuntoMrr[] }) {
                 cx={x(indice)}
                 cy={escalaY(punto.valor)}
                 r="5"
-                fill="#0C5C46"
-                stroke="#F4F1E9"
+                fill="rgb(var(--accent))"
+                stroke="rgb(var(--paper))"
                 strokeWidth="2"
               />
             ) : null}
@@ -349,20 +347,9 @@ export function CommandCenter() {
           </p>
         </div>
 
-        <div className="relative w-full xl:w-[330px]">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
-          />
-          <input
-            type="search"
-            placeholder="Buscar negocio, cuenta o acción…"
-            aria-label="Buscador global del Command Center"
-            className="focus-ring min-h-[44px] w-full rounded-full border border-line bg-surface py-2.5 pl-10 pr-14 text-sm text-ink shadow-sm placeholder:text-ink-3"
-          />
-          <span className="pointer-events-none absolute right-2 top-1/2 inline-flex -translate-y-1/2 items-center gap-1 rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] text-ink-3">
-            <Command aria-hidden="true" className="h-3 w-3" />K
-          </span>
+        <div className="flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-2 text-xs text-ink-2">
+          <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+          Actualizado ahora
         </div>
       </header>
 

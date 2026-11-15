@@ -1,3 +1,4 @@
+import type { TemaCatalogo } from "@/lib/temaCatalogo";
 import {
   esEmailValido,
   limpiarSlug,
@@ -575,6 +576,8 @@ export interface DatosNegocio {
   nombre: string;
   telefono?: string | null;
   logoUrl?: string | null;
+  /** Fase 18: tema forzado del catálogo público. */
+  temaCatalogo?: TemaCatalogo;
 }
 
 export interface ResultadoActualizarNegocio {
@@ -631,6 +634,9 @@ export async function actualizarNegocio(
   if (datos.logoUrl !== undefined) {
     parche.logo_url = (datos.logoUrl ?? "").trim() || null;
   }
+  if (datos.temaCatalogo !== undefined) {
+    parche.tema_catalogo = datos.temaCatalogo;
+  }
 
   const guardar = (cambios: Record<string, unknown>) =>
     cliente
@@ -646,6 +652,7 @@ export async function actualizarNegocio(
   if (resultado.error && esColumnaInexistente(resultado.error)) {
     const sinLogo = { ...parche };
     delete sinLogo.logo_url;
+    delete sinLogo.tema_catalogo;
     resultado = await guardar(sinLogo);
   }
 

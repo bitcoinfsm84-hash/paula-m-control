@@ -4,6 +4,7 @@ import { cache } from "react";
 
 import { EncabezadoCatalogo } from "@/components/catalogo/encabezado-catalogo";
 import { SinProductos } from "@/components/catalogo/sin-productos";
+import { TemaCatalogo } from "@/components/catalogo/tema-catalogo";
 import { VidrieraCatalogo } from "@/components/catalogo/vidriera-catalogo";
 import {
   descripcionCatalogo,
@@ -107,7 +108,8 @@ export default async function CatalogoPublicoPage({
   const visibles = productosVisibles(productos);
 
   return (
-    <div className="pb-4 sm:pb-6">
+    <TemaCatalogo tema={negocio.tema_catalogo}>
+      <div className="pb-4 sm:pb-6">
       <EncabezadoCatalogo
         negocio={negocio}
         cantidadProductos={visibles.length}
@@ -122,6 +124,7 @@ export default async function CatalogoPublicoPage({
           referido={referido}
         />
       )}
-    </div>
+      </div>
+    </TemaCatalogo>
   );
 }

@@ -41,11 +41,13 @@ export function ImagenConRespaldo({
   decoding = "async",
 }: ImagenConRespaldoProps): React.ReactElement {
   const [paso, setPaso] = React.useState(0);
+  const [cargada, setCargada] = React.useState(false);
 
   // Si cambia la URL (por ejemplo al navegar entre productos sin remontar),
   // volvemos a intentar cargar la nueva.
   React.useEffect(() => {
     setPaso(0);
+    setCargada(false);
   }, [src]);
 
   if (paso >= 3) {
@@ -58,6 +60,13 @@ export function ImagenConRespaldo({
 
   const externa = esImagenExternaOptimizable(src);
   const proxy = externa ? urlProxyImagen(src) : null;
+  const clasesImagen = [
+    className,
+    "transition-opacity duration-300 ease-paper",
+    cargada ? "opacity-100" : "opacity-0",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   if (externa && paso === 0) {
     return (
@@ -68,7 +77,8 @@ export function ImagenConRespaldo({
         height={1000}
         sizes="(max-width: 640px) 90vw, (max-width: 1024px) 33vw, 25vw"
         loading={loading}
-        className={className}
+        className={clasesImagen}
+        onLoad={() => setCargada(true)}
         onError={() => setPaso(1)}
       />
     );
@@ -81,7 +91,8 @@ export function ImagenConRespaldo({
         alt={alt}
         loading={loading}
         decoding={decoding}
-        className={className}
+        className={clasesImagen}
+        onLoad={() => setCargada(true)}
         onError={() => setPaso(3)}
       />
     );
@@ -95,7 +106,8 @@ export function ImagenConRespaldo({
       decoding={decoding}
       // Algunos CDNs de fotos de prueba bloquean el hotlink por referer.
       referrerPolicy="no-referrer"
-      className={className}
+      className={clasesImagen}
+      onLoad={() => setCargada(true)}
       onError={() => setPaso(externa ? 2 : 3)}
     />
   );

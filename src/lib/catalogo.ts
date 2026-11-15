@@ -49,6 +49,8 @@ export interface NegocioCatalogo {
   telefono: string | null;
   /** Foto de perfil del dueño (data URL o URL de Storage). */
   logo_url: string | null;
+  /** Tema visual fijado por el negocio para su catálogo público (Fase 18). */
+  tema_catalogo?: string | null;
 }
 
 /** Producto tal como lo devuelve la RPC pública (sin costos ni user_id). */

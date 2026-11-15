@@ -29,6 +29,7 @@ import {
   sincronizarAcceso,
 } from "@/lib/accesoNube";
 import { reclamarInvitacionPendiente } from "@/lib/negocioNube";
+import { normalizarTemaCatalogo, type TemaCatalogo } from "@/lib/temaCatalogo";
 import { getSupabaseSessionConTiempo } from "@/lib/supabase/client";
 
 /**
@@ -72,6 +73,8 @@ export interface AccesoContextValue {
   slug: string | null;
   /** Teléfono del negocio para los links de WhatsApp. */
   telefono: string | null;
+  /** Tema forzado del catálogo público (Fase 18). */
+  temaCatalogo: TemaCatalogo;
   userId: string | null;
   // Atajos de permisos, para no repetir `puedeVerBalance(acceso?.rol)`.
   esAdmin: boolean;
@@ -95,6 +98,7 @@ export interface NegocioAcceso {
   telefono: string | null;
   slug: string | null;
   logoUrl: string | null;
+  temaCatalogo: TemaCatalogo;
 }
 
 function negocioDe(acceso: Acceso | null): NegocioAcceso {
@@ -104,6 +108,7 @@ function negocioDe(acceso: Acceso | null): NegocioAcceso {
     telefono: acceso?.telefono ?? null,
     slug: acceso?.slug ?? null,
     logoUrl: acceso?.logoUrl ?? null,
+    temaCatalogo: normalizarTemaCatalogo(acceso?.temaCatalogo),
   };
 }
 
@@ -134,6 +139,7 @@ function calcularValor(
     nombreNegocio: acceso?.nombreNegocio ?? null,
     slug: acceso?.slug ?? null,
     telefono: acceso?.telefono ?? null,
+    temaCatalogo: normalizarTemaCatalogo(acceso?.temaCatalogo),
     userId: acceso?.userId ?? null,
     esAdmin: esAdmin(rol),
     esEmpleado: esEmpleado(rol),

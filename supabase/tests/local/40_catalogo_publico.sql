@@ -294,10 +294,10 @@ begin
 
     select count(*) into v_c
       from jsonb_object_keys(v_json->'negocio') k
-     where k not in ('id', 'nombre_negocio', 'slug', 'telefono', 'logo_url');
+     where k not in ('id', 'nombre_negocio', 'slug', 'telefono', 'logo_url', 'tema_catalogo');
     perform pg_temp.ok(v_c = 0, 'el objeto negocio tiene SOLO las claves públicas');
     select count(*) into v_c from jsonb_object_keys(v_json->'negocio');
-    perform pg_temp.ok(v_c = 5, 'el objeto negocio tiene exactamente 5 claves');
+    perform pg_temp.ok(v_c = 6, 'el objeto negocio tiene exactamente 6 claves (incluye tema_catalogo)');
 
     -- Solo visibles: 2 de 3 productos del seed + el inactivo de prueba.
     perform pg_temp.ok(jsonb_array_length(v_json->'productos') = 2,
@@ -305,14 +305,14 @@ begin
 
     select count(*) into v_c
       from jsonb_array_elements(v_json->'productos') p
-     where (select count(*) from jsonb_object_keys(p)) <> 9;
-    perform pg_temp.ok(v_c = 0, 'cada producto tiene exactamente 9 claves públicas (Fase 10 agrega codigo)');
+     where (select count(*) from jsonb_object_keys(p)) <> 10;
+    perform pg_temp.ok(v_c = 0, 'cada producto tiene exactamente 10 claves públicas');
 
     select count(*) into v_c
       from jsonb_array_elements(v_json->'productos') p,
            jsonb_object_keys(p) k
      where k not in ('id', 'nombre', 'categoria', 'descripcion',
-                     'precio_venta', 'stock_actual', 'imagen_url', 'codigo', 'slug');
+                     'precio_venta', 'stock_actual', 'imagen_url', 'codigo', 'slug', 'variantes');
     perform pg_temp.ok(v_c = 0, 'los productos no exponen claves privadas');
 
     perform pg_temp.ok(v_json->'productos'->0->>'nombre' = 'Licuadora Turbo',
@@ -429,11 +429,11 @@ begin
         'la ficha y el catálogo devuelven el MISMO objeto negocio');
 
     select count(*) into v_c from jsonb_object_keys(v_json->'producto');
-    perform pg_temp.ok(v_c = 9, 'la ficha del producto tiene 9 claves (Fase 10 agrega codigo)');
+    perform pg_temp.ok(v_c = 10, 'la ficha del producto tiene 10 claves');
     select count(*) into v_c
       from jsonb_object_keys(v_json->'producto') k
      where k not in ('id', 'nombre', 'categoria', 'descripcion',
-                     'precio_venta', 'stock_actual', 'imagen_url', 'codigo', 'slug');
+                     'precio_venta', 'stock_actual', 'imagen_url', 'codigo', 'slug', 'variantes');
     perform pg_temp.ok(v_c = 0, 'la ficha no expone claves privadas');
     perform pg_temp.ok(position('pin_contabilidad' in v_json::text) = 0,
         'la ficha no expone pin_contabilidad');

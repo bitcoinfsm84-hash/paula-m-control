@@ -23,10 +23,10 @@ import {
  * resto del panel sigue funcionando.
  */
 
-const COLOR_ACTIVO = "#8fd3b6";
-const COLOR_TRIAL = "#e6c78f";
-const COLOR_VENCIDO = "#e59a8f";
-const COLOR_BARRA = "#9edcbc";
+const COLOR_ACTIVO = "rgb(var(--accent))";
+const COLOR_TRIAL = "rgb(var(--amber))";
+const COLOR_VENCIDO = "rgb(var(--danger))";
+const COLOR_BARRA = "rgb(var(--accent))";
 
 const BOTON_OSCURO =
   "border-paper/25 bg-transparent text-paper hover:border-paper/50 hover:bg-paper/10";
@@ -214,7 +214,7 @@ function DonutNegocios({ metricas }: { metricas: MetricasSaasData }) {
           x="60"
           y="58"
           textAnchor="middle"
-          fill="#f4f1e9"
+          fill="rgb(var(--paper))"
           style={{
             fontFamily: "var(--font-display)",
             fontSize: 22,

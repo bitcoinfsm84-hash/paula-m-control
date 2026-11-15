@@ -30,6 +30,11 @@ const NAV = [
 function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/superadmin/overview";
   const { acceso } = useAcceso();
+  const panelOscuro =
+    pathname.startsWith("/superadmin/configuracion") ||
+    pathname.startsWith("/superadmin/negocios") ||
+    pathname.startsWith("/superadmin/ingresos") ||
+    pathname.startsWith("/superadmin/auditoria");
 
   return (
     <div className="min-h-dvh bg-paper text-ink">
@@ -87,12 +92,26 @@ function Shell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Header móvil */}
-      <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur-md lg:hidden">
+      <header
+        className={cn(
+          "sticky top-0 z-30 border-b backdrop-blur-md lg:hidden",
+          panelOscuro
+            ? "border-paper/10 bg-ink/95 text-paper"
+            : "border-line bg-paper/95",
+        )}
+      >
         <div className="flex items-center gap-2 px-4 py-3">
-          <span className="flex h-8 w-8 items-center justify-center rounded-md bg-ink text-paper">
+          <span
+            className={cn(
+              "flex h-8 w-8 items-center justify-center rounded-md",
+              panelOscuro ? "bg-paper/10 text-paper" : "bg-ink text-paper",
+            )}
+          >
             <BrandMark className="h-4 w-4" />
           </span>
-          <p className="min-w-0 flex-1 truncate font-display text-base">Command Center</p>
+          <p className="min-w-0 flex-1 truncate font-display text-base">
+            {panelOscuro ? "Configuración" : "Command Center"}
+          </p>
           <Badge tone="neutral">Superadmin</Badge>
         </div>
         <nav
@@ -109,8 +128,10 @@ function Shell({ children }: { children: React.ReactNode }) {
                 className={cn(
                   "inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3 text-xs transition",
                   activo
-                    ? "bg-ink text-paper"
-                    : "text-ink-2 hover:bg-surface-2 hover:text-ink",
+                    ? "bg-paper text-ink"
+                    : panelOscuro
+                      ? "text-paper/55 hover:bg-paper/10 hover:text-paper"
+                      : "text-ink-2 hover:bg-surface-2 hover:text-ink",
                 )}
               >
                 <Icon aria-hidden="true" className="h-3.5 w-3.5" />
@@ -121,9 +142,15 @@ function Shell({ children }: { children: React.ReactNode }) {
         </nav>
       </header>
 
-      <div className="lg:pl-64">
+      <div className={cn("lg:pl-64", panelOscuro && "min-h-dvh bg-ink")}>
         <main className="mx-auto w-full max-w-[1440px] px-4 pb-12 pt-6 sm:px-6 lg:px-10 lg:pt-8">
-          {children}
+          {panelOscuro && pathname.startsWith("/superadmin/configuracion") ? (
+            <div className="rounded-2xl bg-paper px-4 py-5 text-ink shadow-sheet sm:px-6">
+              {children}
+            </div>
+          ) : (
+            children
+          )}
         </main>
       </div>
     </div>

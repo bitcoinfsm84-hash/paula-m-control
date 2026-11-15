@@ -14,7 +14,7 @@
 --     cambio de nombre no rompe.
 --   * backfill determinístico con sufijos -2/-3 (trigger deshabilitado para
 --     simular filas legadas con slug NULL) e idempotencia.
---   * RPC: catálogo con slug (9 claves), ficha por UUID y NUEVA por slug;
+--   * RPC: catálogo con slug y variantes (10 claves), ficha por UUID y NUEVA por slug;
 --     visibilidad (stock>0/activo/negocio), null para inexistente/ajeno.
 -- ============================================================================
 
@@ -399,20 +399,20 @@ begin
 
     perform pg_temp.ok(v_cat is not null, 'catalogo_publico sigue funcionando');
     select count(*) into v_c from jsonb_object_keys(v_cat->'negocio');
-    perform pg_temp.ok(v_c = 5, 'el objeto negocio mantiene sus 5 claves');
+    perform pg_temp.ok(v_c = 6, 'el objeto negocio mantiene sus 6 claves');
 
-    -- Cada producto del catálogo tiene 9 claves (agrega slug).
+    -- Cada producto del catálogo tiene 10 claves (agrega slug y variantes).
     select count(*) into v_c
       from jsonb_array_elements(v_cat->'productos') p
-     where (select count(*) from jsonb_object_keys(p)) <> 9;
-    perform pg_temp.ok(v_c = 0, 'cada producto del catálogo tiene 9 claves');
+     where (select count(*) from jsonb_object_keys(p)) <> 10;
+    perform pg_temp.ok(v_c = 0, 'cada producto del catálogo tiene 10 claves');
 
     select count(*) into v_c
       from jsonb_array_elements(v_cat->'productos') p,
            jsonb_object_keys(p) k
      where k not in ('id', 'nombre', 'categoria', 'descripcion',
                      'precio_venta', 'stock_actual', 'imagen_url',
-                     'codigo', 'slug');
+                     'codigo', 'slug', 'variantes');
     perform pg_temp.ok(v_c = 0, 'el producto no expone claves extra/privadas');
 
     select x into v_prod
@@ -438,7 +438,7 @@ begin
     perform pg_temp.ok(v_det->'producto'->>'slug' = 'heladera-no-frost',
         'catalogo_producto_publico (UUID) devuelve slug');
     select count(*) into v_c from jsonb_object_keys(v_det->'producto');
-    perform pg_temp.ok(v_c = 9, 'la ficha por UUID tiene 9 claves');
+    perform pg_temp.ok(v_c = 10, 'la ficha por UUID tiene 10 claves');
 
     -- NUEVA ficha por slug del producto (case-insensitive + trim).
     perform pg_temp.ok(v_por is not null, 'la ficha por slug encuentra el producto');
@@ -447,7 +447,7 @@ begin
     perform pg_temp.ok(v_por->'producto'->>'slug' = 'heladera-no-frost',
         'la ficha por slug devuelve su slug');
     select count(*) into v_c from jsonb_object_keys(v_por->'producto');
-    perform pg_temp.ok(v_c = 9, 'la ficha por slug tiene 9 claves');
+    perform pg_temp.ok(v_c = 10, 'la ficha por slug tiene 10 claves');
     perform pg_temp.ok(position('pin_contabilidad' in v_por::text) = 0
                        and position('user_id' in v_por::text) = 0,
         'la ficha por slug no expone datos privados');

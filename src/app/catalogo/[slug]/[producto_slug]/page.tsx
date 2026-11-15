@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { DetalleProductoPublico } from "@/components/catalogo/detalle-producto-publico";
 import { LogoNegocio } from "@/components/catalogo/logo-negocio";
+import { TemaCatalogo } from "@/components/catalogo/tema-catalogo";
 import { imagenParaCompartir } from "@/components/catalogo/helpers";
 import {
   descripcionProducto,
@@ -108,7 +109,8 @@ export default async function ProductoPublicoPage({
     : urlCatalogo(negocio.slug);
 
   return (
-    <article className="pb-4 sm:pb-6">
+    <TemaCatalogo tema={negocio.tema_catalogo}>
+      <article className="pb-4 sm:pb-6">
       <nav aria-label="Catálogo" className="border-b border-line pb-4">
         <Link
           href={urlVolver}
@@ -131,6 +133,7 @@ export default async function ProductoPublicoPage({
         urlVolver={urlVolver}
       />
 
-    </article>
+      </article>
+    </TemaCatalogo>
   );
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { cn } from "@/lib/utils";
-import { isNavActive, navItemsVisibles, PERFIL_ITEM } from "./nav-items";
+import { isNavActive, navItemsVisibles } from "./nav-items";
 import { useOverdueCount } from "./use-overdue-count";
 
 export interface BottomNavProps {
@@ -13,10 +13,10 @@ export interface BottomNavProps {
 }
 
 /**
- * Barra inferior móvil: destinos de la libreta (según el rol) + Mi perfil.
- * El activo se marca con barra de tinta y color de acento. Zona táctil de 56px
- * + safe area. La grilla se arma con la cantidad real de destinos: 6 para la
- * dueña, 5 para empleada/revendedora y 2 para el superadmin.
+ * Barra inferior móvil: hasta 5 destinos de la libreta (según el rol).
+ * El perfil queda en la cabecera para no saturar la barra.
+ * El activo se marca con barra de tinta y color de acento. Zona táctil de 60px
+ * + safe area.
  */
 export function BottomNav({ overdueCount }: BottomNavProps) {
   const pathname = usePathname() ?? "/";
@@ -25,10 +25,7 @@ export function BottomNav({ overdueCount }: BottomNavProps) {
   const { cargando, rol } = useAcceso();
   // Mientras el rol se resuelve mostramos la nav de admin: nunca una barra
   // vacía. Si ya hay rol (por ejemplo del cache offline), manda ese.
-  const items = [
-    ...navItemsVisibles(rol ?? (cargando ? "admin" : null)),
-    PERFIL_ITEM,
-  ];
+  const items = navItemsVisibles(rol ?? (cargando ? "admin" : null));
 
   return (
     <nav
@@ -66,7 +63,7 @@ export function BottomNav({ overdueCount }: BottomNavProps) {
               <span className="relative flex flex-col items-center gap-0.5">
                 <Icon
                   aria-hidden="true"
-                  className="h-5 w-5"
+                  className="h-6 w-6"
                   strokeWidth={active ? 2.25 : 2}
                 />
                 {showBadge ? (
