@@ -126,12 +126,21 @@ export default function ProductosPage() {
     setModalAbierto(true);
   };
 
+  const referidoPropio =
+    acceso?.rol === "revendedor" ? acceso.userId : null;
+
   const urlCatalogoAbsoluta = (): string | null => {
     if (!slug) return null;
     const siteUrl =
       process.env.NEXT_PUBLIC_SITE_URL ??
       "https://paula-m-control-app.vercel.app";
-    return urlAbsoluta(urlCatalogo(slug), siteUrl);
+    const ruta = urlCatalogo(slug);
+    return urlAbsoluta(
+      referidoPropio
+        ? `${ruta}?ref=${encodeURIComponent(referidoPropio)}`
+        : ruta,
+      siteUrl,
+    );
   };
 
   const compartirCatalogo = async () => {
@@ -197,7 +206,12 @@ export default function ProductosPage() {
       process.env.NEXT_PUBLIC_SITE_URL ??
       "https://paula-m-control-app.vercel.app";
     window.open(
-      urlAbsoluta(urlCatalogo(slug), siteUrl),
+      urlAbsoluta(
+        referidoPropio
+          ? `${urlCatalogo(slug)}?ref=${encodeURIComponent(referidoPropio)}`
+          : urlCatalogo(slug),
+        siteUrl,
+      ),
       "_blank",
       "noopener,noreferrer",
     );
@@ -223,7 +237,11 @@ export default function ProductosPage() {
     }
 
     const url = urlAbsoluta(
-      urlProducto(slug, producto.slug ?? producto.id),
+      urlProducto(
+        slug,
+        producto.slug ?? producto.id,
+        referidoPropio,
+      ),
       window.location.origin,
     );
     const texto = mensajeCompartirProducto(

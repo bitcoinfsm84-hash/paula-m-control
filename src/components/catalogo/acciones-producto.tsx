@@ -12,6 +12,11 @@ import {
   type ProductoCatalogo,
 } from "@/lib/catalogo";
 import { cn } from "@/lib/utils";
+import {
+  esRefVendedor,
+  obtenerDatosVendedor,
+  type DatosVendedor,
+} from "@/lib/vendedoresNube";
 
 function copiarConSeleccion(texto: string): boolean {
   if (typeof document === "undefined") return false;
@@ -76,10 +81,25 @@ export function AccionesProducto({
   const [origen, setOrigen] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
   const [errorCopia, setErrorCopia] = useState(false);
+  const [vendedor, setVendedor] = useState<DatosVendedor | null>(null);
 
   useEffect(() => {
     setOrigen(window.location.origin);
   }, []);
+
+  useEffect(() => {
+    let activo = true;
+    if (!esRefVendedor(referido)) {
+      setVendedor(null);
+      return;
+    }
+    void obtenerDatosVendedor(negocio.slug, referido).then((datos) => {
+      if (activo) setVendedor(datos);
+    });
+    return () => {
+      activo = false;
+    };
+  }, [negocio.slug, referido]);
 
   useEffect(() => {
     if (!copiado) return;
@@ -92,16 +112,20 @@ export function AccionesProducto({
     producto.slug ?? producto.id,
     referido,
   );
+  const referidoVisible = esRefVendedor(referido)
+    ? vendedor?.nombre ?? null
+    : referido;
   const rutaVenta = `${rutaCanonica}${rutaCanonica.includes("?") ? "&" : "?"}vender=1`;
   const url = origen ? urlAbsoluta(rutaVenta, origen) : rutaVenta;
   const whatsapp = linkWhatsappCompraProducto(
-    negocio.telefono,
+    vendedor?.telefono ?? negocio.telefono,
     producto.nombre,
     producto.codigo,
     producto.precio_venta,
     url,
-    referido,
+    referidoVisible,
     colorSeleccionado,
+    vendedor?.nombre,
   );
 
   async function copiarLink() {

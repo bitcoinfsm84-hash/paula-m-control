@@ -259,6 +259,7 @@ export function mensajeCompraProducto(
   url: string,
   referido?: string | null,
   color?: string | null,
+  vendedorNombre?: string | null,
 ): string {
   const nombre = nombreProducto.trim();
   const sku = (codigo ?? "").trim();
@@ -268,7 +269,11 @@ export function mensajeCompraProducto(
   const base = colorLimpio
     ? `¡Hola! Quiero comprar ${nombre} en color ${colorLimpio}${sku ? ` (${sku})` : ""}. Precio: ${precioCatalogo(precio)}. Link: ${url.trim()}`
     : `¡Hola! Vi este producto en tu catálogo y me interesa: ${conSku}. Precio: ${precioCatalogo(precio)}. Link: ${url.trim()}`;
-  return ref ? `${base} Me lo recomendó ${ref}.` : base;
+  const saludo = vendedorNombre?.trim()
+    ? `¡Hola ${vendedorNombre.trim()}!`
+    : "¡Hola!";
+  const mensaje = base.replace(/^¡Hola! /, `${saludo} `);
+  return ref ? `${mensaje} Me lo recomendó ${ref}.` : mensaje;
 }
 
 /** Link de WhatsApp para cerrar la compra desde la ficha pública. */
@@ -280,6 +285,7 @@ export function linkWhatsappCompraProducto(
   url: string,
   referido?: string | null,
   color?: string | null,
+  vendedorNombre?: string | null,
 ): string | null {
   return linkWhatsapp(
     telefono,

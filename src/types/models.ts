@@ -132,6 +132,8 @@ export interface Producto {
 export interface Venta {
   id: string;
   user_id: string;
+  /** Fase 35: cuenta que cargó la venta. */
+  creado_por?: string | null;
   negocio_id?: string | null;
   cliente_id: string;
   fecha: string;

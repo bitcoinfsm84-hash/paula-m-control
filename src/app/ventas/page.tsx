@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CreditCard, Plus, ReceiptText } from "lucide-react";
 
@@ -13,6 +13,8 @@ import { ListSkeleton } from "@/components/ui/skeleton";
 import { ProgressBar } from "@/components/ui/progress";
 import { Avatar } from "@/components/ui/avatar";
 import { useClientes, useVentas } from "@/hooks/useData";
+import { useAcceso } from "@/components/auth/AccesoProvider";
+import { listarEquipo, type MiembroEquipo } from "@/lib/negocioNube";
 import { estadoEfectivoCuota, resumenVenta } from "@/lib/domain";
 import { formatDateShort, formatMoney, todayISO } from "@/lib/format";
 import type { Cliente, Cuota, Venta, VentaItem } from "@/types/models";
@@ -45,7 +47,21 @@ function estadoDeVenta(estado: Venta["estado"]): {
 export default function VentasPage() {
   const { ventas: ventasCrudas, isLoading } = useVentas();
   const { clientes } = useClientes();
+  const { acceso, esAdmin } = useAcceso();
   const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [vendedorFiltro, setVendedorFiltro] = useState<string>("todos");
+  const [equipo, setEquipo] = useState<MiembroEquipo[]>([]);
+
+  useEffect(() => {
+    if (!esAdmin) return;
+    let activo = true;
+    void listarEquipo().then((resultado) => {
+      if (activo && resultado.ok) setEquipo(resultado.miembros);
+    });
+    return () => {
+      activo = false;
+    };
+  }, [esAdmin]);
 
   const ventas = useMemo(
     () => ([...(ventasCrudas ?? [])] as VentaLista[]).sort((a, b) => (a.fecha < b.fecha ? 1 : -1)),
@@ -126,9 +142,24 @@ export default function VentasPage() {
   }, [filas]);
 
   const filtradas = useMemo(
-    () => (filtro === "todas" ? filas : filas.filter((f) => f.estadoEfectivo === filtro)),
-    [filas, filtro],
+    () =>
+      filas.filter((fila) => {
+        if (filtro !== "todas" && fila.estadoEfectivo !== filtro) return false;
+        if (vendedorFiltro === "todos") return true;
+        if (vendedorFiltro === "mios") {
+          return fila.venta.creado_por === acceso?.userId;
+        }
+        return fila.venta.creado_por === vendedorFiltro;
+      }),
+    [filas, filtro, vendedorFiltro, acceso?.userId],
   );
+
+  const nombreVendedor = (id: string | null | undefined): string => {
+    if (!id) return "Sin identificar";
+    if (id === acceso?.userId) return "Vos";
+    const miembro = equipo.find((fila) => fila.usuarioId === id);
+    return miembro?.nombre?.trim() || miembro?.email || "Vendedora";
+  };
 
   const acciones = (
     <Link href="/ventas/nueva" className={buttonVariants({ variant: "primary" })}>
@@ -155,12 +186,32 @@ export default function VentasPage() {
             count: conteos[segmento.value],
           }))}
         />
-        {isLoading ? null : (
+        <div className="flex flex-wrap items-center gap-2">
+          {esAdmin ? (
+            <select
+              value={vendedorFiltro}
+              onChange={(evento) => setVendedorFiltro(evento.target.value)}
+              aria-label="Filtrar ventas por vendedor"
+              className="focus-ring min-h-[44px] rounded-md border border-line bg-surface px-3 text-sm text-ink"
+            >
+              <option value="todos">Todas las ventas</option>
+              <option value="mios">Mis ventas</option>
+              {equipo
+                .filter((miembro) => miembro.usuarioId !== acceso?.userId)
+                .map((miembro) => (
+                  <option key={miembro.usuarioId} value={miembro.usuarioId}>
+                    Ventas de {miembro.nombre?.trim() || miembro.email || "vendedora"}
+                  </option>
+                ))}
+            </select>
+          ) : null}
+          {isLoading ? null : (
           <p className="text-sm text-ink-3 tabular">
             {conteos.todas}{" "}
             {conteos.todas === 1 ? "crédito registrado" : "créditos registrados"}
           </p>
-        )}
+          )}
+        </div>
       </div>
 
       {isLoading ? (
@@ -223,6 +274,9 @@ export default function VentasPage() {
                         {fila.estado.texto}
                       </Badge>
                     </div>
+                    <p className="mt-1 text-xs text-ink-3">
+                      Cargada por {nombreVendedor(fila.venta.creado_por)}
+                    </p>
                     <div className="mt-2 flex items-center gap-2">
                       <ProgressBar value={fila.progreso} />
                       <span className="shrink-0 text-micro text-ink-3 tabular">
@@ -293,6 +347,9 @@ export default function VentasPage() {
                       <span className="block text-ink-3">
                         {fila.esPrestamo ? "Préstamo · " : ""}
                         {fila.totalCuotas} cuotas · {fila.venta.frecuencia_cuotas}
+                      </span>
+                      <span className="block text-xs text-ink-3">
+                        Cargada por {nombreVendedor(fila.venta.creado_por)}
                       </span>
                     </td>
                     <td className="amount px-5 py-4 text-right text-[1.05rem] text-ink">
