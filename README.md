@@ -145,16 +145,21 @@ entrar y las pantallas de la libreta quedan cerradas.
    trigger que bloquea altas de clientes/ventas con la suscripción vencida y
    unicidad de caja por negocio (`negocio_id, fecha`). Ver
    [`AUDITORIA-SAAS.md`](./AUDITORIA-SAAS.md).
-10. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
+10. Para el catálogo e-commerce, ejecutá **un solo script**:
+    [`supabase/sql/fase10-consolidada.sql`](./supabase/sql/fase10-consolidada.sql).
+    Incluye la Fase 10 (SKU + bucket + RPC) y la 10.1 (políticas de Storage por
+    rol) en orden, sin tocar `storage.objects` con `ALTER TABLE`. No ejecutes
+    archivos con “test” en el nombre en Supabase.
+11. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
     Google Cloud siguiendo [`AUTENTICACION-GOOGLE.md`](./AUTENTICACION-GOOGLE.md).
-11. Copiá `.env.example` a `.env.local` y completá:
+12. Copiá `.env.example` a `.env.local` y completá:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
 ```
 
-12. En **Authentication → URL Configuration** agregá la URL del sitio y
+13. En **Authentication → URL Configuration** agregá la URL del sitio y
    `https://TU-APP.vercel.app/auth/callback` (y `http://localhost:3000/auth/callback`
    para desarrollo).
 

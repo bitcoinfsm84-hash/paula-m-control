@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { ArrowRight, MessageCircle } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
+import { AccionesProducto } from "@/components/catalogo/acciones-producto";
 import { LogoNegocio } from "@/components/catalogo/logo-negocio";
 import { ZoomImagenProducto } from "@/components/catalogo/zoom-imagen-producto";
 import {
@@ -15,7 +16,6 @@ import { buttonVariants } from "@/components/ui/button";
 import {
   descripcionProducto,
   etiquetaDisponibilidad,
-  linkWhatsappProducto,
   normalizarReferido,
   precioCatalogo,
   urlCatalogo,
@@ -57,7 +57,10 @@ export async function generateMetadata({
 
   const { negocio, producto } = datos;
   const titulo = `${producto.nombre} · ${precioCatalogo(producto.precio_venta)} — ${negocio.nombre_negocio}`;
-  const descripcion = `${precioCatalogo(producto.precio_venta)} · ${descripcionProducto(producto)}`;
+  const codigo = producto.codigo?.trim();
+  const descripcion = `${precioCatalogo(producto.precio_venta)}${
+    codigo ? ` · Código ${codigo}` : ""
+  } · ${descripcionProducto(producto)}`;
   const imagen = imagenParaCompartir([
     producto.imagen_url,
     negocio.logo_url,
@@ -102,13 +105,9 @@ export default async function ProductoPublicoPage({
   if (!datos) notFound();
 
   const { negocio, producto } = datos;
-  const whatsapp = linkWhatsappProducto(
-    negocio.telefono,
-    producto.nombre,
-    referido,
-  );
   const disponibilidad = etiquetaDisponibilidad(producto.stock_actual);
   const categoria = categoriaVisible(producto);
+  const codigo = producto.codigo?.trim();
   const urlVolver = referido
     ? `${urlCatalogo(negocio.slug)}?ref=${encodeURIComponent(referido)}`
     : urlCatalogo(negocio.slug);
@@ -157,33 +156,28 @@ export default async function ProductoPublicoPage({
             </p>
           )}
 
+          {codigo ? (
+            <p className="mt-3 text-sm text-ink-3">
+              Código:{" "}
+              <span className="font-mono text-ink-2">{codigo}</span>
+            </p>
+          ) : null}
+
           <p className="mt-5 max-w-prose text-body text-ink-2">
             {descripcionProducto(producto)}
           </p>
 
-          <div className="mt-7 flex flex-col gap-3">
-            {whatsapp ? (
-              <a
-                href={whatsapp}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={cn(
-                  buttonVariants({ variant: "primary", size: "lg" }),
-                  "w-full min-h-[56px] gap-2 text-[1.0625rem]",
-                )}
-              >
-                <MessageCircle
-                  aria-hidden="true"
-                  className="h-5 w-5"
-                  strokeWidth={1.9}
-                />
-                Comprar por WhatsApp
-              </a>
-            ) : null}
+          <div className="mt-7 space-y-3">
+            <AccionesProducto
+              negocio={negocio}
+              producto={producto}
+              referido={referido}
+            />
 
             {referido ? (
               <p className="text-center text-xs text-ink-3">
-                Te recomendó <span className="font-semibold text-ink-2">{referido}</span>
+                Te recomendó{" "}
+                <span className="font-semibold text-ink-2">{referido}</span>
               </p>
             ) : null}
 

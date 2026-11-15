@@ -70,6 +70,7 @@ function parseProducto(valor: unknown): ProductoCatalogo | null {
     nombre,
     categoria: texto(fila.categoria),
     descripcion: texto(fila.descripcion),
+    codigo: texto(fila.codigo),
     precio_venta: numero(fila.precio_venta),
     stock_actual: Math.max(0, Math.trunc(numero(fila.stock_actual))),
     imagen_url: texto(fila.imagen_url),

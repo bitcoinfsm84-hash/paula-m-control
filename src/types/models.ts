@@ -99,6 +99,8 @@ export interface Producto {
   negocio_id?: string | null;
   nombre: string;
   categoria: string;
+  /** SKU/código interno (Fase 10). Único por negocio, opcional. */
+  codigo?: string | null;
   /** Descripción libre para el catálogo público (opcional). */
   descripcion?: string | null;
   precio_costo: number;

@@ -30,6 +30,7 @@ export function TarjetaProducto({
   referido,
 }: TarjetaProductoProps) {
   const disponibilidad = etiquetaDisponibilidad(producto.stock_actual);
+  const codigo = producto.codigo?.trim();
 
   return (
     <article className="group flex h-full flex-col">
@@ -53,6 +54,13 @@ export function TarjetaProducto({
           </Badge>
         ) : null}
       </div>
+
+      {codigo ? (
+        <p className="mt-1 truncate text-[0.7rem] text-ink-3">
+          Código:{" "}
+          <span className="font-mono text-ink-2">{codigo}</span>
+        </p>
+      ) : null}
     </article>
   );
 }

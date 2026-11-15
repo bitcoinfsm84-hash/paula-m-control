@@ -57,6 +57,8 @@ export interface ProductoCatalogo {
   nombre: string;
   categoria: string | null;
   descripcion: string | null;
+  /** SKU/código interno (Fase 10). Puede ser null en productos viejos. */
+  codigo?: string | null;
   precio_venta: number;
   stock_actual: number;
   imagen_url: string | null;
@@ -211,13 +213,47 @@ export function linkWhatsappCompartir(texto: string): string {
 
 /** Texto para compartir un producto desde la app privada. */
 export function mensajeCompartirProducto(
-  nombreNegocio: string | null | undefined,
   nombreProducto: string,
+  precio: number,
   url: string,
 ): string {
-  const negocio = nombreNegocio?.trim();
-  const firma = negocio ? ` de ${negocio}` : "";
-  return `¡Hola! Mirá ${nombreProducto.trim()}${firma}:\n${url}\nSi te gusta, te lo reservo.`;
+  return `¡Hola! Mirá este producto en mi catálogo: ${nombreProducto.trim()} - ${precioCatalogo(precio)}. Link: ${url.trim()}`;
+}
+
+/**
+ * Mensaje de compra del catálogo público (Fase 10).
+ *
+ * Formato exacto pedido: nombre + SKU + precio + link; si vino `?ref=`, agrega
+ * la atribución al final. Si el producto no tiene SKU, se omite el paréntesis.
+ */
+export function mensajeCompraProducto(
+  nombreProducto: string,
+  codigo: string | null | undefined,
+  precio: number,
+  url: string,
+  referido?: string | null,
+): string {
+  const nombre = nombreProducto.trim();
+  const sku = (codigo ?? "").trim();
+  const ref = normalizarReferido(referido);
+  const conSku = sku ? `${nombre} (${sku})` : nombre;
+  const base = `¡Hola! Vi este producto en tu catálogo y me interesa: ${conSku}. Precio: ${precioCatalogo(precio)}. Link: ${url.trim()}`;
+  return ref ? `${base} Me lo recomendó ${ref}.` : base;
+}
+
+/** Link de WhatsApp para cerrar la compra desde la ficha pública. */
+export function linkWhatsappCompraProducto(
+  telefono: string | null | undefined,
+  nombreProducto: string,
+  codigo: string | null | undefined,
+  precio: number,
+  url: string,
+  referido?: string | null,
+): string | null {
+  return linkWhatsapp(
+    telefono,
+    mensajeCompraProducto(nombreProducto, codigo, precio, url, referido),
+  );
 }
 
 /** Texto para compartir el catálogo completo desde la app privada. */

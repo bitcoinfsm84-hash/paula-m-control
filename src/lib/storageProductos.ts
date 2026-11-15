@@ -1,0 +1,102 @@
+"use client";
+
+import { comprimirFoto } from "@/lib/imagen";
+import {
+  getSupabaseClient,
+  isSupabaseConfigured,
+} from "@/lib/supabase/client";
+
+const BUCKET = "productos";
+const MAX_BYTES = 8 * 1024 * 1024;
+
+export interface ResultadoSubidaImagen {
+  ok: boolean;
+  url?: string;
+  /** `true` si se guardó como data URL porque no hay Supabase configurado. */
+  local?: boolean;
+  error?: string;
+}
+
+function dataUrlABlob(dataUrl: string): Blob {
+  const [cabecera, base64] = dataUrl.split(",");
+  const mime = /data:([^;]+)/.exec(cabecera ?? "")?.[1] ?? "image/jpeg";
+  const binario = atob(base64 ?? "");
+  const bytes = new Uint8Array(binario.length);
+  for (let i = 0; i < binario.length; i += 1) {
+    bytes[i] = binario.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime });
+}
+
+/**
+ * Sube la foto de un producto al bucket público `productos`.
+ *
+ * Convención de path: `<negocio_id>/<timestamp>-<aleatorio>.jpg` (las políticas
+ * de Storage validan esa primera carpeta contra la membresía del usuario).
+ * La imagen se comprime antes de subir para no mandar 8 MB desde el celular.
+ *
+ * Si la app corre sin Supabase configurado (modo local), devuelve la data URL
+ * comprimida para no bloquear el formulario; en producción siempre sube.
+ */
+export async function subirImagenProducto(
+  archivo: File,
+  negocioId: string | null | undefined,
+): Promise<ResultadoSubidaImagen> {
+  if (!archivo.type.startsWith("image/")) {
+    return { ok: false, error: "Elegí una imagen JPG, PNG o WebP." };
+  }
+  if (archivo.size > MAX_BYTES) {
+    return { ok: false, error: "La foto es muy grande: usá una imagen de hasta 8 MB." };
+  }
+
+  let dataUrl: string;
+  try {
+    dataUrl = await comprimirFoto(archivo, 1600, 0.85);
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "No pudimos procesar la foto.",
+    };
+  }
+
+  if (!isSupabaseConfigured()) {
+    return { ok: true, url: dataUrl, local: true };
+  }
+
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return { ok: false, error: "Supabase no está configurado." };
+  }
+  if (!negocioId) {
+    return { ok: false, error: "No encontramos el negocio para guardar la foto." };
+  }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(negocioId)) {
+    return { ok: false, error: "El identificador del negocio no es válido." };
+  }
+
+  const path = `${negocioId}/${Date.now()}-${crypto.randomUUID()}.jpg`;
+  const blob = dataUrlABlob(dataUrl);
+
+  const { error } = await cliente.storage.from(BUCKET).upload(path, blob, {
+    contentType: "image/jpeg",
+    upsert: false,
+    cacheControl: "31536000",
+  });
+
+  if (error) {
+    return {
+      ok: false,
+      error:
+        "No pudimos subir la foto al almacenamiento. Revisá el bucket `productos` y las políticas de Storage.",
+    };
+  }
+
+  const { data } = cliente.storage.from(BUCKET).getPublicUrl(path);
+  if (!data?.publicUrl) {
+    return { ok: false, error: "La foto subió pero no pudimos obtener su URL." };
+  }
+
+  return { ok: true, url: data.publicUrl };
+}
+
+export { BUCKET as BUCKET_PRODUCTOS };

@@ -1,0 +1,173 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Check, Copy, MessageCircle } from "lucide-react";
+
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  linkWhatsappCompraProducto,
+  urlAbsoluta,
+  urlProducto,
+  type NegocioCatalogo,
+  type ProductoCatalogo,
+} from "@/lib/catalogo";
+import { cn } from "@/lib/utils";
+
+function copiarConSeleccion(texto: string): boolean {
+  if (typeof document === "undefined") return false;
+
+  try {
+    const area = document.createElement("textarea");
+    area.value = texto;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.top = "-1000px";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const copiado = document.execCommand("copy");
+    document.body.removeChild(area);
+    return copiado;
+  } catch {
+    return false;
+  }
+}
+
+async function copiarTexto(texto: string): Promise<boolean> {
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    }
+  } catch {
+    /* permiso denegado: probamos el fallback */
+  }
+  return copiarConSeleccion(texto);
+}
+
+export interface AccionesProductoProps {
+  negocio: NegocioCatalogo;
+  producto: ProductoCatalogo;
+  /** Nombre de quien recomendó (se usa solo en el mensaje, no en la URL). */
+  referido?: string | null;
+}
+
+/**
+ * Cierre de compra de la ficha pública (Fase 10).
+ *
+ * Es cliente porque necesita `window.location.origin` para armar el link
+ * absoluto que viaja por WhatsApp. El mensaje lleva nombre, SKU, precio, link y
+ * la atribución si la clienta llegó por `?ref=`. La URL canónica de la ficha
+ * (sin `ref`) se usa tanto acá como en `generateMetadata`.
+ *
+ * "Copiar Link" usa `navigator.clipboard` y, si el navegador lo bloquea, cae al
+ * `execCommand` clásico; si tampoco se puede, deja la URL visible para copiarla
+ * a mano. Si el negocio no cargó teléfono, se oculta el CTA de WhatsApp pero el
+ * link igual se puede copiar.
+ */
+export function AccionesProducto({
+  negocio,
+  producto,
+  referido,
+}: AccionesProductoProps) {
+  const [origen, setOrigen] = useState<string | null>(null);
+  const [copiado, setCopiado] = useState(false);
+  const [errorCopia, setErrorCopia] = useState(false);
+
+  useEffect(() => {
+    setOrigen(window.location.origin);
+  }, []);
+
+  useEffect(() => {
+    if (!copiado) return;
+    const timer = window.setTimeout(() => setCopiado(false), 2200);
+    return () => window.clearTimeout(timer);
+  }, [copiado]);
+
+  const rutaCanonica = urlProducto(negocio.slug, producto.id);
+  const url = origen ? urlAbsoluta(rutaCanonica, origen) : rutaCanonica;
+  const whatsapp = linkWhatsappCompraProducto(
+    negocio.telefono,
+    producto.nombre,
+    producto.codigo,
+    producto.precio_venta,
+    url,
+    referido,
+  );
+
+  async function copiarLink() {
+    const absoluta =
+      typeof window !== "undefined"
+        ? urlAbsoluta(urlProducto(negocio.slug, producto.id), window.location.origin)
+        : url;
+
+    const ok = await copiarTexto(absoluta);
+
+    if (ok) {
+      setErrorCopia(false);
+      setCopiado(true);
+    } else {
+      setCopiado(false);
+      setErrorCopia(true);
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      {whatsapp ? (
+        <a
+          href={whatsapp}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            buttonVariants({ variant: "primary", size: "lg" }),
+            "w-full min-h-[56px] gap-2 text-[1.0625rem]",
+          )}
+        >
+          <MessageCircle
+            aria-hidden="true"
+            className="h-5 w-5"
+            strokeWidth={1.9}
+          />
+          Comprar por WhatsApp
+        </a>
+      ) : null}
+
+      <Button
+        type="button"
+        variant="outline"
+        size="md"
+        fullWidth
+        onClick={() => void copiarLink()}
+        iconLeft={
+          copiado ? (
+            <Check aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+          ) : (
+            <Copy aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+          )
+        }
+        className={cn("gap-2", copiado && "text-accent")}
+      >
+        {copiado ? "¡Copiado!" : "Copiar Link"}
+      </Button>
+
+      {copiado ? (
+        <p role="status" className="text-center text-sm font-medium text-accent">
+          ¡Copiado! Ya podés pegarlo en WhatsApp.
+        </p>
+      ) : null}
+
+      {errorCopia ? (
+        <div
+          role="alert"
+          className="space-y-1.5 rounded-md border border-amber/40 bg-amber-soft/60 px-3 py-2 text-sm text-ink-2"
+        >
+          <p>No pudimos copiarlo. Copiá el link a mano:</p>
+          <code className="block select-all break-all rounded-sm bg-surface px-2 py-1 font-mono text-xs text-ink">
+            {url}
+          </code>
+        </div>
+      ) : null}
+    </div>
+  );
+}

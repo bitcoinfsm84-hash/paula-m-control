@@ -1,19 +1,29 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { AlertTriangle } from "lucide-react";
+import {
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
+import { AlertTriangle, Camera, X } from "lucide-react";
 
+import { useAcceso } from "@/components/auth/AccesoProvider";
 import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select, Textarea } from "@/components/ui/input";
+import { Field, Input, Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { Monograma } from "@/components/productos/Monograma";
+import { construirCategorias } from "@/components/productos/categorias";
 import {
   actualizarProductoLocal,
   crearProductoLocal,
+  useProductos,
 } from "@/hooks/useData";
 import { CATEGORIAS_PRODUCTO } from "@/lib/constants";
 import { formatMoney } from "@/lib/format";
+import { codigoEnUso, normalizarCodigo } from "@/lib/producto";
+import { subirImagenProducto } from "@/lib/storageProductos";
 import type { Producto } from "@/types/models";
 
 interface NuevoProductoModalProps {
@@ -25,6 +35,9 @@ interface NuevoProductoModalProps {
 }
 
 const CATEGORIA_INICIAL = CATEGORIAS_PRODUCTO[0] ?? "Ropa";
+
+/** Mismo tope que valida `subirImagenProducto`: 8 MB. */
+const MAX_FOTO_BYTES = 8 * 1024 * 1024;
 
 function numeroDe(valor: string): number {
   const limpio = valor.replace(",", ".");
@@ -44,9 +57,13 @@ export function NuevoProductoModal({
   onSuccess,
 }: NuevoProductoModalProps) {
   const { toast } = useToast();
+  const { negocioId } = useAcceso();
+  const { productos } = useProductos();
+  const archivoRef = useRef<HTMLInputElement>(null);
   const esEdicion = Boolean(producto);
 
   const [nombre, setNombre] = useState(producto?.nombre ?? "");
+  const [codigo, setCodigo] = useState(producto?.codigo ?? "");
   const [categoria, setCategoria] = useState(producto?.categoria ?? CATEGORIA_INICIAL);
   const [descripcion, setDescripcion] = useState(producto?.descripcion ?? "");
   const [costo, setCosto] = useState(
@@ -58,6 +75,8 @@ export function NuevoProductoModal({
   const [stock, setStock] = useState(
     producto ? String(producto.stock_actual) : "1",
   );
+  const [imagenUrl, setImagenUrl] = useState(producto?.imagen_url ?? "");
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
   const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
 
@@ -65,12 +84,12 @@ export function NuevoProductoModal({
   const ventaNumero = numeroDe(precioVenta);
   const stockNumero = Math.floor(numeroDe(stock));
 
-  // Un producto viejo pudo quedar con una categoría que ya no está en la lista:
-  // se agrega para no perderla al editar.
-  const opcionesCategoria =
-    producto && !CATEGORIAS_PRODUCTO.includes(producto.categoria)
-      ? [producto.categoria, ...CATEGORIAS_PRODUCTO]
-      : CATEGORIAS_PRODUCTO;
+  // Sugerencias del datalist: base fija + categorías que ya se usan + la del
+  // producto que se está editando (aunque esté inactivo).
+  const categorias = construirCategorias(CATEGORIAS_PRODUCTO, [
+    ...productos.map((fila) => fila.categoria),
+    producto?.categoria,
+  ]);
 
   const margen =
     ventaNumero > 0
@@ -78,13 +97,82 @@ export function NuevoProductoModal({
       : 0;
   const ganancia = ventaNumero - costoNumero;
 
+  const ocupado = guardando || subiendoFoto;
+
   const cerrar = () => {
-    if (guardando) return;
+    if (ocupado) return;
     onClose();
+  };
+
+  const elegirFoto = () => {
+    if (ocupado) return;
+    archivoRef.current?.click();
+  };
+
+  const subirFoto = async (evento: ChangeEvent<HTMLInputElement>) => {
+    const archivo = evento.target.files?.[0] ?? null;
+    // Permite volver a elegir el mismo archivo si la primera subida falló.
+    evento.target.value = "";
+    if (!archivo) return;
+
+    if (!archivo.type.startsWith("image/")) {
+      toast({
+        title: "Archivo no válido",
+        description: "Elegí una imagen JPG, PNG o WebP.",
+        tone: "error",
+      });
+      return;
+    }
+    if (archivo.size > MAX_FOTO_BYTES) {
+      toast({
+        title: "La foto es muy grande",
+        description: "Usá una imagen de hasta 8 MB.",
+        tone: "error",
+      });
+      return;
+    }
+
+    setSubiendoFoto(true);
+    try {
+      const resultado = await subirImagenProducto(archivo, negocioId);
+      if (!resultado.ok || !resultado.url) {
+        toast({
+          title: "No pudimos subir la foto",
+          description: resultado.error ?? "Probá de nuevo en unos segundos.",
+          tone: "error",
+        });
+        return;
+      }
+
+      setImagenUrl(resultado.url);
+      if (resultado.local) {
+        toast({
+          title: "Foto guardada localmente",
+          description:
+            "Se guardó localmente; se subirá cuando configures Supabase.",
+          tone: "info",
+        });
+      } else {
+        toast({
+          title: "Foto subida",
+          description: "Se va a ver en el catálogo público.",
+          tone: "success",
+        });
+      }
+    } catch (fallo) {
+      toast({
+        title: "No pudimos subir la foto",
+        description: mensajeDeError(fallo),
+        tone: "error",
+      });
+    } finally {
+      setSubiendoFoto(false);
+    }
   };
 
   const guardar = async (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
+    if (ocupado) return;
 
     if (nombre.trim().length < 2) {
       setError("Escribí el nombre del producto.");
@@ -103,17 +191,32 @@ export function NuevoProductoModal({
       return;
     }
 
+    const categoriaLimpia = categoria.trim();
+    if (!categoriaLimpia) {
+      setError("Elegí o escribí una categoría.");
+      return;
+    }
+
+    const codigoNormalizado = normalizarCodigo(codigo);
+    if (codigoEnUso(productos, codigoNormalizado, producto?.id)) {
+      setError(
+        `El código ${codigoNormalizado} ya lo usa otro producto.`,
+      );
+      return;
+    }
+
     setError("");
     setGuardando(true);
 
     const datos = {
       nombre: nombre.trim(),
-      categoria,
+      categoria: categoriaLimpia,
+      codigo: codigoNormalizado,
       descripcion: descripcion.trim() || null,
       precio_costo: costoNumero,
       precio_venta: ventaNumero,
       stock_actual: stockNumero,
-      imagen_url: producto?.imagen_url ?? null,
+      imagen_url: imagenUrl.trim() || null,
     };
 
     try {
@@ -152,26 +255,80 @@ export function NuevoProductoModal({
       }
       footer={
         <div className="flex items-center justify-end gap-2">
-          <Button variant="ghost" onClick={cerrar} disabled={guardando}>
+          <Button variant="ghost" onClick={cerrar} disabled={ocupado}>
             Cancelar
           </Button>
-          <Button type="submit" form="form-producto" loading={guardando}>
+          <Button
+            type="submit"
+            form="form-producto"
+            loading={guardando}
+            disabled={subiendoFoto}
+          >
             {guardando
               ? "Guardando…"
-              : esEdicion
-                ? "Guardar cambios"
-                : "Agregar al catálogo"}
+              : subiendoFoto
+                ? "Subiendo foto…"
+                : esEdicion
+                  ? "Guardar cambios"
+                  : "Agregar al catálogo"}
           </Button>
         </div>
       }
     >
       <form id="form-producto" onSubmit={guardar} className="space-y-4">
-        <div className="flex items-center gap-3 rounded-md border border-line bg-surface-2/50 px-3 py-3">
-          <Monograma nombre={nombre || "Nuevo producto"} size={48} />
-          <p className="text-sm text-ink-3">
-            El catálogo muestra las iniciales del producto; no hace falta subir una
-            foto.
-          </p>
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-surface-2/50 px-3 py-3">
+          {imagenUrl ? (
+            <img
+              src={imagenUrl}
+              alt={`Foto de ${nombre || "el producto"}`}
+              className="h-14 w-14 shrink-0 rounded-md border border-line object-cover"
+            />
+          ) : (
+            <Monograma nombre={nombre || "Nuevo producto"} size={56} />
+          )}
+
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <p className="text-sm font-medium text-ink-2">Foto del producto</p>
+            <p className="text-xs text-ink-3">
+              Se muestra en el catálogo público y en las tarjetas. Si no subís
+              una, mostramos las iniciales.
+            </p>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={elegirFoto}
+              loading={subiendoFoto}
+              disabled={guardando}
+              iconLeft={<Camera className="h-4 w-4" />}
+            >
+              {imagenUrl ? "Cambiar foto" : "Subir foto"}
+            </Button>
+            {imagenUrl ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setImagenUrl("")}
+                disabled={ocupado}
+                aria-label="Quitar la foto del producto"
+              >
+                <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </Button>
+            ) : null}
+            <input
+              ref={archivoRef}
+              type="file"
+              accept="image/*"
+              onChange={(evento) => void subirFoto(evento)}
+              aria-label="Subir foto del producto"
+              className="sr-only"
+              tabIndex={-1}
+            />
+          </div>
         </div>
 
         <Field label="Nombre del producto" htmlFor="producto-nombre" required>
@@ -185,19 +342,44 @@ export function NuevoProductoModal({
           />
         </Field>
 
-        <Field label="Categoría" htmlFor="producto-categoria">
-          <Select
-            id="producto-categoria"
-            value={categoria}
-            onChange={(evento) => setCategoria(evento.target.value)}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field
+            label="Código (SKU)"
+            htmlFor="producto-codigo"
+            hint="Opcional y único en tu negocio."
           >
-            {opcionesCategoria.map((opcion) => (
-              <option key={opcion} value={opcion}>
-                {opcion}
-              </option>
-            ))}
-          </Select>
-        </Field>
+            <Input
+              id="producto-codigo"
+              value={codigo}
+              onChange={(evento) => setCodigo(evento.target.value)}
+              placeholder="Ej. VES-001"
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              className="font-mono uppercase"
+            />
+          </Field>
+
+          <Field
+            label="Categoría"
+            htmlFor="producto-categoria"
+            hint="Elegí una de la lista o escribí una nueva."
+          >
+            <Input
+              id="producto-categoria"
+              list="categorias-producto"
+              value={categoria}
+              onChange={(evento) => setCategoria(evento.target.value)}
+              placeholder="Ej. Ropa"
+              autoComplete="off"
+            />
+            <datalist id="categorias-producto">
+              {categorias.map((opcion) => (
+                <option key={opcion} value={opcion} />
+              ))}
+            </datalist>
+          </Field>
+        </div>
 
         <Field
           label="Descripción para el catálogo (opcional)"

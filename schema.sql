@@ -769,3 +769,23 @@ CREATE POLICY "impersonaciones_select_super" ON public.impersonaciones
 -- negocios el mismo día.
 -- Migración formal: supabase/migrations/20261121000000_fixes_auditoria.sql
 -- Documentación: AUDITORIA-SAAS.md
+
+-- ==============================================================================
+-- 27. CATÁLOGO E-COMMERCE (FASE 10) - PASO SIGUIENTE
+-- ==============================================================================
+--     supabase/sql/fase10-catalogo-ecommerce.sql
+-- Agrega `productos.codigo` (SKU único por negocio, case-insensitive), crea el
+-- bucket público `productos` con políticas de Storage por negocio y agrega
+-- `codigo` a las RPC `catalogo_publico` / `catalogo_producto_publico`.
+-- Migración formal: supabase/migrations/20261122000000_catalogo_ecommerce.sql
+-- Documentación: CATALOGO-PUBLICO.md
+
+-- ==============================================================================
+-- 28. HARDENING DE ROLES EN STORAGE (FASE 10.1) - PASO SIGUIENTE
+-- ==============================================================================
+--     supabase/sql/fase10-1-storage-roles.sql
+-- Reemplaza las políticas de storage.objects del bucket `productos` para que
+-- INSERT/UPDATE/DELETE apliquen explícitamente a `authenticated` y validen
+-- negocio/rol con f10_puede_escribir_foto; revendedor y anon solo leen.
+-- Migración formal: supabase/migrations/20261123000000_storage_roles.sql
+-- Documentación: CATALOGO-PUBLICO.md

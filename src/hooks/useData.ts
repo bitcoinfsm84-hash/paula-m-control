@@ -62,6 +62,7 @@ import {
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
 import type { CuotaCalculada } from "@/lib/cuotasCalculator";
+import { codigoEnUso, normalizarCodigo } from "@/lib/producto";
 import type {
   Cliente,
   ClienteConDeuda,
@@ -117,6 +118,8 @@ export interface ClienteConDeudaDetallado extends ClienteConDeuda {
 export interface ProductoInput {
   nombre: string;
   categoria: string;
+  /** SKU/código interno (único por negocio, opcional). */
+  codigo?: string | null;
   /** Descripción libre para la ficha del catálogo público (opcional). */
   descripcion?: string | null;
   precio_costo: number;
@@ -1120,12 +1123,20 @@ export function crearProductoLocal(
   return db.transaction("rw", [db.productos, db.sync_queue], async () => {
     const ahora = new Date().toISOString();
     const uid = userIdDeEscritura(userId);
+    const codigo = normalizarCodigo(productoData.codigo);
+    if (codigo) {
+      const existentes = await db.productos.toArray();
+      if (codigoEnUso(existentes, codigo)) {
+        throw new Error(`El código ${codigo} ya lo usa otro producto.`);
+      }
+    }
 
     const base: Producto = {
       id: crypto.randomUUID(),
       user_id: uid,
       nombre: productoData.nombre.trim(),
       categoria: productoData.categoria,
+      codigo,
       // Opcional para el catálogo público; Dexie guarda el campo sin migrar.
       descripcion: productoData.descripcion?.trim() || null,
       precio_costo: productoData.precio_costo,
@@ -1151,10 +1162,18 @@ export async function actualizarProductoLocal(
   return db.transaction("rw", [db.productos, db.sync_queue], async () => {
     const actual = await db.productos.get(productoId);
     if (!actual) throw new Error("Producto no encontrado.");
+    const codigo = normalizarCodigo(datos.codigo);
+    if (codigo) {
+      const existentes = await db.productos.toArray();
+      if (codigoEnUso(existentes, codigo, productoId)) {
+        throw new Error(`El código ${codigo} ya lo usa otro producto.`);
+      }
+    }
     const actualizado: Producto = {
       ...actual,
       nombre: datos.nombre.trim(),
       categoria: datos.categoria,
+      codigo,
       descripcion: datos.descripcion?.trim() || null,
       precio_costo: datos.precio_costo,
       precio_venta: datos.precio_venta,

@@ -23,6 +23,7 @@ import { ListSkeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { Monograma } from "@/components/productos/Monograma";
+import { construirCategorias } from "@/components/productos/categorias";
 import { NuevoProductoModal } from "@/components/productos/NuevoProductoModal";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import {
@@ -69,7 +70,7 @@ export default function ProductosPage() {
   const { productos, isLoading, lowStockCount, valorVentaInventario } = useProductos();
   // La revendedora consulta precios: no edita el catálogo ni ve el costo.
   // El link público y el compartir por WhatsApp son para los tres roles.
-  const { editarProductos, esRevendedor, slug, nombreNegocio } = useAcceso();
+  const { editarProductos, esRevendedor, slug } = useAcceso();
   const { toast } = useToast();
 
   const [busqueda, setBusqueda] = useState("");
@@ -83,11 +84,9 @@ export default function ProductosPage() {
   const [reciboCatalogo, setReciboCatalogo] = useState<ReciboConTipo | null>(null);
 
   const categorias = useMemo(() => {
-    const propias = productos
-      .map((producto) => producto.categoria)
-      .filter((valor): valor is string => Boolean(valor));
-    return Array.from(new Set([...CATEGORIAS_PRODUCTO, ...propias])).sort((a, b) =>
-      a.localeCompare(b, "es"),
+    return construirCategorias(
+      CATEGORIAS_PRODUCTO,
+      productos.map((producto) => producto.categoria),
     );
   }, [productos]);
 
@@ -107,12 +106,16 @@ export default function ProductosPage() {
   }, [productos, busqueda, categoria, soloStockBajo]);
 
   const abrirNuevo = () => {
+    // Defensa en profundidad: la UI ya oculta el botón, pero un handler
+    // disparado por error tampoco debe abrir el formulario de alta.
+    if (!editarProductos) return;
     setEnEdicion(null);
     setAperturas((valor) => valor + 1);
     setModalAbierto(true);
   };
 
   const abrirEdicion = (producto: Producto) => {
+    if (!editarProductos) return;
     setEnEdicion(producto);
     setAperturas((valor) => valor + 1);
     setModalAbierto(true);
@@ -185,8 +188,8 @@ export default function ProductosPage() {
       window.location.origin,
     );
     const texto = mensajeCompartirProducto(
-      nombreNegocio,
       producto.nombre,
+      producto.precio_venta,
       url,
     );
     window.open(
@@ -373,12 +376,29 @@ export default function ProductosPage() {
                 <Card className="h-full">
                   <div className="p-4 md:p-5 flex h-full flex-col gap-3">
                     <div className="flex items-start gap-3">
-                      <Monograma nombre={producto.nombre} size={44} />
+                      {producto.imagen_url ? (
+                        <img
+                          src={producto.imagen_url}
+                          alt=""
+                          aria-hidden="true"
+                          loading="lazy"
+                          className="h-11 w-11 shrink-0 rounded-md border border-line object-cover"
+                        />
+                      ) : (
+                        <Monograma nombre={producto.nombre} size={44} />
+                      )}
                       <div className="min-w-0 flex-1">
                         <h2 className="line-clamp-2 font-semibold leading-snug text-ink">
                           {producto.nombre}
                         </h2>
-                        <p className="truncate text-sm text-ink-3">{producto.categoria}</p>
+                        <p className="truncate text-sm text-ink-3">
+                          {producto.categoria}
+                          {producto.codigo ? (
+                            <span className="ml-1.5 font-mono text-xs text-ink-3">
+                              · {producto.codigo}
+                            </span>
+                          ) : null}
+                        </p>
                       </div>
                     </div>
 

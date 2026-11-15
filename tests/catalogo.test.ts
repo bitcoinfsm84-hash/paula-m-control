@@ -11,8 +11,10 @@ import {
   inicialesNegocio,
   linkWhatsapp,
   linkWhatsappCompartir,
+  linkWhatsappCompraProducto,
   linkWhatsappNegocio,
   linkWhatsappProducto,
+  mensajeCompraProducto,
   mensajeCompartirCatalogo,
   mensajeCompartirProducto,
   mensajeProducto,
@@ -178,15 +180,14 @@ test("compartir sin destinatario usa wa.me/?text", () => {
   );
 });
 
-test("el texto para compartir un producto incluye negocio y link", () => {
-  const mensaje = mensajeCompartirProducto(
-    "Couture Boutique",
-    "Blusa de seda",
-    "https://paula.app/catalogo/couture-boutique/abc",
+test("el texto para compartir un producto incluye nombre, precio y link", () => {
+  const url = "https://paula.app/catalogo/couture-boutique/abc";
+  const mensaje = mensajeCompartirProducto("Blusa de seda", 45200, url);
+
+  assert.equal(
+    mensaje,
+    `¡Hola! Mirá este producto en mi catálogo: Blusa de seda - ${precioCatalogo(45200)}. Link: ${url}`,
   );
-  assert.ok(mensaje.includes("Blusa de seda"));
-  assert.ok(mensaje.includes("Couture Boutique"));
-  assert.ok(mensaje.includes("https://paula.app/catalogo/couture-boutique/abc"));
 });
 
 test("el texto para compartir el catálogo soporta negocio desconocido", () => {
@@ -355,4 +356,85 @@ test("el link con ?ref propaga la atribución a la ficha y al mensaje", () => {
   const sinRef = linkWhatsappProducto("11 5555-0101", "Blusa de seda");
   assert.ok(sinRef);
   assert.doesNotMatch(decodeURIComponent(sinRef.split("?text=")[1]), /recomendó/);
+});
+
+test("el mensaje de compra incluye nombre, SKU, precio y link exactos", () => {
+  const url = "https://paula.app/catalogo/couture-boutique/prod-1";
+  const precio = precioCatalogo(15900);
+
+  assert.equal(
+    mensajeCompraProducto(" Blusa de seda ", " VES-001 ", 15900, ` ${url} `),
+    `¡Hola! Vi este producto en tu catálogo y me interesa: Blusa de seda (VES-001). Precio: ${precio}. Link: ${url}`,
+  );
+});
+
+test("sin SKU el mensaje omite el paréntesis", () => {
+  const url = "https://paula.app/catalogo/couture-boutique/prod-1";
+
+  for (const codigo of [null, undefined, "", "   "]) {
+    const mensaje = mensajeCompraProducto("Blusa de seda", codigo, 15900, url);
+    assert.ok(mensaje.includes("Blusa de seda. Precio:"));
+    assert.doesNotMatch(mensaje, /\(/);
+  }
+});
+
+test("con ref agrega la atribución una sola vez al final", () => {
+  const url = "https://paula.app/catalogo/couture-boutique/prod-1";
+  const conSku = mensajeCompraProducto("Blusa de seda", "VES-001", 15900, url);
+
+  const mensaje = mensajeCompraProducto(
+    "Blusa de seda",
+    "VES-001",
+    15900,
+    url,
+    "  Ana Pérez  ",
+  );
+
+  assert.equal(mensaje, `${conSku} Me lo recomendó Ana Pérez.`);
+  assert.equal(mensaje.match(/Me lo recomendó/g)?.length, 1);
+  assert.equal(mensaje.match(/Ana Pérez/g)?.length, 1);
+});
+
+test("el contrato de URL de la compra es canónico y absoluto", () => {
+  const ruta = urlProducto("couture-boutique", "prod-1");
+  assert.equal(
+    ruta,
+    "/catalogo/couture-boutique/prod-1",
+  );
+  assert.equal(
+    urlAbsoluta(ruta, "https://paula.app/"),
+    "https://paula.app/catalogo/couture-boutique/prod-1",
+  );
+  assert.equal(ruta.includes("?ref="), false);
+
+  // La ficha puede llevar ref para la vuelta/atribución, pero no el canónico.
+  assert.equal(
+    urlProducto("couture-boutique", "prod-1", "Ana Pérez"),
+    "/catalogo/couture-boutique/prod-1?ref=Ana%20P%C3%A9rez",
+  );
+});
+
+test("el link de compra usa el WhatsApp del negocio y el mismo mensaje", () => {
+  const url = "https://paula.app/catalogo/couture-boutique/prod-1";
+  const link = linkWhatsappCompraProducto(
+    "11 5555-0101",
+    "Blusa de seda",
+    "VES-001",
+    15900,
+    url,
+    "Ana",
+  );
+
+  assert.ok(link);
+  assert.match(link, /^https:\/\/wa\.me\/5491155550101\?text=/);
+  assert.equal(
+    decodeURIComponent(link.split("?text=")[1]),
+    mensajeCompraProducto("Blusa de seda", "VES-001", 15900, url, "Ana"),
+  );
+
+  // Sin teléfono no hay CTA (la UI igual ofrece copiar el link).
+  assert.equal(
+    linkWhatsappCompraProducto(null, "Blusa de seda", "VES-001", 15900, url),
+    null,
+  );
 });
