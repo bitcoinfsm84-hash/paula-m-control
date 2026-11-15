@@ -54,6 +54,8 @@ export interface NegocioCatalogo {
 /** Producto tal como lo devuelve la RPC pública (sin costos ni user_id). */
 export interface ProductoCatalogo {
   id: string;
+  /** Slug legible para la URL de la ficha; puede faltar en respuestas viejas. */
+  slug?: string | null;
   nombre: string;
   categoria: string | null;
   descripcion: string | null;
@@ -101,12 +103,19 @@ export function urlCatalogo(slug: string): string {
 /** `/catalogo/<slug>/<productoId>` (con `?ref=` opcional para atribución). */
 export function urlProducto(
   slug: string,
-  productoId: string,
+  productoSlug: string,
   referido?: string | null,
 ): string {
-  const base = `${urlCatalogo(slug)}/${encodeURIComponent(productoId)}`;
+  const base = `${urlCatalogo(slug)}/${encodeURIComponent(productoSlug)}`;
   const ref = normalizarReferido(referido);
   return ref ? `${base}?ref=${encodeURIComponent(ref)}` : base;
+}
+
+/** ¿El segmento de producto es un UUID viejo (para redirigir a su slug)? */
+export function esUuidProducto(valor: string | null | undefined): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    (valor ?? "").trim(),
+  );
 }
 
 /**

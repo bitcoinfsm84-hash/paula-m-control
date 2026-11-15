@@ -8,6 +8,7 @@ import {
   filtrarCatalogo,
   descripcionProducto,
   esSlugValido,
+  esUuidProducto,
   etiquetaDisponibilidad,
   filtrarProductosPorCategoria,
   inicialesNegocio,
@@ -131,6 +132,16 @@ test("arma las URLs internas del catálogo", () => {
     urlProducto("couture-boutique", "0f4c2b8e-1111-4111-8111-111111111111"),
     "/catalogo/couture-boutique/0f4c2b8e-1111-4111-8111-111111111111",
   );
+  assert.equal(
+    urlProducto("couture-boutique", "mules-de-terciopelo"),
+    "/catalogo/couture-boutique/mules-de-terciopelo",
+  );
+  assert.equal(
+    urlProducto("couture-boutique", "mules-de-terciopelo", "Ana"),
+    "/catalogo/couture-boutique/mules-de-terciopelo?ref=Ana",
+  );
+  assert.equal(esUuidProducto("0f4c2b8e-1111-4111-8111-111111111111"), true);
+  assert.equal(esUuidProducto("mules-de-terciopelo"), false);
   assert.equal(urlAbsoluta("/catalogo/x", "https://paula.app/"), "https://paula.app/catalogo/x");
   assert.equal(urlAbsoluta("catalogo/x", "https://paula.app"), "https://paula.app/catalogo/x");
 });

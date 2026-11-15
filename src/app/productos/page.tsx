@@ -184,7 +184,7 @@ export default function ProductosPage() {
     }
 
     const url = urlAbsoluta(
-      urlProducto(slug, producto.id),
+      urlProducto(slug, producto.slug ?? producto.id),
       window.location.origin,
     );
     const texto = mensajeCompartirProducto(

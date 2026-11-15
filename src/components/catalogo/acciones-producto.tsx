@@ -84,7 +84,10 @@ export function AccionesProducto({
     return () => window.clearTimeout(timer);
   }, [copiado]);
 
-  const rutaCanonica = urlProducto(negocio.slug, producto.id);
+  const rutaCanonica = urlProducto(
+    negocio.slug,
+    producto.slug ?? producto.id,
+  );
   const url = origen ? urlAbsoluta(rutaCanonica, origen) : rutaCanonica;
   const whatsapp = linkWhatsappCompraProducto(
     negocio.telefono,
@@ -98,7 +101,10 @@ export function AccionesProducto({
   async function copiarLink() {
     const absoluta =
       typeof window !== "undefined"
-        ? urlAbsoluta(urlProducto(negocio.slug, producto.id), window.location.origin)
+        ? urlAbsoluta(
+            urlProducto(negocio.slug, producto.slug ?? producto.id),
+            window.location.origin,
+          )
         : url;
 
     const ok = await copiarTexto(absoluta);

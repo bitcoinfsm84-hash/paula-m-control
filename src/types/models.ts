@@ -101,6 +101,8 @@ export interface Producto {
   categoria: string;
   /** SKU/código interno (Fase 10). Único por negocio, opcional. */
   codigo?: string | null;
+  /** Slug legible generado por Supabase (Fase 13); puede faltar en local. */
+  slug?: string | null;
   /** Descripción libre para el catálogo público (opcional). */
   descripcion?: string | null;
   precio_costo: number;

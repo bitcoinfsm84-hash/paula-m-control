@@ -67,6 +67,7 @@ function parseProducto(valor: unknown): ProductoCatalogo | null {
 
   return {
     id,
+    slug: texto(fila.slug),
     nombre,
     categoria: texto(fila.categoria),
     descripcion: texto(fila.descripcion),
@@ -132,11 +133,12 @@ export async function obtenerCatalogoPublico(
  */
 export async function obtenerProductoPublico(
   slug: string,
-  productoId: string,
+  productoSlug: string,
 ): Promise<ProductoCatalogoDetalle | null> {
   const normalizado = normalizarSlug(slug);
+  const segmento = (productoSlug ?? "").trim();
   if (!esSlugValido(normalizado)) return null;
-  if (!UUID.test((productoId ?? "").trim())) return null;
+  if (!segmento) return null;
 
   const cliente = getSupabasePublico();
   if (!cliente) {
@@ -145,10 +147,18 @@ export async function obtenerProductoPublico(
   }
 
   try {
-    const { data, error } = await cliente.rpc("catalogo_producto_publico", {
-      p_slug: normalizado,
-      p_producto_id: productoId.trim(),
-    });
+    // Compatibilidad: una URL vieja con UUID se resuelve por id y la página
+    // redirige a la URL con slug. Las URLs nuevas van por la RPC de slug.
+    const porId = UUID.test(segmento);
+    const { data, error } = porId
+      ? await cliente.rpc("catalogo_producto_publico", {
+          p_slug: normalizado,
+          p_producto_id: segmento,
+        })
+      : await cliente.rpc("catalogo_producto_publico_por_slug", {
+          p_slug: normalizado,
+          p_producto_slug: segmento,
+        });
 
     if (error) {
       console.warn("[catálogo] catalogo_producto_publico:", error.message);

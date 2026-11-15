@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { ArrowRight } from "lucide-react";
 
@@ -16,6 +16,7 @@ import { buttonVariants } from "@/components/ui/button";
 import {
   descripcionProducto,
   etiquetaDisponibilidad,
+  esUuidProducto,
   normalizarReferido,
   precioCatalogo,
   urlCatalogo,
@@ -36,7 +37,7 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 interface ProductoPageProps {
-  params: Promise<{ slug: string; producto_id: string }>;
+  params: Promise<{ slug: string; producto_slug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
@@ -45,8 +46,8 @@ const leerProducto = cache(obtenerProductoPublico);
 export async function generateMetadata({
   params,
 }: ProductoPageProps): Promise<Metadata> {
-  const { slug, producto_id } = await params;
-  const datos = await leerProducto(slug, producto_id);
+  const { slug, producto_slug } = await params;
+  const datos = await leerProducto(slug, producto_slug);
 
   if (!datos) {
     return {
@@ -70,7 +71,7 @@ export async function generateMetadata({
     title: titulo,
     description: descripcion,
     alternates: {
-      canonical: urlProducto(negocio.slug, producto.id),
+      canonical: urlProducto(negocio.slug, producto.slug ?? producto.id),
     },
     openGraph: {
       title: titulo,
@@ -95,14 +96,21 @@ export default async function ProductoPublicoPage({
   params,
   searchParams,
 }: ProductoPageProps) {
-  const { slug, producto_id } = await params;
+  const { slug, producto_slug } = await params;
   const consulta = await searchParams;
   const referido = normalizarReferido(
     typeof consulta.ref === "string" ? consulta.ref : null,
   );
-  const datos = await leerProducto(slug, producto_id);
+  const datos = await leerProducto(slug, producto_slug);
 
   if (!datos) notFound();
+
+  // Compatibilidad SEO: una URL vieja con UUID redirige permanente a su slug.
+  if (esUuidProducto(producto_slug) && datos.producto.slug) {
+    permanentRedirect(
+      urlProducto(datos.negocio.slug, datos.producto.slug, referido),
+    );
+  }
 
   const { negocio, producto } = datos;
   const disponibilidad = etiquetaDisponibilidad(producto.stock_actual);

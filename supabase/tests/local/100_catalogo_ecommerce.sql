@@ -14,7 +14,7 @@
 --     case-insensitive y parcial (NULL permitido).
 --   * SKU duplicado en el mismo negocio falla (23505, 'ABC-1' vs 'abc-1');
 --     el mismo código en otro negocio se permite.
---   * RPC públicas con `codigo` (8 claves por producto), sin exponer
+--   * RPC públicas con `codigo` (9 claves por producto), sin exponer
 --     pin_contabilidad/user_id/costos. Contrato anterior intacto (negocio 5 claves).
 --   * Storage: bucket 'productos' público, RLS y políticas SELECT/INSERT/
 --     UPDATE/DELETE con la convención de path <negocio_id>/<archivo>;
@@ -25,6 +25,20 @@
 -- ============================================================================
 
 set client_min_messages = notice;
+
+-- El script consolidado de producción no toca storage.objects (Supabase ya
+-- tiene RLS). En el PostgreSQL pelado del harness la activamos para poder
+-- verificar las políticas; es una preparación del test, no del script.
+do $rls$
+begin
+    if to_regclass('storage.objects') is not null then
+        execute 'alter table storage.objects enable row level security';
+        -- En Supabase, anon ya tiene SELECT; en el PG pelado del harness
+        -- hay que otorgarlo para probar la lectura pública del bucket.
+        execute 'grant select on storage.objects to anon';
+    end if;
+end
+$rls$;
 
 -- ----------------------------------------------------------------------------
 -- 0. INFRAESTRUCTURA DE TEST
@@ -317,17 +331,17 @@ begin
     perform pg_temp.ok(v_cat->'productos'->1->'codigo' = 'null'::jsonb,
         'los productos sin SKU devuelven codigo null (clave presente)');
 
-    -- Cada producto tiene 8 claves: las 7 anteriores + codigo.
+    -- Cada producto tiene 9 claves: las 7 anteriores + codigo.
     select count(*) into v_c
       from jsonb_array_elements(v_cat->'productos') p
-     where (select count(*) from jsonb_object_keys(p)) <> 8;
-    perform pg_temp.ok(v_c = 0, 'cada producto del catálogo tiene 8 claves');
+     where (select count(*) from jsonb_object_keys(p)) <> 9;
+    perform pg_temp.ok(v_c = 0, 'cada producto del catálogo tiene 9 claves');
 
     select count(*) into v_c
       from jsonb_array_elements(v_cat->'productos') p,
            jsonb_object_keys(p) k
      where k not in ('id', 'nombre', 'categoria', 'descripcion',
-                     'precio_venta', 'stock_actual', 'imagen_url', 'codigo');
+                     'precio_venta', 'stock_actual', 'imagen_url', 'codigo', 'slug');
     perform pg_temp.ok(v_c = 0, 'los productos no exponen claves extra/privadas');
 
     v_txt := v_cat::text;
@@ -343,7 +357,7 @@ begin
     perform pg_temp.ok(v_det->'producto'->>'codigo' = 'ABC-1',
         'catalogo_producto_publico devuelve el codigo');
     select count(*) into v_c from jsonb_object_keys(v_det->'producto');
-    perform pg_temp.ok(v_c = 8, 'la ficha del producto tiene 8 claves');
+    perform pg_temp.ok(v_c = 9, 'la ficha del producto tiene 9 claves');
     perform pg_temp.ok(v_det->'negocio' = v_cat->'negocio',
         'la ficha devuelve el mismo objeto negocio que el catálogo');
     perform pg_temp.ok(position('pin_contabilidad' in v_det::text) = 0

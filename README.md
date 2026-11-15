@@ -154,16 +154,20 @@ entrar y las pantallas de la libreta quedan cerradas.
     [`supabase/sql/fase12-metricas-saas.sql`](./supabase/sql/fase12-metricas-saas.sql):
     crea `admin_metricas_saas()` (MRR, activos/trial/vencidos, ventas, clientes
     y productos, sólo superadmin).
-12. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
+12. Para las URLs legibles del catálogo, ejecutá
+    [`supabase/sql/fase13-slugs-productos.sql`](./supabase/sql/fase13-slugs-productos.sql):
+    agrega `productos.slug`, el `slugify`/trigger de unicidad y las RPC públicas
+    con `slug` (la ficha acepta slug y conserva compatibilidad con UUID).
+13. Habilitá el proveedor **Google** en Supabase y configurá el cliente OAuth de
     Google Cloud siguiendo [`AUTENTICACION-GOOGLE.md`](./AUTENTICACION-GOOGLE.md).
-13. Copiá `.env.example` a `.env.local` y completá:
+14. Copiá `.env.example` a `.env.local` y completá:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
 ```
 
-14. En **Authentication → URL Configuration** agregá la URL del sitio y
+15. En **Authentication → URL Configuration** agregá la URL del sitio y
    `https://TU-APP.vercel.app/auth/callback` (y `http://localhost:3000/auth/callback`
    para desarrollo).
 

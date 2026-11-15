@@ -13,6 +13,16 @@
 
 set client_min_messages = notice;
 
+-- Preparación del harness: Supabase ya trae RLS y grant de lectura para anon.
+do $rls$
+begin
+    if to_regclass('storage.objects') is not null then
+        execute 'alter table storage.objects enable row level security';
+        execute 'grant select on storage.objects to anon';
+    end if;
+end
+$rls$;
+
 create table if not exists pg_temp.st_checks (
     orden   serial primary key,
     mensaje text not null

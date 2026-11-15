@@ -798,3 +798,11 @@ CREATE POLICY "impersonaciones_select_super" ON public.impersonaciones
 -- vencidos, ventas/clientes/productos globales y desglose por plan.
 -- Sólo superadmin; no expone datos personales.
 -- Migración formal: supabase/migrations/20261125000000_metricas_saas.sql
+
+-- ==============================================================================
+-- 30. SLUGS DE PRODUCTOS (FASE 13) - PASO SIGUIENTE
+-- ==============================================================================
+--     supabase/sql/fase13-slugs-productos.sql
+-- Agrega productos.slug, slugify + trigger de unicidad por negocio, backfill y
+-- RPC de catálogo que devuelven slug (incluye búsqueda por slug legible).
+-- Migración formal: supabase/migrations/20261203000000_slugs_productos.sql

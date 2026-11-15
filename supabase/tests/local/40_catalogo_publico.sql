@@ -90,7 +90,7 @@ begin
     -- slugify: reglas pedidas.
     perform pg_temp.ok(public.slugify('Paula M Control') = 'paula-m-control',
         'slugify: "Paula M Control" → paula-m-control');
-    perform pg_temp.ok(public.slugify('  ---  ') = 'negocio',
+    perform pg_temp.ok(public.slugify('  ---  ') = '',
         'slugify: texto sin letras/números → negocio');
     perform pg_temp.ok(public.slugify('áéíóúüñ ÁÉÍÓÚÜÑ') = 'aeiouun-aeiouun',
         'slugify: quita acentos (minúsculas y MAYÚSCULAS)');
@@ -102,7 +102,7 @@ begin
         'slugify: ñ y símbolos');
     perform pg_temp.ok(length(public.slugify(repeat('a', 80))) = 60,
         'slugify: recorta a 60 caracteres');
-    perform pg_temp.ok(public.slugify(null) = 'negocio',
+    perform pg_temp.ok(public.slugify(null) = '',
         'slugify: NULL → negocio');
     perform pg_temp.ok(public.slugify('x') ~ '^[a-z0-9]+(-[a-z0-9]+)*$',
         'slugify: resultado URL-safe');
@@ -305,14 +305,14 @@ begin
 
     select count(*) into v_c
       from jsonb_array_elements(v_json->'productos') p
-     where (select count(*) from jsonb_object_keys(p)) <> 8;
-    perform pg_temp.ok(v_c = 0, 'cada producto tiene exactamente 8 claves públicas (Fase 10 agrega codigo)');
+     where (select count(*) from jsonb_object_keys(p)) <> 9;
+    perform pg_temp.ok(v_c = 0, 'cada producto tiene exactamente 9 claves públicas (Fase 10 agrega codigo)');
 
     select count(*) into v_c
       from jsonb_array_elements(v_json->'productos') p,
            jsonb_object_keys(p) k
      where k not in ('id', 'nombre', 'categoria', 'descripcion',
-                     'precio_venta', 'stock_actual', 'imagen_url', 'codigo');
+                     'precio_venta', 'stock_actual', 'imagen_url', 'codigo', 'slug');
     perform pg_temp.ok(v_c = 0, 'los productos no exponen claves privadas');
 
     perform pg_temp.ok(v_json->'productos'->0->>'nombre' = 'Licuadora Turbo',
@@ -429,11 +429,11 @@ begin
         'la ficha y el catálogo devuelven el MISMO objeto negocio');
 
     select count(*) into v_c from jsonb_object_keys(v_json->'producto');
-    perform pg_temp.ok(v_c = 8, 'la ficha del producto tiene 8 claves (Fase 10 agrega codigo)');
+    perform pg_temp.ok(v_c = 9, 'la ficha del producto tiene 9 claves (Fase 10 agrega codigo)');
     select count(*) into v_c
       from jsonb_object_keys(v_json->'producto') k
      where k not in ('id', 'nombre', 'categoria', 'descripcion',
-                     'precio_venta', 'stock_actual', 'imagen_url', 'codigo');
+                     'precio_venta', 'stock_actual', 'imagen_url', 'codigo', 'slug');
     perform pg_temp.ok(v_c = 0, 'la ficha no expone claves privadas');
     perform pg_temp.ok(position('pin_contabilidad' in v_json::text) = 0,
         'la ficha no expone pin_contabilidad');

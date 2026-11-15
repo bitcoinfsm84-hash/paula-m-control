@@ -35,7 +35,7 @@ export function TarjetaProducto({
   return (
     <article className="group flex h-full flex-col">
       <Link
-        href={urlProducto(negocio.slug, producto.id, referido)}
+        href={urlProducto(negocio.slug, producto.slug ?? producto.id, referido)}
         className="focus-ring block rounded-md"
       >
         <ImagenProducto producto={producto} alt="" />
