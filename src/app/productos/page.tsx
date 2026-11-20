@@ -34,6 +34,7 @@ import {
   eliminarProductoLocal,
   useProductos,
 } from "@/hooks/useData";
+import { sincronizarAhora } from "@/db/syncEngine";
 import { CATEGORIAS_PRODUCTO } from "@/lib/constants";
 import {
   compararCategoriaNombre,
@@ -354,6 +355,11 @@ export default function ProductosPage() {
                 userId={acceso?.userId ?? null}
                 enMenu
                 esAdmin={esAdmin}
+                onImported={() => {
+                  // Refresco determinista: sube lo pendiente y vuelve a bajar
+                  // el catálogo para que la lista y el inventario queden al día.
+                  void sincronizarAhora();
+                }}
               />
             ) : null}
             <button

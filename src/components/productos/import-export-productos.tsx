@@ -1,16 +1,34 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, type ChangeEvent } from "react";
+import {
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react";
 import Papa from "papaparse";
-import { FileDown, FileUp, LoaderCircle, Upload } from "lucide-react";
+import { FileDown, FileUp, LoaderCircle, ShieldAlert, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { pullDataFromSupabase } from "@/db/syncEngine";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import type { Producto } from "@/types/models";
+import {
+  mensajeErrorImportacion,
+  planificarImportacion,
+  validarFilas,
+  type ErrorFila,
+  type FilaImportada,
+  type ModoImportacion,
+  type PlanImportacion,
+  type ProductoExistente,
+} from "@/components/productos/importacion";
+import { cn } from "@/lib/utils";
 
 const COLUMNAS = [
   "Nombre",
@@ -69,6 +87,10 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_MB = Math.round(MAX_BYTES / (1024 * 1024));
 const MAX_FILAS = 5000;
 
+/** Columnas que se leen para comparar contra el archivo (sin costo para no-admin). */
+const COLUMNAS_EXISTENTES =
+  "id, nombre, codigo, activo, categoria, descripcion, imagen_url, precio_venta, precio_cuotas, cantidad_cuotas, stock_actual";
+
 interface FilaCsv {
   Nombre?: string;
   SKU?: string;
@@ -88,16 +110,33 @@ interface ArchivoImportado {
   columnas: string[];
 }
 
+const MODOS: ReadonlyArray<{
+  valor: ModoImportacion;
+  titulo: string;
+  detalle: string;
+}> = [
+  {
+    valor: "agregar",
+    titulo: "Sólo agregar",
+    detalle: "Suma productos nuevos. Si uno ya existe, no importa nada.",
+  },
+  {
+    valor: "actualizar",
+    titulo: "Actualizar existentes y agregar nuevos",
+    detalle: "Pisa precios, plan de cuotas y categoría de los que ya están.",
+  },
+  {
+    valor: "reemplazar",
+    titulo: "Reemplazar catálogo",
+    detalle:
+      "El archivo manda: los que no están se desactivan (no se borran).",
+  },
+];
+
 function celda(valor: unknown): string {
   const crudo = String(valor ?? "");
   const seguro = /^[=+\-@\t\r]/.test(crudo) ? `'${crudo}` : crudo;
   return `"${seguro.replace(/"/g, '""')}"`;
-}
-
-function numero(valor: unknown): number {
-  const limpio = String(valor ?? "").trim().replace(",", ".");
-  const n = Number(limpio);
-  return Number.isFinite(n) ? n : NaN;
 }
 
 /** Extensión en minúsculas, sin depender del MIME que informa el móvil. */
@@ -226,6 +265,16 @@ function descargarCsv(contenido: string, nombre: string): void {
   URL.revokeObjectURL(url);
 }
 
+/** Mensaje corto del plan para el pie del modal. */
+function textoBoton(plan: PlanImportacion, modo: ModoImportacion): string {
+  if (modo === "reemplazar") {
+    const total = plan.resumen.nuevos + plan.resumen.actualizados;
+    return `Reemplazar catálogo (${total} del archivo)`;
+  }
+  const total = plan.resumen.nuevos + plan.resumen.actualizados;
+  return total > 0 ? `Importar ${total} producto${total === 1 ? "" : "s"}` : "Importar";
+}
+
 export function ImportExportProductos({
   productos,
   negocioId,
@@ -250,11 +299,69 @@ export function ImportExportProductos({
   const inputId = useId();
   const lecturaId = useRef(0);
   const [abierto, setAbierto] = useState(false);
-  const [filas, setFilas] = useState<FilaCsv[]>([]);
+  const [filas, setFilas] = useState<FilaImportada[]>([]);
+  const [erroresFilas, setErroresFilas] = useState<ErrorFila[]>([]);
   const [nombreArchivo, setNombreArchivo] = useState("");
+  const [modo, setModo] = useState<ModoImportacion>("agregar");
+  const [conservarStock, setConservarStock] = useState(true);
+  const [confirmarReemplazo, setConfirmarReemplazo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [leyendo, setLeyendo] = useState(false);
   const [importando, setImportando] = useState(false);
+  /**
+   * Lista completa para comparar (incluye inactivos). `useProductos` sólo
+   * devuelve activos, así que se pide aparte al abrir el modal; si falla, se
+   * cae al listado activo que ya tiene la página.
+   */
+  const [existentesRemotos, setExistentesRemotos] = useState<
+    ProductoExistente[] | null
+  >(null);
+
+  const existentes = existentesRemotos ?? productos;
+
+  const plan = useMemo(
+    () =>
+      planificarImportacion({
+        filas,
+        existentes,
+        modo,
+        conservarStock,
+        esAdmin,
+      }),
+    [filas, existentes, modo, conservarStock, esAdmin],
+  );
+
+  const bloqueado = plan.conflictos.length > 0 || erroresFilas.length > 0;
+  const hayCambios =
+    plan.nuevos.length + plan.actualizaciones.length + plan.desactivar.length > 0;
+
+  const cargarExistentes = async () => {
+    const cliente = getSupabaseClient();
+    if (!cliente) {
+      setExistentesRemotos(null);
+      return;
+    }
+    try {
+      const columnas = esAdmin
+        ? `${COLUMNAS_EXISTENTES}, precio_costo`
+        : COLUMNAS_EXISTENTES;
+      const { data, error: errorLectura } = await cliente
+        .from("productos")
+        .select(columnas);
+      if (errorLectura || !Array.isArray(data)) {
+        setExistentesRemotos(null);
+        return;
+      }
+      setExistentesRemotos(data as unknown as ProductoExistente[]);
+    } catch {
+      setExistentesRemotos(null);
+    }
+  };
+
+  const abrirImportacion = () => {
+    setAbierto(true);
+    void cargarExistentes();
+  };
 
   const cerrarImportacion = () => {
     // Invalida cualquier lectura en vuelo para que no repueble la hoja.
@@ -262,7 +369,11 @@ export function ImportExportProductos({
     setAbierto(false);
     setError(null);
     setFilas([]);
+    setErroresFilas([]);
     setNombreArchivo("");
+    setModo("agregar");
+    setConservarStock(true);
+    setConfirmarReemplazo(false);
     setLeyendo(false);
   };
 
@@ -309,6 +420,7 @@ export function ImportExportProductos({
     const id = ++lecturaId.current;
     setError(null);
     setFilas([]);
+    setErroresFilas([]);
     setNombreArchivo(archivo.name);
     setLeyendo(true);
 
@@ -346,7 +458,12 @@ export function ImportExportProductos({
         throw new Error(`El archivo supera el máximo de ${MAX_FILAS} filas.`);
       }
 
-      setFilas(leido.filas);
+      const validacion = validarFilas(
+        leido.filas as unknown as Array<Record<string, unknown>>,
+        { esAdmin },
+      );
+      setFilas(validacion.validas);
+      setErroresFilas(validacion.errores);
     } catch (fallo) {
       if (id === lecturaId.current) {
         setError(fallo instanceof Error ? fallo.message : "No pudimos leer el archivo.");
@@ -356,133 +473,18 @@ export function ImportExportProductos({
     }
   };
 
-  const importar = async () => {
+  const ejecutarImportacion = async () => {
     if (!negocioId || !userId) {
       setError("No encontramos el negocio o la sesión activa.");
       return;
     }
-    if (filas.length === 0) {
-      setError("El archivo no tiene productos.");
+    if (bloqueado) {
+      setError("Hay filas con problemas o productos repetidos: corregí el archivo antes de importar.");
       return;
     }
-
-    const inserts: Array<Record<string, unknown>> = [];
-    const codigos = new Set<string>();
-    for (const [indice, fila] of filas.entries()) {
-      const nombre = String(fila.Nombre ?? "").trim();
-      if (!nombre) {
-        setError(`Fila ${indice + 2}: falta el Nombre.`);
-        return;
-      }
-      const codigo = String(fila.SKU ?? "").trim() || null;
-      if (codigo && codigos.has(codigo.toLowerCase())) {
-        setError(`Fila ${indice + 2}: el SKU ${codigo} está repetido en el archivo.`);
-        return;
-      }
-      if (codigo) codigos.add(codigo.toLowerCase());
-
-      const precioVenta = numero(fila.Precio_Venta);
-      const precioCosto = esAdmin ? numero(fila.Precio_Costo) : 0;
-      const stockCrudo = numero(fila.Stock_Actual);
-      const stock = Math.trunc(stockCrudo);
-      const valoresValidos =
-        Number.isFinite(precioVenta) &&
-        precioVenta >= 0 &&
-        (!esAdmin || (Number.isFinite(precioCosto) && precioCosto >= 0)) &&
-        Number.isFinite(stockCrudo) &&
-        Number.isInteger(stockCrudo) &&
-        stockCrudo >= 0;
-      if (!valoresValidos) {
-        setError(
-          `Fila ${indice + 2}: precios inválidos o stock no entero/mayor o igual a 0.`,
-        );
-        return;
-      }
-
-      // Fase 42: plan en cuotas N x $M (columnas opcionales).
-      // `Precio_Cuotas` sigue siendo el TOTAL (compatibilidad con la Fase 41).
-      const totalCrudo = String(fila.Precio_Cuotas ?? "").trim();
-      const cantidadCrudo = String(fila.Cantidad_Cuotas ?? "").trim();
-      const valorCrudo = String(fila.Valor_Cuota ?? "").trim();
-
-      const hayCantidad = cantidadCrudo !== "";
-      const hayValor = valorCrudo !== "";
-      if (hayCantidad !== hayValor) {
-        setError(
-          `Fila ${indice + 2}: completá Cantidad_Cuotas y Valor_Cuota, o dejá las dos vacías.`,
-        );
-        return;
-      }
-
-      let cantidadCuotas: number | null = null;
-      let precioCuotas: number | null = null;
-
-      if (hayCantidad && hayValor) {
-        const n = numero(cantidadCrudo);
-        const m = numero(valorCrudo);
-        if (!Number.isInteger(n) || n < 1 || n > 48) {
-          setError(
-            `Fila ${indice + 2}: la cantidad de cuotas tiene que ser un entero entre 1 y 48.`,
-          );
-          return;
-        }
-        if (!(m > 0)) {
-          setError(
-            `Fila ${indice + 2}: el valor de cada cuota tiene que ser mayor a 0.`,
-          );
-          return;
-        }
-        cantidadCuotas = n;
-        precioCuotas = Math.round(n * m * 100) / 100;
-        if (precioCuotas > 9_999_999_999) {
-          setError(`Fila ${indice + 2}: el total en cuotas es demasiado alto.`);
-          return;
-        }
-      }
-
-      // Total explícito (legado): si vino junto al plan, tiene que coincidir.
-      if (totalCrudo !== "") {
-        const total = numero(totalCrudo);
-        if (!Number.isFinite(total) || total < 0) {
-          setError(
-            `Fila ${indice + 2}: Precio_Cuotas tiene que ser un número mayor o igual a 0.`,
-          );
-          return;
-        }
-        if (total > 0) {
-          if (precioCuotas != null && Math.abs(total - precioCuotas) > 0.01) {
-            setError(
-              `Fila ${indice + 2}: Precio_Cuotas no coincide con Cantidad_Cuotas × Valor_Cuota.`,
-            );
-            return;
-          }
-          if (precioCuotas == null) precioCuotas = total;
-        }
-      }
-
-      if (precioCuotas != null && precioCuotas < precioVenta) {
-        setError(
-          `Fila ${indice + 2}: el total en cuotas no puede ser menor al precio de contado.`,
-        );
-        return;
-      }
-
-      inserts.push({
-        id: crypto.randomUUID(),
-        negocio_id: negocioId,
-        user_id: userId,
-        nombre,
-        codigo,
-        categoria: String(fila.Categoria ?? "").trim() || "General",
-        descripcion: String(fila.Descripcion ?? "").trim() || null,
-        precio_venta: precioVenta,
-        precio_cuotas: precioCuotas,
-        cantidad_cuotas: cantidadCuotas,
-        precio_costo: esAdmin ? precioCosto : 0,
-        stock_actual: stock,
-        imagen_url: String(fila.Imagen_URL ?? "").trim() || null,
-        activo: true,
-      });
+    if (!hayCambios) {
+      setError("El archivo no tiene cambios para aplicar.");
+      return;
     }
 
     const cliente = getSupabaseClient();
@@ -492,27 +494,94 @@ export function ImportExportProductos({
     }
 
     setImportando(true);
-    const { error: insertError } = await cliente
-      .from("productos")
-      .insert(inserts);
-    if (insertError) {
-      setImportando(false);
-      setError(insertError.message);
-      return;
+    setError(null);
+    const ahora = new Date().toISOString();
+    let nuevos = 0;
+    let actualizados = 0;
+    let desactivados = 0;
+    let fallidos = 0;
+
+    // 1. Altas: un solo INSERT (si falla, no se aplicó nada más).
+    if (plan.nuevos.length > 0) {
+      const payload = plan.nuevos.map((nuevo) => ({
+        id: crypto.randomUUID(),
+        negocio_id: negocioId,
+        user_id: userId,
+        created_at: ahora,
+        updated_at: ahora,
+        ...nuevo.payload,
+      }));
+      const { error: errorInsert } = await cliente
+        .from("productos")
+        .insert(payload);
+      if (errorInsert) {
+        setImportando(false);
+        setError(mensajeErrorImportacion(errorInsert));
+        return;
+      }
+      nuevos = payload.length;
+    }
+
+    // 2. Actualizaciones: una por producto (así una fila mala no tumba el resto).
+    for (const actualizacion of plan.actualizaciones) {
+      const { error: errorUpdate } = await cliente
+        .from("productos")
+        .update({ ...actualizacion.payload, updated_at: ahora })
+        .eq("id", actualizacion.id);
+      if (errorUpdate) fallidos += 1;
+      else actualizados += 1;
+    }
+
+    // 3. Desactivaciones (soft delete: nunca DELETE).
+    if (plan.desactivar.length > 0) {
+      const ids = plan.desactivar.map((producto) => producto.id);
+      const { error: errorBaja } = await cliente
+        .from("productos")
+        .update({ activo: false, updated_at: ahora })
+        .in("id", ids);
+      if (errorBaja) fallidos += ids.length;
+      else desactivados = ids.length;
     }
 
     await pullDataFromSupabase();
     setImportando(false);
-    cerrarImportacion();
     onImported?.();
+
+    const resumen = [
+      nuevos > 0 ? `${nuevos} nuevo${nuevos === 1 ? "" : "s"}` : null,
+      actualizados > 0 ? `${actualizados} actualizado${actualizados === 1 ? "" : "s"}` : null,
+      desactivados > 0 ? `${desactivados} desactivado${desactivados === 1 ? "" : "s"}` : null,
+      fallidos > 0 ? `${fallidos} con error` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    if (fallidos > 0) {
+      setError(
+        `Se aplicaron cambios parciales: ${resumen}. Revisá la conexión y volvé a intentar; lo ya importado no se duplica.`,
+      );
+      // Refresca la lista de comparación para que el próximo intento no repita.
+      void cargarExistentes();
+      return;
+    }
+
     toast({
-      title: `${inserts.length} productos importados`,
-      description: "El catálogo local se actualizó desde Supabase.",
+      title: "Importación lista",
+      description: `${resumen}. El catálogo local se actualizó desde Supabase.`,
       tone: "success",
     });
+    cerrarImportacion();
   };
 
-  const total = useMemo(() => filas.length, [filas]);
+  const pedirConfirmacion = () => {
+    if (modo === "reemplazar") {
+      setConfirmarReemplazo(true);
+      return;
+    }
+    void ejecutarImportacion();
+  };
+
+  const total = filas.length;
   const formatoArchivo = nombreArchivo
     ? extensionDe(nombreArchivo).toUpperCase()
     : "";
@@ -530,7 +599,7 @@ export function ImportExportProductos({
         </Button>
         <Button
           variant={enMenu ? "ghost" : "outline"}
-          onClick={() => setAbierto(true)}
+          onClick={abrirImportacion}
           className={enMenu ? "w-full justify-start gap-2" : "gap-2"}
         >
           <FileUp className="h-4 w-4" aria-hidden="true" />
@@ -542,6 +611,7 @@ export function ImportExportProductos({
         open={abierto}
         onClose={cerrarImportacion}
         title="Importar Catálogo"
+        size="md"
         description="Subí un archivo Excel (.xlsx/.xls) o CSV (.csv) con las mismas columnas que exportaste."
       >
         <div className="space-y-4">
@@ -590,7 +660,7 @@ export function ImportExportProductos({
               {leyendo
                 ? "Un momento"
                 : total > 0
-                  ? `${total} filas detectadas${formatoArchivo ? ` · ${formatoArchivo}` : ""}`
+                  ? `${total} filas válidas${formatoArchivo ? ` · ${formatoArchivo}` : ""}`
                   : `Formatos .xlsx, .xls y .csv · máx. ${MAX_MB} MB`}
             </span>
           </label>
@@ -598,6 +668,147 @@ export function ImportExportProductos({
           <p className="text-xs text-ink-3">
             Columnas: {COLUMNAS.join(", ")}.
           </p>
+
+          {erroresFilas.length > 0 ? (
+            <div
+              role="alert"
+              className="space-y-1 rounded-md border border-danger/30 bg-danger-soft/40 px-3 py-2 text-sm text-danger"
+            >
+              <p className="font-semibold">
+                {erroresFilas.length} fila{erroresFilas.length === 1 ? "" : "s"} con
+                problemas (no se importan)
+              </p>
+              <ul className="list-disc space-y-0.5 pl-4">
+                {erroresFilas.slice(0, 5).map((filaError) => (
+                  <li key={`${filaError.fila}-${filaError.motivo}`}>
+                    {filaError.motivo}
+                  </li>
+                ))}
+              </ul>
+              {erroresFilas.length > 5 ? (
+                <p className="text-xs">…y {erroresFilas.length - 5} más.</p>
+              ) : null}
+            </div>
+          ) : null}
+
+          {total > 0 ? (
+            <div className="space-y-3 rounded-lg border border-line p-3">
+              <div>
+                <p className="text-sm font-semibold text-ink">¿Qué hacemos con el catálogo actual?</p>
+                <div
+                  className="mt-2 space-y-2"
+                  role="group"
+                  aria-label="Modo de importación"
+                >
+                  {MODOS.map((opcion) => {
+                    const activo = modo === opcion.valor;
+                    return (
+                      <button
+                        key={opcion.valor}
+                        type="button"
+                        aria-pressed={activo}
+                        onClick={() => setModo(opcion.valor)}
+                        className={cn(
+                          "flex w-full flex-col items-start gap-0.5 rounded-md border px-3 py-2 text-left transition",
+                          activo
+                            ? "border-accent bg-accent-soft/40"
+                            : "border-line bg-surface hover:bg-surface-2",
+                        )}
+                      >
+                        <span className="flex items-center gap-2 text-sm font-semibold text-ink">
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "h-3 w-3 shrink-0 rounded-full border",
+                              activo ? "border-accent bg-accent" : "border-line-strong",
+                            )}
+                          />
+                          {opcion.titulo}
+                        </span>
+                        <span className="pl-5 text-xs text-ink-2">{opcion.detalle}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {modo !== "agregar" ? (
+                <label className="flex items-start gap-2 text-sm text-ink-2">
+                  <input
+                    type="checkbox"
+                    checked={conservarStock}
+                    onChange={(evento) => setConservarStock(evento.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-ink"
+                  />
+                  <span>
+                    Conservar el stock actual
+                    <span className="block text-xs text-ink-3">
+                      El archivo actualiza precios y datos, pero no el stock.
+                    </span>
+                  </span>
+                </label>
+              ) : null}
+
+              <div className="rounded-md border border-line bg-surface-2/40 px-3 py-2 text-sm">
+                <p className="font-semibold text-ink">
+                  {plan.resumen.nuevos} nuevo{plan.resumen.nuevos === 1 ? "" : "s"} ·{" "}
+                  {plan.resumen.actualizados} a actualizar ·{" "}
+                  {plan.resumen.desactivados} a desactivar
+                </p>
+                {plan.resumen.sinCambios > 0 ? (
+                  <p className="mt-0.5 text-xs text-ink-2">
+                    {plan.resumen.sinCambios} sin cambios (no se escriben).
+                  </p>
+                ) : null}
+              </div>
+
+              {plan.desactivar.length > 0 ? (
+                <div className="rounded-md border border-amber/40 bg-amber-soft/40 px-3 py-2 text-sm text-ink">
+                  <p className="flex items-start gap-1.5 font-semibold">
+                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber" aria-hidden="true" />
+                    Se van a desactivar {plan.desactivar.length} producto
+                    {plan.desactivar.length === 1 ? "" : "s"}
+                  </p>
+                  <p className="mt-1 text-xs text-ink-2">
+                    {plan.desactivar
+                      .slice(0, 5)
+                      .map((producto) => producto.nombre)
+                      .join(" · ")}
+                    {plan.desactivar.length > 5
+                      ? ` …y ${plan.desactivar.length - 5} más`
+                      : ""}
+                  </p>
+                  <p className="mt-1 text-xs text-ink-2">
+                    No se borran: dejan de verse en el catálogo y las ventas
+                    históricas quedan intactas.
+                  </p>
+                </div>
+              ) : null}
+
+              {plan.conflictos.length > 0 ? (
+                <div
+                  role="alert"
+                  className="space-y-1 rounded-md border border-danger/30 bg-danger-soft/40 px-3 py-2 text-sm text-danger"
+                >
+                  <p className="font-semibold">
+                    {plan.conflictos.length} producto
+                    {plan.conflictos.length === 1 ? "" : "s"} ya existe
+                    {plan.conflictos.length === 1 ? "" : "n"} o está repetido
+                  </p>
+                  <ul className="list-disc space-y-0.5 pl-4">
+                    {plan.conflictos.slice(0, 5).map((conflicto) => (
+                      <li key={`${conflicto.fila}-${conflicto.motivo}`}>
+                        {conflicto.motivo}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs">
+                    Elegí «Actualizar existentes» o corregí el archivo.
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           {error ? (
             <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft/40 px-3 py-2 text-sm text-danger">
@@ -610,9 +821,10 @@ export function ImportExportProductos({
               Cancelar
             </Button>
             <Button
-              onClick={() => void importar()}
+              onClick={pedirConfirmacion}
               loading={importando}
-              disabled={total === 0 || leyendo}
+              disabled={total === 0 || leyendo || bloqueado || !hayCambios}
+              variant={modo === "reemplazar" ? "danger" : "primary"}
               iconLeft={
                 importando ? (
                   <LoaderCircle className="h-4 w-4" />
@@ -621,11 +833,60 @@ export function ImportExportProductos({
                 )
               }
             >
-              Importar {total > 0 ? `${total} productos` : ""}
+              {textoBoton(plan, modo)}
             </Button>
           </div>
         </div>
       </Sheet>
+
+      <ConfirmDialog
+        open={confirmarReemplazo}
+        title="Reemplazar catálogo"
+        description={`${plan.desactivar.length} producto${
+          plan.desactivar.length === 1 ? "" : "s"
+        } quedará${plan.desactivar.length === 1 ? "" : "n"} desactivado${
+          plan.desactivar.length === 1 ? "" : "s"
+        }.`}
+        confirmLabel="Reemplazar catálogo"
+        cancelLabel="Cancelar"
+        tone="danger"
+        loading={importando}
+        confirmDisabled={bloqueado || !hayCambios}
+        onConfirm={() => {
+          setConfirmarReemplazo(false);
+          void ejecutarImportacion();
+        }}
+        onClose={() => {
+          if (!importando) setConfirmarReemplazo(false);
+        }}
+      >
+        <div className="space-y-3 text-sm text-ink-2">
+          <p>
+            Se van a <strong className="text-ink">actualizar</strong> los{" "}
+            {plan.resumen.actualizados} productos del archivo,{" "}
+            <strong className="text-ink">agregar</strong> {plan.resumen.nuevos}{" "}
+            nuevos y <strong className="text-ink">desactivar</strong> los{" "}
+            {plan.desactivar.length} que no están en el archivo.
+          </p>
+          <p>
+            Los productos desactivados <strong>no se borran</strong>: dejan de
+            verse en el catálogo y en la lista, y podés reactivarlos desde el
+            editor.
+          </p>
+          <p>
+            Las ventas y cuotas ya registradas <strong>no se modifican</strong>.
+          </p>
+          {conservarStock ? (
+            <p className="text-xs text-ink-3">
+              El stock actual se conserva (no se pisa con el del archivo).
+            </p>
+          ) : (
+            <p className="text-xs text-amber">
+              El stock se va a pisar con el del archivo.
+            </p>
+          )}
+        </div>
+      </ConfirmDialog>
     </>
   );
 }
