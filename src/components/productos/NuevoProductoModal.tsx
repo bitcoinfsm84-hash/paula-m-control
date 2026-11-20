@@ -88,6 +88,10 @@ export function NuevoProductoModal({
   const [precioOferta, setPrecioOferta] = useState(
     producto?.precio_oferta != null ? String(producto.precio_oferta) : "",
   );
+  // Fase 41: total del plan en cuotas. Vacío = sólo contado (null en la base).
+  const [precioCuotas, setPrecioCuotas] = useState(
+    producto?.precio_cuotas != null ? String(producto.precio_cuotas) : "",
+  );
   const [guiaTalles, setGuiaTalles] = useState(producto?.guia_talles ?? "");
   const [subiendoFoto, setSubiendoFoto] = useState(false);
   const [error, setError] = useState("");
@@ -96,6 +100,9 @@ export function NuevoProductoModal({
   const costoNumero = numeroDe(costo);
   const ventaNumero = numeroDe(precioVenta);
   const stockNumero = Math.floor(numeroDe(stock));
+  // "0" o vacío = sin precio en cuotas (decisión E4). Se guarda null.
+  const tieneCuotas = precioCuotas.trim() !== "" && numeroDe(precioCuotas) > 0;
+  const cuotasNumero = numeroDe(precioCuotas);
 
   // Sugerencias del datalist: base fija + categorías que ya se usan + la del
   // producto que se está editando (aunque esté inactivo).
@@ -109,6 +116,18 @@ export function NuevoProductoModal({
       ? Math.round(((ventaNumero - costoNumero) / ventaNumero) * 100)
       : 0;
   const ganancia = ventaNumero - costoNumero;
+  // Fase 41: margen si cobra el plan en cuotas (mismo costo, otro precio).
+  const margenCuotas =
+    tieneCuotas && cuotasNumero > 0
+      ? Math.round(((cuotasNumero - costoNumero) / cuotasNumero) * 100)
+      : 0;
+  // Avisos del bloque de costo: sólo existen para la dueña.
+  const avisoCosto =
+    esAdmin && costoNumero <= 0
+      ? "Sin costo cargado: la ganancia del Balance va a quedar inflada."
+      : esAdmin && ventaNumero > 0 && costoNumero >= ventaNumero
+        ? "El costo es igual o mayor al precio de contado: no hay margen."
+        : null;
 
   const ocupado = guardando || subiendoFoto;
 
@@ -199,6 +218,22 @@ export function NuevoProductoModal({
       setError("El costo no puede ser negativo.");
       return;
     }
+    // Fase 41: precio en cuotas. "0" se interpreta como "sin cuotas" (E4).
+    if (precioCuotas.trim() !== "") {
+      const crudo = Number(precioCuotas.trim().replace(",", "."));
+      if (!Number.isFinite(crudo)) {
+        setError("El precio en cuotas tiene que ser un número (o dejalo vacío).");
+        return;
+      }
+      if (cuotasNumero < 0) {
+        setError("El precio en cuotas no puede ser negativo.");
+        return;
+      }
+      if (tieneCuotas && ventaNumero > 0 && cuotasNumero < ventaNumero) {
+        setError("El precio en cuotas no puede ser menor al precio de contado.");
+        return;
+      }
+    }
     if (stockNumero < 0) {
       setError("El stock no puede ser negativo.");
       return;
@@ -266,6 +301,7 @@ export function NuevoProductoModal({
         ? costoNumero
         : (producto?.precio_costo ?? 0),
       precio_venta: ventaNumero,
+      precio_cuotas: tieneCuotas ? cuotasNumero : null,
       stock_actual: stockNumero,
       imagen_url: imagenUrl.trim() || null,
     };
@@ -469,23 +505,8 @@ export function NuevoProductoModal({
           />
         </Field>
 
-        <div className={esAdmin ? "grid grid-cols-2 gap-3" : "grid gap-3"}>
-          {esAdmin ? (
-            <Field label="Precio de costo" htmlFor="producto-costo" hint="Opcional">
-              <Input
-                id="producto-costo"
-                type="number"
-                min="0"
-                step="0.01"
-                inputMode="decimal"
-                value={costo}
-                onChange={(evento) => setCosto(evento.target.value)}
-                placeholder="0"
-              />
-            </Field>
-          ) : null}
-
-          <Field label="Precio de venta" htmlFor="producto-venta" required>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Precio de contado" htmlFor="producto-venta" required>
             <Input
               id="producto-venta"
               type="number"
@@ -498,7 +519,77 @@ export function NuevoProductoModal({
               required
             />
           </Field>
+
+          <Field
+            label="Precio en cuotas (opcional)"
+            htmlFor="producto-cuotas"
+            hint="Total que paga la clienta al financiar. Vacío = sólo contado."
+          >
+            <Input
+              id="producto-cuotas"
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              value={precioCuotas}
+              onChange={(evento) => setPrecioCuotas(evento.target.value)}
+              placeholder="0"
+            />
+          </Field>
         </div>
+
+        {/* Bloque exclusivo de la dueña: alimenta el Balance. */}
+        {esAdmin ? (
+          <div className="space-y-3 rounded-lg border border-line bg-surface-2/40 p-3">
+            <div>
+              <p className="text-sm font-semibold text-ink">Precio de costo</p>
+              <p className="mt-0.5 text-xs text-ink-3">
+                Sólo lo ves vos. Con este dato el Balance calcula costo del
+                stock y ganancia real.
+              </p>
+            </div>
+
+            <Field
+              label="Costo por unidad"
+              htmlFor="producto-costo"
+              hint="Dejalo en 0 si todavía no lo sabés."
+            >
+              <Input
+                id="producto-costo"
+                type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                value={costo}
+                onChange={(evento) => setCosto(evento.target.value)}
+                placeholder="0"
+              />
+            </Field>
+
+            {avisoCosto ? (
+              <p className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-xs text-ink">
+                {avisoCosto}
+              </p>
+            ) : null}
+
+            {ventaNumero > 0 ? (
+              <p className="text-sm text-ink-2 tabular">
+                Margen del{" "}
+                <span className="font-semibold text-ink">{margen}%</span> ·{" "}
+                {formatMoney(ganancia)} de ganancia por unidad
+                {tieneCuotas ? (
+                  <>
+                    {" "}
+                    · en cuotas{" "}
+                    <span className="font-semibold text-ink">
+                      {margenCuotas}%
+                    </span>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className="space-y-3 rounded-lg border border-line p-3">
           <div>
@@ -581,13 +672,6 @@ export function NuevoProductoModal({
             onChange={(evento) => setStock(evento.target.value)}
           />
         </Field>
-
-        {esAdmin && ventaNumero > 0 ? (
-          <p className="rounded-md border border-line bg-surface-2/50 px-3 py-2 text-sm text-ink-2 tabular">
-            Margen del <span className="font-semibold text-ink">{margen}%</span> ·{" "}
-            {formatMoney(ganancia)} de ganancia por unidad
-          </p>
-        ) : null}
 
         {error ? (
           <p

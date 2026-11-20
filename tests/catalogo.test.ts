@@ -30,7 +30,10 @@ import {
   normalizarVariantes,
   normalizarWhatsapp,
   precioCatalogo,
+  precioCuota,
+  preciosProducto,
   productosVisibles,
+  textoCuotas,
   urlAbsoluta,
   urlCatalogo,
   urlProducto,
@@ -571,4 +574,124 @@ test("buscador y píldora de categoría se combinan", () => {
     ["1", "2"],
   );
   assert.equal(filtrarCatalogo(productos, "", null).length, 3);
+});
+
+/* -------------------------------------------------------------------------- */
+/* Fase 41 — dos precios (contado y cuotas)                                   */
+/* -------------------------------------------------------------------------- */
+
+test("precioCuota reparte el total y no inventa cuotas", () => {
+  // 340.000 en 6 cuotas = 56.667 (redondeado al peso).
+  assert.equal(precioCuota(340000, 6), 56667);
+  assert.equal(precioCuota(120000), 20000); // CUOTAS_REFERENCIA = 6
+  assert.equal(precioCuota(100000, 1), 100000);
+  // Sin precio en cuotas o con valores inválidos no hay cuota.
+  assert.equal(precioCuota(null, 6), 0);
+  assert.equal(precioCuota(undefined, 6), 0);
+  assert.equal(precioCuota(0, 6), 0);
+  assert.equal(precioCuota(-1000, 6), 0);
+  assert.equal(precioCuota(Number.NaN, 6), 0);
+  // Cantidad inválida tampoco rompe.
+  assert.equal(precioCuota(100000, 0), 0);
+  assert.equal(precioCuota(100000, -3), 0);
+});
+
+test("textoCuotas arma la leyenda y devuelve vacío sin cuotas", () => {
+  const texto = textoCuotas(340000, 6);
+  assert.match(texto, /^6 cuotas de/);
+  assert.match(texto, /56\.667/);
+  // Singular.
+  assert.match(textoCuotas(100000, 1), /^1 cuota de/);
+  // Sin precio en cuotas: cadena vacía (la UI oculta la línea).
+  assert.equal(textoCuotas(null), "");
+  assert.equal(textoCuotas(0), "");
+  assert.equal(textoCuotas(undefined), "");
+});
+
+test("preciosProducto normaliza contado, oferta y cuotas", () => {
+  const conOfertaYCuotas = preciosProducto({
+    precio_venta: 280000,
+    precio_oferta: 250000,
+    precio_cuotas: 340000,
+  });
+  assert.deepEqual(conOfertaYCuotas, {
+    contado: 280000,
+    oferta: 250000,
+    contadoVigente: 250000,
+    cuotas: 340000,
+  });
+
+  // Oferta igual o mayor al contado no es oferta.
+  assert.equal(
+    preciosProducto({ precio_venta: 100, precio_oferta: 100 }).oferta,
+    null,
+  );
+  assert.equal(
+    preciosProducto({ precio_venta: 100, precio_oferta: 150 }).oferta,
+    null,
+  );
+  assert.equal(
+    preciosProducto({ precio_venta: 100, precio_oferta: 0 }).oferta,
+    null,
+  );
+
+  // Sólo contado: cuotas null y contadoVigente = contado.
+  const soloContado = preciosProducto({ precio_venta: 90000, precio_cuotas: null });
+  assert.equal(soloContado.oferta, null);
+  assert.equal(soloContado.cuotas, null);
+  assert.equal(soloContado.contadoVigente, 90000);
+
+  // Cuotas 0 o negativas se ignoran (se tratan como "sin cuotas").
+  assert.equal(preciosProducto({ precio_venta: 100, precio_cuotas: 0 }).cuotas, null);
+  assert.equal(preciosProducto({ precio_venta: 100, precio_cuotas: -5 }).cuotas, null);
+});
+
+test("el mensaje de compra muestra los dos precios sólo si hay cuotas", () => {
+  const url = "https://paula.test/catalogo/couture/vestido";
+  const sinCuotas = mensajeCompraProducto("Vestido", "VES-1", 280000, url);
+  assert.match(sinCuotas, /Precio: \$/);
+  assert.doesNotMatch(sinCuotas, /en cuotas/i);
+
+  const conCuotas = mensajeCompraProducto(
+    "Vestido",
+    "VES-1",
+    280000,
+    url,
+    null,
+    null,
+    null,
+    340000,
+  );
+  assert.match(conCuotas, /Contado/);
+  assert.match(conCuotas, /en cuotas/);
+  assert.match(conCuotas, /56\.667/);
+  assert.match(conCuotas, /VES-1/);
+  // El link y el SKU no se pierden.
+  assert.match(conCuotas, /https:\/\/paula\.test/);
+
+  // El link de WhatsApp también lo incluye (encodeado).
+  const link = linkWhatsappCompraProducto(
+    "11 5555 0101",
+    "Vestido",
+    "VES-1",
+    280000,
+    url,
+    null,
+    null,
+    null,
+    340000,
+  );
+  assert.ok(link);
+  assert.match(decodeURIComponent(link!), /en cuotas/);
+});
+
+test("compartir producto desde la app incluye cuotas cuando existen", () => {
+  const url = "https://paula.test/catalogo/couture/vestido";
+  assert.equal(
+    mensajeCompartirProducto("Vestido", 280000, url),
+    `¡Hola! Mirá este producto en mi catálogo: Vestido - ${precioCatalogo(280000)}. Link: ${url}`,
+  );
+  const conCuotas = mensajeCompartirProducto("Vestido", 280000, url, 340000);
+  assert.match(conCuotas, /Contado/);
+  assert.match(conCuotas, /en cuotas/);
 });

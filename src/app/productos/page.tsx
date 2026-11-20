@@ -39,6 +39,7 @@ import {
   compararCategoriaNombre,
   linkWhatsappCompartir,
   mensajeCompartirProducto,
+  textoCuotas,
   urlAbsoluta,
   urlCatalogo,
   urlProducto,
@@ -248,6 +249,7 @@ export default function ProductosPage() {
       producto.nombre,
       producto.precio_venta,
       url,
+      producto.precio_cuotas,
     );
     window.open(
       linkWhatsappCompartir(texto),
@@ -511,6 +513,7 @@ export default function ProductosPage() {
               producto.precio_oferta < producto.precio_venta
                 ? producto.precio_oferta
                 : null;
+            const cuotas = textoCuotas(producto.precio_cuotas);
 
             return (
               <li key={producto.id} className="min-w-0">
@@ -568,18 +571,37 @@ export default function ProductosPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                      <span className="amount text-[1.35rem] text-ink">
-                        {formatMoney(producto.precio_venta)}
+                      <span className="min-w-0">
+                        {oferta ? (
+                          <span className="mr-1.5 text-xs text-ink-3 tabular line-through">
+                            {formatMoney(producto.precio_venta)}
+                          </span>
+                        ) : null}
+                        <span
+                          className={
+                            oferta
+                              ? "amount text-[1.35rem] text-danger"
+                              : "amount text-[1.35rem] text-ink"
+                          }
+                        >
+                          {formatMoney(oferta ?? producto.precio_venta)}
+                        </span>
                       </span>
                       <Badge tone={tonoStock(producto)} className="tabular">
                         {textoStock(producto)}
                       </Badge>
                     </div>
 
+                    {cuotas ? (
+                      <p className="text-xs text-ink-2 tabular">
+                        En cuotas: {cuotas}
+                      </p>
+                    ) : null}
+
                     <div className="flex items-center justify-between gap-2 border-t border-line pt-2">
                       {!esAdmin ? (
                         <p className="min-w-0 truncate text-sm text-ink-2">
-                          Precio de venta · stock {producto.stock_actual}
+                          Contado · stock {producto.stock_actual}
                         </p>
                       ) : (
                         <p

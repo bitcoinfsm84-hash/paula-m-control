@@ -6,6 +6,7 @@ import { Check, Copy, MessageCircle } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   linkWhatsappCompraProducto,
+  preciosProducto,
   urlAbsoluta,
   urlProducto,
   type NegocioCatalogo,
@@ -117,15 +118,18 @@ export function AccionesProducto({
     : referido;
   const rutaVenta = `${rutaCanonica}${rutaCanonica.includes("?") ? "&" : "?"}vender=1`;
   const url = origen ? urlAbsoluta(rutaVenta, origen) : rutaVenta;
+  // El mensaje usa el precio que ve la clienta: la oferta si está vigente.
+  const { contadoVigente } = preciosProducto(producto);
   const whatsapp = linkWhatsappCompraProducto(
     vendedor?.telefono ?? negocio.telefono,
     producto.nombre,
     producto.codigo,
-    producto.precio_venta,
+    contadoVigente,
     url,
     referidoVisible,
     colorSeleccionado,
     vendedor?.nombre,
+    producto.precio_cuotas,
   );
 
   async function copiarLink() {

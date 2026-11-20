@@ -6,6 +6,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import {
   precioCatalogo,
+  preciosProducto,
+  textoCuotas,
   urlProducto,
   type NegocioCatalogo,
   type ProductoCatalogo,
@@ -171,12 +173,10 @@ export function CarruselDestacados({
           onTouchStart={pausarPorToque}
         >
           {destacados.map((producto) => {
-            const oferta =
-              producto.precio_oferta != null &&
-              producto.precio_oferta > 0 &&
-              producto.precio_oferta < producto.precio_venta
-                ? producto.precio_oferta
-                : null;
+            // Fase 41: contado (con oferta) + cuotas, con la misma regla que la
+            // tarjeta y la ficha.
+            const { oferta } = preciosProducto(producto);
+            const cuotas = textoCuotas(producto.precio_cuotas);
             const esVendido = (producto.etiquetas ?? []).some((etiqueta) =>
               etiqueta.toLowerCase().includes("vendido"),
             );
@@ -247,6 +247,12 @@ export function CarruselDestacados({
                       </span>
                     )}
                   </div>
+
+                  {cuotas ? (
+                    <span className="text-[11px] leading-tight text-ink-2">
+                      {cuotas}
+                    </span>
+                  ) : null}
 
                   <span className="text-[11px] font-medium text-accent">
                     Ver producto →

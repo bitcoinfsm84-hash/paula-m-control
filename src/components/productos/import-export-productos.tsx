@@ -18,10 +18,22 @@ const COLUMNAS = [
   "Categoria",
   "Descripcion",
   "Precio_Venta",
+  "Precio_Cuotas",
   "Precio_Costo",
   "Stock_Actual",
   "Imagen_URL",
 ] as const;
+
+/**
+ * Columnas que el archivo DEBE traer para importar.
+ *
+ * `Precio_Cuotas` (Fase 41) queda afuera a propósito: los CSV exportados antes
+ * de esta fase tienen 8 columnas y tienen que seguir funcionando. Si la columna
+ * está, se importa; si no, el producto queda sólo con precio de contado.
+ */
+const COLUMNAS_OBLIGATORIAS = COLUMNAS.filter(
+  (columna) => columna !== "Precio_Cuotas",
+);
 
 interface FilaCsv {
   Nombre?: string;
@@ -29,6 +41,7 @@ interface FilaCsv {
   Categoria?: string;
   Descripcion?: string;
   Precio_Venta?: string;
+  Precio_Cuotas?: string;
   Precio_Costo?: string;
   Stock_Actual?: string;
   Imagen_URL?: string;
@@ -91,6 +104,7 @@ export function ImportExportProductos({
           celda(producto.categoria ?? ""),
           celda(producto.descripcion ?? ""),
           celda(producto.precio_venta),
+          celda(producto.precio_cuotas ?? ""),
           celda(producto.precio_costo),
           celda(producto.stock_actual),
           celda(producto.imagen_url ?? ""),
@@ -125,7 +139,9 @@ export function ImportExportProductos({
         const columnas = (resultado.meta.fields ?? []).map((campo) =>
           campo.replace(/^\uFEFF/, "").trim(),
         );
-        const faltantes = COLUMNAS.filter((columna) => !columnas.includes(columna));
+        const faltantes = COLUMNAS_OBLIGATORIAS.filter(
+          (columna) => !columnas.includes(columna),
+        );
         if (faltantes.length > 0) {
           setError(`Faltan columnas: ${faltantes.join(", ")}.`);
           return;
@@ -176,6 +192,28 @@ export function ImportExportProductos({
         return;
       }
 
+      // Fase 41: columna opcional. Vacío o 0 = sólo contado (null).
+      const cuotasCrudo = String(fila.Precio_Cuotas ?? "").trim();
+      let precioCuotas: number | null = null;
+      if (cuotasCrudo !== "") {
+        const valorCuotas = numero(cuotasCrudo);
+        if (!Number.isFinite(valorCuotas) || valorCuotas < 0) {
+          setError(
+            `Fila ${indice + 2}: el precio en cuotas tiene que ser un número mayor o igual a 0.`,
+          );
+          return;
+        }
+        if (valorCuotas > 0) {
+          if (valorCuotas < precioVenta) {
+            setError(
+              `Fila ${indice + 2}: el precio en cuotas no puede ser menor al de contado.`,
+            );
+            return;
+          }
+          precioCuotas = valorCuotas;
+        }
+      }
+
       inserts.push({
         id: crypto.randomUUID(),
         negocio_id: negocioId,
@@ -185,6 +223,7 @@ export function ImportExportProductos({
         categoria: String(fila.Categoria ?? "").trim() || "General",
         descripcion: String(fila.Descripcion ?? "").trim() || null,
         precio_venta: precioVenta,
+        precio_cuotas: precioCuotas,
         precio_costo: precioCosto,
         stock_actual: stock,
         imagen_url: String(fila.Imagen_URL ?? "").trim() || null,

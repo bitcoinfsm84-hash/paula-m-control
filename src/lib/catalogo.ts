@@ -239,13 +239,25 @@ export function linkWhatsappCompartir(texto: string): string {
   return `https://wa.me/?text=${encodeURIComponent(texto.trim())}`;
 }
 
-/** Texto para compartir un producto desde la app privada. */
+/**
+ * Texto para compartir un producto desde la app privada.
+ *
+ * Fase 41: si el producto tiene precio en cuotas, el mensaje muestra los dos
+ * precios. Sin precio en cuotas el texto queda idéntico al de siempre.
+ */
 export function mensajeCompartirProducto(
   nombreProducto: string,
   precio: number,
   url: string,
+  precioCuotas?: number | null,
 ): string {
-  return `¡Hola! Mirá este producto en mi catálogo: ${nombreProducto.trim()} - ${precioCatalogo(precio)}. Link: ${url.trim()}`;
+  const cuotasTxt = textoCuotas(precioCuotas);
+  const detalle = cuotasTxt
+    ? `Contado ${precioCatalogo(precio)} · en cuotas ${precioCatalogo(
+        precioPositivo(precioCuotas),
+      )} (${cuotasTxt})`
+    : precioCatalogo(precio);
+  return `¡Hola! Mirá este producto en mi catálogo: ${nombreProducto.trim()} - ${detalle}. Link: ${url.trim()}`;
 }
 
 /**
@@ -262,15 +274,26 @@ export function mensajeCompraProducto(
   referido?: string | null,
   color?: string | null,
   vendedorNombre?: string | null,
+  precioCuotas?: number | null,
 ): string {
   const nombre = nombreProducto.trim();
   const sku = (codigo ?? "").trim();
   const ref = normalizarReferido(referido);
   const colorLimpio = (color ?? "").trim();
   const conSku = sku ? `${nombre} (${sku})` : nombre;
+
+  // Sin precio en cuotas: "Precio: $X." (texto histórico, no cambia).
+  // Con precio en cuotas: contado + total en cuotas + monto por cuota.
+  const cuotasTxt = textoCuotas(precioCuotas);
+  const bloquePrecio = cuotasTxt
+    ? `Contado ${precioCatalogo(precio)} · en cuotas ${precioCatalogo(
+        precioPositivo(precioCuotas),
+      )} (${cuotasTxt}).`
+    : `Precio: ${precioCatalogo(precio)}.`;
+
   const base = colorLimpio
-    ? `¡Hola! Quiero comprar ${nombre} en color ${colorLimpio}${sku ? ` (${sku})` : ""}. Precio: ${precioCatalogo(precio)}. Link: ${url.trim()}`
-    : `¡Hola! Vi este producto en tu catálogo y me interesa: ${conSku}. Precio: ${precioCatalogo(precio)}. Link: ${url.trim()}`;
+    ? `¡Hola! Quiero comprar ${nombre} en color ${colorLimpio}${sku ? ` (${sku})` : ""}. ${bloquePrecio} Link: ${url.trim()}`
+    : `¡Hola! Vi este producto en tu catálogo y me interesa: ${conSku}. ${bloquePrecio} Link: ${url.trim()}`;
   const saludo = vendedorNombre?.trim()
     ? `¡Hola ${vendedorNombre.trim()}!`
     : "¡Hola!";
@@ -288,6 +311,7 @@ export function linkWhatsappCompraProducto(
   referido?: string | null,
   color?: string | null,
   vendedorNombre?: string | null,
+  precioCuotas?: number | null,
 ): string | null {
   return linkWhatsapp(
     telefono,
@@ -298,6 +322,8 @@ export function linkWhatsappCompraProducto(
       url,
       referido,
       color,
+      vendedorNombre,
+      precioCuotas,
     ),
   );
 }
@@ -583,4 +609,98 @@ export function precioCatalogo(precio: number): string {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Dos precios: contado y cuotas (Fase 41)                                    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Cuotas de referencia que se muestran en el catálogo.
+ *
+ * Es una constante fija a propósito: el precio en cuotas se guarda como TOTAL
+ * del plan y el monto por cuota se deriva. Cuando se configure por negocio,
+ * esta constante pasa a ser el valor por defecto.
+ */
+export const CUOTAS_REFERENCIA = 6;
+
+/** Número de precio saneado: sólo finitos y positivos; el resto vale 0. */
+function precioPositivo(valor: number | null | undefined): number {
+  return typeof valor === "number" && Number.isFinite(valor) && valor > 0
+    ? valor
+    : 0;
+}
+
+/** Monto de cada cuota, redondeado al peso. 0 si no hay precio en cuotas. */
+export function precioCuota(
+  precioCuotas: number | null | undefined,
+  cantidad: number = CUOTAS_REFERENCIA,
+): number {
+  const total = precioPositivo(precioCuotas);
+  const partes = Math.trunc(cantidad);
+  if (total <= 0 || !Number.isFinite(partes) || partes < 1) return 0;
+  return Math.round(total / partes);
+}
+
+/**
+ * "6 cuotas de $ 56.667". Devuelve "" si no hay precio en cuotas, así la UI
+ * puede ocultar la línea sin condicionales extra.
+ */
+export function textoCuotas(
+  precioCuotas: number | null | undefined,
+  cantidad: number = CUOTAS_REFERENCIA,
+): string {
+  const monto = precioCuota(precioCuotas, cantidad);
+  if (monto <= 0) return "";
+  const partes = Math.trunc(cantidad);
+  return `${partes} ${partes === 1 ? "cuota" : "cuotas"} de ${precioCatalogo(monto)}`;
+}
+
+/** Precios normalizados de un producto del catálogo (contado + cuotas). */
+export interface PreciosProducto {
+  /** Precio de contado de lista. */
+  contado: number;
+  /** Oferta válida (mayor a 0 y menor al contado), o `null`. */
+  oferta: number | null;
+  /** Lo que paga hoy el cliente: la oferta si existe, si no el contado. */
+  contadoVigente: number;
+  /** Total del plan en cuotas, o `null` si sólo se vende al contado. */
+  cuotas: number | null;
+}
+
+/**
+ * Normaliza los precios de un producto público.
+ *
+ * Regla (igual que Supabase): una oferta sólo es válida si es mayor a 0 y
+ * estrictamente menor al contado; el precio en cuotas sólo existe si es > 0.
+ */
+export function preciosProducto(
+  producto: Pick<
+    ProductoCatalogo,
+    "precio_venta" | "precio_oferta" | "precio_cuotas"
+  >,
+): PreciosProducto {
+  const contado = precioPositivo(producto?.precio_venta);
+  const ofertaCruda = producto?.precio_oferta;
+  const oferta =
+    typeof ofertaCruda === "number" &&
+    Number.isFinite(ofertaCruda) &&
+    ofertaCruda > 0 &&
+    ofertaCruda < contado
+      ? ofertaCruda
+      : null;
+  const cuotasCrudas = producto?.precio_cuotas;
+  const cuotas =
+    typeof cuotasCrudas === "number" &&
+    Number.isFinite(cuotasCrudas) &&
+    cuotasCrudas > 0
+      ? cuotasCrudas
+      : null;
+
+  return {
+    contado,
+    oferta,
+    contadoVigente: oferta ?? contado,
+    cuotas,
+  };
 }

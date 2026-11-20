@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import {
   etiquetaDisponibilidad,
   precioCatalogo,
+  preciosProducto,
+  textoCuotas,
   urlProducto,
   type NegocioCatalogo,
   type ProductoCatalogo,
@@ -32,12 +34,9 @@ export function TarjetaProducto({
   const disponibilidad = etiquetaDisponibilidad(producto.stock_actual);
   const codigo = producto.codigo?.trim();
   const etiquetas = producto.etiquetas ?? [];
-  const oferta =
-    producto.precio_oferta != null &&
-    producto.precio_oferta > 0 &&
-    producto.precio_oferta < producto.precio_venta
-      ? producto.precio_oferta
-      : null;
+  // Fase 41: una sola regla para los dos precios (contado con oferta + cuotas).
+  const { oferta } = preciosProducto(producto);
+  const cuotas = textoCuotas(producto.precio_cuotas);
 
   if (process.env.NODE_ENV !== "production") {
     console.debug("[catalogo] producto", {
@@ -120,6 +119,12 @@ export function TarjetaProducto({
             </Badge>
           ) : null}
         </div>
+
+        {cuotas ? (
+          <p className="mt-1 text-[0.72rem] font-medium leading-snug text-ink-2">
+            {cuotas}
+          </p>
+        ) : null}
 
         {producto.variantes && producto.variantes.length > 0 ? (
           <p className="mt-1.5 truncate text-[0.7rem] text-ink-2">

@@ -14,6 +14,8 @@ import {
   descripcionProducto,
   etiquetaDisponibilidad,
   precioCatalogo,
+  preciosProducto,
+  textoCuotas,
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
@@ -91,12 +93,9 @@ export function DetalleProductoPublico({
       precio_oferta: producto.precio_oferta,
     });
   }
-  const oferta =
-    producto.precio_oferta != null &&
-    producto.precio_oferta > 0 &&
-    producto.precio_oferta < producto.precio_venta
-      ? producto.precio_oferta
-      : null;
+  // Fase 41: contado (con oferta si corresponde) + total del plan en cuotas.
+  const { oferta, cuotas: totalCuotas } = preciosProducto(producto);
+  const cuotasTexto = textoCuotas(totalCuotas);
 
   return (
     <div className="mt-6 grid gap-6 lg:mt-9 lg:grid-cols-[minmax(0,56fr)_minmax(0,44fr)] lg:items-start lg:gap-12">
@@ -130,20 +129,41 @@ export function DetalleProductoPublico({
           {producto.nombre}
         </h1>
 
-        {oferta ? (
-          <p className="mt-4 flex flex-wrap items-baseline gap-3">
-            <span className="text-lg text-ink-3 line-through">
-              {precioCatalogo(producto.precio_venta)}
-            </span>
-            <span className="amount text-[2.25rem] font-bold text-danger lg:text-[2.75rem]">
-              {precioCatalogo(oferta)}
-            </span>
-          </p>
-        ) : (
-          <p className="amount mt-4 text-[2.25rem] font-bold text-ink lg:text-[2.75rem]">
-            {precioCatalogo(producto.precio_venta)}
-          </p>
-        )}
+        <div className="mt-4 space-y-2">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">
+              Pago de contado
+            </p>
+            {oferta ? (
+              <p className="mt-1 flex flex-wrap items-baseline gap-3">
+                <span className="text-lg text-ink-3 line-through">
+                  {precioCatalogo(producto.precio_venta)}
+                </span>
+                <span className="amount text-[2.25rem] font-bold text-danger lg:text-[2.75rem]">
+                  {precioCatalogo(oferta)}
+                </span>
+              </p>
+            ) : (
+              <p className="amount mt-1 text-[2.25rem] font-bold text-ink lg:text-[2.75rem]">
+                {precioCatalogo(producto.precio_venta)}
+              </p>
+            )}
+          </div>
+
+          {totalCuotas && cuotasTexto ? (
+            <div className="rounded-lg border border-line bg-surface-2/50 px-3 py-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">
+                Pago en cuotas
+              </p>
+              <p className="mt-0.5 text-sm text-ink">
+                <span className="font-semibold tabular">
+                  {precioCatalogo(totalCuotas)}
+                </span>{" "}
+                en {cuotasTexto}
+              </p>
+            </div>
+          ) : null}
+        </div>
 
         {disponibilidad ? (
           <Badge stamp tilt tone="danger" className="mt-4">
@@ -237,7 +257,9 @@ export function DetalleProductoPublico({
             </div>
             <div className="flex flex-col items-center gap-1">
               <CreditCard aria-hidden="true" className="h-4 w-4 text-accent" />
-              <span className="text-[11px] leading-tight text-ink-2">Cuotas sin interés</span>
+              <span className="text-[11px] leading-tight text-ink-2">
+                {cuotasTexto || "Consultá por cuotas"}
+              </span>
             </div>
             <div className="flex flex-col items-center gap-1">
               <RefreshCw aria-hidden="true" className="h-4 w-4 text-accent" />
