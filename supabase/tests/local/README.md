@@ -34,6 +34,31 @@ Resultado esperado: **exit code 0** en cada paso. La matriz RLS imprime
 | `01_seed_datos.sql` | Estado "producción actual": datos de Paula y de la Otra Dueña, SIN multi-tenant. |
 | `20_rls_verificacion.sql` | Matriz de RLS con impersonación (`set local role authenticated`). Falla con `RAISE EXCEPTION`; termina en "TODO OK". |
 | `30_backfill_modos.ps1` | Evidencia de los 3 modos de backfill (ver abajo). |
+| `240_founders_lifetime.sql` | Fase A: licencias Founder/Lifetime (trazabilidad, auditoría, sin tope de equipo, MRR limpio y resguardo de saldo). |
+
+## Fase A — Founders / Lifetime (`240_founders_lifetime.sql`)
+
+Requiere la Fase 24 (`fase24-tools-saas.sql`) aplicada antes. Secuencia completa:
+
+```powershell
+.\.pgtest\pg.ps1 reset -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\00_bootstrap.sql -Name ft
+.\.pgtest\pg.ps1 exec -File schema.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\01_seed_datos.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\multi-tenant-fase1.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase2-1-catalogo-publico.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase3-equipo-invitaciones.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase4-suscripciones.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase6-invitaciones-link.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase12-metricas-saas.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase24-tools-saas.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase40-founders-lifetime.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase40-founders-lifetime.sql -Name ft   # idempotencia
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\240_founders_lifetime.sql -Name ft
+```
+
+Resultado esperado: **exit code 0** en cada paso y, al final,
+`TODO OK — Fase A (Founders/Lifetime) verificada`.
 
 ## Los 3 modos del backfill (script automático)
 
