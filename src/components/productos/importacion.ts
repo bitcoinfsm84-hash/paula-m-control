@@ -546,13 +546,108 @@ export function planificarImportacion(opciones: OpcionesPlan): PlanImportacion {
   };
 }
 
+/* -------------------------------------------------------------------------- */
+/* Errores de Supabase                                                        */
+/* -------------------------------------------------------------------------- */
+
+/** Error tal como lo devuelve `supabase-js` (PostgREST/Postgres). */
+export interface ErrorSupabase {
+  code?: string | null;
+  message?: string | null;
+  details?: string | null;
+  hint?: string | null;
+}
+
+/** Tope del detalle técnico que se muestra/copia. */
+const MAX_DETALLE = 400;
+
+/** Columnas que agregaron las últimas fases y el SQL que las crea. */
+const SQL_POR_COLUMNA: Record<string, string> = {
+  precio_cuotas: "supabase/sql/fase41-precio-cuotas.sql",
+  cantidad_cuotas: "supabase/sql/fase42-cantidad-cuotas.sql",
+  precio_oferta: "supabase/sql/fase34-catalogo-autovendible.sql",
+  etiquetas: "supabase/sql/fase34-catalogo-autovendible.sql",
+  guia_talles: "supabase/sql/fase34-catalogo-autovendible.sql",
+};
+
+/**
+ * Redacta lo que no debe salir del dispositivo: tokens JWT y emails.
+ *
+ * Se dejan intactos códigos, nombres de columnas, constraints, UUIDs y SKUs:
+ * son justamente los datos que permiten diagnosticar.
+ */
+export function sanitizarDetalle(valor: string | null | undefined): string {
+  return String(valor ?? "")
+    .replace(/eyJ[A-Za-z0-9_-]{10,}/g, "[token]")
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Detalle técnico sanitizado y acotado para mostrar/copiar en el modal.
+ * Nunca incluye tokens ni emails. Cadena vacía si no hay error.
+ */
+export function detalleErrorImportacion(
+  error?: ErrorSupabase | null,
+): string {
+  if (!error) return "";
+  const partes = [
+    error.code ? `code: ${error.code}` : null,
+    error.message ? `message: ${sanitizarDetalle(error.message)}` : null,
+    error.details ? `details: ${sanitizarDetalle(error.details)}` : null,
+    error.hint ? `hint: ${sanitizarDetalle(error.hint)}` : null,
+  ].filter((parte): parte is string => Boolean(parte));
+
+  const detalle = partes.join(" · ");
+  if (detalle.length <= MAX_DETALLE) return detalle;
+  return `${detalle.slice(0, MAX_DETALLE - 1)}…`;
+}
+
+/**
+ * Nombre de la columna que PostgREST/Postgres dice que no existe, si aplica.
+ *
+ * Ejemplos que reconoce:
+ *   - `Could not find the 'cantidad_cuotas' column of 'productos' in the schema cache` (PGRST204)
+ *   - `column "cantidad_cuotas" does not exist` (42703)
+ *   - `column productos.cantidad_cuotas does not exist`
+ */
+export function columnaFaltante(error?: ErrorSupabase | null): string | null {
+  if (!error) return null;
+  const mensaje = `${error.message ?? ""} ${error.details ?? ""}`;
+
+  const patrones = [
+    /'([a-z_]+)'\s+column/i,
+    /column\s+"([a-z_]+)"\s+does not exist/i,
+    /column\s+[\w."]+\.([a-z_]+)\s+does not exist/i,
+    /column\s+([a-z_]+)\s+does not exist/i,
+  ];
+
+  for (const patron of patrones) {
+    const coincidencia = patron.exec(mensaje);
+    if (coincidencia?.[1]) return coincidencia[1].toLowerCase();
+  }
+  return null;
+}
+
 /** Texto legible para un error de Supabase al importar (nunca SQL crudo). */
 export function mensajeErrorImportacion(
-  error: { code?: string | null; message?: string | null } | null | undefined,
+  error?: ErrorSupabase | null,
 ): string {
-  if (!error) return "No pudimos importar el catálogo. Probá de nuevo.";
+  if (!error) return "No pudimos importar el catálogo. Revisá la conexión y probá de nuevo.";
+
   const codigo = String(error.code ?? "").toUpperCase();
   const mensaje = String(error.message ?? "").toLowerCase();
+
+  // Columna inexistente: es el fallo más común (SQL de una fase sin aplicar).
+  const columna = columnaFaltante(error);
+  if (columna || codigo === "PGRST204" || codigo === "42703") {
+    const sql = columna ? SQL_POR_COLUMNA[columna] : null;
+    const nombre = columna ? `«${columna}»` : "una columna del catálogo";
+    return sql
+      ? `Falta la columna ${nombre} en productos. Aplicá ${sql} en el SQL Editor de Supabase y volvé a intentar.`
+      : `Falta la columna ${nombre} en productos. Aplicá las migraciones pendientes de Supabase y volvé a intentar.`;
+  }
 
   if (codigo === "23505" || mensaje.includes("duplicate key")) {
     return "Ya existe un producto con ese SKU en tu negocio. Revisá la columna SKU o importá en modo «Actualizar existentes».";
@@ -567,12 +662,40 @@ export function mensajeErrorImportacion(
   if (
     codigo === "42P01" ||
     codigo === "PGRST205" ||
-    mensaje.includes("does not exist")
+    (mensaje.includes("does not exist") && mensaje.includes("relation"))
   ) {
     return "Falta la tabla de productos en Supabase (aplicá la Fase 1).";
+  }
+  if (codigo === "PGRST301" || codigo === "401" || mensaje.includes("jwt expired")) {
+    return "Tu sesión venció. Cerrá sesión, volvé a entrar y reintentá la importación.";
+  }
+  if (codigo === "23502" || mensaje.includes("not-null")) {
+    const columnaNula = columnaFaltante(error) ?? /null value in column "([a-z_]+)"/i.exec(mensaje)?.[1];
+    return columnaNula
+      ? `Falta un dato obligatorio (${columnaNula}). Revisá esa columna del archivo.`
+      : "Falta un dato obligatorio en una fila del archivo.";
+  }
+  if (codigo === "23503" || mensaje.includes("foreign key")) {
+    return "Una fila referencia un dato que ya no existe (producto o negocio). Recargá la página y volvé a intentar.";
+  }
+  if (codigo === "22P02" || mensaje.includes("invalid input syntax")) {
+    return "Algún campo tiene un formato inválido (número, fecha o identificador).";
+  }
+  if (codigo === "57014" || mensaje.includes("statement timeout")) {
+    return "La operación tardó demasiado. Probá con menos filas por archivo.";
   }
   if (codigo === "23514" || mensaje.includes("check constraint")) {
     return "Algún dato del archivo no cumple las reglas (precios, stock o cuotas).";
   }
-  return "No pudimos importar el catálogo. Revisá la conexión y probá de nuevo.";
+  if (
+    mensaje.includes("failed to fetch") ||
+    mensaje.includes("network") ||
+    mensaje.includes("timeout") ||
+    /^5\d\d$/.test(codigo)
+  ) {
+    return "No pudimos conectar con Supabase. Revisá la conexión y probá de nuevo.";
+  }
+
+  // Genérico, pero con el código para que nunca quede sin pistas.
+  return `No pudimos importar el catálogo${codigo ? ` (código ${codigo})` : ""}. Revisá la conexión y probá de nuevo.`;
 }

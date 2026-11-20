@@ -19,10 +19,12 @@ import { pullDataFromSupabase } from "@/db/syncEngine";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import type { Producto } from "@/types/models";
 import {
+  detalleErrorImportacion,
   mensajeErrorImportacion,
   planificarImportacion,
   validarFilas,
   type ErrorFila,
+  type ErrorSupabase,
   type FilaImportada,
   type ModoImportacion,
   type PlanImportacion,
@@ -86,6 +88,12 @@ const EXTENSIONES = new Set(["csv", "xlsx", "xls"]);
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_MB = Math.round(MAX_BYTES / (1024 * 1024));
 const MAX_FILAS = 5000;
+
+/** Estado del chequeo previo de columnas (preflight). */
+type EstadoEsquema =
+  | { estado: "verificando" }
+  | { estado: "ok" }
+  | { estado: "falta"; mensaje: string; detalle: string };
 
 /** Columnas que se leen para comparar contra el archivo (sin costo para no-admin). */
 const COLUMNAS_EXISTENTES =
@@ -265,6 +273,19 @@ function descargarCsv(contenido: string, nombre: string): void {
   URL.revokeObjectURL(url);
 }
 
+/** Copia al portapapeles cuando el navegador lo permite. */
+async function copiarAlPortapapeles(texto: string): Promise<boolean> {
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    }
+  } catch {
+    /* permiso denegado o contexto no seguro */
+  }
+  return false;
+}
+
 /** Mensaje corto del plan para el pie del modal. */
 function textoBoton(plan: PlanImportacion, modo: ModoImportacion): string {
   if (modo === "reemplazar") {
@@ -306,6 +327,11 @@ export function ImportExportProductos({
   const [conservarStock, setConservarStock] = useState(true);
   const [confirmarReemplazo, setConfirmarReemplazo] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Detalle técnico (sanitizado) del último error, para copiar a soporte. */
+  const [detalleError, setDetalleError] = useState<string | null>(null);
+  const [esquema, setEsquema] = useState<EstadoEsquema | null>(null);
+  /** Aviso cuando la comparación no pudo leer el catálogo completo. */
+  const [avisoCatalogo, setAvisoCatalogo] = useState<string | null>(null);
   const [leyendo, setLeyendo] = useState(false);
   const [importando, setImportando] = useState(false);
   /**
@@ -350,17 +376,60 @@ export function ImportExportProductos({
         .select(columnas);
       if (errorLectura || !Array.isArray(data)) {
         setExistentesRemotos(null);
+        if (errorLectura) {
+          setAvisoCatalogo(
+            `No pudimos leer el catálogo completo de Supabase: ${mensajeErrorImportacion(errorLectura)}` +
+              " La comparación usa sólo los productos activos de este dispositivo.",
+          );
+          setDetalleError(detalleErrorImportacion(errorLectura));
+        }
         return;
       }
+      setAvisoCatalogo(null);
       setExistentesRemotos(data as unknown as ProductoExistente[]);
     } catch {
       setExistentesRemotos(null);
     }
   };
 
+  /**
+   * Preflight: verifica que las columnas del plan existan antes de dejar
+   * importar. Evita el caso "el preview está bien y el INSERT explota".
+   */
+  const verificarEsquema = async () => {
+    const cliente = getSupabaseClient();
+    if (!cliente) {
+      setEsquema({ estado: "ok" });
+      return;
+    }
+    setEsquema({ estado: "verificando" });
+    try {
+      const { error: errorEsquema } = await cliente
+        .from("productos")
+        .select("precio_cuotas, cantidad_cuotas", { head: true, count: "exact" })
+        .limit(1);
+      if (!errorEsquema) {
+        setEsquema({ estado: "ok" });
+        return;
+      }
+      setEsquema({
+        estado: "falta",
+        mensaje: mensajeErrorImportacion(errorEsquema),
+        detalle: detalleErrorImportacion(errorEsquema),
+      });
+    } catch {
+      setEsquema({ estado: "ok" });
+    }
+  };
+
   const abrirImportacion = () => {
     setAbierto(true);
+    setError(null);
+    setDetalleError(null);
+    setAvisoCatalogo(null);
+    setEsquema(null);
     void cargarExistentes();
+    void verificarEsquema();
   };
 
   const cerrarImportacion = () => {
@@ -368,6 +437,9 @@ export function ImportExportProductos({
     lecturaId.current += 1;
     setAbierto(false);
     setError(null);
+    setDetalleError(null);
+    setAvisoCatalogo(null);
+    setEsquema(null);
     setFilas([]);
     setErroresFilas([]);
     setNombreArchivo("");
@@ -419,6 +491,7 @@ export function ImportExportProductos({
 
     const id = ++lecturaId.current;
     setError(null);
+    setDetalleError(null);
     setFilas([]);
     setErroresFilas([]);
     setNombreArchivo(archivo.name);
@@ -478,6 +551,11 @@ export function ImportExportProductos({
       setError("No encontramos el negocio o la sesión activa.");
       return;
     }
+    if (esquema?.estado === "falta") {
+      setError(esquema.mensaje);
+      setDetalleError(esquema.detalle);
+      return;
+    }
     if (bloqueado) {
       setError("Hay filas con problemas o productos repetidos: corregí el archivo antes de importar.");
       return;
@@ -495,11 +573,14 @@ export function ImportExportProductos({
 
     setImportando(true);
     setError(null);
+    setDetalleError(null);
     const ahora = new Date().toISOString();
     let nuevos = 0;
     let actualizados = 0;
     let desactivados = 0;
     let fallidos = 0;
+    /** Primer error real de la nube: es el que explica el fallo. */
+    let primerError: ErrorSupabase | null = null;
 
     // 1. Altas: un solo INSERT (si falla, no se aplicó nada más).
     if (plan.nuevos.length > 0) {
@@ -517,6 +598,7 @@ export function ImportExportProductos({
       if (errorInsert) {
         setImportando(false);
         setError(mensajeErrorImportacion(errorInsert));
+        setDetalleError(detalleErrorImportacion(errorInsert));
         return;
       }
       nuevos = payload.length;
@@ -528,8 +610,12 @@ export function ImportExportProductos({
         .from("productos")
         .update({ ...actualizacion.payload, updated_at: ahora })
         .eq("id", actualizacion.id);
-      if (errorUpdate) fallidos += 1;
-      else actualizados += 1;
+      if (errorUpdate) {
+        fallidos += 1;
+        if (!primerError) primerError = errorUpdate;
+      } else {
+        actualizados += 1;
+      }
     }
 
     // 3. Desactivaciones (soft delete: nunca DELETE).
@@ -539,8 +625,12 @@ export function ImportExportProductos({
         .from("productos")
         .update({ activo: false, updated_at: ahora })
         .in("id", ids);
-      if (errorBaja) fallidos += ids.length;
-      else desactivados = ids.length;
+      if (errorBaja) {
+        fallidos += ids.length;
+        if (!primerError) primerError = errorBaja;
+      } else {
+        desactivados = ids.length;
+      }
     }
 
     await pullDataFromSupabase();
@@ -558,8 +648,11 @@ export function ImportExportProductos({
 
     if (fallidos > 0) {
       setError(
-        `Se aplicaron cambios parciales: ${resumen}. Revisá la conexión y volvé a intentar; lo ya importado no se duplica.`,
+        `Se aplicaron cambios parciales: ${resumen}. ${
+          primerError ? mensajeErrorImportacion(primerError) : "Revisá la conexión y volvé a intentar."
+        } Lo ya importado no se duplica.`,
       );
+      setDetalleError(primerError ? detalleErrorImportacion(primerError) : null);
       // Refresca la lista de comparación para que el próximo intento no repita.
       void cargarExistentes();
       return;
@@ -668,6 +761,27 @@ export function ImportExportProductos({
           <p className="text-xs text-ink-3">
             Columnas: {COLUMNAS.join(", ")}.
           </p>
+
+          {esquema?.estado === "falta" ? (
+            <div
+              role="alert"
+              className="space-y-1 rounded-md border border-danger/40 bg-danger-soft/50 px-3 py-2 text-sm text-danger"
+            >
+              <p className="font-semibold">{esquema.mensaje}</p>
+              <p className="text-xs">
+                La importación está bloqueada hasta que el esquema esté al día.
+              </p>
+            </div>
+          ) : null}
+
+          {avisoCatalogo ? (
+            <p
+              role="status"
+              className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink"
+            >
+              {avisoCatalogo}
+            </p>
+          ) : null}
 
           {erroresFilas.length > 0 ? (
             <div
@@ -816,6 +930,40 @@ export function ImportExportProductos({
             </p>
           ) : null}
 
+          {detalleError ? (
+            <details className="rounded-md border border-line bg-surface-2/40 px-3 py-2 text-xs text-ink-2">
+              <summary className="cursor-pointer select-none font-semibold text-ink">
+                Detalle técnico
+              </summary>
+              <p className="mt-1.5 break-words font-mono text-[11px] leading-relaxed">
+                {detalleError}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    void copiarAlPortapapeles(detalleError).then((ok) => {
+                      toast({
+                        title: ok ? "Detalle copiado" : "No pudimos copiar",
+                        description: ok
+                          ? "Pegalo en el reporte para soporte."
+                          : "Seleccioná el texto y copialo a mano.",
+                        tone: ok ? "success" : "error",
+                      });
+                    });
+                  }}
+                >
+                  Copiar detalle
+                </Button>
+                <span className="text-[11px] text-ink-3">
+                  No incluye datos de clientas ni claves.
+                </span>
+              </div>
+            </details>
+          ) : null}
+
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={cerrarImportacion}>
               Cancelar
@@ -823,7 +971,14 @@ export function ImportExportProductos({
             <Button
               onClick={pedirConfirmacion}
               loading={importando}
-              disabled={total === 0 || leyendo || bloqueado || !hayCambios}
+              disabled={
+                total === 0 ||
+                leyendo ||
+                bloqueado ||
+                !hayCambios ||
+                esquema?.estado === "falta" ||
+                esquema?.estado === "verificando"
+              }
               variant={modo === "reemplazar" ? "danger" : "primary"}
               iconLeft={
                 importando ? (

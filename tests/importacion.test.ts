@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 
 import {
   claveFila,
+  columnaFaltante,
+  detalleErrorImportacion,
   mensajeErrorImportacion,
   normalizarNombreClave,
   planificarImportacion,
+  sanitizarDetalle,
   validarFilas,
   type FilaImportada,
   type ProductoExistente,
@@ -409,4 +412,126 @@ test("mensajeErrorImportacion traduce los errores de Supabase", () => {
   });
   assert.doesNotMatch(generico, /SELECT/);
   assert.match(generico, /probá de nuevo/i);
+});
+
+/* -------------------------------------------------------------------------- */
+/* Errores de Supabase: columna faltante, detalle sanitizado                  */
+/* -------------------------------------------------------------------------- */
+
+test("columnaFaltante reconoce los mensajes de PostgREST y de Postgres", () => {
+  assert.equal(
+    columnaFaltante({
+      code: "PGRST204",
+      message:
+        "Could not find the 'cantidad_cuotas' column of 'productos' in the schema cache",
+    }),
+    "cantidad_cuotas",
+  );
+  assert.equal(
+    columnaFaltante({
+      code: "42703",
+      message: 'column "precio_cuotas" does not exist',
+    }),
+    "precio_cuotas",
+  );
+  assert.equal(
+    columnaFaltante({
+      code: "42703",
+      message: "column productos.etiquetas does not exist",
+    }),
+    "etiquetas",
+  );
+  // No inventa una columna donde no la hay.
+  assert.equal(
+    columnaFaltante({ code: "23505", message: "duplicate key value" }),
+    null,
+  );
+  assert.equal(columnaFaltante(null), null);
+});
+
+test("una columna faltante explica qué SQL aplicar", () => {
+  const cuotas = mensajeErrorImportacion({
+    code: "PGRST204",
+    message:
+      "Could not find the 'cantidad_cuotas' column of 'productos' in the schema cache",
+  });
+  assert.match(cuotas, /cantidad_cuotas/);
+  assert.match(cuotas, /fase42-cantidad-cuotas\.sql/);
+
+  const precio = mensajeErrorImportacion({
+    code: "PGRST204",
+    message:
+      "Could not find the 'precio_cuotas' column of 'productos' in the schema cache",
+  });
+  assert.match(precio, /precio_cuotas/);
+  assert.match(precio, /fase41-precio-cuotas\.sql/);
+
+  // Sin nombre de columna: mensaje genérico de migraciones pendientes.
+  const sinNombre = mensajeErrorImportacion({ code: "PGRST204" });
+  assert.match(sinNombre, /migraciones pendientes/i);
+});
+
+test("los errores de sesión, datos y red tienen mensaje propio", () => {
+  assert.match(
+    mensajeErrorImportacion({ code: "PGRST301", message: "JWT expired" }),
+    /sesión venció/i,
+  );
+  assert.match(
+    mensajeErrorImportacion({ code: "23502", message: 'null value in column "precio_venta" violates not-null constraint' }),
+    /precio_venta/,
+  );
+  assert.match(
+    mensajeErrorImportacion({ code: "23503", message: "violates foreign key constraint" }),
+    /referencia/i,
+  );
+  assert.match(
+    mensajeErrorImportacion({ code: "22P02", message: "invalid input syntax for type integer" }),
+    /formato inválido/i,
+  );
+  assert.match(
+    mensajeErrorImportacion({ code: "57014", message: "canceling statement due to statement timeout" }),
+    /tardó demasiado/i,
+  );
+  assert.match(
+    mensajeErrorImportacion({ code: "503", message: "Service Unavailable" }),
+    /conectar con Supabase/i,
+  );
+  // Un código desconocido igual deja rastro.
+  assert.match(
+    mensajeErrorImportacion({ code: "ZZ999", message: "algo raro" }),
+    /código ZZ999/,
+  );
+});
+
+test("sanitizarDetalle oculta tokens y emails", () => {
+  const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0In0.abc";
+  const limpio = sanitizarDetalle(
+    `fallo con Bearer ${token} y correo clienta@ejemplo.com  `,
+  );
+  assert.doesNotMatch(limpio, /eyJ/);
+  assert.doesNotMatch(limpio, /clienta@ejemplo\.com/);
+  assert.match(limpio, /\[token\]/);
+  assert.match(limpio, /\[email\]/);
+  // No deja espacios repetidos.
+  assert.doesNotMatch(limpio, /\s{2,}/);
+});
+
+test("detalleErrorImportacion arma el detalle técnico y lo acota", () => {
+  const detalle = detalleErrorImportacion({
+    code: "PGRST204",
+    message: "Could not find the 'cantidad_cuotas' column",
+    details: "schema cache desactualizado",
+    hint: "aplicá la fase 42",
+  });
+  assert.match(detalle, /code: PGRST204/);
+  assert.match(detalle, /cantidad_cuotas/);
+  assert.match(detalle, /hint: aplicá la fase 42/);
+
+  // Sin error no hay detalle.
+  assert.equal(detalleErrorImportacion(null), "");
+
+  // Se trunca a 400 caracteres.
+  const largo = detalleErrorImportacion({ code: "XX000", message: "x".repeat(800) });
+  assert.ok(largo.length <= 400, String(largo.length));
+  assert.ok(largo.endsWith("…"));
 });
