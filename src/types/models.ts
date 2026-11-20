@@ -261,6 +261,10 @@ export interface CashClosureCalculado {
   total_cobrado: number;
   efectivo_sistema: number;
   transferencia_sistema: number;
+  // Fase 47: egresos del día que se descuentan del efectivo esperado.
+  gastos_total: number;
+  gastos_efectivo: number;
+  gastos_transferencia: number;
   // Para que la UI pueda mostrar el desglose antes de guardar
 }
 
@@ -268,6 +272,47 @@ export interface CashClosureCalculado {
 export type CierreCaja = CashClosure;
 export type CierreCajaInput = CashClosureInput;
 export type CierreCajaResultado = CashClosure;
+
+/* -------------------------------------------------------------------------- */
+/* Egresos / pagos a proveedores (Fase 47)                                    */
+/* -------------------------------------------------------------------------- */
+
+/** Medio con el que se pagó un egreso. */
+export type MedioGasto = "efectivo" | "transferencia" | "otro";
+
+/**
+ * Egreso del negocio: pago a proveedor, insumos o compras.
+ *
+ * Sólo la dueña lo ve y lo carga (RLS + UI). Nunca se borra físicamente:
+ * `activo = false` lo saca de los totales sin perder el historial.
+ */
+export interface Gasto {
+  id: string;
+  user_id: string;
+  /** Tenant. Obligatorio en la nube; `null` permitido en modo local viejo. */
+  negocio_id?: string | null;
+  proveedor: string;
+  categoria: string;
+  monto: number;
+  medio: MedioGasto;
+  /** Día del gasto en hora local (YYYY-MM-DD). */
+  fecha: string;
+  notas?: string | null;
+  activo: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Datos del formulario de alta/edición de un gasto. */
+export interface GastoInput {
+  proveedor: string;
+  categoria: string;
+  monto: number;
+  medio: MedioGasto;
+  /** YYYY-MM-DD (día local del negocio). */
+  fecha: string;
+  notas?: string | null;
+}
 
 /** Usuario con rol de superadmin, admin o user (para panel de superadmin) */
 export interface Usuario {

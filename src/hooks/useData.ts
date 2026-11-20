@@ -68,6 +68,8 @@ import type {
   ClienteConDeuda,
   Cuota,
   FrecuenciaCuota,
+  Gasto,
+  GastoInput,
   MetodoPago,
   Pago,
   Producto,
@@ -79,6 +81,15 @@ import type {
   CashClosureInput,
   CashClosureCalculado,
 } from "@/types/models";
+import {
+  gastosDelDia,
+  gastosDelMes,
+  totalesGastos,
+  totalesPorCategoria,
+  utilidadDelMes,
+  validarGasto,
+  type TotalesGastos,
+} from "@/lib/gastos";
 
 /**
  * Capa de datos de CrediControl.
@@ -169,6 +180,11 @@ export interface AdminMetrics {
   gananciaProyectada: number;
   unidadesStock: number;
   prevision: PrevisionDia[];
+  /** Fase 47: egresos (pagos a proveedores). */
+  egresosHoy: number;
+  egresosMes: number;
+  /** Cobrado del mes menos egresos del mes. Puede ser negativo. */
+  utilidadMes: number;
 }
 
 export interface SyncStatus {
@@ -320,6 +336,9 @@ const metricsVacias: AdminMetrics = {
   gananciaProyectada: 0,
   unidadesStock: 0,
   prevision: [],
+  egresosHoy: 0,
+  egresosMes: 0,
+  utilidadMes: 0,
 };
 
 /** Radar del Día: cobros de hoy, vencidas, próximas y progreso. */
@@ -830,12 +849,13 @@ export function useAdminMetrics(): {
         mesAnterior.getMonth() + 1,
       ).padStart(2, "0")}`;
 
-      const [pagos, cuotas, ventas, clientes, productos] = await Promise.all([
+      const [pagos, cuotas, ventas, clientes, productos, gastos] = await Promise.all([
         db.pagos.toArray(),
         db.cuotas.toArray(),
         db.ventas.toArray(),
         db.clientes.filter((cliente) => cliente.activo !== false).toArray(),
         db.productos.filter((producto) => producto.activo !== false).toArray(),
+        db.gastos.filter((gasto) => gasto.activo !== false).toArray(),
       ]);
 
       let cobradoHoy = 0;
@@ -889,6 +909,17 @@ export function useAdminMetrics(): {
           ? Math.round((clientesConAtraso / totalClientes) * 100)
           : 0;
 
+      // Fase 47: egresos del día y del mes (los desactivados no cuentan).
+      let egresosHoy = 0;
+      let egresosMes = 0;
+      for (const gasto of gastos) {
+        const monto = Number(gasto.monto);
+        if (!Number.isFinite(monto) || monto <= 0) continue;
+        const fecha = String(gasto.fecha ?? "");
+        if (fecha === hoy) egresosHoy += monto;
+        if (fecha.slice(0, 7) === prefijoMes) egresosMes += monto;
+      }
+
       const prevision: PrevisionDia[] = [];
       for (let indice = 0; indice < DIAS_PREVISION; indice += 1) {
         const fechaDia = new Date(
@@ -940,6 +971,9 @@ export function useAdminMetrics(): {
         ),
         unidadesStock,
         prevision,
+        egresosHoy: redondear2(egresosHoy),
+        egresosMes: redondear2(egresosMes),
+        utilidadMes: utilidadDelMes(cobradoMes, egresosMes),
       } satisfies AdminMetrics;
     },
     [],
@@ -1779,6 +1813,153 @@ export function formatDateLong(fechaISO: string): string {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Egresos / pagos a proveedores (Fase 47)                                    */
+/* -------------------------------------------------------------------------- */
+
+/** Los egresos son contabilidad de la dueña (la RLS también lo exige). */
+function exigirAdminParaGastos(): void {
+  const acceso = getAccesoActual();
+  if (isSupabaseConfigured() && !puedeVerContabilidad(acceso?.rol ?? null)) {
+    throw new Error("Los pagos a proveedores son solo para la dueña.");
+  }
+}
+
+/** Valida el formulario y devuelve los datos normalizados (o lanza). */
+function gastoValidado(datos: GastoInput): GastoInput {
+  const validacion = validarGasto(datos, { hoy: todayISO() });
+  if (!validacion.ok) throw new Error(validacion.error);
+  return validacion.gasto;
+}
+
+/** Alta de un egreso (pago a proveedor) en el dispositivo. */
+export function crearGastoLocal(gastoData: GastoInput, userId?: string) {
+  exigirAdminParaGastos();
+  const datos = gastoValidado(gastoData);
+
+  return db.transaction("rw", [db.gastos, db.sync_queue], async () => {
+    const ahora = new Date().toISOString();
+    const uid = userIdDeEscritura(userId);
+
+    const base: Gasto = {
+      id: crypto.randomUUID(),
+      user_id: uid,
+      negocio_id: getAccesoActual()?.negocioId ?? null,
+      proveedor: datos.proveedor,
+      categoria: datos.categoria,
+      monto: datos.monto,
+      medio: datos.medio,
+      fecha: datos.fecha,
+      notas: datos.notas ?? null,
+      activo: true,
+      created_at: ahora,
+      updated_at: ahora,
+    };
+
+    const nuevo = estamparEscritura(base, userId);
+    await db.gastos.put(nuevo);
+    await encolarOperacion("gastos", "INSERT", nuevo.id, nuevo);
+    intentarSincronizarEnSegundoPlano();
+    return nuevo;
+  });
+}
+
+/** Edición de un egreso. Mantiene `id`, autoría y fecha de creación. */
+export async function actualizarGastoLocal(
+  gastoId: string,
+  gastoData: GastoInput,
+) {
+  exigirAdminParaGastos();
+  const datos = gastoValidado(gastoData);
+
+  return db.transaction("rw", [db.gastos, db.sync_queue], async () => {
+    const actual = await db.gastos.get(gastoId);
+    if (!actual) throw new Error("Ese gasto ya no existe en este dispositivo.");
+
+    const ahora = new Date().toISOString();
+    const actualizado: Gasto = {
+      ...actual,
+      ...datos,
+      updated_at: ahora,
+    };
+
+    await db.gastos.put(actualizado);
+    await encolarOperacion("gastos", "UPDATE", gastoId, actualizado);
+    intentarSincronizarEnSegundoPlano();
+    return actualizado;
+  });
+}
+
+/**
+ * Baja lógica de un egreso (`activo = false`).
+ *
+ * No se borra la fila: el historial del balance tiene que seguir mostrando el
+ * gasto aunque esté anulado, igual que los productos.
+ */
+export async function eliminarGastoLocal(gastoId: string): Promise<void> {
+  exigirAdminParaGastos();
+
+  await db.transaction("rw", [db.gastos, db.sync_queue], async () => {
+    const actual = await db.gastos.get(gastoId);
+    if (!actual || actual.activo === false) return;
+
+    const ahora = new Date().toISOString();
+    const actualizado: Gasto = { ...actual, activo: false, updated_at: ahora };
+    await db.gastos.put(actualizado);
+    await encolarOperacion("gastos", "UPDATE", gastoId, actualizado);
+    intentarSincronizarEnSegundoPlano();
+  });
+}
+
+/**
+ * Gastos del mes (`YYYY-MM`) o todos los activos, con sus totales.
+ *
+ * La UI usa el mismo `resumen` que la caja y el balance, para no recalcular
+ * reglas distintas en cada pantalla.
+ */
+export function useGastos(mes?: string): {
+  gastos: Gasto[];
+  resumen: TotalesGastos;
+  porCategoria: Array<{ categoria: string; total: number; cantidad: number }>;
+  isLoading: boolean;
+  error: string | null;
+} {
+  const dbStatus = useDbStatus();
+  const { data, isLoading, error } = useDexieLiveQueryWithTimeout(
+    async () => {
+      const filas = await db.gastos.toArray();
+      const activos = filas.filter((gasto) => gasto.activo !== false);
+      const delMes = mes ? gastosDelMes(activos, mes) : activos;
+
+      delMes.sort((a, b) =>
+        a.fecha === b.fecha
+          ? String(b.created_at).localeCompare(String(a.created_at))
+          : String(b.fecha).localeCompare(String(a.fecha)),
+      );
+
+      return {
+        gastos: delMes,
+        resumen: totalesGastos(delMes),
+        porCategoria: totalesPorCategoria(delMes),
+      };
+    },
+    [mes],
+    {
+      timeoutMs: 10_000,
+      maxRetries: 2,
+      retryDelayMs: 1_000,
+    },
+  );
+
+  return {
+    gastos: data?.gastos ?? [],
+    resumen: data?.resumen ?? totalesGastos([]),
+    porCategoria: data?.porCategoria ?? [],
+    isLoading,
+    error: error?.message ?? dbStatus.error,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
 /* Cierre de Caja / Arqueo Diario                                             */
 /* -------------------------------------------------------------------------- */
 
@@ -1787,6 +1968,9 @@ async function obtenerResumenDelDia(): Promise<{
   total_cobrado: number;
   efectivo_sistema: number;
   transferencia_sistema: number;
+  gastos_total: number;
+  gastos_efectivo: number;
+  gastos_transferencia: number;
   fecha: string;
 }> {
   const hoy = todayISO();
@@ -1815,10 +1999,20 @@ async function obtenerResumenDelDia(): Promise<{
     }
   }
 
+  // Fase 47: los pagos a proveedores del día salen de la caja.
+  const gastos = await db.gastos.toArray();
+  const egresos = gastosDelDia(gastos, hoy);
+
   return {
-    total_cobrado: totalCobrado,
-    efectivo_sistema: efectivoSistema,
-    transferencia_sistema: transferenciaSistema,
+    total_cobrado: redondear2(totalCobrado),
+    // Fase 47: el esperado en caja es NETO (cobros − egresos del día).
+    efectivo_sistema: redondear2(efectivoSistema - egresos.efectivo),
+    transferencia_sistema: redondear2(
+      transferenciaSistema - egresos.transferencia,
+    ),
+    gastos_total: egresos.total,
+    gastos_efectivo: egresos.efectivo,
+    gastos_transferencia: egresos.transferencia,
     fecha: hoy,
   };
 }
@@ -1862,6 +2056,9 @@ export async function calcularCierreDelDia(
         efectivo_sistema: cierreExistente.efectivo_sistema,
         transferencia_sistema: cierreExistente.transferencia_sistema,
         total_cobrado: cierreExistente.total_cobrado,
+        gastos_total: resumen.gastos_total,
+        gastos_efectivo: resumen.gastos_efectivo,
+        gastos_transferencia: resumen.gastos_transferencia,
       };
     }
 
@@ -1870,6 +2067,9 @@ export async function calcularCierreDelDia(
       efectivo_sistema: resumen.efectivo_sistema,
       transferencia_sistema: resumen.transferencia_sistema,
       total_cobrado: resumen.total_cobrado,
+      gastos_total: resumen.gastos_total,
+      gastos_efectivo: resumen.gastos_efectivo,
+      gastos_transferencia: resumen.gastos_transferencia,
     };
   } catch (e) {
     console.error("Error calculando cierre del día:", e);

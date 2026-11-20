@@ -22,6 +22,9 @@ export function CerrarDiaModal({ open, onClose, onSuccess }: CerrarDiaModalProps
     total_cobrado: number;
     efectivo_sistema: number;
     transferencia_sistema: number;
+    gastos_total: number;
+    gastos_efectivo: number;
+    gastos_transferencia: number;
   } | null>(null);
   const [efectivoReal, setEfectivoReal] = useState("");
   const [notas, setNotas] = useState("");
@@ -96,6 +99,25 @@ export function CerrarDiaModal({ open, onClose, onSuccess }: CerrarDiaModalProps
             <p className="tabular text-lg font-semibold text-accent">{formatMoney(calculado?.transferencia_sistema || 0)}</p>
           </div>
         </div>
+
+        {/* Fase 47: los pagos a proveedores del día ya están restados de los
+            esperados en efectivo/transferencia. Se muestran para que el arqueo
+            se entienda. */}
+        {(calculado?.gastos_total || 0) > 0 ? (
+          <div className="rounded-md border border-amber/40 bg-amber-soft/40 px-3 py-2">
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span className="text-ink-2">Pagos a proveedores (hoy)</span>
+              <span className="tabular font-semibold text-ink">
+                −{formatMoney(calculado?.gastos_total || 0)}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-ink-2">
+              {formatMoney(calculado?.gastos_efectivo || 0)} en efectivo ·{" "}
+              {formatMoney(calculado?.gastos_transferencia || 0)} por transferencia.
+              Ya está descontado de los esperados.
+            </p>
+          </div>
+        ) : null}
       </div>
 
       {/* Ingreso de efectivo real */}

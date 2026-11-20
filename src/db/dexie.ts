@@ -3,6 +3,7 @@ import { getDbNameForUser } from "@/lib/session";
 import type {
   Cliente,
   Cuota,
+  Gasto,
   Pago,
   Producto,
   Venta,
@@ -35,6 +36,7 @@ export type SyncTable =
   | "cuotas"
   | "pagos"
   | "cash_closures"
+  | "gastos"
   | "usuarios";
 
 export type SyncAction = "INSERT" | "UPDATE" | "DELETE";
@@ -83,6 +85,7 @@ class CrediControlDatabase extends Dexie {
   cuotas!: EntityTable<Cuota, "id">;
   pagos!: EntityTable<Pago, "id">;
   cash_closures!: EntityTable<CashClosure, "id">;
+  gastos!: EntityTable<Gasto, "id">;
   usuarios!: EntityTable<Usuario, "id">;
   notificaciones!: EntityTable<Notificacion, "id">;
   sync_queue!: EntityTable<SyncQueueItem, "id">;
@@ -185,6 +188,12 @@ class CrediControlDatabase extends Dexie {
     // partir de los datos, así que no necesita sincronizarse.
     this.version(4).stores({
       notificaciones: "id, clave, tipo, leida_en, creada_en",
+    });
+
+    // v5: egresos / pagos a proveedores (Fase 47). Tabla nueva, no toca datos
+    // existentes. `activo` no se indexa (IndexedDB no indexa booleanos).
+    this.version(5).stores({
+      gastos: "id, user_id, negocio_id, fecha, created_at, [negocio_id+fecha]",
     });
   }
 }

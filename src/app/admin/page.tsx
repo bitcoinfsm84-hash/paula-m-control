@@ -33,6 +33,7 @@ import { SectionHeading } from "@/components/ui/section";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { SinPermiso } from "@/components/auth/SinPermiso";
 import { BalanceVault } from "@/components/balance/balance-vault";
+import { GastosProveedores } from "@/components/admin/gastos-proveedores";
 import { actualizarNegocio } from "@/lib/negocioNube";
 import { CatalogoPublicoCard } from "@/components/cuenta/CatalogoPublicoCard";
 import { LiquidacionesRevendedoras } from "@/components/admin/liquidaciones-revendedoras";
@@ -80,10 +81,17 @@ import { cerrarCajaLocal, calcularCierreDelDia, obtenerHistorialCierres } from "
 
 const DIAS_CORTOS = ["D", "L", "M", "M", "J", "V", "S"] as const;
 
-type Seccion = "balance" | "reportes" | "mensajes" | "liquidaciones" | "cuenta";
+type Seccion =
+  | "balance"
+  | "proveedores"
+  | "reportes"
+  | "mensajes"
+  | "liquidaciones"
+  | "cuenta";
 
 const SECCIONES: Array<{ value: Seccion; label: string }> = [
   { value: "balance", label: "Balance" },
+  { value: "proveedores", label: "Proveedores" },
   { value: "reportes", label: "Reportes" },
   { value: "mensajes", label: "Mensajes" },
   { value: "liquidaciones", label: "Liquidación Revendedoras" },
@@ -152,6 +160,7 @@ function AdminContenido() {
       </div>
 
       {seccion === "balance" ? <SeccionBalance /> : null}
+      {seccion === "proveedores" ? <GastosProveedores /> : null}
       {seccion === "reportes" ? <SeccionReportes /> : null}
       {seccion === "mensajes" ? <SeccionMensajes /> : null}
       {seccion === "liquidaciones" ? <LiquidacionesRevendedoras /> : null}
@@ -272,6 +281,36 @@ function SeccionBalance() {
               }`}
               icon={AlertTriangle}
               tone="danger"
+            />
+          </div>
+        </Card>
+      </div>
+
+      {/* Fase 47: egresos y utilidad real del mes (cobrado − egresos). */}
+      <div className="grid grid-cols-2 gap-3">
+        <Card>
+          <div className="p-4 md:p-5">
+            <Stat
+              label="Egresos del mes"
+              value={formatMoney(metrics.egresosMes)}
+              hint={
+                metrics.egresosHoy > 0
+                  ? `Hoy: ${formatMoney(metrics.egresosHoy)}`
+                  : "Pagos a proveedores"
+              }
+              icon={Receipt}
+              tone="danger"
+            />
+          </div>
+        </Card>
+        <Card>
+          <div className="p-4 md:p-5">
+            <Stat
+              label="Utilidad del mes"
+              value={formatMoney(metrics.utilidadMes)}
+              hint="Cobrado del mes − egresos del mes"
+              icon={Banknote}
+              tone={metrics.utilidadMes < 0 ? "danger" : "accent"}
             />
           </div>
         </Card>

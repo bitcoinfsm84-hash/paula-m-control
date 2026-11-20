@@ -58,7 +58,16 @@ const TABLAS_SYNC: readonly SyncTable[] = [
   "venta_items",
   "cuotas",
   "pagos",
+  "gastos",
 ];
+
+/**
+ * Tablas que pueden no existir todavía en un despliegue (SQL de una fase sin
+ * aplicar). Su error de lectura no debe tumbar el pull entero: se tratan como
+ * “sin filas”, y como el pull nunca borra cuando no hay filas de un lado, no
+ * se pierde nada local.
+ */
+const TABLAS_OPCIONALES: ReadonlySet<SyncTable> = new Set<SyncTable>(["gastos"]);
 
 export interface ResultadoSincronizacion {
   successCount: number;
@@ -282,6 +291,7 @@ export async function claimLocalData(userId: string): Promise<number> {
       db.cuotas,
       db.pagos,
       db.cash_closures,
+      db.gastos,
       db.sync_queue,
     ],
     async () => {
@@ -291,6 +301,7 @@ export async function claimLocalData(userId: string): Promise<number> {
       total += await reapropiarTabla(db.venta_items, userId, negocioId, ahora);
       total += await reapropiarTabla(db.cuotas, userId, negocioId, ahora);
       total += await reapropiarTabla(db.pagos, userId, negocioId, ahora);
+      total += await reapropiarTabla(db.gastos, userId, negocioId, ahora);
       // Los cierres usan `actualizado_en` como marca de versión.
       total += await reapropiarTabla(
         db.cash_closures,
@@ -586,6 +597,7 @@ const VERSION_POR_TABLA: Record<string, CampoVersion> = {
   cuotas: "updated_at",
   pagos: "updated_at",
   cash_closures: "actualizado_en",
+  gastos: "updated_at",
 };
 
 interface ContextoMezcla {
@@ -727,8 +739,16 @@ export async function pullDataFromSupabase(): Promise<boolean> {
 
   const datos = new Map<SyncTable, unknown[]>();
   for (const [indice, resultado] of resultados.entries()) {
-    if (resultado.error) return false;
-    datos.set(TABLAS_SYNC[indice], resultado.data ?? []);
+    const tabla = TABLAS_SYNC[indice];
+    if (resultado.error) {
+      // Una fase sin aplicar no puede romper toda la sincronización.
+      if (TABLAS_OPCIONALES.has(tabla)) {
+        datos.set(tabla, []);
+        continue;
+      }
+      return false;
+    }
+    datos.set(tabla, resultado.data ?? []);
   }
 
   // ids con cambios sin subir: no se pisan ni se borran en este pull.
@@ -763,6 +783,7 @@ export async function pullDataFromSupabase(): Promise<boolean> {
       db.cuotas,
       db.pagos,
       db.cash_closures,
+      db.gastos,
       db.sync_queue,
     ],
     async () => {
@@ -773,6 +794,7 @@ export async function pullDataFromSupabase(): Promise<boolean> {
       await mezclarTabla(db.cuotas, datos.get("cuotas") ?? [], contexto("cuotas"));
       await mezclarTabla(db.pagos, datos.get("pagos") ?? [], contexto("pagos"));
       await mezclarTabla(db.cash_closures, datos.get("cash_closures") ?? [], contexto("cash_closures"));
+      await mezclarTabla(db.gastos, datos.get("gastos") ?? [], contexto("gastos"));
     },
   );
 
