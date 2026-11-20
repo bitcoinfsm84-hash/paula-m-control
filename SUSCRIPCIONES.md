@@ -6,11 +6,19 @@ que administra el superadmin. Cuando la suscripción vence (o una cuenta activa
 se queda sin saldo), se bloquean las altas de clientes y ventas hasta cargar
 saldo.
 
+> **Founders (Fases A y B):** sobre esta base existe una **excepción**: los
+> negocios con licencia **Founder / Lifetime** son gratis de por vida, no vencen,
+> no se bloquean y no tienen tope de equipo. Ver §1.1, §2, §3 y §5.1. El flujo
+> operativo del panel está en
+> [`SUPERADMIN.md`](./SUPERADMIN.md#licencias-founder--lifetime).
+
 | Pieza | Archivo |
 | --- | --- |
 | SQL aditivo | [`supabase/sql/fase4-suscripciones.sql`](./supabase/sql/fase4-suscripciones.sql) |
 | Migración formal (idéntica) | [`supabase/migrations/20261118000000_suscripciones.sql`](./supabase/migrations/20261118000000_suscripciones.sql) |
-| Verificación SQL | [`supabase/tests/local/60_suscripciones.sql`](./supabase/tests/local/60_suscripciones.sql) |
+| SQL de licencias Founder (Fase A) | [`supabase/sql/fase40-founders-lifetime.sql`](./supabase/sql/fase40-founders-lifetime.sql) |
+| Migración formal de licencias | [`supabase/migrations/20261221000000_founders_lifetime.sql`](./supabase/migrations/20261221000000_founders_lifetime.sql) |
+| Verificación SQL | [`supabase/tests/local/60_suscripciones.sql`](./supabase/tests/local/60_suscripciones.sql) · [`240_founders_lifetime.sql`](./supabase/tests/local/240_founders_lifetime.sql) |
 | Pantalla cliente | [`src/app/suscripcion/page.tsx`](./src/app/suscripcion/page.tsx) |
 | Contexto / guardián | [`SuscripcionProvider.tsx`](./src/components/auth/SuscripcionProvider.tsx) · [`suscripcionActual.ts`](./src/lib/suscripcionActual.ts) |
 | Reglas puras | [`src/lib/suscripcion.ts`](./src/lib/suscripcion.ts) |
@@ -49,10 +57,37 @@ Crea:
 
 Se pueden editar desde el panel de superadmin (precio, límites, días, pausar).
 
+### 1.1 Fase A — Licencias Founder / Lifetime
+
+Supabase → SQL Editor → pegar
+[`fase40-founders-lifetime.sql`](./supabase/sql/fase40-founders-lifetime.sql) →
+Run. Es **aditivo e idempotente** y va **después** de la Fase 12 (métricas) y la
+Fase 24 (`es_lifetime`, `modulos`).
+
+| Objeto | Detalle |
+| --- | --- |
+| `suscripciones.lifetime_otorgado_en` | `timestamptz`: cuándo se otorgó (null si no es Founder o si se revocó). |
+| `suscripciones.lifetime_otorgado_por` | `uuid` → `auth.users`: qué superadmin la otorgó. |
+| `suscripciones.lifetime_motivo` | `text`: motivo/nota libre del otorgamiento. |
+| `idx_suscripciones_founder` | Índice parcial sobre `negocio_id where es_lifetime`. |
+| `admin_marcar_lifetime(uuid, boolean, text)` | RPC de superadmin: otorga/revoca con motivo, trazabilidad, auditoría en `audit_log` e **idempotencia** (`sin_cambios`). Sin cupo de cantidad. |
+| `f4_panel_suscripcion_json(uuid)` | Suma `lifetime_otorgado_en`, `lifetime_motivo` y `limites_ilimitados`; para un Founder devuelve `activo`, `9999` días y límites sin tope. |
+| `f6_cupo(...)` | Devuelve "sin tope" (centinela `2147483647`) si el negocio es Founder. |
+| `invitar_miembro(text, text)` | Mismos motivos de siempre, pero se saltea el límite del plan en un Founder. |
+| `cargar_saldo_negocio(...)` | Un Founder devuelve `{ ok:false, motivo:'es_founder' }` y **no** modifica saldo, estado, vencimiento ni movimientos. |
+| `admin_metricas_saas()` | MRR y desglose por plan **excluyen** Founders; suma `founders_total` y `founders_activos`. |
+
+> `admin_negocios()` no cambió: los campos nuevos viajan dentro del objeto
+> `suscripcion` que ya devolvía la Fase 24.
+
 ---
 
 ## 2. Reglas de la suscripción
 
+- **Founder / Lifetime:** la licencia vitalicia gana sobre todo lo demás. No
+  vence (`dias_restantes = 9999`), no se bloquea por vencimiento ni por saldo
+  (`motivo: ok`) y **no admite recarga** (`motivo: es_founder`). Un Founder
+  nunca aparece como "trial por vencer" ni como "sin saldo".
 - **Trial (45 días):** gratis. Aunque el saldo sea 0, **no se bloquea** la app;
   es la ventana para probar el producto.
 - **Activa:** se bloquea si el saldo llega a 0 (`motivo: sin_saldo`).
@@ -80,6 +115,13 @@ ayer no puede decir "al día".
 - En `/admin/equipo` se ve "Empleadas: X/límite · Revendedoras: Y/límite" y se
   deshabilita el alta cuando el plan está completo.
 
+**Excepción Founder:** si el negocio tiene licencia vitalicia, `f6_cupo()`
+devuelve "sin tope" para cualquier rol y `invitar_miembro` se saltea el chequeo
+del plan (esto cubre también la invitación por link y `aceptar_invitacion`). El
+panel expone `limites_ilimitados: true` y límites `2147483647` (valor centinela)
+para que la UI muestre **“Sin límite”**. Los límites del resto de los negocios
+no cambian.
+
 ---
 
 ## 4. App de la dueña
@@ -100,6 +142,18 @@ NEXT_PUBLIC_WHATSAPP_COBRO=5491155550101
 ```
 
 Si faltan, la pantalla muestra la guía de configuración.
+
+### Con licencia Founder
+
+Si `es_lifetime` es verdadero, `/suscripcion` cambia por completo:
+
+- Título **“Founder — Gratis de por vida (sin vencimiento)”**, con la fecha y el
+  motivo del otorgamiento.
+- **No** muestra precio mensual, ni fecha de vencimiento, ni el botón **Cargar
+  Saldo**, ni el panel de cobro (alias/CBU/WhatsApp).
+- En equipo muestra **“Sin límite”** para empleadas y revendedoras (sin barra de
+  uso).
+- La tarjeta de saldo pasa a “Licencia” con el texto **Gratis**.
 
 ### Guardián de altas
 
@@ -126,6 +180,23 @@ En `/superadmin` hay un bloque **"Suscripciones y billetera"**:
      ventas; en móvil usa Web Share, si no descarga la imagen y abre `wa.me`).
 4. Si falta el SQL, el panel lo avisa en vez de romperse.
 
+### Negocios: licencias Founder
+
+En `/superadmin/negocios`:
+
+- **Buscador** por nombre, slug o email del dueño.
+- **Chips de filtro** `Todos · Founders · Activo · Trial · Vencido · Bloqueado`
+  con contador, y el total de Founders en el header.
+- **Hacer / Quitar Founder** con confirmación: la hoja explica el efecto y
+  permite cargar un **motivo** (máx. 280) que queda en la auditoría.
+- La tarjeta muestra el badge `FOUNDER`, la fecha y el motivo del otorgamiento
+  y, para un Founder, `Saldo: Sin cargo` y `Vence: Nunca`.
+
+En el bloque **“Suscripciones y billetera”** de `/superadmin/ingresos` los
+negocios Founder llevan badge `FOUNDER` y el botón **Cargar saldo** queda
+deshabilitado (“Founder · sin recarga”): aunque se abriera, el formulario está
+bloqueado y la RPC devuelve `motivo: es_founder` sin tocar nada.
+
 ---
 
 ## 6. Probar localmente
@@ -148,6 +219,32 @@ npm test
 npm run build
 ```
 
+### Cadena de la Fase A (Founders)
+
+Requiere la Fase 24 aplicada antes. Resultado esperado:
+`TODO OK — Fase A (Founders/Lifetime) verificada` (76 aserciones).
+
+```powershell
+.\.pgtest\pg.ps1 reset -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\00_bootstrap.sql -Name ft
+.\.pgtest\pg.ps1 exec -File schema.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\01_seed_datos.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\multi-tenant-fase1.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase2-1-catalogo-publico.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase3-equipo-invitaciones.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase4-suscripciones.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase6-invitaciones-link.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase12-metricas-saas.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase24-tools-saas.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase40-founders-lifetime.sql -Name ft
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase40-founders-lifetime.sql -Name ft   # idempotencia
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\240_founders_lifetime.sql -Name ft
+```
+
+> Si `pg.ps1` se queda colgado al levantar el clúster en Windows (el proceso
+> `postgres.exe` hereda la consola del script), corré la misma secuencia con
+> `psql` directo contra `127.0.0.1:55432` y `-v ON_ERROR_STOP=1 -f <archivo>`.
+
 ---
 
 ## 7. Límites conocidos (Fase 4.1)
@@ -164,6 +261,11 @@ npm run build
   descarga + abre el chat.
 - Editar/borrar un plan con suscripciones activas está protegido por la FK
   (`on delete restrict`): se pausa (`activo=false`) en vez de borrarlo.
+- **Founders:** la licencia es **por negocio** (no se hereda por persona: un
+  dueño con dos negocios necesita dos marcas), no tiene cupo y **no se puede
+  recargar saldo** mientras esté activa. Un Founder no suma al MRR ni a los
+  conteos de activos/trial; se reporta en `founders_total` / `founders_activos`.
+  En la UI, “Sin límite” se apoya en el valor centinela `2147483647`.
 
 ## 8. Revertir (entorno de prueba)
 
@@ -178,6 +280,10 @@ drop table if exists public.billetera_movimientos;
 drop table if exists public.suscripciones;
 drop table if exists public.planes;
 ```
+
+> **Quitar una licencia no requiere SQL:** desde `/superadmin/negocios` →
+> *Quitar Founder*. Si hiciera falta por SQL, es
+> `select public.admin_marcar_lifetime('<negocio_id>', false);`.
 
 > Ojo: restaurar `invitar_miembro` requiere volver a correr el SQL de la Fase 3.
 > En producción, restaurar el backup previo.
