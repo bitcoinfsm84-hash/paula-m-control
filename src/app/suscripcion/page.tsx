@@ -6,6 +6,7 @@ import {
   CalendarClock,
   Copy,
   CreditCard,
+  Crown,
   MessageCircle,
   RefreshCw,
   Ticket,
@@ -36,6 +37,7 @@ import {
   linkComprobante,
 } from "@/lib/pagosInfo";
 import {
+  esLicenciaFounder,
   etiquetaEstadoSuscripcion,
   formatearUsd,
   mensajeBloqueo,
@@ -150,6 +152,10 @@ export default function SuscripcionPage() {
   const usoActual = uso ?? suscripcion?.uso ?? null;
   const limitesActuales = limites ?? suscripcion?.limites ?? null;
   const vencida = suscripcion?.vencida ?? motivo === "vencida";
+  // Fase B: licencia Founder/Lifetime — no vence, no cobra y no tiene topes.
+  const esFounder = esLicenciaFounder(suscripcion);
+  const limitesIlimitados =
+    esFounder || suscripcion?.limitesIlimitados === true;
   const whatsapp = linkComprobante(
     COBRO,
     nombreDelNegocio,
@@ -337,13 +343,24 @@ export default function SuscripcionPage() {
             <div className="space-y-4 p-4 md:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="eyebrow">Plan actual</p>
+                  <p className="eyebrow">{esFounder ? "Licencia" : "Plan actual"}</p>
                   <h2 className="font-display text-title text-ink">
-                    {planActual.nombre}
+                    {esFounder ? "Founder" : planActual.nombre}
                   </h2>
-                  {suscripcion.esLifetime ? (
+                  {esFounder ? (
                     <p className="mt-1 text-sm font-semibold text-amber">
-                      Plan Founder: Gratis para siempre
+                      Gratis de por vida — sin vencimiento
+                    </p>
+                  ) : null}
+                  {esFounder &&
+                  (suscripcion.lifetimeOtorgadoEn || suscripcion.lifetimeMotivo) ? (
+                    <p className="mt-1 text-xs text-ink-3">
+                      {suscripcion.lifetimeOtorgadoEn
+                        ? `Otorgada el ${formatDateShort(suscripcion.lifetimeOtorgadoEn)}`
+                        : "Licencia activa"}
+                      {suscripcion.lifetimeMotivo
+                        ? ` · ${suscripcion.lifetimeMotivo}`
+                        : ""}
                     </p>
                   ) : null}
                 </div>
@@ -352,44 +369,68 @@ export default function SuscripcionPage() {
                 </Badge>
               </div>
 
-              <div className="flex flex-wrap items-end gap-x-1.5 gap-y-0.5">
-                <span className="amount text-[2.5rem] text-ink">
-                  {formatearUsd(planActual.precioUsd)}
-                </span>
-                <span className="pb-1 text-sm text-ink-3">/mes</span>
-              </div>
+              {/* El precio y el vencimiento no aplican a una licencia vitalicia. */}
+              {!esFounder ? (
+                <>
+                  <div className="flex flex-wrap items-end gap-x-1.5 gap-y-0.5">
+                    <span className="amount text-[2.5rem] text-ink">
+                      {formatearUsd(planActual.precioUsd)}
+                    </span>
+                    <span className="pb-1 text-sm text-ink-3">/mes</span>
+                  </div>
 
-              <div className="flex items-start gap-2 rounded-md border border-line bg-surface-2/50 px-3 py-2.5">
-                <CalendarClock
-                  aria-hidden="true"
-                  className="mt-0.5 h-4 w-4 shrink-0 text-accent"
-                  strokeWidth={1.75}
-                />
-                <div className="min-w-0 text-sm">
-                  <p className="font-semibold text-ink">
-                    {textoDiasRestantes(diasRestantes, vencida)}
-                  </p>
-                  <p className="text-ink-3">
-                    {suscripcion.fechaVencimiento
-                      ? `Vence el ${formatDateShort(suscripcion.fechaVencimiento)}`
-                      : "Sin fecha de vencimiento"}
-                  </p>
+                  <div className="flex items-start gap-2 rounded-md border border-line bg-surface-2/50 px-3 py-2.5">
+                    <CalendarClock
+                      aria-hidden="true"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+                      strokeWidth={1.75}
+                    />
+                    <div className="min-w-0 text-sm">
+                      <p className="font-semibold text-ink">
+                        {textoDiasRestantes(diasRestantes, vencida)}
+                      </p>
+                      <p className="text-ink-3">
+                        {suscripcion.fechaVencimiento
+                          ? `Vence el ${formatDateShort(suscripcion.fechaVencimiento)}`
+                          : "Sin fecha de vencimiento"}
+                      </p>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="flex items-start gap-2 rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2.5">
+                  <Crown
+                    aria-hidden="true"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-amber"
+                    strokeWidth={1.75}
+                  />
+                  <div className="min-w-0 text-sm">
+                    <p className="font-semibold text-ink">Licencia vitalicia</p>
+                    <p className="text-ink-2">
+                      No vence y no se bloquea por facturación ni por saldo.
+                    </p>
+                  </div>
                 </div>
-              </div>
+              )}
 
               <dl className="grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm">
                 <div>
                   <dt className="text-ink-3">Empleadas</dt>
                   <dd className="font-semibold text-ink">
-                    Hasta {limitesActuales?.empleados ?? planActual.limiteEmpleados}
+                    {limitesIlimitados
+                      ? "Sin límite"
+                      : `Hasta ${limitesActuales?.empleados ?? planActual.limiteEmpleados}`}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-ink-3">Revendedoras</dt>
                   <dd className="font-semibold text-ink">
-                    Hasta{" "}
-                    {limitesActuales?.revendedores ??
-                      planActual.limiteRevendedores}
+                    {limitesIlimitados
+                      ? "Sin límite"
+                      : `Hasta ${
+                          limitesActuales?.revendedores ??
+                          planActual.limiteRevendedores
+                        }`}
                   </dd>
                 </div>
               </dl>
@@ -400,9 +441,9 @@ export default function SuscripcionPage() {
             <div className="space-y-4 p-4 md:p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="eyebrow">Saldo a favor</p>
+                  <p className="eyebrow">{esFounder ? "Licencia" : "Saldo a favor"}</p>
                   <p className="amount mt-1 text-[2.5rem] text-ink">
-                    {formatearUsd(saldo)}
+                    {esFounder ? "Gratis" : formatearUsd(saldo)}
                   </p>
                 </div>
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 text-accent">
@@ -415,8 +456,9 @@ export default function SuscripcionPage() {
               </div>
 
               <p className="text-sm text-ink-2">
-                Se descuenta del próximo período. Cargá saldo cuando quieras y
-                se extiende tu vencimiento 30 días.
+                {esFounder
+                  ? "No aplica: tu licencia Founder es gratuita de por vida, sin vencimiento y sin recargas de saldo."
+                  : "Se descuenta del próximo período. Cargá saldo cuando quieras y se extiende tu vencimiento 30 días."}
               </p>
 
               <div className="grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
@@ -424,11 +466,13 @@ export default function SuscripcionPage() {
                   etiqueta="Empleadas"
                   usados={usoActual?.empleados}
                   limite={limitesActuales?.empleados}
+                  ilimitado={limitesIlimitados}
                 />
                 <UsoPlan
                   etiqueta="Revendedoras"
                   usados={usoActual?.revendedores}
                   limite={limitesActuales?.revendedores}
+                  ilimitado={limitesIlimitados}
                 />
               </div>
 
@@ -447,16 +491,25 @@ export default function SuscripcionPage() {
               ) : null}
 
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <Button
-                  type="button"
-                  onClick={abrirCobro}
-                  iconLeft={
-                    <CreditCard className="h-4 w-4" aria-hidden="true" />
-                  }
-                  className="w-full gap-2 sm:w-auto"
-                >
-                  Cargar Saldo
-                </Button>
+                {esFounder ? (
+                  <Badge
+                    tone="amber"
+                    className="self-start border border-amber/40"
+                  >
+                    Licencia Founder activa
+                  </Badge>
+                ) : (
+                  <Button
+                    type="button"
+                    onClick={abrirCobro}
+                    iconLeft={
+                      <CreditCard className="h-4 w-4" aria-hidden="true" />
+                    }
+                    className="w-full gap-2 sm:w-auto"
+                  >
+                    Cargar Saldo
+                  </Button>
+                )}
                 <Card>
         <div className="space-y-4 p-4 md:p-5">
           <div className="flex items-start gap-3">
@@ -552,7 +605,7 @@ export default function SuscripcionPage() {
       ) : null}
 
       <Sheet
-        open={sheetAbierto}
+        open={sheetAbierto && !esFounder}
         onClose={cerrarCobro}
         title="Cargar saldo"
         description="Transferí el saldo y mandanos el comprobante. Lo acreditamos y tu plan se extiende 30 días."
@@ -662,24 +715,29 @@ function UsoPlan({
   etiqueta,
   usados,
   limite,
+  ilimitado = false,
 }: {
   etiqueta: string;
   usados: number | null | undefined;
   limite: number | null | undefined;
+  /** Fase B: licencia Founder — no hay tope, no se dibuja la barra. */
+  ilimitado?: boolean;
 }) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-sm text-ink-2">{etiqueta}</p>
         <p className="tabular text-sm font-semibold text-ink">
-          {textoUso(usados, limite)}
+          {ilimitado ? "Sin límite" : textoUso(usados, limite)}
         </p>
       </div>
-      <ProgressBar
-        value={porcentajeUso(usados, limite)}
-        tone={tonoUso(usados, limite)}
-        ariaLabel={`Uso de ${etiqueta.toLowerCase()}`}
-      />
+      {ilimitado ? null : (
+        <ProgressBar
+          value={porcentajeUso(usados, limite)}
+          tone={tonoUso(usados, limite)}
+          ariaLabel={`Uso de ${etiqueta.toLowerCase()}`}
+        />
+      )}
     </div>
   );
 }

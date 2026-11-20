@@ -1,16 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Crown, RefreshCw, Settings2, Store } from "lucide-react";
+import {
+  ArrowUpRight,
+  Crown,
+  RefreshCw,
+  Search,
+  Store,
+} from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Field, Input } from "@/components/ui/input";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
-import { Card } from "@/components/ui/card";
-import { ListSkeleton } from "@/components/ui/skeleton";
+import {
+  ETIQUETA_FILTRO,
+  filtrarNegocios,
+  filtrarPorEstado,
+  limpiarMotivoFounder,
+  type FiltroNegocios,
+} from "@/components/superadmin/suscripciones/panelHelpers";
 import { formatDateShort } from "@/lib/format";
 import { formatearUsd } from "@/lib/suscripcion";
 import {
@@ -25,6 +40,15 @@ import {
   type ModulosNegocio,
 } from "@/lib/modulosNube";
 import { cn } from "@/lib/utils";
+
+const FILTROS: readonly FiltroNegocios[] = [
+  "todos",
+  "founder",
+  "activo",
+  "trial",
+  "vencido",
+  "bloqueado",
+] as const;
 
 function tonoEstado(negocio: NegocioAdmin): BadgeTone {
   if (negocio.suscripcion.bloqueada) return "danger";
@@ -70,10 +94,24 @@ function etiquetaEstado(negocio: NegocioAdmin): string {
   return negocio.suscripcion.estadoEfectivo;
 }
 
+/** "Licencia Founder · 12/03/2027 · motivo" (o el texto base si falta el dato). */
+function textoLicenciaFounder(negocio: NegocioAdmin): string {
+  const partes = ["Licencia Founder"];
+  const otorgada = negocio.suscripcion.lifetimeOtorgadoEn;
+  if (otorgada) partes.push(formatDateShort(otorgada));
+  const motivo = negocio.suscripcion.lifetimeMotivo;
+  if (motivo) partes.push(motivo);
+  return partes.join(" · ");
+}
+
 export default function NegociosPage() {
   const { toast } = useToast();
   const [negocios, setNegocios] = useState<NegocioVista[]>([]);
   const [founderOcupado, setFounderOcupado] = useState<string | null>(null);
+  const [founderPara, setFounderPara] = useState<NegocioVista | null>(null);
+  const [motivoFounder, setMotivoFounder] = useState("");
+  const [busqueda, setBusqueda] = useState("");
+  const [filtro, setFiltro] = useState<FiltroNegocios>("todos");
   const [modulosPara, setModulosPara] = useState<NegocioVista | null>(null);
   const [modulosEdit, setModulosEdit] = useState<ModulosNegocio>(MODULOS_DEFAULT);
   const [guardandoModulos, setGuardandoModulos] = useState(false);
@@ -108,11 +146,47 @@ export default function NegociosPage() {
     void cargar();
   }, [cargar]);
 
-  const alternarFounder = async (negocio: NegocioVista) => {
-    setFounderOcupado(negocio.id);
+  const conteos = useMemo(() => {
+    const base: Record<FiltroNegocios, number> = {
+      todos: negocios.length,
+      founder: 0,
+      activo: 0,
+      trial: 0,
+      vencido: 0,
+      bloqueado: 0,
+    };
+    for (const clave of FILTROS) {
+      if (clave === "todos") continue;
+      base[clave] = filtrarPorEstado(negocios, clave).length;
+    }
+    return base;
+  }, [negocios]);
+
+  const totalFounders = conteos.founder;
+
+  const filtrados = useMemo(
+    () => filtrarPorEstado(filtrarNegocios(negocios, busqueda), filtro),
+    [negocios, busqueda, filtro],
+  );
+
+  const abrirFounder = (negocio: NegocioVista) => {
+    setFounderPara(negocio);
+    setMotivoFounder("");
+  };
+
+  const cerrarFounder = () => {
+    if (founderOcupado) return;
+    setFounderPara(null);
+  };
+
+  const confirmarFounder = async () => {
+    if (!founderPara) return;
+    const quitar = founderPara.suscripcion.esLifetime;
+    setFounderOcupado(founderPara.id);
     const resultado = await marcarFounder(
-      negocio.id,
-      !negocio.suscripcion.esLifetime,
+      founderPara.id,
+      !quitar,
+      limpiarMotivoFounder(motivoFounder),
     );
     setFounderOcupado(null);
     if (!resultado.ok) {
@@ -123,10 +197,25 @@ export default function NegociosPage() {
       });
       return;
     }
-    toast({
-      title: resultado.esLifetime ? "Negocio Founder activado" : "Founder desactivado",
-      tone: "success",
-    });
+    if (resultado.sinCambios) {
+      toast({
+        title: "Sin cambios",
+        description: "El negocio ya tenía esa licencia.",
+        tone: "info",
+      });
+    } else {
+      toast({
+        title: resultado.esLifetime
+          ? "Licencia Founder otorgada"
+          : "Licencia Founder quitada",
+        description: resultado.esLifetime
+          ? "No vence, no se bloquea por saldo y no tiene tope de equipo."
+          : "El negocio vuelve al ciclo normal de facturación.",
+        tone: "success",
+      });
+    }
+    setFounderPara(null);
+    setMotivoFounder("");
     await cargar();
   };
 
@@ -153,6 +242,14 @@ export default function NegociosPage() {
     await cargar();
   };
 
+  const quitarFounder = founderPara?.suscripcion.esLifetime === true;
+  const hayFiltros = busqueda.trim().length > 0 || filtro !== "todos";
+
+  const limpiarFiltros = () => {
+    setBusqueda("");
+    setFiltro("todos");
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -160,17 +257,82 @@ export default function NegociosPage() {
         title="Negocios"
         subtitle="Cada cuenta, su dueño real y el estado de la suscripción."
         action={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void cargar()}
-            loading={cargando}
-            iconLeft={<RefreshCw className="h-4 w-4" />}
-          >
-            Actualizar
-          </Button>
+          <div className="flex items-center gap-2">
+            <Badge tone="amber" className="border border-amber/40">
+              <Crown className="h-3 w-3" aria-hidden="true" />
+              {totalFounders} {totalFounders === 1 ? "Founder" : "Founders"}
+            </Badge>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void cargar()}
+              loading={cargando}
+              iconLeft={<RefreshCw className="h-4 w-4" />}
+            >
+              Actualizar
+            </Button>
+          </div>
         }
       />
+
+      <Card className="p-3 sm:p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative w-full lg:max-w-sm">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <Input
+              value={busqueda}
+              onChange={(evento) => setBusqueda(evento.target.value)}
+              placeholder="Negocio, slug o email del dueño"
+              aria-label="Buscar negocio"
+              className="pl-9"
+              autoComplete="off"
+            />
+          </div>
+
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="Filtrar negocios"
+          >
+            {FILTROS.map((valor) => {
+              const activo = filtro === valor;
+              const cantidad = conteos[valor];
+              return (
+                <button
+                  key={valor}
+                  type="button"
+                  aria-pressed={activo}
+                  onClick={() => setFiltro(valor)}
+                  className={cn(
+                    "inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition",
+                    activo
+                      ? "border-ink bg-ink text-paper"
+                      : "border-line bg-surface text-ink-2 hover:bg-surface-2",
+                    valor === "founder" && !activo && "border-amber/40 text-amber",
+                  )}
+                >
+                  {valor === "founder" ? (
+                    <Crown className="h-3 w-3" aria-hidden="true" />
+                  ) : null}
+                  {ETIQUETA_FILTRO[valor]}
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[10px] tabular leading-none",
+                      activo ? "bg-white/15 text-paper" : "bg-surface-2 text-ink-3",
+                    )}
+                  >
+                    {cantidad}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </Card>
 
       {cargando && negocios.length === 0 ? (
         <ListSkeleton rows={5} />
@@ -184,9 +346,22 @@ export default function NegociosPage() {
             Cuando se cree el primer negocio va a aparecer acá.
           </p>
         </Card>
+      ) : filtrados.length === 0 ? (
+        <Card className="p-8 text-center">
+          <Search className="mx-auto h-7 w-7 text-ink-3" aria-hidden="true" />
+          <p className="mt-3 font-semibold text-ink">Ningún negocio coincide</p>
+          <p className="mt-1 text-sm text-ink-2">
+            Probá con otro término o quitá los filtros.
+          </p>
+          {hayFiltros ? (
+            <Button variant="outline" size="sm" onClick={limpiarFiltros} className="mt-4">
+              Limpiar filtros
+            </Button>
+          ) : null}
+        </Card>
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
-          {negocios.map((negocio) => {
+          {filtrados.map((negocio) => {
             const salud = saludNegocio(negocio);
             return (
             <Card key={negocio.id} className="p-4 sm:p-5">
@@ -202,6 +377,11 @@ export default function NegociosPage() {
                     {negocio.dueno.nombre ?? "Sin nombre"} ·{" "}
                     {negocio.dueno.email ?? "Sin email"}
                   </p>
+                  {negocio.suscripcion.esLifetime ? (
+                    <p className="mt-1 line-clamp-2 text-xs font-semibold text-amber">
+                      {textoLicenciaFounder(negocio)}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span
@@ -220,6 +400,7 @@ export default function NegociosPage() {
                       <Badge
                         tone="amber"
                         className="border border-amber/40"
+                        title={textoLicenciaFounder(negocio)}
                       >
                         FOUNDER
                       </Badge>
@@ -243,7 +424,9 @@ export default function NegociosPage() {
                     Saldo
                   </p>
                   <p className="mt-1 text-sm font-semibold text-ink">
-                    {formatearUsd(negocio.suscripcion.saldoDisponible)}
+                    {negocio.suscripcion.esLifetime
+                      ? "Sin cargo"
+                      : formatearUsd(negocio.suscripcion.saldoDisponible)}
                   </p>
                 </div>
                 <div>
@@ -251,9 +434,11 @@ export default function NegociosPage() {
                     Vence
                   </p>
                   <p className="mt-1 text-sm text-ink-2">
-                    {negocio.suscripcion.fechaVencimiento
-                      ? formatDateShort(negocio.suscripcion.fechaVencimiento)
-                      : "—"}
+                    {negocio.suscripcion.esLifetime
+                      ? "Nunca"
+                      : negocio.suscripcion.fechaVencimiento
+                        ? formatDateShort(negocio.suscripcion.fechaVencimiento)
+                        : "—"}
                   </p>
                 </div>
                 <div>
@@ -277,7 +462,7 @@ export default function NegociosPage() {
                     variant="ghost"
                     size="sm"
                     loading={founderOcupado === negocio.id}
-                    onClick={() => void alternarFounder(negocio)}
+                    onClick={() => abrirFounder(negocio)}
                     className="gap-1.5"
                     iconLeft={<Crown className="h-3.5 w-3.5" />}
                   >
@@ -300,6 +485,51 @@ export default function NegociosPage() {
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(founderPara)}
+        title={quitarFounder ? "Quitar licencia Founder" : "Marcar como Founder"}
+        description={
+          founderPara
+            ? `${founderPara.nombreNegocio} · ${founderPara.dueno.email ?? "sin email"}`
+            : undefined
+        }
+        confirmLabel={quitarFounder ? "Quitar Founder" : "Marcar Founder"}
+        cancelLabel="Cancelar"
+        tone={quitarFounder ? "danger" : "default"}
+        loading={founderOcupado !== null}
+        onConfirm={() => void confirmarFounder()}
+        onClose={cerrarFounder}
+      >
+        <div className="space-y-4">
+          <p className="rounded-md border border-line bg-surface-2/50 px-3 py-2.5 text-sm text-ink-2">
+            {quitarFounder
+              ? "El negocio vuelve al ciclo normal de facturación: su licencia deja de ser vitalicia y, si está vencido o sin saldo, se va a bloquear como cualquier otro."
+              : "Le damos licencia gratis de por vida: no vence, no se bloquea por saldo ni por facturación y no tiene tope de empleadas ni revendedoras. Deja de contar en el MRR."}
+          </p>
+
+          {founderPara?.suscripcion.esLifetime ? (
+            <p className="text-xs text-ink-3">
+              {textoLicenciaFounder(founderPara)}
+            </p>
+          ) : null}
+
+          <Field
+            label={quitarFounder ? "Motivo de la baja (opcional)" : "Motivo (opcional)"}
+            htmlFor="founder-motivo"
+            hint="Queda guardado en la auditoría de la plataforma."
+          >
+            <Input
+              id="founder-motivo"
+              value={motivoFounder}
+              onChange={(evento) => setMotivoFounder(evento.target.value)}
+              placeholder="Ej.: clienta fundadora 2027"
+              maxLength={280}
+              autoComplete="off"
+            />
+          </Field>
+        </div>
+      </ConfirmDialog>
 
       <Sheet
         open={Boolean(modulosPara)}

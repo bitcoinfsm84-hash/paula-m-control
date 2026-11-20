@@ -23,12 +23,18 @@ export interface PlanMetricaSaas {
 
 /** Números saneados del Command Center. */
 export interface MetricasSaas {
-  /** MRR = planes activos pagos; el trial no suma. */
+  /** MRR = planes activos pagos; el trial y los Founders no suman. */
   mrrUsd: number;
   negociosTotal: number;
+  /** Negocios activos que facturan (excluye Founders). */
   negociosActivos: number;
+  /** Negocios en trial que facturarían (excluye Founders). */
   negociosTrial: number;
   negociosVencidos: number;
+  /** Fase A: negocios con licencia Founder/Lifetime vigente. */
+  foundersTotal?: number;
+  /** Fase A: Founders con al menos un miembro activo (negocio en uso). */
+  foundersActivos?: number;
   ventasTotal: number;
   clientesTotal: number;
   productosTotal: number;
@@ -134,6 +140,8 @@ export function parsearMetricasSaas(valor: unknown): MetricasSaas | null {
     negociosVencidos: entero(
       campo(fila, "negocios_vencidos", "negociosVencidos"),
     ),
+    foundersTotal: entero(campo(fila, "founders_total", "foundersTotal")),
+    foundersActivos: entero(campo(fila, "founders_activos", "foundersActivos")),
     ventasTotal: entero(campo(fila, "ventas_total", "ventasTotal")),
     clientesTotal: entero(campo(fila, "clientes_total", "clientesTotal")),
     productosTotal: entero(campo(fila, "productos_total", "productosTotal")),

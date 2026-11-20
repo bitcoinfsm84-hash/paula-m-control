@@ -8,6 +8,7 @@ import {
   Banknote,
   CircleAlert,
   CircleCheck,
+  Crown,
   Store,
   TrendingUp,
 } from "lucide-react";
@@ -51,6 +52,10 @@ function construirAlertas(negocios: readonly NegocioAdmin[]): Alerta[] {
     const sus = negocio.suscripcion;
     const href = "/superadmin/configuracion";
     const nombre = negocio.nombreNegocio;
+
+    // Fase B: un Founder nunca "está en prueba" ni necesita cargar saldo.
+    // Su licencia es vitalicia y gratuita: no genera alertas de cobro.
+    if (sus.esLifetime) continue;
 
     if (sus.estadoEfectivo === "vencido") {
       alertas.push({
@@ -341,6 +346,8 @@ export function CommandCenter() {
   const trial = metricas?.negociosTrial ?? 0;
   const vencidos = metricas?.negociosVencidos ?? 0;
   const totalNegocios = metricas?.negociosTotal ?? 0;
+  const foundersActivos = metricas?.foundersActivos ?? 0;
+  const foundersTotal = metricas?.foundersTotal ?? 0;
   const unit = useMemo(
     () =>
       calcularUnitEconomics({
@@ -399,11 +406,11 @@ export function CommandCenter() {
         </div>
       ) : null}
 
-      <section aria-label="Indicadores principales" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Indicadores principales" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Kpi
           etiqueta="MRR"
           valor={formatearUsd(mrr)}
-          detalle="Ingreso recurrente mensual"
+          detalle="Ingreso recurrente sin Founders"
           icono={TrendingUp}
           oscuro
           tendencia={`+${variacion}% en 12 meses`}
@@ -415,6 +422,12 @@ export function CommandCenter() {
           icono={Store}
         />
         <Kpi
+          etiqueta="Founders"
+          valor={String(foundersActivos)}
+          detalle={`${foundersTotal} con licencia de por vida`}
+          icono={Crown}
+        />
+        <Kpi
           etiqueta="Conversión trial"
           valor={`${conversion}%`}
           detalle={`${trial} cuentas en prueba`}
@@ -423,7 +436,7 @@ export function CommandCenter() {
         <Kpi
           etiqueta="Cobrado del mes"
           valor={formatearUsd(mrr)}
-          detalle="según planes activos"
+          detalle="según planes activos (sin Founders)"
           icono={Banknote}
         />
       </section>

@@ -39,9 +39,14 @@ export function setSuscripcionActual(siguiente: Suscripcion | null): void {
       siguiente !== null &&
       anterior.negocioId === siguiente.negocioId &&
       anterior.estado === siguiente.estado &&
+      anterior.estadoEfectivo === siguiente.estadoEfectivo &&
       anterior.fechaVencimiento === siguiente.fechaVencimiento &&
       anterior.saldoDisponible === siguiente.saldoDisponible &&
       anterior.bloqueada === siguiente.bloqueada &&
+      // Fase A: un cambio de licencia Founder también tiene que notificar.
+      Boolean(anterior.esLifetime) === Boolean(siguiente.esLifetime) &&
+      Boolean(anterior.limitesIlimitados) ===
+        Boolean(siguiente.limitesIlimitados) &&
       anterior.uso.empleados === siguiente.uso.empleados &&
       anterior.uso.revendedores === siguiente.uso.revendedores)
   ) {
@@ -167,6 +172,10 @@ export function deserializarSuscripcion(
       nombreNegocio: texto(datos.nombreNegocio) ?? "",
       plan,
       esLifetime,
+      lifetimeOtorgadoEn: texto(datos.lifetimeOtorgadoEn),
+      lifetimeMotivo: texto(datos.lifetimeMotivo),
+      // Cache viejo (Fase 24): si era Founder, los límites ya eran ilimitados.
+      limitesIlimitados: datos.limitesIlimitados === true || esLifetime,
       estado,
       estadoEfectivo: evaluado.estadoEfectivo,
       fechaInicio: texto(datos.fechaInicio),

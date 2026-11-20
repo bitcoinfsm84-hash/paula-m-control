@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, Wallet } from "lucide-react";
+import { AlertTriangle, Crown, Wallet } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
@@ -61,6 +61,12 @@ export function CargarSaldoSheet({
     evento.preventDefault();
     if (!negocio) return;
 
+    // Defensa extra (Enter en el input): un Founder no se recarga.
+    if (negocio.suscripcion.esLifetime) {
+      setError(mensajeErrorSaldo("es_founder"));
+      return;
+    }
+
     const montoValidado = validarMontoUsd(monto);
     if (!montoValidado.ok) {
       setError(montoValidado.error ?? "Revisá el monto.");
@@ -95,6 +101,8 @@ export function CargarSaldoSheet({
     await onSuccess(resultado, montoValidado.monto);
   };
 
+  const esFounder = negocio?.suscripcion.esLifetime === true;
+
   return (
     <Sheet
       open={Boolean(negocio)}
@@ -117,6 +125,7 @@ export function CargarSaldoSheet({
             type="submit"
             form="form-cargar-saldo"
             loading={guardando}
+            disabled={esFounder}
             iconLeft={<Wallet className="h-4 w-4" />}
           >
             Cargar saldo
@@ -125,6 +134,23 @@ export function CargarSaldoSheet({
       }
     >
       <form id="form-cargar-saldo" onSubmit={guardar} className="space-y-4">
+        {esFounder ? (
+          <p
+            role="status"
+            className="flex items-start gap-2 rounded-md border border-amber/40 bg-amber-soft/60 px-3 py-2.5 text-sm text-ink"
+          >
+            <Crown
+              className="mt-0.5 h-4 w-4 shrink-0 text-amber"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>
+              Este negocio es <strong>Founder</strong>: tiene licencia gratis de
+              por vida y no requiere (ni admite) recarga de saldo. Si necesitás
+              cobrarle, primero quitale la licencia desde Negocios.
+            </span>
+          </p>
+        ) : null}
         <Field
           label="Monto en USD"
           htmlFor="saldo-monto"
@@ -141,6 +167,7 @@ export function CargarSaldoSheet({
             onChange={(evento) => setMonto(evento.target.value)}
             placeholder="10"
             autoComplete="off"
+            disabled={esFounder}
             required
           />
         </Field>
@@ -157,6 +184,7 @@ export function CargarSaldoSheet({
             onChange={(evento) => setComprobante(evento.target.value)}
             placeholder="https://..."
             autoComplete="off"
+            disabled={esFounder}
           />
         </Field>
 

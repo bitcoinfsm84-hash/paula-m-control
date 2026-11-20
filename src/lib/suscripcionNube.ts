@@ -2,6 +2,9 @@ import { db } from "@/db/dexie";
 import { normalizarModulos, type ModulosNegocio } from "@/lib/modulosNube";
 import {
   evaluarSuscripcion,
+  LIMITE_ILIMITADO,
+  MENSAJE_FOUNDER_NO_RECARGA,
+  mensajeErrorFounder,
   type EstadoSuscripcion,
   type MotivoBloqueo,
   type PlanSuscripcion,
@@ -179,6 +182,11 @@ function parseSuscripcion(valor: unknown): Suscripcion | null {
 
   const estado = estadoDe(sus.estado);
   const esLifetime = booleano(sus.es_lifetime);
+  const lifetimeOtorgadoEn = texto(sus.lifetime_otorgado_en);
+  const lifetimeMotivo = texto(sus.lifetime_motivo);
+  // El SQL manda el flag; si la base todavía no tiene la Fase A, un Founder
+  // igual es ilimitado (la Fase 24 ya lo trataba así).
+  const limitesIlimitados = booleano(sus.limites_ilimitados) || esLifetime;
   const fechaVencimiento = texto(sus.fecha_vencimiento);
   const saldoDisponible = Math.max(0, numero(sus.saldo_disponible));
   const evaluado = evaluarSuscripcion({
@@ -196,6 +204,9 @@ function parseSuscripcion(valor: unknown): Suscripcion | null {
     nombreNegocio,
     plan,
     esLifetime,
+    lifetimeOtorgadoEn,
+    lifetimeMotivo,
+    limitesIlimitados,
     estado,
     estadoEfectivo: estadoDe(fila.estado_efectivo) ?? evaluado.estadoEfectivo,
     fechaInicio: texto(sus.fecha_inicio),
@@ -214,12 +225,14 @@ function parseSuscripcion(valor: unknown): Suscripcion | null {
         : motivoDe(fila.motivo),
     uso,
     limites: {
-      empleados:
-        limites?.empleados === undefined
+      empleados: limitesIlimitados
+        ? LIMITE_ILIMITADO
+        : limites?.empleados === undefined
           ? plan.limiteEmpleados
           : Math.max(0, Math.trunc(numero(limites.empleados))),
-      revendedores:
-        limites?.revendedores === undefined
+      revendedores: limitesIlimitados
+        ? LIMITE_ILIMITADO
+        : limites?.revendedores === undefined
           ? plan.limiteRevendedores
           : Math.max(0, Math.trunc(numero(limites.revendedores))),
     },
@@ -294,6 +307,12 @@ export interface NegocioAdmin {
   plan: PlanSuscripcion | null;
   suscripcion: {
     esLifetime: boolean;
+    /** Fase A: cuándo se otorgó la licencia Founder (null si no aplica). */
+    lifetimeOtorgadoEn: string | null;
+    /** Fase A: motivo que dejó el superadmin al otorgarla. */
+    lifetimeMotivo: string | null;
+    /** Fase A: sin tope de equipo (Founder). */
+    limitesIlimitados: boolean;
     estado: EstadoSuscripcion;
     estadoEfectivo: EstadoSuscripcion;
     fechaInicio: string | null;
@@ -322,10 +341,12 @@ function parseNegocioAdmin(valor: unknown): NegocioAdmin | null {
   const dueno = comoObjeto(fila.dueno);
   const plan = planDe(fila.plan);
   const sus = comoObjeto(fila.suscripcion);
+  const esLifetime = booleano(sus?.es_lifetime);
   const evaluado = evaluarSuscripcion({
     estado: estadoDe(sus?.estado),
     fechaVencimiento: texto(sus?.fecha_vencimiento),
     saldoDisponible: Math.max(0, numero(sus?.saldo_disponible)),
+    esLifetime,
   });
 
   return {
@@ -342,7 +363,10 @@ function parseNegocioAdmin(valor: unknown): NegocioAdmin | null {
     },
     plan,
     suscripcion: {
-      esLifetime: booleano(sus?.es_lifetime),
+      esLifetime,
+      lifetimeOtorgadoEn: texto(sus?.lifetime_otorgado_en),
+      lifetimeMotivo: texto(sus?.lifetime_motivo),
+      limitesIlimitados: booleano(sus?.limites_ilimitados) || esLifetime,
       estado: estadoDe(sus?.estado),
       estadoEfectivo:
         texto(sus?.estado_efectivo) === null
@@ -418,6 +442,8 @@ export interface ResultadoCargarSaldo {
   fechaVencimiento?: string | null;
   plan?: PlanSuscripcion | null;
   motivo?: string;
+  /** Fase A: el negocio rechazado tiene licencia Founder (motivo `es_founder`). */
+  esLifetime?: boolean;
   error?: string;
 }
 
@@ -458,10 +484,15 @@ export async function cargarSaldoNegocio(
       return { ok: false, motivo: "error", error: "La base no devolvió datos." };
     }
     if (cuerpo.ok === false) {
+      const motivo = texto(cuerpo.motivo) ?? "error";
       return {
         ok: false,
-        motivo: texto(cuerpo.motivo) ?? "error",
-        error: texto(cuerpo.detalle) ?? undefined,
+        motivo,
+        esLifetime: booleano(cuerpo.es_lifetime),
+        error:
+          motivo === "es_founder"
+            ? MENSAJE_FOUNDER_NO_RECARGA
+            : (texto(cuerpo.detalle) ?? undefined),
       };
     }
 
@@ -630,32 +661,98 @@ export async function actualizarPlan(
   }
 }
 
+export interface ResultadoMarcarFounder {
+  ok: boolean;
+  esLifetime?: boolean;
+  /** `true` si el negocio ya estaba en ese estado: no hubo cambios ni auditoría. */
+  sinCambios?: boolean;
+  /** ISO del otorgamiento (null al revocar o si la base no tiene la Fase A). */
+  otorgadoEn?: string | null;
+  /** Motivo guardado (null si no se envió o al revocar). */
+  motivo?: string | null;
+  /** Texto legible para el toast (nunca SQL crudo). */
+  error?: string;
+  motivoError?: "sin_sql" | "no_superadmin" | "no_existe" | "error";
+}
+
 /** Marca o desmarca un negocio como Founder/Lifetime (solo superadmin). */
 export async function marcarFounder(
   negocioId: string,
   esLifetime: boolean,
-): Promise<{ ok: boolean; error?: string; esLifetime?: boolean }> {
+  motivo?: string | null,
+): Promise<ResultadoMarcarFounder> {
   const cliente = getSupabaseClient();
-  if (!cliente) return { ok: false, error: "Supabase no configurado." };
-  try {
-    const { data, error } = await cliente.rpc("admin_marcar_lifetime", {
-      p_negocio_id: negocioId,
-      p_es_lifetime: esLifetime,
-    });
-    if (error) return { ok: false, error: error.message };
-    const cuerpo = comoObjeto(data);
-    return {
-      ok: cuerpo?.ok !== false,
-      esLifetime: booleano(cuerpo?.es_lifetime),
-      error:
-        cuerpo?.ok === false
-          ? texto(cuerpo.detalle) ?? "No se pudo actualizar."
-          : undefined,
-    };
-  } catch (error) {
+  if (!cliente) {
     return {
       ok: false,
-      error: error instanceof Error ? error.message : "Error al actualizar.",
+      motivoError: "error",
+      error: "Supabase no configurado.",
+    };
+  }
+  if (!UUID.test(negocioId)) {
+    return {
+      ok: false,
+      motivoError: "no_existe",
+      error: mensajeErrorFounder("no_existe"),
+    };
+  }
+
+  // El 3er argumento (`p_motivo`) solo se manda si hay motivo: así la acción
+  // sigue funcionando en una base que todavía no tiene la Fase A aplicada.
+  const argumentos: Record<string, unknown> = {
+    p_negocio_id: negocioId,
+    p_es_lifetime: esLifetime,
+  };
+  const motivoLimpio = texto(motivo);
+  if (motivoLimpio) argumentos.p_motivo = motivoLimpio.slice(0, 280);
+
+  try {
+    const { data, error } = await cliente.rpc(
+      "admin_marcar_lifetime",
+      argumentos,
+    );
+
+    if (error) {
+      const sinSql = esFuncionInexistente(error);
+      return {
+        ok: false,
+        motivoError: sinSql ? "sin_sql" : "error",
+        error: mensajeErrorFounder(sinSql ? "sin_sql" : "error"),
+      };
+    }
+
+    const cuerpo = comoObjeto(data);
+    if (!cuerpo) {
+      return {
+        ok: false,
+        motivoError: "error",
+        error: mensajeErrorFounder("error"),
+      };
+    }
+
+    if (cuerpo.ok === false) {
+      const motivoCrudo = texto(cuerpo.motivo);
+      const motivoError =
+        motivoCrudo === "no_superadmin" ||
+        motivoCrudo === "no_existe" ||
+        motivoCrudo === "sin_sql"
+          ? motivoCrudo
+          : "error";
+      return { ok: false, motivoError, error: mensajeErrorFounder(motivoError) };
+    }
+
+    return {
+      ok: true,
+      esLifetime: booleano(cuerpo.es_lifetime),
+      sinCambios: booleano(cuerpo.sin_cambios),
+      otorgadoEn: texto(cuerpo.otorgado_en),
+      motivo: texto(cuerpo.motivo),
+    };
+  } catch {
+    return {
+      ok: false,
+      motivoError: "error",
+      error: mensajeErrorFounder("error"),
     };
   }
 }

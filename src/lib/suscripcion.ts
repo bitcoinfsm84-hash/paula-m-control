@@ -39,6 +39,12 @@ export interface Suscripcion {
   plan: PlanSuscripcion;
   /** Founder/Lifetime: no se bloquea por saldo ni vencimiento. */
   esLifetime?: boolean;
+  /** Fase A: ISO de cuándo se otorgó la licencia Founder (null si no aplica). */
+  lifetimeOtorgadoEn?: string | null;
+  /** Fase A: motivo/nota que dejó el superadmin al otorgar la licencia. */
+  lifetimeMotivo?: string | null;
+  /** Fase A: el negocio no tiene tope de empleadas ni revendedoras. */
+  limitesIlimitados?: boolean;
   /** Estado guardado en la base. */
   estado: EstadoSuscripcion;
   /** Estado real (si la fecha ya pasó, `vencido`). */
@@ -58,6 +64,46 @@ export interface Suscripcion {
 
 const TOLERANCIA_SALDO = 0.005;
 const MS_POR_DIA = 86_400_000;
+
+/**
+ * Valor que devuelve el SQL para "sin límite" (`f6_cupo` y el panel usan
+ * 2147483647 = int4 max). Se compara con tolerancia porque el JSON lo puede
+ * traer como string numérico.
+ */
+export const LIMITE_ILIMITADO = 2_147_483_647;
+
+/** ¿La cuenta tiene licencia Founder/Lifetime (gratis de por vida)? */
+export function esLicenciaFounder(
+  suscripcion:
+    | { esLifetime?: boolean; limitesIlimitados?: boolean }
+    | null
+    | undefined,
+): boolean {
+  if (!suscripcion) return false;
+  return (
+    suscripcion.esLifetime === true || suscripcion.limitesIlimitados === true
+  );
+}
+
+/** Texto único de "sin recarga" para un negocio Founder (panel y cliente). */
+export const MENSAJE_FOUNDER_NO_RECARGA =
+  "Es un negocio Founder: tiene licencia gratis de por vida y no requiere (ni admite) recarga de saldo.";
+
+/** Mensaje legible para las acciones de Founder (nunca SQL crudo). */
+export function mensajeErrorFounder(
+  motivo: string | null | undefined,
+): string {
+  switch (motivo) {
+    case "sin_sql":
+      return "Falta aplicar el SQL de la Fase A (Founders/Lifetime) en Supabase.";
+    case "no_superadmin":
+      return "Solo una cuenta superadmin puede otorgar o quitar la licencia Founder.";
+    case "no_existe":
+      return "Ese negocio ya no existe. Recargá la lista.";
+    default:
+      return "No pudimos actualizar la licencia Founder. Probá de nuevo.";
+  }
+}
 
 function fechaValida(valor: string | null | undefined): Date | null {
   if (!valor) return null;

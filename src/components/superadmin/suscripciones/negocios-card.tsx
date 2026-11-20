@@ -33,6 +33,14 @@ function tonoEstado(estado: EstadoSuscripcion): BadgeTone {
   return "danger";
 }
 
+/** "Licencia Founder · 12/03/2027 · motivo" para el badge y la fila. */
+function textoLicencia(sus: NegocioAdmin["suscripcion"]): string {
+  const partes = ["Licencia Founder"];
+  if (sus.lifetimeOtorgadoEn) partes.push(formatDateShort(sus.lifetimeOtorgadoEn));
+  if (sus.lifetimeMotivo) partes.push(sus.lifetimeMotivo);
+  return partes.join(" · ");
+}
+
 export interface NegociosCardProps {
   negocios: NegocioAdmin[];
   cargando: boolean;
@@ -137,6 +145,15 @@ export function NegociosCard({
                           <p className="min-w-0 truncate font-display text-h2 text-ink">
                             {negocio.nombreNegocio}
                           </p>
+                          {sus.esLifetime ? (
+                            <Badge
+                              tone="amber"
+                              className="border border-amber/40"
+                              title={textoLicencia(sus)}
+                            >
+                              FOUNDER
+                            </Badge>
+                          ) : null}
                           <Badge tone={tonoEstado(sus.estadoEfectivo)}>
                             {etiquetaEstadoSuscripcion(sus.estadoEfectivo)}
                           </Badge>
@@ -164,6 +181,11 @@ export function NegociosCard({
                             WhatsApp {negocio.dueno.telefono}
                           </p>
                         ) : null}
+                        {sus.esLifetime ? (
+                          <p className="text-xs font-semibold text-amber">
+                            {textoLicencia(sus)}
+                          </p>
+                        ) : null}
                       </div>
 
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between xl:shrink-0 xl:justify-end xl:gap-6">
@@ -172,14 +194,18 @@ export function NegociosCard({
                             <dt className="text-ink-3">Plan</dt>
                             <dd className="font-medium text-ink-2">
                               {plan
-                                ? `${plan.nombre} · ${formatearUsd(plan.precioUsd)}/mes`
+                                ? sus.esLifetime
+                                  ? `${plan.nombre} · sin cargo`
+                                  : `${plan.nombre} · ${formatearUsd(plan.precioUsd)}/mes`
                                 : "Sin plan"}
                             </dd>
                           </div>
                           <div>
                             <dt className="text-ink-3">Saldo</dt>
                             <dd className="font-medium text-ink tabular">
-                              {formatearUsd(sus.saldoDisponible)}
+                              {sus.esLifetime
+                                ? "Sin cargo"
+                                : formatearUsd(sus.saldoDisponible)}
                             </dd>
                           </div>
                           <div>
@@ -191,8 +217,10 @@ export function NegociosCard({
                                   : "font-medium text-ink-2"
                               }
                             >
-                              {textoDiasRestantes(sus.diasRestantes, vencida)}
-                              {sus.fechaVencimiento ? (
+                              {sus.esLifetime
+                                ? "Sin vencimiento"
+                                : textoDiasRestantes(sus.diasRestantes, vencida)}
+                              {sus.fechaVencimiento && !sus.esLifetime ? (
                                 <span className="block text-xs font-normal text-ink-3">
                                   {formatDateShort(sus.fechaVencimiento)}
                                 </span>
@@ -211,10 +239,16 @@ export function NegociosCard({
                           variant="outline"
                           size="sm"
                           onClick={() => onCargarSaldo(negocio)}
+                          disabled={sus.esLifetime}
+                          title={
+                            sus.esLifetime
+                              ? "Licencia Founder: no requiere ni admite recarga de saldo."
+                              : undefined
+                          }
                           className="w-full shrink-0 sm:w-auto"
                           iconLeft={<Wallet className="h-4 w-4" />}
                         >
-                          Cargar saldo
+                          {sus.esLifetime ? "Founder · sin recarga" : "Cargar saldo"}
                         </Button>
                       </div>
                     </li>

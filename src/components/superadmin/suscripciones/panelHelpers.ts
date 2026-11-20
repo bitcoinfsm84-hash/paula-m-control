@@ -1,7 +1,10 @@
 // Imports relativos con extensión `.ts`: este módulo se testea con node --test
 // (no resuelve el alias `@/`).
 import { formatDateShort } from "../../../lib/format.ts";
-import { formatearUsd } from "../../../lib/suscripcion.ts";
+import {
+  formatearUsd,
+  MENSAJE_FOUNDER_NO_RECARGA,
+} from "../../../lib/suscripcion.ts";
 
 /**
  * Decisiones puras del panel de suscripciones del superadmin (Fase 4).
@@ -49,6 +52,85 @@ export function filtrarNegocios<T extends NegocioBuscable>(
     ];
     return campos.some((campo) => normalizar(campo).includes(termino));
   });
+}
+
+/** Campos mínimos para filtrar por estado/licencia. */
+export interface NegocioFiltrable {
+  suscripcion: {
+    esLifetime: boolean;
+    estadoEfectivo: string;
+    bloqueada: boolean;
+  };
+}
+
+/** Filtros rápidos del panel de negocios (Fase B). */
+export type FiltroNegocios =
+  | "todos"
+  | "founder"
+  | "activo"
+  | "trial"
+  | "vencido"
+  | "bloqueado";
+
+/**
+ * Filtra por estado efectivo o por licencia Founder.
+ *
+ * Los Founders se excluyen de `activo`/`trial`/`vencido`/`bloqueado` a
+ * propósito: su estado real es la licencia vitalicia, no el ciclo de cobro
+ * (mismo criterio que `admin_metricas_saas`).
+ */
+export function filtrarPorEstado<T extends NegocioFiltrable>(
+  negocios: readonly T[],
+  filtro: FiltroNegocios | null | undefined,
+): T[] {
+  const activo = filtro ?? "todos";
+  if (activo === "todos") return [...negocios];
+
+  return negocios.filter((negocio) => {
+    const sus = negocio.suscripcion;
+    switch (activo) {
+      case "founder":
+        return sus.esLifetime === true;
+      case "bloqueado":
+        return !sus.esLifetime && sus.bloqueada === true;
+      case "activo":
+        return !sus.esLifetime && sus.estadoEfectivo === "activo";
+      case "trial":
+        return !sus.esLifetime && sus.estadoEfectivo === "trial";
+      case "vencido":
+        return !sus.esLifetime && sus.estadoEfectivo === "vencido";
+      default:
+        return true;
+    }
+  });
+}
+
+/** Etiqueta visible de cada filtro (para los chips del panel). */
+export const ETIQUETA_FILTRO: Record<FiltroNegocios, string> = {
+  todos: "Todos",
+  founder: "Founders",
+  activo: "Activo",
+  trial: "Trial",
+  vencido: "Vencido",
+  bloqueado: "Bloqueado",
+};
+
+/**
+ * Motivo de la licencia Founder listo para guardar: sin controles, con
+ * espacios colapsados y recortado a 280 caracteres. `null` si quedó vacío.
+ *
+ * Es solo higiene de datos: el escape lo hace React al renderizar.
+ */
+export function limpiarMotivoFounder(
+  valor: string | null | undefined,
+): string | null {
+  const limpio = (valor ?? "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!limpio) return null;
+  return limpio.slice(0, 280);
 }
 
 /** Número desde el texto del formulario (acepta coma o punto decimal). */
@@ -237,6 +319,8 @@ export function mensajeErrorSaldo(
       return "El monto tiene que ser mayor a 0.";
     case "no_existe":
       return "Ese negocio ya no existe. Recargá la lista.";
+    case "es_founder":
+      return MENSAJE_FOUNDER_NO_RECARGA;
     case "sin_sql":
       return "Falta aplicar el SQL de la Fase 4 (suscripciones).";
     default:

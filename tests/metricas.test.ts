@@ -17,6 +17,8 @@ const COMPLETA = {
   negocios_activos: 6,
   negocios_trial: 3,
   negocios_vencidos: 1,
+  founders_total: 2,
+  founders_activos: 2,
   ventas_total: 1234,
   clientes_total: 456,
   productos_total: 200,
@@ -32,6 +34,8 @@ const VACIA = {
   negociosActivos: 0,
   negociosTrial: 0,
   negociosVencidos: 0,
+  foundersTotal: 0,
+  foundersActivos: 0,
   ventasTotal: 0,
   clientesTotal: 0,
   productosTotal: 0,
@@ -45,6 +49,8 @@ test("parsea el JSON completo del contrato en snake_case", () => {
     negociosActivos: 6,
     negociosTrial: 3,
     negociosVencidos: 1,
+    foundersTotal: 2,
+    foundersActivos: 2,
     ventasTotal: 1234,
     clientesTotal: 456,
     productosTotal: 200,
@@ -104,12 +110,28 @@ test("tolera la respuesta envuelta en metricas y camelCase", () => {
       negociosActivos: 1,
       negociosTrial: 0,
       negociosVencidos: 0,
+      foundersTotal: 0,
+      foundersActivos: 0,
       ventasTotal: 9,
       clientesTotal: 2,
       productosTotal: 3,
       planes: [{ nombre: "Básico", precioUsd: 5, negocios: 1, mrrUsd: 5 }],
     },
   );
+});
+
+test("mapea los contadores de Founders (Fase A) y los sanea", () => {
+  const metricas = parsearMetricasSaas({
+    founders_total: "3",
+    founders_activos: 2.9,
+  });
+  assert.ok(metricas);
+  assert.equal(metricas.foundersTotal, 3);
+  assert.equal(metricas.foundersActivos, 2);
+
+  const vacio = parsearMetricasSaas({});
+  assert.equal(vacio?.foundersTotal, 0);
+  assert.equal(vacio?.foundersActivos, 0);
 });
 
 test("sanea números raros, negativos y filas de plan incompletas", () => {

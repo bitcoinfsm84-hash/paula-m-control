@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 
 import {
   filtrarNegocios,
+  filtrarPorEstado,
+  limpiarMotivoFounder,
   mensajeErrorPlan,
   mensajeErrorSaldo,
   mensajeReciboPago,
@@ -16,6 +18,7 @@ import {
   validarMontoUsd,
   validarPlanFormulario,
   type NegocioBuscable,
+  type NegocioFiltrable,
 } from "../src/components/superadmin/suscripciones/panelHelpers.ts";
 
 /**
@@ -283,4 +286,64 @@ test("nombreArchivoRecibo limpia el slug y cae a 'negocio'", () => {
     nombreArchivoRecibo(null, "PM-20261114-0000"),
     "recibo-negocio-PM-20261114-0000.png",
   );
+});
+
+/* -------------------------------------------------------------------------- */
+/* Fase B — Founders                                                          */
+/* -------------------------------------------------------------------------- */
+
+function filtrable(
+  esLifetime: boolean,
+  estadoEfectivo: string,
+  bloqueada = false,
+): NegocioFiltrable {
+  return { suscripcion: { esLifetime, estadoEfectivo, bloqueada } };
+}
+
+const LISTA_FILTRO: NegocioFiltrable[] = [
+  filtrable(false, "activo"),
+  filtrable(false, "trial"),
+  filtrable(false, "vencido", true),
+  filtrable(true, "activo"),
+];
+
+test("filtrarPorEstado separa Founders del ciclo de cobro", () => {
+  assert.equal(filtrarPorEstado(LISTA_FILTRO, "todos").length, 4);
+  assert.equal(filtrarPorEstado(LISTA_FILTRO, null).length, 4);
+  assert.equal(filtrarPorEstado(LISTA_FILTRO, "founder").length, 1);
+  assert.equal(filtrarPorEstado(LISTA_FILTRO, "activo").length, 1);
+  assert.equal(filtrarPorEstado(LISTA_FILTRO, "trial").length, 1);
+  assert.equal(filtrarPorEstado(LISTA_FILTRO, "vencido").length, 1);
+  assert.equal(filtrarPorEstado(LISTA_FILTRO, "bloqueado").length, 1);
+
+  // Un Founder activo NO cuenta como "activo" que factura.
+  const soloFounder = [filtrable(true, "activo")];
+  assert.equal(filtrarPorEstado(soloFounder, "activo").length, 0);
+  assert.equal(filtrarPorEstado(soloFounder, "bloqueado").length, 0);
+
+  // No muta la lista original.
+  const copia = [...LISTA_FILTRO];
+  filtrarPorEstado(LISTA_FILTRO, "founder");
+  assert.deepEqual(LISTA_FILTRO, copia);
+});
+
+test("limpiarMotivoFounder normaliza y recorta a 280 caracteres", () => {
+  assert.equal(limpiarMotivoFounder("  Clienta   fundadora  "), "Clienta fundadora");
+  assert.equal(limpiarMotivoFounder(""), null);
+  assert.equal(limpiarMotivoFounder(null), null);
+  assert.equal(limpiarMotivoFounder(undefined), null);
+  assert.equal(limpiarMotivoFounder("   "), null);
+
+  // Los controles se reemplazan por espacio (higiene; React escapa igual).
+  assert.equal(limpiarMotivoFounder("a\u0000b\u001fc"), "a b c");
+
+  const largo = "x".repeat(400);
+  assert.equal(limpiarMotivoFounder(largo)?.length, 280);
+});
+
+test("mensajeErrorSaldo explica el caso Founder", () => {
+  assert.match(mensajeErrorSaldo("es_founder"), /Founder/);
+  assert.match(mensajeErrorSaldo("es_founder"), /licencia/i);
+  // Sigue existiendo el fallback genérico.
+  assert.match(mensajeErrorSaldo("otro"), /Probá de nuevo/);
 });

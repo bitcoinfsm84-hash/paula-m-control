@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { RefreshCw, Users } from "lucide-react";
+import { Crown, RefreshCw, Users } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -11,8 +11,16 @@ import { ListSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useAccesoSuperadmin, useAppsNube, useUsuariosNube } from "@/hooks/useUsuarios";
 import { asignarAppAUsuario } from "@/lib/appsNube";
+import { formatDateShort } from "@/lib/format";
+import { listarNegociosAdmin } from "@/lib/suscripcionNube";
 import { cambiarRolNube } from "@/lib/usuariosNube";
 import type { RolUsuario } from "@/types/models";
+
+/** Licencia Founder de un negocio, indexada por email del dueño. */
+interface LicenciaFounder {
+  fecha: string | null;
+  motivo: string | null;
+}
 
 const ROLES: Array<{ value: RolUsuario; label: string }> = [
   { value: "superadmin", label: "Superadmin" },
@@ -28,6 +36,38 @@ export default function CuentasPage() {
   const apps = useAppsNube(habilitado);
   const [ocupada, setOcupada] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [founders, setFounders] = useState<Record<string, LicenciaFounder>>({});
+
+  // Fase B: las cuentas viven en `public.usuarios` y no traen la suscripción.
+  // Cruzamos con `admin_negocios()` por email del dueño (dato estable).
+  useEffect(() => {
+    if (!habilitado) {
+      setFounders({});
+      return;
+    }
+
+    let activo = true;
+    void (async () => {
+      const resultado = await listarNegociosAdmin();
+      if (!activo || !resultado.ok) return;
+
+      const mapa: Record<string, LicenciaFounder> = {};
+      for (const negocio of resultado.negocios) {
+        if (!negocio.suscripcion.esLifetime) continue;
+        const email = negocio.dueno.email?.trim().toLowerCase();
+        if (!email) continue;
+        mapa[email] = {
+          fecha: negocio.suscripcion.lifetimeOtorgadoEn,
+          motivo: negocio.suscripcion.lifetimeMotivo,
+        };
+      }
+      setFounders(mapa);
+    })();
+
+    return () => {
+      activo = false;
+    };
+  }, [habilitado]);
 
   useEffect(() => {
     if (cuentas.resultado && !cuentas.resultado.ok) {
@@ -107,7 +147,11 @@ export default function CuentasPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {lista.map((cuenta) => (
+              {lista.map((cuenta) => {
+                const founder = cuenta.email
+                  ? founders[cuenta.email.trim().toLowerCase()]
+                  : undefined;
+                return (
                 <tr key={cuenta.user_id} className="align-middle">
                   <td className="px-4 py-3">
                     <p className="font-semibold text-ink">
@@ -116,7 +160,27 @@ export default function CuentasPage() {
                     <p className="text-xs text-ink-2">{cuenta.email ?? "Sin email"}</p>
                   </td>
                   <td className="px-4 py-3 text-ink-2">
-                    {cuenta.negocio_nombre ?? "—"}
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="min-w-0 truncate">
+                        {cuenta.negocio_nombre ?? "—"}
+                      </span>
+                      {founder ? (
+                        <Badge
+                          tone="amber"
+                          className="border border-amber/40"
+                          title={
+                            founder.fecha
+                              ? `Licencia Founder desde el ${formatDateShort(founder.fecha)}${
+                                  founder.motivo ? ` · ${founder.motivo}` : ""
+                                }`
+                              : "Licencia Founder de por vida"
+                          }
+                        >
+                          <Crown className="h-3 w-3" aria-hidden="true" />
+                          Founder
+                        </Badge>
+                      ) : null}
+                    </span>
                   </td>
                   <td className="px-4 py-3">
                     <select
@@ -159,7 +223,8 @@ export default function CuentasPage() {
                     </Badge>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </Card>
