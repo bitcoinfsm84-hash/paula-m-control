@@ -28,6 +28,7 @@ import { useToast } from "@/components/ui/toast";
 import { Monograma } from "@/components/productos/Monograma";
 import { construirCategorias } from "@/components/productos/categorias";
 import { NuevoProductoModal } from "@/components/productos/NuevoProductoModal";
+import { textoResumenCatalogo } from "@/components/productos/resumenCatalogo";
 import { ImportExportProductos } from "@/components/productos/import-export-productos";
 import { MasAcciones } from "@/components/productos/mas-acciones";
 import { ReemplazarFotoProducto } from "@/components/productos/reemplazar-foto-producto";
@@ -367,9 +368,12 @@ export default function ProductosPage() {
           <p className="mt-1 text-sm text-ink-3">
             {isLoading
               ? "Cargando el catálogo…"
-              : `${productos.length} ${
-                  productos.length === 1 ? "producto" : "productos"
-                } · ${formatMoney(valorVentaInventario)} a precio de venta`}
+              : textoResumenCatalogo({
+                  cantidad: productos.length,
+                  valorVenta: valorVentaInventario,
+                  // La valuación del inventario a precio de venta es de la dueña.
+                  esAdmin,
+                })}
           </p>
         </div>
 
