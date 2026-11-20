@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 
 import { EncabezadoCatalogo } from "@/components/catalogo/encabezado-catalogo";
+import { ErrorCatalogo } from "@/components/catalogo/error-catalogo";
 import { SinProductos } from "@/components/catalogo/sin-productos";
 import { TemaCatalogo } from "@/components/catalogo/tema-catalogo";
 import { VidrieraCatalogo } from "@/components/catalogo/vidriera-catalogo";
@@ -16,7 +17,7 @@ import {
   productosVisibles,
   urlCatalogo,
 } from "@/lib/catalogo";
-import { obtenerCatalogoPublico } from "@/lib/catalogoNube";
+import { consultarCatalogoPublico } from "@/lib/catalogoNube";
 
 /**
  * Catálogo público de un negocio: la vidriera que se comparte por WhatsApp.
@@ -37,24 +38,24 @@ interface CatalogoPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-const leerCatalogo = cache(obtenerCatalogoPublico);
+const leerCatalogo = cache(consultarCatalogoPublico);
 
 export async function generateMetadata({
   params,
 }: CatalogoPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const datos = await leerCatalogo(slug);
+  const estado = await leerCatalogo(slug);
 
-  if (!datos) {
-    // Un catálogo que no existe no debe indexarse ni mostrarse lindo al
-    // compartirlo: la página igual muestra el 404 elegante.
+  if (estado.estado !== "ok") {
+    // Ni un catálogo inexistente ni un error de carga deben indexarse ni
+    // mostrarse lindo al compartirlos: el link no tiene contenido.
     return {
       title: "Catálogo no disponible",
       robots: { index: false, follow: false },
     };
   }
 
-  const { negocio, productos } = datos;
+  const { negocio, productos } = estado.datos;
   const visibles = productosVisibles(productos);
   const titulo = `${negocio.nombre_negocio} — Catálogo`;
   const descripcion = descripcionCatalogo(
@@ -102,9 +103,12 @@ export default async function CatalogoPublicoPage({
   );
   const datos = await leerCatalogo(slug);
 
-  if (!datos) notFound();
+  // Fase 45: 404 sólo si el catálogo realmente no existe. Un fallo de la RPC
+  // (columnas sin aplicar, red) se muestra como error, no como "no existe".
+  if (datos.estado === "no_existe") notFound();
+  if (datos.estado === "error") return <ErrorCatalogo />;
 
-  const { negocio, productos } = datos;
+  const { negocio, productos } = datos.datos;
   const visibles = productosVisibles(productos);
 
   return (

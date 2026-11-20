@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { DetalleProductoPublico } from "@/components/catalogo/detalle-producto-publico";
 import { BannerIntencionVenta } from "@/components/catalogo/banner-intencion-venta";
+import { ErrorCatalogo } from "@/components/catalogo/error-catalogo";
 import { LogoNegocio } from "@/components/catalogo/logo-negocio";
 import { VolverAlCatalogo } from "@/components/catalogo/volver-al-catalogo";
 import { TemaCatalogo } from "@/components/catalogo/tema-catalogo";
@@ -16,7 +17,7 @@ import {
   urlCatalogo,
   urlProducto,
 } from "@/lib/catalogo";
-import { obtenerProductoPublico } from "@/lib/catalogoNube";
+import { consultarProductoPublico } from "@/lib/catalogoNube";
 
 /**
  * Ficha pública de un producto.
@@ -34,22 +35,22 @@ interface ProductoPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-const leerProducto = cache(obtenerProductoPublico);
+const leerProducto = cache(consultarProductoPublico);
 
 export async function generateMetadata({
   params,
 }: ProductoPageProps): Promise<Metadata> {
   const { slug, producto_slug } = await params;
-  const datos = await leerProducto(slug, producto_slug);
+  const estado = await leerProducto(slug, producto_slug);
 
-  if (!datos) {
+  if (estado.estado !== "ok") {
     return {
       title: "Producto no disponible",
       robots: { index: false, follow: false },
     };
   }
 
-  const { negocio, producto } = datos;
+  const { negocio, producto } = estado.datos;
   const titulo = `${producto.nombre} · ${precioCatalogo(producto.precio_venta)} — ${negocio.nombre_negocio}`;
   const codigo = producto.codigo?.trim();
   const descripcion = `${precioCatalogo(producto.precio_venta)}${
@@ -96,16 +97,19 @@ export default async function ProductoPublicoPage({
   );
   const datos = await leerProducto(slug, producto_slug);
 
-  if (!datos) notFound();
+  // Fase 45: 404 sólo si el producto no está publicado; un fallo de la RPC se
+  // muestra como error de carga (reintentar) y no como "producto inexistente".
+  if (datos.estado === "no_existe") notFound();
+  if (datos.estado === "error") return <ErrorCatalogo />;
 
   // Compatibilidad SEO: una URL vieja con UUID redirige permanente a su slug.
-  if (esUuidProducto(producto_slug) && datos.producto.slug) {
+  if (esUuidProducto(producto_slug) && datos.datos.producto.slug) {
     permanentRedirect(
-      urlProducto(datos.negocio.slug, datos.producto.slug, referido),
+      urlProducto(datos.datos.negocio.slug, datos.datos.producto.slug, referido),
     );
   }
 
-  const { negocio, producto } = datos;
+  const { negocio, producto } = datos.datos;
   const urlVolver = referido
     ? `${urlCatalogo(negocio.slug)}?ref=${encodeURIComponent(referido)}`
     : urlCatalogo(negocio.slug);

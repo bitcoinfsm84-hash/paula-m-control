@@ -1,3 +1,5 @@
+// Imports relativos con extensión `.ts`: el intérprete de respuestas de este
+// módulo se testea con node --test (no resuelve el alias `@/`).
 import {
   esSlugValido,
   normalizarSlug,
@@ -7,21 +9,57 @@ import {
   type NegocioCatalogo,
   type ProductoCatalogo,
   type ProductoCatalogoDetalle,
-} from "@/lib/catalogo";
-import { getSupabasePublico } from "@/lib/supabase/publico";
-import { normalizarTemaCatalogo } from "@/lib/temaCatalogo";
+} from "./catalogo.ts";
+import { getSupabasePublico } from "./supabase/publico.ts";
+import { normalizarTemaCatalogo } from "./temaCatalogo.ts";
 
 /**
  * Lectura del catálogo público contra las RPC de Supabase.
  *
  * Todo lo que entra desde la base se re-valida acá: la página nunca confía en
- * la forma del JSON. Si Supabase no está configurado, si la RPC falla o si el
- * negocio/producto no existe, se devuelve `null` y la página muestra un 404
- * elegante (nunca una pantalla en blanco ni un error crudo).
+ * la forma del JSON.
+ *
+ * Fase 45: la lectura devuelve un **estado tipado** en vez de `null`. Antes,
+ * "el catálogo no existe" y "la RPC falló" (columnas sin aplicar, red caída,
+ * Supabase sin configurar) terminaban en el mismo `notFound()` y la dueña veía
+ * "Este catálogo no existe" aunque el link fuera correcto. Ahora la página
+ * distingue el 404 real de un error de carga.
  */
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Por qué no se pudo leer el catálogo. */
+export type MotivoErrorCatalogo =
+  | "slug_invalido"
+  | "sin_config"
+  | "rpc"
+  | "red";
+
+export interface DetalleErrorCatalogo {
+  estado: "error";
+  motivo: MotivoErrorCatalogo;
+  /** Código de PostgREST/Postgres (ej. PGRST204), útil para los logs. */
+  codigo?: string | null;
+  /** Mensaje técnico (sólo servidor: no se muestra al público). */
+  detalle?: string | null;
+}
+
+export type EstadoCatalogo =
+  | { estado: "ok"; datos: CatalogoPublico }
+  | { estado: "no_existe" }
+  | DetalleErrorCatalogo;
+
+export type EstadoProductoPublico =
+  | { estado: "ok"; datos: ProductoCatalogoDetalle }
+  | { estado: "no_existe" }
+  | DetalleErrorCatalogo;
+
+/** Error mínimo que devuelve `supabase-js` en las RPC. */
+export interface ErrorRpc {
+  code?: string | null;
+  message?: string | null;
+}
 
 function texto(valor: unknown): string | null {
   return typeof valor === "string" && valor.trim() ? valor.trim() : null;
@@ -58,7 +96,7 @@ function parseNegocio(valor: unknown): NegocioCatalogo | null {
     telefono: texto(fila.telefono),
     logo_url: texto(fila.logo_url),
     tema_catalogo: normalizarTemaCatalogo(fila.tema_catalogo),
-  instagram_url: texto(fila.instagram_url),
+    instagram_url: texto(fila.instagram_url),
   };
 }
 
@@ -109,20 +147,107 @@ function parseProductos(valor: unknown): ProductoCatalogo[] {
     .filter((producto): producto is ProductoCatalogo => producto !== null);
 }
 
+/** Estado de error a partir del error de la RPC (sin exponer datos). */
+function estadoDeError(error: ErrorRpc | null | undefined): DetalleErrorCatalogo {
+  return {
+    estado: "error",
+    motivo: "rpc",
+    codigo: error?.code ?? null,
+    detalle: texto(error?.message),
+  };
+}
+
 /**
- * Catálogo completo de un negocio (negocio + productos visibles).
- * `null` = slug inexistente / RPC no disponible / error.
+ * Interpreta la respuesta de `catalogo_publico` (función pura).
+ *
+ * - error de la RPC → `error` (con código para los logs);
+ * - `null` sin error → `no_existe` (el slug no corresponde a ningún negocio);
+ * - JSON válido → `ok`.
  */
-export async function obtenerCatalogoPublico(
+export function interpretarRespuestaCatalogo(
+  respuesta: unknown,
+  error?: ErrorRpc | null,
+): EstadoCatalogo {
+  if (error) return estadoDeError(error);
+
+  const cuerpo = comoObjeto(respuesta);
+  if (!cuerpo) {
+    if (respuesta === null || respuesta === undefined) {
+      return { estado: "no_existe" };
+    }
+    return {
+      estado: "error",
+      motivo: "rpc",
+      detalle: "Respuesta inesperada de catalogo_publico.",
+    };
+  }
+
+  const negocio = parseNegocio(cuerpo.negocio);
+  if (!negocio) {
+    return {
+      estado: "error",
+      motivo: "rpc",
+      detalle: "La RPC no devolvió un negocio válido.",
+    };
+  }
+
+  return { estado: "ok", datos: { negocio, productos: parseProductos(cuerpo.productos) } };
+}
+
+/**
+ * Interpreta la respuesta de las RPC de ficha de producto (función pura).
+ *
+ * `null` sin error significa que el producto no está publicado (agotado, de
+ * otro negocio o inexistente): eso es un 404 legítimo.
+ */
+export function interpretarRespuestaProducto(
+  respuesta: unknown,
+  error?: ErrorRpc | null,
+): EstadoProductoPublico {
+  if (error) return estadoDeError(error);
+
+  const cuerpo = comoObjeto(respuesta);
+  if (!cuerpo) {
+    if (respuesta === null || respuesta === undefined) {
+      return { estado: "no_existe" };
+    }
+    return {
+      estado: "error",
+      motivo: "rpc",
+      detalle: "Respuesta inesperada de catalogo_producto_publico.",
+    };
+  }
+
+  const negocio = parseNegocio(cuerpo.negocio);
+  const producto = parseProducto(cuerpo.producto);
+  if (!negocio || !producto) {
+    return {
+      estado: "error",
+      motivo: "rpc",
+      detalle: "La RPC no devolvió un negocio/producto válido.",
+    };
+  }
+
+  return { estado: "ok", datos: { negocio, producto } };
+}
+
+/**
+ * Catálogo completo de un negocio con el motivo real cuando no se puede leer.
+ *
+ * Distingue "no existe" de "error técnico"; la página decide qué mostrar.
+ */
+export async function consultarCatalogoPublico(
   slug: string,
-): Promise<CatalogoPublico | null> {
+): Promise<EstadoCatalogo> {
   const normalizado = normalizarSlug(slug);
-  if (!esSlugValido(normalizado)) return null;
+  if (!esSlugValido(normalizado)) {
+    return { estado: "error", motivo: "slug_invalido" };
+  }
 
   const cliente = getSupabasePublico();
   if (!cliente) {
     console.warn("[catálogo] Supabase público no configurado");
-    return null;
+    return { estado: "error", motivo: "sin_config" };
   }
 
   try {
@@ -130,44 +255,58 @@ export async function obtenerCatalogoPublico(
       p_slug: normalizado,
     });
 
-    if (error) {
-      console.warn("[catálogo] catalogo_publico:", error.message);
-      return null;
+    const estado = interpretarRespuestaCatalogo(data, error);
+    if (estado.estado === "error") {
+      console.warn(
+        "[catálogo] catalogo_publico:",
+        estado.motivo,
+        estado.codigo ?? "",
+        estado.detalle ?? "",
+      );
     }
-
-    const cuerpo = comoObjeto(data);
-    if (!cuerpo) return null;
-
-    const negocio = parseNegocio(cuerpo.negocio);
-    if (!negocio) return null;
-
-    return { negocio, productos: parseProductos(cuerpo.productos) };
-  } catch (error) {
-    console.warn(
-      "[catálogo] no se pudo leer el catálogo:",
-      error instanceof Error ? error.message : error,
-    );
-    return null;
+    return estado;
+  } catch (fallo) {
+    const detalle = fallo instanceof Error ? fallo.message : null;
+    console.warn("[catálogo] no se pudo leer el catálogo:", detalle);
+    return { estado: "error", motivo: "red", detalle };
   }
 }
 
 /**
- * Ficha pública de un producto (con su negocio).
- * `null` = slug/producto inexistente, producto agotado, de otro negocio o error.
+ * Catálogo completo de un negocio (negocio + productos visibles).
+ * `null` = slug inexistente / RPC no disponible / error.
+ *
+ * Se mantiene por compatibilidad; la página usa `consultarCatalogoPublico`
+ * para poder distinguir el 404 de un error de carga.
  */
-export async function obtenerProductoPublico(
+export async function obtenerCatalogoPublico(
+  slug: string,
+): Promise<CatalogoPublico | null> {
+  const estado = await consultarCatalogoPublico(slug);
+  return estado.estado === "ok" ? estado.datos : null;
+}
+
+/**
+ * Ficha pública de un producto (con su negocio), con el motivo real cuando no
+ * se puede leer.
+ */
+export async function consultarProductoPublico(
   slug: string,
   productoSlug: string,
-): Promise<ProductoCatalogoDetalle | null> {
+): Promise<EstadoProductoPublico> {
   const normalizado = normalizarSlug(slug);
   const segmento = (productoSlug ?? "").trim();
-  if (!esSlugValido(normalizado)) return null;
-  if (!segmento) return null;
+  if (!esSlugValido(normalizado)) {
+    return { estado: "error", motivo: "slug_invalido" };
+  }
+  if (!segmento) {
+    return { estado: "no_existe" };
+  }
 
   const cliente = getSupabasePublico();
   if (!cliente) {
     console.warn("[catálogo] Supabase público no configurado");
-    return null;
+    return { estado: "error", motivo: "sin_config" };
   }
 
   try {
@@ -184,24 +323,31 @@ export async function obtenerProductoPublico(
           p_producto_slug: segmento,
         });
 
-    if (error) {
-      console.warn("[catálogo] catalogo_producto_publico:", error.message);
-      return null;
+    const estado = interpretarRespuestaProducto(data, error);
+    if (estado.estado === "error") {
+      console.warn(
+        "[catálogo] catalogo_producto_publico:",
+        estado.motivo,
+        estado.codigo ?? "",
+        estado.detalle ?? "",
+      );
     }
-
-    const cuerpo = comoObjeto(data);
-    if (!cuerpo) return null;
-
-    const negocio = parseNegocio(cuerpo.negocio);
-    const producto = parseProducto(cuerpo.producto);
-    if (!negocio || !producto) return null;
-
-    return { negocio, producto };
-  } catch (error) {
-    console.warn(
-      "[catálogo] no se pudo leer el producto:",
-      error instanceof Error ? error.message : error,
-    );
-    return null;
+    return estado;
+  } catch (fallo) {
+    const detalle = fallo instanceof Error ? fallo.message : null;
+    console.warn("[catálogo] no se pudo leer el producto:", detalle);
+    return { estado: "error", motivo: "red", detalle };
   }
+}
+
+/**
+ * Ficha pública de un producto (con su negocio).
+ * `null` = slug/producto inexistente, producto agotado, de otro negocio o error.
+ */
+export async function obtenerProductoPublico(
+  slug: string,
+  productoSlug: string,
+): Promise<ProductoCatalogoDetalle | null> {
+  const estado = await consultarProductoPublico(slug, productoSlug);
+  return estado.estado === "ok" ? estado.datos : null;
 }
