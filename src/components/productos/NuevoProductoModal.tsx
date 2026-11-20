@@ -361,11 +361,22 @@ export function NuevoProductoModal({
         tone: "success",
       });
 
+      // Fase 44: si otro producto del negocio usa la MISMA foto (por ejemplo
+      // una copia creada con "Duplicar"), no se borra el archivo del storage:
+      // rompería la imagen del original y del catálogo público.
+      const imagenCompartida = productos.some(
+        (otro) =>
+          otro.id !== producto?.id &&
+          Boolean(producto?.imagen_url) &&
+          otro.imagen_url === producto?.imagen_url,
+      );
+
       if (
         producto?.imagen_url &&
         guardado.imagen_url &&
         guardado.imagen_url !== producto.imagen_url &&
-        /^https?:\/\//i.test(guardado.imagen_url)
+        /^https?:\/\//i.test(guardado.imagen_url) &&
+        !imagenCompartida
       ) {
         void eliminarImagenProductoAnterior(producto.imagen_url, negocioId);
       }

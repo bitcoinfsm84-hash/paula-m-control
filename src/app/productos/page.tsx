@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import {
   AlertTriangle,
   ChevronDown,
+  Copy,
   Globe,
+  LoaderCircle,
   MessageCircle,
   Package,
   Pencil,
@@ -31,11 +33,13 @@ import { MasAcciones } from "@/components/productos/mas-acciones";
 import { ReemplazarFotoProducto } from "@/components/productos/reemplazar-foto-producto";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import {
+  crearProductoLocal,
   eliminarProductoLocal,
   useProductos,
 } from "@/hooks/useData";
 import { sincronizarAhora } from "@/db/syncEngine";
 import { CATEGORIAS_PRODUCTO } from "@/lib/constants";
+import { construirCopiaProducto } from "@/lib/producto";
 import {
   compararCategoriaNombre,
   linkWhatsappCompartir,
@@ -86,6 +90,8 @@ export default function ProductosPage() {
   const [enEdicion, setEnEdicion] = useState<Producto | null>(null);
   const [aEliminar, setAEliminar] = useState<Producto | null>(null);
   const [eliminando, setEliminando] = useState(false);
+  /** Producto cuya copia se está creando (spinner en su tarjeta). */
+  const [duplicandoId, setDuplicandoId] = useState<string | null>(null);
 
   const categorias = useMemo(() => {
     return construirCategorias(
@@ -126,6 +132,37 @@ export default function ProductosPage() {
     setEnEdicion(producto);
     setAperturas((valor) => valor + 1);
     setModalAbierto(true);
+  };
+
+  /**
+   * Duplica un producto en un solo clic (Fase 44).
+   *
+   * La copia nace **sin SKU** (para no chocar con `idx_productos_codigo_negocio`
+   * ni con el slug único del servidor) y con **stock 0** (una copia no es
+   * inventario). El costo se copia sólo para la dueña; para la empleada va en 0
+   * y el trigger F19 lo vuelve a forzar del lado del servidor.
+   */
+  const duplicarProducto = async (producto: Producto) => {
+    if (!editarProductos || duplicandoId) return;
+    setDuplicandoId(producto.id);
+    try {
+      const datos = construirCopiaProducto(producto, productos, { esAdmin });
+      const copia = await crearProductoLocal(datos);
+      toast({
+        title: "Copia creada",
+        description: `${copia.nombre}. Revisá el stock y cargale un SKU si lo necesitás.`,
+        tone: "success",
+      });
+    } catch (fallo) {
+      toast({
+        title: "No pudimos duplicar el producto",
+        description:
+          fallo instanceof Error ? fallo.message : "Probá de nuevo en unos segundos.",
+        tone: "error",
+      });
+    } finally {
+      setDuplicandoId(null);
+    }
   };
 
   const referidoPropio =
@@ -667,6 +704,28 @@ export default function ProductosPage() {
                               producto={producto}
                               negocioId={negocio.id}
                             />
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => void duplicarProducto(producto)}
+                              disabled={duplicandoId === producto.id}
+                              aria-label={`Duplicar ${producto.nombre}`}
+                              title="Duplicar producto"
+                            >
+                              {duplicandoId === producto.id ? (
+                                <LoaderCircle
+                                  className="h-4 w-4 animate-spin"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Copy
+                                  className="h-4 w-4"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </Button>
                             <Button
                               size="icon"
                               variant="ghost"

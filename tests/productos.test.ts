@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { codigoEnUso, normalizarCodigo } from "../src/lib/producto.ts";
+import {
+  codigoEnUso,
+  construirCopiaProducto,
+  nombreCopia,
+  normalizarCodigo,
+} from "../src/lib/producto.ts";
 import { construirCategorias } from "../src/components/productos/categorias.ts";
 
 /**
@@ -64,4 +69,124 @@ test("construirCategorias suma, deduplica, ignora vacías y ordena", () => {
 
   assert.deepEqual(construirCategorias(["Único"], []), ["Único"]);
   assert.deepEqual(construirCategorias([], []), []);
+});
+
+/* -------------------------------------------------------------------------- */
+/* Fase 44 — duplicar producto                                                */
+/* -------------------------------------------------------------------------- */
+
+test("nombreCopia numera sin apilar sufijos", () => {
+  assert.equal(nombreCopia("Vestido midi"), "Vestido midi (copia)");
+  assert.equal(
+    nombreCopia("Vestido midi", [{ nombre: "Vestido midi (copia)" }]),
+    "Vestido midi (copia 2)",
+  );
+  assert.equal(
+    nombreCopia("Vestido midi", [
+      { nombre: "Vestido midi (copia)" },
+      { nombre: "Vestido midi (copia 2)" },
+    ]),
+    "Vestido midi (copia 3)",
+  );
+
+  // Duplicar una copia no genera " (copia) (copia)".
+  assert.equal(
+    nombreCopia("Vestido midi (copia)", [{ nombre: "Vestido midi (copia)" }]),
+    "Vestido midi (copia 2)",
+  );
+
+  // Compara sin acentos ni mayúsculas.
+  assert.equal(
+    nombreCopia("Diseño Ñandú", [{ nombre: "DISENO NANDU (COPIA)" }]),
+    "Diseño Ñandú (copia 2)",
+  );
+
+  // Nombre vacío: cae a un texto usable.
+  assert.equal(nombreCopia("   "), "Producto (copia)");
+  assert.equal(nombreCopia(""), "Producto (copia)");
+
+  // Nunca pasa del largo máximo.
+  const largo = nombreCopia("x".repeat(220));
+  assert.ok(largo.length <= 140, String(largo.length));
+  assert.ok(largo.endsWith("(copia)"));
+});
+
+test("construirCopiaProducto copia lo comercial y limpia SKU y stock", () => {
+  const original = {
+    nombre: "Vestido midi",
+    categoria: "Ropa",
+    descripcion: "Gasa",
+    codigo: "VES-1",
+    variantes: [{ color: "Negro", imagen: "https://x/negro.jpg" }],
+    etiquetas: ["nuevo", "oferta"],
+    guia_talles: "S: 80cm",
+    precio_venta: 1000,
+    precio_oferta: 900,
+    precio_cuotas: 1500,
+    cantidad_cuotas: 3,
+    precio_costo: 500,
+    stock_actual: 7,
+    imagen_url: "https://x/principal.jpg",
+  };
+
+  const copia = construirCopiaProducto(original, [], { esAdmin: true });
+
+  assert.equal(copia.nombre, "Vestido midi (copia)");
+  // Lo único que NO se copia: el SKU (único por negocio) y el stock.
+  assert.equal(copia.codigo, null);
+  assert.equal(copia.stock_actual, 0);
+  // Todo lo comercial viaja.
+  assert.equal(copia.categoria, "Ropa");
+  assert.equal(copia.descripcion, "Gasa");
+  assert.equal(copia.precio_venta, 1000);
+  assert.equal(copia.precio_oferta, 900);
+  assert.equal(copia.precio_cuotas, 1500);
+  assert.equal(copia.cantidad_cuotas, 3);
+  assert.equal(copia.precio_costo, 500);
+  assert.equal(copia.guia_talles, "S: 80cm");
+  assert.equal(copia.imagen_url, "https://x/principal.jpg");
+  assert.deepEqual(copia.etiquetas, ["nuevo", "oferta"]);
+  assert.deepEqual(copia.variantes, [
+    { color: "Negro", imagen: "https://x/negro.jpg" },
+  ]);
+});
+
+test("construirCopiaProducto respeta el rol y no comparte referencias", () => {
+  const original = {
+    nombre: "Cartera",
+    categoria: "Accesorios",
+    variantes: [{ color: "Rojo", imagen: null }],
+    etiquetas: ["oferta"],
+    precio_venta: 500,
+    precio_costo: 300,
+    stock_actual: 4,
+  };
+
+  // Una empleada nunca recibe el costo.
+  const deEmpleada = construirCopiaProducto(original, [], { esAdmin: false });
+  assert.equal(deEmpleada.precio_costo, 0);
+
+  // Mutar la copia no toca el original.
+  const deAdmin = construirCopiaProducto(original, [], { esAdmin: true });
+  deAdmin.variantes[0]!.color = "Azul";
+  deAdmin.etiquetas.push("temporada");
+  assert.equal(original.variantes[0]!.color, "Rojo");
+  assert.deepEqual(original.etiquetas, ["oferta"]);
+
+  // Campos opcionales ausentes se normalizan.
+  const minimo = construirCopiaProducto({
+    nombre: "Bufanda",
+    precio_venta: 100,
+    precio_costo: 0,
+    stock_actual: 0,
+  });
+  assert.equal(minimo.categoria, "General");
+  assert.equal(minimo.descripcion, null);
+  assert.equal(minimo.guia_talles, null);
+  assert.equal(minimo.imagen_url, null);
+  assert.equal(minimo.precio_oferta, null);
+  assert.equal(minimo.precio_cuotas, null);
+  assert.deepEqual(minimo.variantes, []);
+  assert.deepEqual(minimo.etiquetas, []);
+  assert.equal(minimo.codigo, null);
 });

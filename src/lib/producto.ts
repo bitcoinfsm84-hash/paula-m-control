@@ -3,6 +3,10 @@
  *
  * El código es único por negocio y case-insensitive en la base; acá se
  * normaliza para mostrarlo y para dar un error claro antes de sincronizar.
+ *
+ * Fase 44: también vive acá la clonación de un producto (duplicar), porque es
+ * una decisión pura y testeable: qué se copia, qué se limpia y cómo se arma el
+ * nombre de la copia.
  */
 
 /** Normaliza el SKU: sin espacios en los extremos y en mayúsculas. */
@@ -25,4 +29,147 @@ export function codigoEnUso(
       producto.id !== excluirId &&
       (producto.codigo ?? "").trim().toLowerCase() === buscado,
   );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Duplicar producto (Fase 44)                                                */
+/* -------------------------------------------------------------------------- */
+
+/** Sufijo que puso una copia previa: " (copia)", " (copia 2)", " (copy 3)"… */
+const SUFIJO_COPIA = / \((?:copia|copy)(?: \d+)?\)$/i;
+
+/** Tope de seguridad para no encadenar sufijos sin fin. */
+const MAX_INTENTOS_COPIA = 50;
+
+/** Largo máximo del nombre resultante (mismo criterio que el editor). */
+const MAX_NOMBRE_COPIA = 140;
+
+/** Nombre normalizado para comparar sin acentos ni mayúsculas. */
+function nombreComparable(valor: string | null | undefined): string {
+  return (valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Nombre para la copia: `"Vestido (copia)"`, `"Vestido (copia 2)"`…
+ *
+ * - Si el producto ya era una copia, se le quita el sufijo antes de numerar
+ *   (duplicar una copia no apila `(copia) (copia)`).
+ * - Se compara contra los nombres existentes normalizados (sin acentos ni
+ *   mayúsculas), así no se repite un nombre ya usado.
+ */
+export function nombreCopia(
+  nombre: string,
+  existentes: ReadonlyArray<{ nombre: string }> = [],
+): string {
+  const original = (nombre ?? "").trim() || "Producto";
+  const raiz = original.replace(SUFIJO_COPIA, "").trim() || original;
+  const usados = new Set(existentes.map((producto) => nombreComparable(producto.nombre)));
+
+  const armar = (numero: number): string => {
+    const sufijo = numero <= 1 ? " (copia)" : ` (copia ${numero})`;
+    const espacio = Math.max(1, MAX_NOMBRE_COPIA - sufijo.length);
+    const base = raiz.slice(0, espacio).trim() || "Producto";
+    return `${base}${sufijo}`;
+  };
+
+  for (let numero = 1; numero <= MAX_INTENTOS_COPIA; numero += 1) {
+    const candidato = armar(numero);
+    if (!usados.has(nombreComparable(candidato))) return candidato;
+  }
+  return armar(MAX_INTENTOS_COPIA + 1);
+}
+
+/** Lo mínimo que se necesita del producto original para clonarlo. */
+export interface ProductoOrigen {
+  nombre: string;
+  categoria?: string | null;
+  descripcion?: string | null;
+  codigo?: string | null;
+  variantes?: Array<{ color: string; imagen?: string | null }>;
+  etiquetas?: string[];
+  guia_talles?: string | null;
+  precio_venta: number;
+  precio_oferta?: number | null;
+  precio_cuotas?: number | null;
+  cantidad_cuotas?: number | null;
+  precio_costo: number;
+  stock_actual: number;
+  imagen_url?: string | null;
+}
+
+/**
+ * Datos para crear la copia (mismo contrato que `ProductoInput`).
+ *
+ * Decisión de negocio:
+ * - **SKU vacío**: la copia no hereda un código que ya identifica al original
+ *   (el índice único por negocio lanzaría 23505 al sincronizar).
+ * - **Stock 0**: una copia no es inventario físico; el stock se carga a mano.
+ * - **Costo**: sólo la dueña lo conserva; para cualquier otro rol va en 0.
+ * - **Slug**: no se envía; lo genera el trigger del servidor.
+ */
+export interface CopiaProductoInput {
+  nombre: string;
+  categoria: string;
+  codigo: string | null;
+  descripcion: string | null;
+  variantes: Array<{ color: string; imagen?: string | null }>;
+  etiquetas: string[];
+  guia_talles: string | null;
+  precio_venta: number;
+  precio_oferta: number | null;
+  precio_cuotas: number | null;
+  cantidad_cuotas: number | null;
+  precio_costo: number;
+  stock_actual: number;
+  imagen_url: string | null;
+}
+
+/** Número saneado no negativo (precios nunca quedan en NaN). */
+function monto(valor: number | null | undefined): number {
+  return typeof valor === "number" && Number.isFinite(valor) && valor > 0
+    ? valor
+    : 0;
+}
+
+/**
+ * Arma los datos de la copia de un producto.
+ *
+ * Copia todo lo comercial (categoría, descripción, precios, plan de cuotas,
+ * oferta, variantes, etiquetas, guía de talles e imagen) y limpia lo que no
+ * puede repetirse (SKU) o no corresponde (stock).
+ */
+export function construirCopiaProducto(
+  producto: ProductoOrigen,
+  existentes: ReadonlyArray<{ nombre: string }> = [],
+  opciones: { esAdmin: boolean } = { esAdmin: false },
+): CopiaProductoInput {
+  const variantes = (producto.variantes ?? []).map((variante) => ({
+    color: variante.color,
+    imagen: variante.imagen ?? null,
+  }));
+
+  return {
+    nombre: nombreCopia(producto.nombre, existentes),
+    categoria: (producto.categoria ?? "").trim() || "General",
+    // La copia nace sin SKU: se lo carga después si hace falta.
+    codigo: null,
+    descripcion: producto.descripcion ?? null,
+    variantes,
+    etiquetas: [...(producto.etiquetas ?? [])],
+    guia_talles: producto.guia_talles ?? null,
+    precio_venta: monto(producto.precio_venta),
+    precio_oferta: producto.precio_oferta ?? null,
+    precio_cuotas: producto.precio_cuotas ?? null,
+    cantidad_cuotas: producto.cantidad_cuotas ?? null,
+    // Sólo la dueña conserva el costo; para el resto va en 0 (y el trigger F19
+    // lo vuelve a forzar del lado del servidor).
+    precio_costo: opciones.esAdmin ? monto(producto.precio_costo) : 0,
+    stock_actual: 0,
+    imagen_url: producto.imagen_url ?? null,
+  };
 }
