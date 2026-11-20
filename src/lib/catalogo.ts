@@ -75,6 +75,8 @@ export interface ProductoCatalogo {
   precio_venta: number;
   /** Fase 41: total del plan en cuotas (null = sólo contado). */
   precio_cuotas?: number | null;
+  /** Fase 42: cantidad de cuotas del plan (N). null = sin plan o dato legado. */
+  cantidad_cuotas?: number | null;
   /** Precio promocional (Fase 34). */
   precio_oferta?: number | null;
   /** Etiquetas comerciales (Fase 34). */
@@ -242,20 +244,19 @@ export function linkWhatsappCompartir(texto: string): string {
 /**
  * Texto para compartir un producto desde la app privada.
  *
- * Fase 41: si el producto tiene precio en cuotas, el mensaje muestra los dos
- * precios. Sin precio en cuotas el texto queda idéntico al de siempre.
+ * Fase 42: si el producto tiene plan en cuotas, el mensaje muestra los dos
+ * precios con el formato `N x $M`. Sin plan, el texto queda idéntico al de
+ * siempre. `resumenCuotas` llega ya formateado (`preciosProducto().resumenCuotas`).
  */
 export function mensajeCompartirProducto(
   nombreProducto: string,
   precio: number,
   url: string,
-  precioCuotas?: number | null,
+  resumenCuotas?: string | null,
 ): string {
-  const cuotasTxt = textoCuotas(precioCuotas);
+  const cuotasTxt = (resumenCuotas ?? "").trim();
   const detalle = cuotasTxt
-    ? `Contado ${precioCatalogo(precio)} · en cuotas ${precioCatalogo(
-        precioPositivo(precioCuotas),
-      )} (${cuotasTxt})`
+    ? `Contado ${precioCatalogo(precio)} · en cuotas ${cuotasTxt}`
     : precioCatalogo(precio);
   return `¡Hola! Mirá este producto en mi catálogo: ${nombreProducto.trim()} - ${detalle}. Link: ${url.trim()}`;
 }
@@ -265,6 +266,9 @@ export function mensajeCompartirProducto(
  *
  * Formato exacto pedido: nombre + SKU + precio + link; si vino `?ref=`, agrega
  * la atribución al final. Si el producto no tiene SKU, se omite el paréntesis.
+ *
+ * Fase 42: con plan en cuotas, el precio se reemplaza por
+ * `Contado $X · en cuotas 3 x $5.000.` (el resumen llega ya formateado).
  */
 export function mensajeCompraProducto(
   nombreProducto: string,
@@ -274,7 +278,7 @@ export function mensajeCompraProducto(
   referido?: string | null,
   color?: string | null,
   vendedorNombre?: string | null,
-  precioCuotas?: number | null,
+  resumenCuotas?: string | null,
 ): string {
   const nombre = nombreProducto.trim();
   const sku = (codigo ?? "").trim();
@@ -282,13 +286,11 @@ export function mensajeCompraProducto(
   const colorLimpio = (color ?? "").trim();
   const conSku = sku ? `${nombre} (${sku})` : nombre;
 
-  // Sin precio en cuotas: "Precio: $X." (texto histórico, no cambia).
-  // Con precio en cuotas: contado + total en cuotas + monto por cuota.
-  const cuotasTxt = textoCuotas(precioCuotas);
+  // Sin plan en cuotas: "Precio: $X." (texto histórico, no cambia).
+  // Con plan: contado + resumen N x $M.
+  const cuotasTxt = (resumenCuotas ?? "").trim();
   const bloquePrecio = cuotasTxt
-    ? `Contado ${precioCatalogo(precio)} · en cuotas ${precioCatalogo(
-        precioPositivo(precioCuotas),
-      )} (${cuotasTxt}).`
+    ? `Contado ${precioCatalogo(precio)} · en cuotas ${cuotasTxt}.`
     : `Precio: ${precioCatalogo(precio)}.`;
 
   const base = colorLimpio
@@ -311,7 +313,7 @@ export function linkWhatsappCompraProducto(
   referido?: string | null,
   color?: string | null,
   vendedorNombre?: string | null,
-  precioCuotas?: number | null,
+  resumenCuotas?: string | null,
 ): string | null {
   return linkWhatsapp(
     telefono,
@@ -323,7 +325,7 @@ export function linkWhatsappCompraProducto(
       referido,
       color,
       vendedorNombre,
-      precioCuotas,
+      resumenCuotas,
     ),
   );
 }
@@ -616,11 +618,8 @@ export function precioCatalogo(precio: number): string {
 /* -------------------------------------------------------------------------- */
 
 /**
- * Cuotas de referencia que se muestran en el catálogo.
- *
- * Es una constante fija a propósito: el precio en cuotas se guarda como TOTAL
- * del plan y el monto por cuota se deriva. Cuando se configure por negocio,
- * esta constante pasa a ser el valor por defecto.
+ * Cuotas de referencia para filas legadas (Fase 41: `precio_cuotas` sin
+ * `cantidad_cuotas`). El plan normal de cada producto vive en su fila.
  */
 export const CUOTAS_REFERENCIA = 6;
 
@@ -643,8 +642,8 @@ export function precioCuota(
 }
 
 /**
- * "6 cuotas de $ 56.667". Devuelve "" si no hay precio en cuotas, así la UI
- * puede ocultar la línea sin condicionales extra.
+ * "3 x $ 5.000". Devuelve "" si no hay precio en cuotas, así la UI puede
+ * ocultar la línea sin condicionales extra.
  */
 export function textoCuotas(
   precioCuotas: number | null | undefined,
@@ -652,11 +651,10 @@ export function textoCuotas(
 ): string {
   const monto = precioCuota(precioCuotas, cantidad);
   if (monto <= 0) return "";
-  const partes = Math.trunc(cantidad);
-  return `${partes} ${partes === 1 ? "cuota" : "cuotas"} de ${precioCatalogo(monto)}`;
+  return `${Math.trunc(cantidad)} x ${precioCatalogo(monto)}`;
 }
 
-/** Precios normalizados de un producto del catálogo (contado + cuotas). */
+/** Precios normalizados de un producto del catálogo (contado + plan N x $M). */
 export interface PreciosProducto {
   /** Precio de contado de lista. */
   contado: number;
@@ -666,18 +664,29 @@ export interface PreciosProducto {
   contadoVigente: number;
   /** Total del plan en cuotas, o `null` si sólo se vende al contado. */
   cuotas: number | null;
+  /** Cantidad de cuotas configurada (N), o `null` en filas legadas. */
+  cantidadCuotas: number | null;
+  /** Valor de cada cuota (M). 0 si no hay plan. */
+  valorCuota: number;
+  /**
+   * Etiqueta corta lista para mostrar: `"3 x $ 5.000"`.
+   * En filas legadas (total sin N) cae al total: `"$ 340.000"`.
+   */
+  resumenCuotas: string | null;
 }
 
 /**
  * Normaliza los precios de un producto público.
  *
- * Regla (igual que Supabase): una oferta sólo es válida si es mayor a 0 y
- * estrictamente menor al contado; el precio en cuotas sólo existe si es > 0.
+ * Reglas (iguales que Supabase): una oferta sólo es válida si es mayor a 0 y
+ * estrictamente menor al contado; el plan en cuotas sólo existe si el total es
+ * > 0. Si hay `cantidad_cuotas` válida se usa como N; si no, la fila es legada
+ * y el resumen muestra sólo el total (sin inventar una cantidad).
  */
 export function preciosProducto(
   producto: Pick<
     ProductoCatalogo,
-    "precio_venta" | "precio_oferta" | "precio_cuotas"
+    "precio_venta" | "precio_oferta" | "precio_cuotas" | "cantidad_cuotas"
   >,
 ): PreciosProducto {
   const contado = precioPositivo(producto?.precio_venta);
@@ -697,10 +706,34 @@ export function preciosProducto(
       ? cuotasCrudas
       : null;
 
+  const cantidadCruda = producto?.cantidad_cuotas;
+  const cantidadCuotas =
+    cuotas != null &&
+    typeof cantidadCruda === "number" &&
+    Number.isInteger(cantidadCruda) &&
+    cantidadCruda > 0
+      ? cantidadCruda
+      : null;
+
+  const valorCuota =
+    cuotas == null
+      ? 0
+      : Math.round(cuotas / (cantidadCuotas ?? CUOTAS_REFERENCIA));
+
+  const resumenCuotas =
+    cuotas == null
+      ? null
+      : cantidadCuotas != null && valorCuota > 0
+        ? textoCuotas(cuotas, cantidadCuotas)
+        : precioCatalogo(cuotas);
+
   return {
     contado,
     oferta,
     contadoVigente: oferta ?? contado,
     cuotas,
+    cantidadCuotas,
+    valorCuota,
+    resumenCuotas,
   };
 }

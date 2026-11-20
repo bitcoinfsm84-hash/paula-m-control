@@ -118,10 +118,12 @@ export interface Producto {
   /** Precio de contado (Fase 41 lo consagra como el precio "al contado"). */
   precio_venta: number;
   /**
-   * Precio total del plan en cuotas (Fase 41). `null`/`undefined` = sólo contado.
-   * No es el monto por cuota: eso se deriva dividiendo por la cantidad.
+   * Precio total del plan en cuotas (Fase 41/42). `null`/`undefined` = sólo contado.
+   * Con `cantidad_cuotas` cargada, el valor por cuota es `precio_cuotas / N`.
    */
   precio_cuotas?: number | null;
+  /** Cantidad de cuotas del plan (N, Fase 42). `null` = sin plan (o legado). */
+  cantidad_cuotas?: number | null;
   /** Precio promocional (Fase 34). */
   precio_oferta?: number | null;
   /** Etiquetas comerciales (Fase 34). */

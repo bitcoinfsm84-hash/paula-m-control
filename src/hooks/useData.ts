@@ -129,6 +129,8 @@ export interface ProductoInput {
   precio_venta: number;
   /** Fase 41: total del plan en cuotas. `null` o ausente = sólo contado. */
   precio_cuotas?: number | null;
+  /** Fase 42: cantidad de cuotas (N). El total se guarda en `precio_cuotas`. */
+  cantidad_cuotas?: number | null;
   precio_oferta?: number | null;
   etiquetas?: string[];
   guia_talles?: string | null;
@@ -1176,6 +1178,7 @@ export function crearProductoLocal(
       precio_costo: productoData.precio_costo,
       precio_venta: productoData.precio_venta,
       precio_cuotas: productoData.precio_cuotas ?? null,
+      cantidad_cuotas: productoData.cantidad_cuotas ?? null,
       stock_actual: productoData.stock_actual,
       imagen_url: productoData.imagen_url ?? null,
       activo: true,
@@ -1230,6 +1233,10 @@ export async function actualizarProductoLocal(
         datos.precio_cuotas === undefined
           ? (actual.precio_cuotas ?? null)
           : datos.precio_cuotas,
+      cantidad_cuotas:
+        datos.cantidad_cuotas === undefined
+          ? (actual.cantidad_cuotas ?? null)
+          : datos.cantidad_cuotas,
       stock_actual: datos.stock_actual,
       imagen_url: datos.imagen_url ?? null,
       updated_at: new Date().toISOString(),

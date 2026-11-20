@@ -88,6 +88,13 @@ function parseProducto(valor: unknown): ProductoCatalogo | null {
       fila.precio_cuotas === null || fila.precio_cuotas === undefined
         ? null
         : numero(fila.precio_cuotas),
+    // Fase 42: cantidad de cuotas del plan. Sólo enteros positivos.
+    cantidad_cuotas:
+      typeof fila.cantidad_cuotas === "number" &&
+      Number.isInteger(fila.cantidad_cuotas) &&
+      fila.cantidad_cuotas > 0
+        ? fila.cantidad_cuotas
+        : null,
     guia_talles: texto(fila.guia_talles),
     precio_venta: numero(fila.precio_venta),
     stock_actual: Math.max(0, Math.trunc(numero(fila.stock_actual))),

@@ -173,10 +173,8 @@ export function CarruselDestacados({
           onTouchStart={pausarPorToque}
         >
           {destacados.map((producto) => {
-            // Fase 41: contado (con oferta) + cuotas, con la misma regla que la
-            // tarjeta y la ficha.
-            const { oferta } = preciosProducto(producto);
-            const cuotas = textoCuotas(producto.precio_cuotas);
+            // Fase 42: plan propio del producto (N x $M) o el total si es legado.
+            const { oferta, resumenCuotas } = preciosProducto(producto);
             const esVendido = (producto.etiquetas ?? []).some((etiqueta) =>
               etiqueta.toLowerCase().includes("vendido"),
             );
@@ -248,9 +246,9 @@ export function CarruselDestacados({
                     )}
                   </div>
 
-                  {cuotas ? (
+                  {resumenCuotas ? (
                     <span className="text-[11px] leading-tight text-ink-2">
-                      {cuotas}
+                      En cuotas: {resumenCuotas}
                     </span>
                   ) : null}
 

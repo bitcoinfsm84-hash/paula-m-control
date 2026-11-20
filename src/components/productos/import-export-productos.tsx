@@ -19,6 +19,8 @@ const COLUMNAS = [
   "Descripcion",
   "Precio_Venta",
   "Precio_Cuotas",
+  "Cantidad_Cuotas",
+  "Valor_Cuota",
   "Precio_Costo",
   "Stock_Actual",
   "Imagen_URL",
@@ -27,12 +29,19 @@ const COLUMNAS = [
 /**
  * Columnas que el archivo DEBE traer para importar.
  *
- * `Precio_Cuotas` (Fase 41) queda afuera a propósito: los CSV exportados antes
- * de esta fase tienen 8 columnas y tienen que seguir funcionando. Si la columna
- * está, se importa; si no, el producto queda sólo con precio de contado.
+ * Las columnas del plan de cuotas (Fases 41/42) quedan afuera a propósito: los
+ * archivos exportados antes de esas fases no las tienen y tienen que seguir
+ * funcionando. Si están, se importan; si no, el producto queda sólo al contado.
  */
+const COLUMNAS_OPCIONALES_CUOTAS = [
+  "Precio_Cuotas",
+  "Cantidad_Cuotas",
+  "Valor_Cuota",
+] as const;
+
 const COLUMNAS_OBLIGATORIAS = COLUMNAS.filter(
-  (columna) => columna !== "Precio_Cuotas",
+  (columna) =>
+    !(COLUMNAS_OPCIONALES_CUOTAS as readonly string[]).includes(columna),
 );
 
 /**
@@ -67,6 +76,8 @@ interface FilaCsv {
   Descripcion?: string;
   Precio_Venta?: string;
   Precio_Cuotas?: string;
+  Cantidad_Cuotas?: string;
+  Valor_Cuota?: string;
   Precio_Costo?: string;
   Stock_Actual?: string;
   Imagen_URL?: string;
@@ -257,19 +268,29 @@ export function ImportExportProductos({
 
   const exportar = () => {
     const contenido = productos
-      .map((producto) =>
-        [
+      .map((producto) => {
+        // Fase 42: el plan se exporta en N x $M (además del total legado).
+        const cantidad = producto.cantidad_cuotas ?? "";
+        const valorCuota =
+          producto.precio_cuotas != null &&
+          producto.cantidad_cuotas != null &&
+          producto.cantidad_cuotas > 0
+            ? Math.round(producto.precio_cuotas / producto.cantidad_cuotas)
+            : "";
+        return [
           celda(producto.nombre),
           celda(producto.codigo ?? ""),
           celda(producto.categoria ?? ""),
           celda(producto.descripcion ?? ""),
           celda(producto.precio_venta),
           celda(producto.precio_cuotas ?? ""),
+          celda(cantidad),
+          celda(valorCuota),
           celda(esAdmin ? producto.precio_costo : 0),
           celda(producto.stock_actual),
           celda(producto.imagen_url ?? ""),
-        ].join(","),
-      )
+        ].join(",");
+      })
       .join("\r\n");
 
     descargarCsv(
@@ -378,26 +399,72 @@ export function ImportExportProductos({
         return;
       }
 
-      // Fase 41: columna opcional. Vacío o 0 = sólo contado (null).
-      const cuotasCrudo = String(fila.Precio_Cuotas ?? "").trim();
+      // Fase 42: plan en cuotas N x $M (columnas opcionales).
+      // `Precio_Cuotas` sigue siendo el TOTAL (compatibilidad con la Fase 41).
+      const totalCrudo = String(fila.Precio_Cuotas ?? "").trim();
+      const cantidadCrudo = String(fila.Cantidad_Cuotas ?? "").trim();
+      const valorCrudo = String(fila.Valor_Cuota ?? "").trim();
+
+      const hayCantidad = cantidadCrudo !== "";
+      const hayValor = valorCrudo !== "";
+      if (hayCantidad !== hayValor) {
+        setError(
+          `Fila ${indice + 2}: completá Cantidad_Cuotas y Valor_Cuota, o dejá las dos vacías.`,
+        );
+        return;
+      }
+
+      let cantidadCuotas: number | null = null;
       let precioCuotas: number | null = null;
-      if (cuotasCrudo !== "") {
-        const valorCuotas = numero(cuotasCrudo);
-        if (!Number.isFinite(valorCuotas) || valorCuotas < 0) {
+
+      if (hayCantidad && hayValor) {
+        const n = numero(cantidadCrudo);
+        const m = numero(valorCrudo);
+        if (!Number.isInteger(n) || n < 1 || n > 48) {
           setError(
-            `Fila ${indice + 2}: el precio en cuotas tiene que ser un número mayor o igual a 0.`,
+            `Fila ${indice + 2}: la cantidad de cuotas tiene que ser un entero entre 1 y 48.`,
           );
           return;
         }
-        if (valorCuotas > 0) {
-          if (valorCuotas < precioVenta) {
+        if (!(m > 0)) {
+          setError(
+            `Fila ${indice + 2}: el valor de cada cuota tiene que ser mayor a 0.`,
+          );
+          return;
+        }
+        cantidadCuotas = n;
+        precioCuotas = Math.round(n * m * 100) / 100;
+        if (precioCuotas > 9_999_999_999) {
+          setError(`Fila ${indice + 2}: el total en cuotas es demasiado alto.`);
+          return;
+        }
+      }
+
+      // Total explícito (legado): si vino junto al plan, tiene que coincidir.
+      if (totalCrudo !== "") {
+        const total = numero(totalCrudo);
+        if (!Number.isFinite(total) || total < 0) {
+          setError(
+            `Fila ${indice + 2}: Precio_Cuotas tiene que ser un número mayor o igual a 0.`,
+          );
+          return;
+        }
+        if (total > 0) {
+          if (precioCuotas != null && Math.abs(total - precioCuotas) > 0.01) {
             setError(
-              `Fila ${indice + 2}: el precio en cuotas no puede ser menor al de contado.`,
+              `Fila ${indice + 2}: Precio_Cuotas no coincide con Cantidad_Cuotas × Valor_Cuota.`,
             );
             return;
           }
-          precioCuotas = valorCuotas;
+          if (precioCuotas == null) precioCuotas = total;
         }
+      }
+
+      if (precioCuotas != null && precioCuotas < precioVenta) {
+        setError(
+          `Fila ${indice + 2}: el total en cuotas no puede ser menor al precio de contado.`,
+        );
+        return;
       }
 
       inserts.push({
@@ -410,6 +477,7 @@ export function ImportExportProductos({
         descripcion: String(fila.Descripcion ?? "").trim() || null,
         precio_venta: precioVenta,
         precio_cuotas: precioCuotas,
+        cantidad_cuotas: cantidadCuotas,
         precio_costo: esAdmin ? precioCosto : 0,
         stock_actual: stock,
         imagen_url: String(fila.Imagen_URL ?? "").trim() || null,

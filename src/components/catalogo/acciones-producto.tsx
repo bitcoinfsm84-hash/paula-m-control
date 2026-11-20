@@ -119,7 +119,7 @@ export function AccionesProducto({
   const rutaVenta = `${rutaCanonica}${rutaCanonica.includes("?") ? "&" : "?"}vender=1`;
   const url = origen ? urlAbsoluta(rutaVenta, origen) : rutaVenta;
   // El mensaje usa el precio que ve la clienta: la oferta si está vigente.
-  const { contadoVigente } = preciosProducto(producto);
+  const { contadoVigente, resumenCuotas } = preciosProducto(producto);
   const whatsapp = linkWhatsappCompraProducto(
     vendedor?.telefono ?? negocio.telefono,
     producto.nombre,
@@ -129,7 +129,7 @@ export function AccionesProducto({
     referidoVisible,
     colorSeleccionado,
     vendedor?.nombre,
-    producto.precio_cuotas,
+    resumenCuotas,
   );
 
   async function copiarLink() {

@@ -21,7 +21,11 @@ import {
   useProductos,
 } from "@/hooks/useData";
 import { CATEGORIAS_PRODUCTO } from "@/lib/constants";
-import { ETIQUETAS_PRODUCTO, type EtiquetaProducto } from "@/lib/catalogo";
+import {
+  CUOTAS_REFERENCIA,
+  ETIQUETAS_PRODUCTO,
+  type EtiquetaProducto,
+} from "@/lib/catalogo";
 import { formatMoney } from "@/lib/format";
 import { codigoEnUso, normalizarCodigo } from "@/lib/producto";
 import { subirImagenProducto, eliminarImagenProductoAnterior } from "@/lib/storageProductos";
@@ -88,10 +92,26 @@ export function NuevoProductoModal({
   const [precioOferta, setPrecioOferta] = useState(
     producto?.precio_oferta != null ? String(producto.precio_oferta) : "",
   );
-  // Fase 41: total del plan en cuotas. Vacío = sólo contado (null en la base).
-  const [precioCuotas, setPrecioCuotas] = useState(
-    producto?.precio_cuotas != null ? String(producto.precio_cuotas) : "",
-  );
+  // Fase 42: plan en cuotas = N x $M. Vacío en ambos = sólo contado (null).
+  const [cantidadCuotas, setCantidadCuotas] = useState(() => {
+    if (producto?.cantidad_cuotas != null && producto.cantidad_cuotas > 0) {
+      return String(producto.cantidad_cuotas);
+    }
+    // Fila legada (Fase 41: total sin N): se propone el plan de 6 para no
+    // perder el total al editar. El usuario lo puede cambiar.
+    if (producto?.precio_cuotas != null && producto.precio_cuotas > 0) {
+      return String(CUOTAS_REFERENCIA);
+    }
+    return "";
+  });
+  const [montoCuota, setMontoCuota] = useState(() => {
+    if (producto?.precio_cuotas == null || producto.precio_cuotas <= 0) return "";
+    const partes =
+      producto.cantidad_cuotas != null && producto.cantidad_cuotas > 0
+        ? producto.cantidad_cuotas
+        : CUOTAS_REFERENCIA;
+    return String(Math.round(producto.precio_cuotas / partes));
+  });
   const [guiaTalles, setGuiaTalles] = useState(producto?.guia_talles ?? "");
   const [subiendoFoto, setSubiendoFoto] = useState(false);
   const [error, setError] = useState("");
@@ -100,9 +120,15 @@ export function NuevoProductoModal({
   const costoNumero = numeroDe(costo);
   const ventaNumero = numeroDe(precioVenta);
   const stockNumero = Math.floor(numeroDe(stock));
-  // "0" o vacío = sin precio en cuotas (decisión E4). Se guarda null.
-  const tieneCuotas = precioCuotas.trim() !== "" && numeroDe(precioCuotas) > 0;
-  const cuotasNumero = numeroDe(precioCuotas);
+  // Fase 42: plan N x $M. Los dos campos o ninguno.
+  const cantidadNumero = Math.trunc(numeroDe(cantidadCuotas));
+  const montoNumero = numeroDe(montoCuota);
+  const tienePlan =
+    cantidadCuotas.trim() !== "" &&
+    montoCuota.trim() !== "" &&
+    cantidadNumero > 0 &&
+    montoNumero > 0;
+  const totalCuotas = tienePlan ? cantidadNumero * montoNumero : 0;
 
   // Sugerencias del datalist: base fija + categorías que ya se usan + la del
   // producto que se está editando (aunque esté inactivo).
@@ -116,10 +142,10 @@ export function NuevoProductoModal({
       ? Math.round(((ventaNumero - costoNumero) / ventaNumero) * 100)
       : 0;
   const ganancia = ventaNumero - costoNumero;
-  // Fase 41: margen si cobra el plan en cuotas (mismo costo, otro precio).
+  // Fase 42: margen si cobra el plan en cuotas (mismo costo, otro total).
   const margenCuotas =
-    tieneCuotas && cuotasNumero > 0
-      ? Math.round(((cuotasNumero - costoNumero) / cuotasNumero) * 100)
+    tienePlan && totalCuotas > 0
+      ? Math.round(((totalCuotas - costoNumero) / totalCuotas) * 100)
       : 0;
   // Avisos del bloque de costo: sólo existen para la dueña.
   const avisoCosto =
@@ -218,19 +244,36 @@ export function NuevoProductoModal({
       setError("El costo no puede ser negativo.");
       return;
     }
-    // Fase 41: precio en cuotas. "0" se interpreta como "sin cuotas" (E4).
-    if (precioCuotas.trim() !== "") {
-      const crudo = Number(precioCuotas.trim().replace(",", "."));
-      if (!Number.isFinite(crudo)) {
-        setError("El precio en cuotas tiene que ser un número (o dejalo vacío).");
+    // Fase 42: plan en cuotas N x $M. Los dos campos o ninguno.
+    const hayCantidad = cantidadCuotas.trim() !== "";
+    const hayMonto = montoCuota.trim() !== "";
+    if (hayCantidad !== hayMonto) {
+      setError(
+        "Completá la cantidad de cuotas y el monto por cuota, o dejá los dos vacíos.",
+      );
+      return;
+    }
+    if (hayCantidad && hayMonto) {
+      const cantidadCruda = Number(cantidadCuotas.trim().replace(",", "."));
+      if (
+        !Number.isFinite(cantidadCruda) ||
+        !Number.isInteger(cantidadCruda) ||
+        cantidadCruda < 1 ||
+        cantidadCruda > 48
+      ) {
+        setError("La cantidad de cuotas tiene que ser un entero entre 1 y 48.");
         return;
       }
-      if (cuotasNumero < 0) {
-        setError("El precio en cuotas no puede ser negativo.");
+      if (!(montoNumero > 0)) {
+        setError("El monto por cuota tiene que ser mayor a 0.");
         return;
       }
-      if (tieneCuotas && ventaNumero > 0 && cuotasNumero < ventaNumero) {
-        setError("El precio en cuotas no puede ser menor al precio de contado.");
+      if (totalCuotas > 9_999_999_999) {
+        setError("El total en cuotas es demasiado alto.");
+        return;
+      }
+      if (ventaNumero > 0 && totalCuotas < ventaNumero) {
+        setError("El total en cuotas no puede ser menor al precio de contado.");
         return;
       }
     }
@@ -301,7 +344,8 @@ export function NuevoProductoModal({
         ? costoNumero
         : (producto?.precio_costo ?? 0),
       precio_venta: ventaNumero,
-      precio_cuotas: tieneCuotas ? cuotasNumero : null,
+      precio_cuotas: tienePlan ? totalCuotas : null,
+      cantidad_cuotas: tienePlan ? cantidadNumero : null,
       stock_actual: stockNumero,
       imagen_url: imagenUrl.trim() || null,
     };
@@ -506,37 +550,64 @@ export function NuevoProductoModal({
         </Field>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Precio de contado" htmlFor="producto-venta" required>
+          <div className="sm:col-span-2">
+            <Field label="Precio de contado" htmlFor="producto-venta" required>
+              <Input
+                id="producto-venta"
+                type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                value={precioVenta}
+                onChange={(evento) => setPrecioVenta(evento.target.value)}
+                placeholder="0"
+                required
+              />
+            </Field>
+          </div>
+
+          <Field
+            label="Cantidad de cuotas"
+            htmlFor="producto-cuotas-n"
+            hint="Ej. 3. Vacío = sólo contado."
+          >
             <Input
-              id="producto-venta"
+              id="producto-cuotas-n"
               type="number"
-              min="0"
-              step="0.01"
-              inputMode="decimal"
-              value={precioVenta}
-              onChange={(evento) => setPrecioVenta(evento.target.value)}
-              placeholder="0"
-              required
+              min="1"
+              max="48"
+              step="1"
+              inputMode="numeric"
+              value={cantidadCuotas}
+              onChange={(evento) => setCantidadCuotas(evento.target.value)}
+              placeholder="3"
             />
           </Field>
 
           <Field
-            label="Precio en cuotas (opcional)"
-            htmlFor="producto-cuotas"
-            hint="Total que paga la clienta al financiar. Vacío = sólo contado."
+            label="Monto por cuota"
+            htmlFor="producto-cuotas-monto"
+            hint="Lo que paga la clienta en cada cuota."
           >
             <Input
-              id="producto-cuotas"
+              id="producto-cuotas-monto"
               type="number"
               min="0"
               step="0.01"
               inputMode="decimal"
-              value={precioCuotas}
-              onChange={(evento) => setPrecioCuotas(evento.target.value)}
+              value={montoCuota}
+              onChange={(evento) => setMontoCuota(evento.target.value)}
               placeholder="0"
             />
           </Field>
         </div>
+
+        {tienePlan ? (
+          <p className="rounded-md border border-line bg-surface-2/50 px-3 py-2 text-sm text-ink-2 tabular">
+            {cantidadNumero} x {formatMoney(montoNumero)} · Total{" "}
+            {formatMoney(totalCuotas)}
+          </p>
+        ) : null}
 
         {/* Bloque exclusivo de la dueña: alimenta el Balance. */}
         {esAdmin ? (
@@ -577,7 +648,7 @@ export function NuevoProductoModal({
                 Margen del{" "}
                 <span className="font-semibold text-ink">{margen}%</span> ·{" "}
                 {formatMoney(ganancia)} de ganancia por unidad
-                {tieneCuotas ? (
+                {tienePlan ? (
                   <>
                     {" "}
                     · en cuotas{" "}

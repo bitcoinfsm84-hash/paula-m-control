@@ -596,29 +596,33 @@ test("precioCuota reparte el total y no inventa cuotas", () => {
   assert.equal(precioCuota(100000, -3), 0);
 });
 
-test("textoCuotas arma la leyenda y devuelve vacío sin cuotas", () => {
-  const texto = textoCuotas(340000, 6);
-  assert.match(texto, /^6 cuotas de/);
-  assert.match(texto, /56\.667/);
-  // Singular.
-  assert.match(textoCuotas(100000, 1), /^1 cuota de/);
+test("textoCuotas arma la leyenda N x $M y devuelve vacío sin cuotas", () => {
+  const texto = textoCuotas(15000, 3);
+  assert.match(texto, /^3 x /);
+  assert.match(texto, /5\.000/);
+  // 1 cuota también usa el formato N x $M.
+  assert.match(textoCuotas(100000, 1), /^1 x /);
   // Sin precio en cuotas: cadena vacía (la UI oculta la línea).
   assert.equal(textoCuotas(null), "");
   assert.equal(textoCuotas(0), "");
   assert.equal(textoCuotas(undefined), "");
 });
 
-test("preciosProducto normaliza contado, oferta y cuotas", () => {
-  const conOfertaYCuotas = preciosProducto({
+test("preciosProducto normaliza contado, oferta y plan N x $M", () => {
+  const conPlan = preciosProducto({
     precio_venta: 280000,
     precio_oferta: 250000,
-    precio_cuotas: 340000,
+    precio_cuotas: 300000,
+    cantidad_cuotas: 3,
   });
-  assert.deepEqual(conOfertaYCuotas, {
+  assert.deepEqual(conPlan, {
     contado: 280000,
     oferta: 250000,
     contadoVigente: 250000,
-    cuotas: 340000,
+    cuotas: 300000,
+    cantidadCuotas: 3,
+    valorCuota: 100000,
+    resumenCuotas: `3 x ${precioCatalogo(100000)}`,
   });
 
   // Oferta igual o mayor al contado no es oferta.
@@ -635,19 +639,45 @@ test("preciosProducto normaliza contado, oferta y cuotas", () => {
     null,
   );
 
-  // Sólo contado: cuotas null y contadoVigente = contado.
-  const soloContado = preciosProducto({ precio_venta: 90000, precio_cuotas: null });
+  // Sólo contado: plan null y contadoVigente = contado.
+  const soloContado = preciosProducto({
+    precio_venta: 90000,
+    precio_cuotas: null,
+    cantidad_cuotas: null,
+  });
   assert.equal(soloContado.oferta, null);
   assert.equal(soloContado.cuotas, null);
+  assert.equal(soloContado.cantidadCuotas, null);
+  assert.equal(soloContado.valorCuota, 0);
+  assert.equal(soloContado.resumenCuotas, null);
   assert.equal(soloContado.contadoVigente, 90000);
 
   // Cuotas 0 o negativas se ignoran (se tratan como "sin cuotas").
   assert.equal(preciosProducto({ precio_venta: 100, precio_cuotas: 0 }).cuotas, null);
   assert.equal(preciosProducto({ precio_venta: 100, precio_cuotas: -5 }).cuotas, null);
+
+  // Legado (total sin N): el resumen cae al total, sin inventar cantidad.
+  const legado = preciosProducto({ precio_venta: 90000, precio_cuotas: 120000 });
+  assert.equal(legado.cantidadCuotas, null);
+  assert.equal(legado.valorCuota, 20000); // total / CUOTAS_REFERENCIA
+  assert.equal(legado.resumenCuotas, precioCatalogo(120000));
+
+  // Una cantidad inválida (0, negativa o decimal) también cae a legado.
+  for (const cantidad of [0, -3, 2.5]) {
+    const invalida = preciosProducto({
+      precio_venta: 90000,
+      precio_cuotas: 120000,
+      cantidad_cuotas: cantidad,
+    });
+    assert.equal(invalida.cantidadCuotas, null, String(cantidad));
+    assert.equal(invalida.resumenCuotas, precioCatalogo(120000));
+  }
 });
 
-test("el mensaje de compra muestra los dos precios sólo si hay cuotas", () => {
+test("el mensaje de compra muestra el plan N x $M sólo si existe", () => {
   const url = "https://paula.test/catalogo/couture/vestido";
+  const resumen = `3 x ${precioCatalogo(5000)}`;
+
   const sinCuotas = mensajeCompraProducto("Vestido", "VES-1", 280000, url);
   assert.match(sinCuotas, /Precio: \$/);
   assert.doesNotMatch(sinCuotas, /en cuotas/i);
@@ -660,11 +690,11 @@ test("el mensaje de compra muestra los dos precios sólo si hay cuotas", () => {
     null,
     null,
     null,
-    340000,
+    resumen,
   );
   assert.match(conCuotas, /Contado/);
-  assert.match(conCuotas, /en cuotas/);
-  assert.match(conCuotas, /56\.667/);
+  assert.match(conCuotas, /en cuotas 3 x /);
+  assert.match(conCuotas, /5\.000/);
   assert.match(conCuotas, /VES-1/);
   // El link y el SKU no se pierden.
   assert.match(conCuotas, /https:\/\/paula\.test/);
@@ -679,19 +709,24 @@ test("el mensaje de compra muestra los dos precios sólo si hay cuotas", () => {
     null,
     null,
     null,
-    340000,
+    resumen,
   );
   assert.ok(link);
-  assert.match(decodeURIComponent(link!), /en cuotas/);
+  assert.match(decodeURIComponent(link!), /en cuotas 3 x /);
 });
 
-test("compartir producto desde la app incluye cuotas cuando existen", () => {
+test("compartir producto desde la app incluye el plan cuando existe", () => {
   const url = "https://paula.test/catalogo/couture/vestido";
   assert.equal(
     mensajeCompartirProducto("Vestido", 280000, url),
     `¡Hola! Mirá este producto en mi catálogo: Vestido - ${precioCatalogo(280000)}. Link: ${url}`,
   );
-  const conCuotas = mensajeCompartirProducto("Vestido", 280000, url, 340000);
+  const conCuotas = mensajeCompartirProducto(
+    "Vestido",
+    280000,
+    url,
+    `3 x ${precioCatalogo(5000)}`,
+  );
   assert.match(conCuotas, /Contado/);
-  assert.match(conCuotas, /en cuotas/);
+  assert.match(conCuotas, /en cuotas 3 x /);
 });

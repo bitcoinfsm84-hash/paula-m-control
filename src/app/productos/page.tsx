@@ -39,7 +39,7 @@ import {
   compararCategoriaNombre,
   linkWhatsappCompartir,
   mensajeCompartirProducto,
-  textoCuotas,
+  preciosProducto,
   urlAbsoluta,
   urlCatalogo,
   urlProducto,
@@ -225,7 +225,16 @@ export default function ProductosPage() {
    * stock. Si falta el slug (Fase 2.1 sin aplicar), avisamos sin abrir nada.
    */
   const compartirProducto = (producto: Producto) => {
-    if (producto.stock_actual <= 0) return;
+    if (producto.stock_actual <= 0) {
+      // (D7) Antes era un `return` mudo: la revendedora tocaba y "no pasaba nada".
+      toast({
+        title: "Ese producto está agotado",
+        description:
+          "No se comparte porque el catálogo público no muestra productos sin stock.",
+        tone: "info",
+      });
+      return;
+    }
 
     if (!slug) {
       toast({
@@ -237,19 +246,27 @@ export default function ProductosPage() {
       return;
     }
 
+    // (D7) La ficha pública resuelve por slug o por UUID (con redirect), así que
+    // el link funciona en los dos casos. Si tampoco hay id, no hay link posible.
+    const segmentoProducto = producto.slug?.trim() || producto.id?.trim();
+    if (!segmentoProducto) {
+      toast({
+        title: "No pudimos armar el link de este producto",
+        description: "Falta el identificador del producto. Recargá la lista.",
+        tone: "error",
+      });
+      return;
+    }
+
     const url = urlAbsoluta(
-      urlProducto(
-        slug,
-        producto.slug ?? producto.id,
-        referidoPropio,
-      ),
+      urlProducto(slug, segmentoProducto, referidoPropio),
       window.location.origin,
     );
     const texto = mensajeCompartirProducto(
       producto.nombre,
       producto.precio_venta,
       url,
-      producto.precio_cuotas,
+      preciosProducto(producto).resumenCuotas,
     );
     window.open(
       linkWhatsappCompartir(texto),
@@ -514,7 +531,8 @@ export default function ProductosPage() {
               producto.precio_oferta < producto.precio_venta
                 ? producto.precio_oferta
                 : null;
-            const cuotas = textoCuotas(producto.precio_cuotas);
+            // Fase 42: plan propio del producto (N x $M) o el total si es legado.
+            const { resumenCuotas } = preciosProducto(producto);
 
             return (
               <li key={producto.id} className="min-w-0">
@@ -593,9 +611,9 @@ export default function ProductosPage() {
                       </Badge>
                     </div>
 
-                    {cuotas ? (
+                    {resumenCuotas ? (
                       <p className="text-xs text-ink-2 tabular">
-                        En cuotas: {cuotas}
+                        En cuotas: {resumenCuotas}
                       </p>
                     ) : null}
 

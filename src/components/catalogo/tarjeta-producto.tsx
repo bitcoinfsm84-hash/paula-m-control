@@ -35,8 +35,7 @@ export function TarjetaProducto({
   const codigo = producto.codigo?.trim();
   const etiquetas = producto.etiquetas ?? [];
   // Fase 41: una sola regla para los dos precios (contado con oferta + cuotas).
-  const { oferta } = preciosProducto(producto);
-  const cuotas = textoCuotas(producto.precio_cuotas);
+  const { oferta, resumenCuotas } = preciosProducto(producto);
 
   if (process.env.NODE_ENV !== "production") {
     console.debug("[catalogo] producto", {
@@ -120,9 +119,9 @@ export function TarjetaProducto({
           ) : null}
         </div>
 
-        {cuotas ? (
+        {resumenCuotas ? (
           <p className="mt-1 text-[0.72rem] font-medium leading-snug text-ink-2">
-            {cuotas}
+            En cuotas: {resumenCuotas}
           </p>
         ) : null}
 

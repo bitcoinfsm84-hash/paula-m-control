@@ -93,9 +93,13 @@ export function DetalleProductoPublico({
       precio_oferta: producto.precio_oferta,
     });
   }
-  // Fase 41: contado (con oferta si corresponde) + total del plan en cuotas.
-  const { oferta, cuotas: totalCuotas } = preciosProducto(producto);
-  const cuotasTexto = textoCuotas(totalCuotas);
+  // Fase 42: contado (con oferta si corresponde) + plan propio N x $M.
+  const {
+    oferta,
+    cuotas: totalCuotas,
+    cantidadCuotas,
+    resumenCuotas,
+  } = preciosProducto(producto);
 
   return (
     <div className="mt-6 grid gap-6 lg:mt-9 lg:grid-cols-[minmax(0,56fr)_minmax(0,44fr)] lg:items-start lg:gap-12">
@@ -150,16 +154,19 @@ export function DetalleProductoPublico({
             )}
           </div>
 
-          {totalCuotas && cuotasTexto ? (
+          {resumenCuotas ? (
             <div className="rounded-lg border border-line bg-surface-2/50 px-3 py-2.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">
                 Pago en cuotas
               </p>
               <p className="mt-0.5 text-sm text-ink">
-                <span className="font-semibold tabular">
-                  {precioCatalogo(totalCuotas)}
-                </span>{" "}
-                en {cuotasTexto}
+                <span className="font-semibold tabular">{resumenCuotas}</span>
+                {cantidadCuotas && totalCuotas ? (
+                  <span className="text-ink-3">
+                    {" "}
+                    · Total {precioCatalogo(totalCuotas)}
+                  </span>
+                ) : null}
               </p>
             </div>
           ) : null}
@@ -258,7 +265,7 @@ export function DetalleProductoPublico({
             <div className="flex flex-col items-center gap-1">
               <CreditCard aria-hidden="true" className="h-4 w-4 text-accent" />
               <span className="text-[11px] leading-tight text-ink-2">
-                {cuotasTexto || "Consultá por cuotas"}
+                {resumenCuotas ?? "Consultá por cuotas"}
               </span>
             </div>
             <div className="flex flex-col items-center gap-1">
