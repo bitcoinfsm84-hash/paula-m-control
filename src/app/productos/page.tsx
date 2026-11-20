@@ -336,6 +336,7 @@ export default function ProductosPage() {
                 negocioId={negocio.id}
                 userId={acceso?.userId ?? null}
                 enMenu
+                esAdmin={esAdmin}
               />
             ) : null}
             <button

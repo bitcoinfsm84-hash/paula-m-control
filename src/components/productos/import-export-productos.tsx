@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useId, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Papa from "papaparse";
-import { FileDown, FileUp, LoaderCircle, Upload, X } from "lucide-react";
+import { FileDown, FileUp, LoaderCircle, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -35,6 +35,31 @@ const COLUMNAS_OBLIGATORIAS = COLUMNAS.filter(
   (columna) => columna !== "Precio_Cuotas",
 );
 
+/**
+ * Acepta Excel moderno, Excel 97-2003 y CSV.
+ *
+ * En móvil el MIME que entrega el proveedor de archivos no es confiable
+ * (Drive/Descargas/WhatsApp suelen devolver `text/plain` u
+ * `application/octet-stream`), por eso se declaran extensiones + los MIME
+ * habituales. La validación real se hace por extensión y por parseo.
+ */
+const ACEPTA_ARCHIVOS = [
+  ".csv",
+  ".xlsx",
+  ".xls",
+  "text/csv",
+  "text/plain",
+  "application/csv",
+  "text/comma-separated-values",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+].join(",");
+
+const EXTENSIONES = new Set(["csv", "xlsx", "xls"]);
+const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_MB = Math.round(MAX_BYTES / (1024 * 1024));
+const MAX_FILAS = 5000;
+
 interface FilaCsv {
   Nombre?: string;
   SKU?: string;
@@ -47,6 +72,11 @@ interface FilaCsv {
   Imagen_URL?: string;
 }
 
+interface ArchivoImportado {
+  filas: FilaCsv[];
+  columnas: string[];
+}
+
 function celda(valor: unknown): string {
   const crudo = String(valor ?? "");
   const seguro = /^[=+\-@\t\r]/.test(crudo) ? `'${crudo}` : crudo;
@@ -57,6 +87,118 @@ function numero(valor: unknown): number {
   const limpio = String(valor ?? "").trim().replace(",", ".");
   const n = Number(limpio);
   return Number.isFinite(n) ? n : NaN;
+}
+
+/** Extensión en minúsculas, sin depender del MIME que informa el móvil. */
+function extensionDe(nombre: string): string {
+  const partes = String(nombre ?? "").toLowerCase().trim().split(".");
+  return partes.length > 1 ? partes[partes.length - 1] : "";
+}
+
+function normalizarEncabezado(valor: unknown): string {
+  return String(valor ?? "")
+    .replace(/^\uFEFF/, "")
+    .trim();
+}
+
+/**
+ * Convierte una matriz (primera fila = encabezados) en filas tipadas.
+ * Ignora filas vacías, recorta BOM/espacios de los encabezados y rechaza
+ * encabezados repetidos para no pisar columnas silenciosamente.
+ */
+function filasDesdeMatriz(matriz: readonly unknown[][]): ArchivoImportado {
+  const [encabezadoCrudo, ...resto] = matriz;
+  if (!encabezadoCrudo) return { filas: [], columnas: [] };
+  if (matriz.length > MAX_FILAS + 1) {
+    throw new Error(`El archivo supera el máximo de ${MAX_FILAS} filas.`);
+  }
+
+  const columnas = encabezadoCrudo.map(normalizarEncabezado);
+  const vistos = new Set<string>();
+  const repetidas = new Set<string>();
+  for (const columna of columnas) {
+    if (!columna) continue;
+    if (vistos.has(columna)) repetidas.add(columna);
+    vistos.add(columna);
+  }
+  if (repetidas.size > 0) {
+    throw new Error(`El archivo tiene columnas repetidas: ${[...repetidas].join(", ")}.`);
+  }
+
+  const filas: FilaCsv[] = [];
+  for (const fila of resto) {
+    if (!fila || fila.every((celda) => String(celda ?? "").trim() === "")) continue;
+
+    const objeto: Record<string, string> = {};
+    columnas.forEach((columna, indice) => {
+      if (!columna) return;
+      objeto[columna] = String(fila[indice] ?? "");
+    });
+    filas.push(objeto as FilaCsv);
+  }
+
+  return { filas, columnas };
+}
+
+function leerCsv(archivo: File): Promise<ArchivoImportado> {
+  return new Promise((resolve, reject) => {
+    Papa.parse<string[]>(archivo, {
+      header: false,
+      skipEmptyLines: "greedy",
+      complete: (resultado) => {
+        if (resultado.errors.length > 0) {
+          reject(new Error(resultado.errors[0].message));
+          return;
+        }
+        try {
+          resolve(filasDesdeMatriz(resultado.data));
+        } catch (fallo) {
+          reject(fallo instanceof Error ? fallo : new Error("No pudimos leer el CSV."));
+        }
+      },
+      error: (fallo) => reject(new Error(fallo.message)),
+    });
+  });
+}
+
+async function leerExcel(archivo: File): Promise<ArchivoImportado> {
+  // Import dinámico: SheetJS sólo se descarga cuando el usuario elige Excel.
+  const XLSX = await import("xlsx").catch(() => {
+    throw new Error(
+      "No pudimos cargar el lector de Excel. Revisá tu conexión e intentá de nuevo.",
+    );
+  });
+  const buffer = await archivo.arrayBuffer();
+  const libro = (() => {
+    try {
+      return XLSX.read(buffer, {
+        type: "array",
+        cellFormula: false,
+        cellHTML: false,
+        cellStyles: false,
+        bookVBA: false,
+      });
+    } catch {
+      throw new Error(
+        "No pudimos leer el Excel. Verificá que no esté dañado ni protegido con contraseña.",
+      );
+    }
+  })();
+
+  const nombreHoja = libro.SheetNames[0];
+  const hoja = nombreHoja ? libro.Sheets[nombreHoja] : undefined;
+  if (!hoja) throw new Error("El archivo Excel no tiene hojas para importar.");
+
+  // `raw: true` conserva los números de Excel como números (sin separadores
+  // de miles del formato de celda, que romperían la validación de precios).
+  const matriz = XLSX.utils.sheet_to_json<unknown[]>(hoja, {
+    header: 1,
+    defval: "",
+    raw: true,
+    blankrows: false,
+  });
+
+  return filasDesdeMatriz(matriz);
 }
 
 function descargarCsv(contenido: string, nombre: string): void {
@@ -79,6 +221,7 @@ export function ImportExportProductos({
   userId,
   onImported,
   enMenu = false,
+  esAdmin = false,
 }: {
   productos: Producto[];
   negocioId: string | null;
@@ -86,14 +229,31 @@ export function ImportExportProductos({
   onImported?: () => void;
   /** Cuando true, los botones se muestran como ítems de un menú. */
   enMenu?: boolean;
+  /**
+   * La importación completa (incluido Precio_Costo) es exclusiva de la dueña.
+   * La página ya la oculta para otros roles; este flag es defensa en profundidad.
+   */
+  esAdmin?: boolean;
 }) {
   const { toast } = useToast();
-  const input = useRef<HTMLInputElement>(null);
+  const inputId = useId();
+  const lecturaId = useRef(0);
   const [abierto, setAbierto] = useState(false);
   const [filas, setFilas] = useState<FilaCsv[]>([]);
   const [nombreArchivo, setNombreArchivo] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [leyendo, setLeyendo] = useState(false);
   const [importando, setImportando] = useState(false);
+
+  const cerrarImportacion = () => {
+    // Invalida cualquier lectura en vuelo para que no repueble la hoja.
+    lecturaId.current += 1;
+    setAbierto(false);
+    setError(null);
+    setFilas([]);
+    setNombreArchivo("");
+    setLeyendo(false);
+  };
 
   const exportar = () => {
     const contenido = productos
@@ -105,7 +265,7 @@ export function ImportExportProductos({
           celda(producto.descripcion ?? ""),
           celda(producto.precio_venta),
           celda(producto.precio_cuotas ?? ""),
-          celda(producto.precio_costo),
+          celda(esAdmin ? producto.precio_costo : 0),
           celda(producto.stock_actual),
           celda(producto.imagen_url ?? ""),
         ].join(","),
@@ -119,37 +279,60 @@ export function ImportExportProductos({
     toast({ title: "Catálogo exportado", tone: "success" });
   };
 
-  const leerArchivo = (evento: ChangeEvent<HTMLInputElement>) => {
+  const leerArchivo = async (evento: ChangeEvent<HTMLInputElement>) => {
     const archivo = evento.target.files?.[0];
+    // Permite volver a elegir el mismo archivo en móvil (change no se repite).
+    evento.target.value = "";
     if (!archivo) return;
 
+    const id = ++lecturaId.current;
     setError(null);
     setFilas([]);
     setNombreArchivo(archivo.name);
+    setLeyendo(true);
 
-    Papa.parse<FilaCsv>(archivo, {
-      header: true,
-      skipEmptyLines: true,
-      transformHeader: (header) => header.replace(/^\uFEFF/, "").trim(),
-      complete: (resultado) => {
-        if (resultado.errors.length > 0) {
-          setError(resultado.errors[0].message);
-          return;
-        }
-        const columnas = (resultado.meta.fields ?? []).map((campo) =>
-          campo.replace(/^\uFEFF/, "").trim(),
-        );
-        const faltantes = COLUMNAS_OBLIGATORIAS.filter(
-          (columna) => !columnas.includes(columna),
-        );
-        if (faltantes.length > 0) {
-          setError(`Faltan columnas: ${faltantes.join(", ")}.`);
-          return;
-        }
-        setFilas(resultado.data);
-      },
-      error: (fallo) => setError(fallo.message),
-    });
+    try {
+      const extension = extensionDe(archivo.name);
+      if (!EXTENSIONES.has(extension)) {
+        throw new Error("Formato no permitido. Elegí un archivo .xlsx, .xls o .csv.");
+      }
+      if (archivo.size === 0) {
+        throw new Error("El archivo está vacío.");
+      }
+      if (archivo.size > MAX_BYTES) {
+        throw new Error(`El archivo supera el máximo de ${MAX_MB} MB.`);
+      }
+
+      const leido =
+        extension === "csv"
+          ? await leerCsv(archivo)
+          : await leerExcel(archivo);
+      if (id !== lecturaId.current) return;
+
+      const requeridas = esAdmin
+        ? COLUMNAS_OBLIGATORIAS
+        : COLUMNAS_OBLIGATORIAS.filter((columna) => columna !== "Precio_Costo");
+      const faltantes = requeridas.filter(
+        (columna) => !leido.columnas.includes(columna),
+      );
+      if (faltantes.length > 0) {
+        throw new Error(`Faltan columnas: ${faltantes.join(", ")}.`);
+      }
+      if (leido.filas.length === 0) {
+        throw new Error("El archivo no tiene productos.");
+      }
+      if (leido.filas.length > MAX_FILAS) {
+        throw new Error(`El archivo supera el máximo de ${MAX_FILAS} filas.`);
+      }
+
+      setFilas(leido.filas);
+    } catch (fallo) {
+      if (id === lecturaId.current) {
+        setError(fallo instanceof Error ? fallo.message : "No pudimos leer el archivo.");
+      }
+    } finally {
+      if (id === lecturaId.current) setLeyendo(false);
+    }
   };
 
   const importar = async () => {
@@ -178,17 +361,20 @@ export function ImportExportProductos({
       if (codigo) codigos.add(codigo.toLowerCase());
 
       const precioVenta = numero(fila.Precio_Venta);
-      const precioCosto = numero(fila.Precio_Costo);
-      const stock = Math.trunc(numero(fila.Stock_Actual));
-      if (
-        !Number.isFinite(precioVenta) ||
-        precioVenta < 0 ||
-        !Number.isFinite(precioCosto) ||
-        precioCosto < 0 ||
-        !Number.isFinite(stock) ||
-        stock < 0
-      ) {
-        setError(`Fila ${indice + 2}: precios o stock inválidos.`);
+      const precioCosto = esAdmin ? numero(fila.Precio_Costo) : 0;
+      const stockCrudo = numero(fila.Stock_Actual);
+      const stock = Math.trunc(stockCrudo);
+      const valoresValidos =
+        Number.isFinite(precioVenta) &&
+        precioVenta >= 0 &&
+        (!esAdmin || (Number.isFinite(precioCosto) && precioCosto >= 0)) &&
+        Number.isFinite(stockCrudo) &&
+        Number.isInteger(stockCrudo) &&
+        stockCrudo >= 0;
+      if (!valoresValidos) {
+        setError(
+          `Fila ${indice + 2}: precios inválidos o stock no entero/mayor o igual a 0.`,
+        );
         return;
       }
 
@@ -224,7 +410,7 @@ export function ImportExportProductos({
         descripcion: String(fila.Descripcion ?? "").trim() || null,
         precio_venta: precioVenta,
         precio_cuotas: precioCuotas,
-        precio_costo: precioCosto,
+        precio_costo: esAdmin ? precioCosto : 0,
         stock_actual: stock,
         imagen_url: String(fila.Imagen_URL ?? "").trim() || null,
         activo: true,
@@ -249,9 +435,7 @@ export function ImportExportProductos({
 
     await pullDataFromSupabase();
     setImportando(false);
-    setAbierto(false);
-    setFilas([]);
-    setNombreArchivo("");
+    cerrarImportacion();
     onImported?.();
     toast({
       title: `${inserts.length} productos importados`,
@@ -261,6 +445,9 @@ export function ImportExportProductos({
   };
 
   const total = useMemo(() => filas.length, [filas]);
+  const formatoArchivo = nombreArchivo
+    ? extensionDe(nombreArchivo).toUpperCase()
+    : "";
 
   return (
     <>
@@ -285,12 +472,9 @@ export function ImportExportProductos({
 
       <Sheet
         open={abierto}
-        onClose={() => {
-          setAbierto(false);
-          setError(null);
-        }}
+        onClose={cerrarImportacion}
         title="Importar Catálogo"
-        description="Subí un CSV con las mismas columnas que exportaste."
+        description="Subí un archivo Excel (.xlsx/.xls) o CSV (.csv) con las mismas columnas que exportaste."
       >
         <div className="space-y-4">
           <Card className="border-amber/30 bg-amber-soft/40 p-4">
@@ -303,28 +487,45 @@ export function ImportExportProductos({
             </p>
           </Card>
 
-          <input
-            ref={input}
-            type="file"
-            accept=".csv,text/csv"
-            onChange={leerArchivo}
-            className="sr-only"
-            aria-label="Elegir archivo CSV"
-          />
-
-          <button
-            type="button"
-            onClick={() => input.current?.click()}
-            className="focus-ring flex w-full flex-col items-center justify-center rounded-xl border border-dashed border-line-strong bg-surface-2/40 px-4 py-8 text-center transition hover:bg-surface-2"
+          <label
+            htmlFor={inputId}
+            className="focus-ring relative flex w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed border-line-strong bg-surface-2/40 px-4 py-8 text-center transition hover:bg-surface-2 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/30"
           >
-            <Upload aria-hidden="true" className="h-7 w-7 text-ink-3" />
+            {/*
+              El input real cubre todo el recuadro (opacity-0). Así el picker
+              nativo se abre con un tap directo en Android, iOS y PWA, sin el
+              `click()` programático sobre un input `sr-only` que iOS ignora.
+            */}
+            <input
+              id={inputId}
+              type="file"
+              accept={ACEPTA_ARCHIVOS}
+              onChange={(evento) => void leerArchivo(evento)}
+              aria-label="Elegir archivo Excel o CSV"
+              aria-busy={leyendo}
+              className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+            />
+            {leyendo ? (
+              <LoaderCircle
+                aria-hidden="true"
+                className="h-7 w-7 animate-spin text-ink-3"
+              />
+            ) : (
+              <Upload aria-hidden="true" className="h-7 w-7 text-ink-3" />
+            )}
             <span className="mt-2 text-sm font-semibold text-ink">
-              {nombreArchivo || "Elegir archivo CSV"}
+              {leyendo
+                ? "Leyendo archivo…"
+                : nombreArchivo || "Elegir archivo Excel o CSV"}
             </span>
             <span className="mt-1 text-xs text-ink-2">
-              {total > 0 ? `${total} filas detectadas` : "Formato .csv"}
+              {leyendo
+                ? "Un momento"
+                : total > 0
+                  ? `${total} filas detectadas${formatoArchivo ? ` · ${formatoArchivo}` : ""}`
+                  : `Formatos .xlsx, .xls y .csv · máx. ${MAX_MB} MB`}
             </span>
-          </button>
+          </label>
 
           <p className="text-xs text-ink-3">
             Columnas: {COLUMNAS.join(", ")}.
@@ -337,13 +538,13 @@ export function ImportExportProductos({
           ) : null}
 
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setAbierto(false)}>
+            <Button variant="ghost" onClick={cerrarImportacion}>
               Cancelar
             </Button>
             <Button
               onClick={() => void importar()}
               loading={importando}
-              disabled={total === 0}
+              disabled={total === 0 || leyendo}
               iconLeft={
                 importando ? (
                   <LoaderCircle className="h-4 w-4" />
