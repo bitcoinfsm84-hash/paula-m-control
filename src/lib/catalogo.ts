@@ -73,6 +73,8 @@ export interface ProductoCatalogo {
   /** Colores disponibles y su foto opcional (Fase 17). */
   variantes?: VarianteCatalogo[];
   precio_venta: number;
+  /** Fase 41: total del plan en cuotas (null = sólo contado). */
+  precio_cuotas?: number | null;
   /** Precio promocional (Fase 34). */
   precio_oferta?: number | null;
   /** Etiquetas comerciales (Fase 34). */

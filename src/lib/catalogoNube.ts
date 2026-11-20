@@ -83,6 +83,11 @@ function parseProducto(valor: unknown): ProductoCatalogo | null {
       fila.precio_oferta === null || fila.precio_oferta === undefined
         ? null
         : numero(fila.precio_oferta),
+    // Fase 41: `null` explícito = sólo contado (no se inventa un 0).
+    precio_cuotas:
+      fila.precio_cuotas === null || fila.precio_cuotas === undefined
+        ? null
+        : numero(fila.precio_cuotas),
     guia_talles: texto(fila.guia_talles),
     precio_venta: numero(fila.precio_venta),
     stock_actual: Math.max(0, Math.trunc(numero(fila.stock_actual))),

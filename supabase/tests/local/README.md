@@ -35,6 +35,7 @@ Resultado esperado: **exit code 0** en cada paso. La matriz RLS imprime
 | `20_rls_verificacion.sql` | Matriz de RLS con impersonación (`set local role authenticated`). Falla con `RAISE EXCEPTION`; termina en "TODO OK". |
 | `30_backfill_modos.ps1` | Evidencia de los 3 modos de backfill (ver abajo). |
 | `240_founders_lifetime.sql` | Fase A: licencias Founder/Lifetime (trazabilidad, auditoría, sin tope de equipo, MRR limpio y resguardo de saldo). |
+| `250_precio_cuotas.sql` | Fase 41 (D1): columna `productos.precio_cuotas` y catálogo público con 14 claves (contado + cuotas), sin exponer el costo. |
 
 ## Fase A — Founders / Lifetime (`240_founders_lifetime.sql`)
 
@@ -59,6 +60,41 @@ Requiere la Fase 24 (`fase24-tools-saas.sql`) aplicada antes. Secuencia completa
 
 Resultado esperado: **exit code 0** en cada paso y, al final,
 `TODO OK — Fase A (Founders/Lifetime) verificada`.
+
+## Fase 41 — Precio en cuotas (`250_precio_cuotas.sql`)
+
+Requiere las Fases 5, 10, 13, 17, 18 y 34 aplicadas antes (son las que crean las
+columnas que usan las RPC del catálogo). Resultado esperado:
+`TODO OK — Fase 41 (precio en cuotas) verificada`.
+
+```powershell
+.\.pgtest\pg.ps1 reset -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\00_bootstrap.sql -Name pr
+.\.pgtest\pg.ps1 exec -File schema.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\01_seed_datos.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\multi-tenant-fase1.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase2-1-catalogo-publico.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase3-equipo-invitaciones.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase4-suscripciones.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase5-identidad-negocio.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase6-invitaciones-link.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase10-consolidada.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase12-metricas-saas.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase13-slugs-productos.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase17-variantes-producto.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase18-tema-catalogo.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase24-tools-saas.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase34-catalogo-autovendible.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase40-founders-lifetime.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase41-precio-cuotas.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase41-precio-cuotas.sql -Name pr   # idempotencia
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\250_precio_cuotas.sql -Name pr
+```
+
+> Los tests `40_catalogo_publico.sql`, `100_catalogo_ecommerce.sql` y
+> `120_slugs_productos.sql` están anclados a sus cadenas históricas (esperan 10
+> claves). No se actualizan desde acá: el contrato vigente post-Fase 34 se
+> verifica en `250_precio_cuotas.sql`.
 
 ## Los 3 modos del backfill (script automático)
 

@@ -127,6 +127,8 @@ export interface ProductoInput {
   variantes?: VarianteProducto[];
   precio_costo: number;
   precio_venta: number;
+  /** Fase 41: total del plan en cuotas. `null` o ausente = sólo contado. */
+  precio_cuotas?: number | null;
   precio_oferta?: number | null;
   etiquetas?: string[];
   guia_talles?: string | null;
@@ -1173,6 +1175,7 @@ export function crearProductoLocal(
       guia_talles: productoData.guia_talles?.trim() || null,
       precio_costo: productoData.precio_costo,
       precio_venta: productoData.precio_venta,
+      precio_cuotas: productoData.precio_cuotas ?? null,
       stock_actual: productoData.stock_actual,
       imagen_url: productoData.imagen_url ?? null,
       activo: true,
@@ -1222,6 +1225,11 @@ export async function actualizarProductoLocal(
       guia_talles: datos.guia_talles?.trim() || null,
       precio_costo: conservarCosto ? actual.precio_costo : datos.precio_costo,
       precio_venta: datos.precio_venta,
+      // `undefined` = el formulario no tocó el campo (se conserva); `null` lo limpia.
+      precio_cuotas:
+        datos.precio_cuotas === undefined
+          ? (actual.precio_cuotas ?? null)
+          : datos.precio_cuotas,
       stock_actual: datos.stock_actual,
       imagen_url: datos.imagen_url ?? null,
       updated_at: new Date().toISOString(),

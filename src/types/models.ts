@@ -115,7 +115,13 @@ export interface Producto {
   /** Colores/variantes disponibles (Fase 17). */
   variantes?: VarianteProducto[];
   precio_costo: number;
+  /** Precio de contado (Fase 41 lo consagra como el precio "al contado"). */
   precio_venta: number;
+  /**
+   * Precio total del plan en cuotas (Fase 41). `null`/`undefined` = sólo contado.
+   * No es el monto por cuota: eso se deriva dividiendo por la cantidad.
+   */
+  precio_cuotas?: number | null;
   /** Precio promocional (Fase 34). */
   precio_oferta?: number | null;
   /** Etiquetas comerciales (Fase 34). */
