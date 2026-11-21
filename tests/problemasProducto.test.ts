@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { problemasProducto } from "../src/lib/producto.ts";
+import { fechaHoyBaseDatos, problemasProducto } from "../src/lib/producto.ts";
 
 /**
  * Bloque 1 (3.3) — detección de problemas de catálogo.
@@ -87,4 +87,16 @@ test("detecta un plan de cuotas menor al contado", () => {
     precio_cuotas: 900,
   }).map((p) => p.clave);
   assert.deepEqual(claves, ["cuotas_invalidas"]);
+});
+
+test("fechaHoyBaseDatos usa UTC (igual que current_date)", () => {
+  // 23:30 en Argentina ya es el d�a siguiente en UTC.
+  assert.equal(
+    fechaHoyBaseDatos(new Date("2026-11-21T23:30:00-03:00")),
+    "2026-11-22",
+  );
+  assert.equal(
+    fechaHoyBaseDatos(new Date("2026-11-21T12:00:00-03:00")),
+    "2026-11-21",
+  );
 });

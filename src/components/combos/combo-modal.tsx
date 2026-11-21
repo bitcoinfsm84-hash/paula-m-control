@@ -60,7 +60,8 @@ export function ComboModal({
   const archivoRef = useRef<HTMLInputElement | null>(null);
   const [etiqueta, setEtiqueta] = useState("");
   const [descuento, setDescuento] = useState("10");
-  const [activo, setActivo] = useState(true);
+  // C2: un combo nuevo nace oculto (borrador) hasta que la dueña lo publique.
+  const [activo, setActivo] = useState(false);
   const [items, setItems] = useState<Array<{ productoId: string; cantidad: number }>>([]);
   const [busqueda, setBusqueda] = useState("");
   const [categoria, setCategoria] = useState("Todas");
@@ -73,7 +74,7 @@ export function ComboModal({
     setImagenUrl(combo?.imagenUrl ?? "");
     setEtiqueta(combo?.etiqueta ?? "");
     setDescuento(String(combo?.descuentoPct ?? 10));
-    setActivo(combo?.activo ?? true);
+    setActivo(combo?.activo ?? false);
     setItems(
       combo?.items.map((item) => ({
         productoId: item.productoId,
@@ -393,7 +394,7 @@ export function ComboModal({
               onChange={(evento) => setDescuento(evento.target.value)}
             />
           </Field>
-          <div className="flex items-end">
+          <div className="space-y-1">
             <label className="flex items-center gap-2 text-sm text-ink-2">
               <input
                 type="checkbox"
@@ -403,6 +404,10 @@ export function ComboModal({
               />
               Visible en el catálogo
             </label>
+            <p className="text-xs text-ink-3">
+              Los combos nuevos se guardan ocultos. Publicalos con el ojo en la
+              lista.
+            </p>
           </div>
         </div>
 

@@ -38,6 +38,8 @@ import { obtenerDatosVendedor } from "@/lib/vendedoresNube";
  */
 
 export const dynamic = "force-dynamic";
+// Sin caché de datos: los combos y el stock se ven al instante.
+export const revalidate = 0;
 
 interface CatalogoPageProps {
   params: Promise<{ slug: string }>;
@@ -134,7 +136,13 @@ export default async function CatalogoPublicoPage({
   const referenciaInterna = referenciaInternaDe(vendedor?.rol, vendedor?.nombre);
 
   // Fase 58: combos activos y disponibles (si la migración no está, no rompe).
-  const combosPublicos = await consultarCombosPublicos(negocio.slug);
+  // Se pasa el catálogo visible y el negocio para un respaldo directo por si
+  // la RPC pública no está disponible o el schema cache quedó viejo.
+  const combosPublicos = await consultarCombosPublicos(
+    negocio.slug,
+    visibles,
+    negocio.id,
+  );
   const combos = combosPublicos.estado === "ok" ? combosPublicos.combos : [];
 
   // Fase 60: tira de "lo más guardado" (vacía si la migración no está).

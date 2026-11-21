@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Package, Pencil, Plus, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Package, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { ComboModal } from "@/components/combos/combo-modal";
 import { cn } from "@/lib/utils";
 import {
   consultarCombosPublicos,
+  cambiarActivoComboNube,
   eliminarComboNube,
   listarCombosNube,
   textoMotivoNoPublicado,
@@ -42,6 +43,7 @@ export default function CombosPage() {
   });
   const [aEliminar, setAEliminar] = useState<ComboAdmin | null>(null);
   const [eliminando, setEliminando] = useState(false);
+  const [cambiandoActivo, setCambiandoActivo] = useState<string | null>(null);
   // C5: diagnóstico de la RPC pública de combos.
   const [avisoVidriera, setAvisoVidriera] = useState<string | null>(null);
 
@@ -137,6 +139,36 @@ export default function CombosPage() {
     void cargar();
   };
 
+  // C2: publicar/ocultar con un clic desde la tarjeta.
+  const alternarActivo = async (combo: ComboAdmin) => {
+    const publicar = !combo.activo;
+    setCambiandoActivo(combo.id);
+    const resultado = await cambiarActivoComboNube(
+      combo.id,
+      publicar,
+      negocioId,
+    );
+    setCambiandoActivo(null);
+
+    if (!resultado.ok) {
+      toast({
+        title: publicar ? "No pudimos publicar el combo" : "No pudimos ocultarlo",
+        description: resultado.error,
+        tone: "error",
+      });
+      return;
+    }
+
+    toast({
+      title: publicar ? "Combo publicado" : "Combo oculto",
+      description: publicar
+        ? "Ya aparece en el catálogo público."
+        : "Dejó de mostrarse en el catálogo público.",
+      tone: "success",
+    });
+    void cargar();
+  };
+
   return (
     <div className="space-y-5 pb-8">
       <PageHeader
@@ -200,9 +232,11 @@ export default function CombosPage() {
                     <h2 className="min-w-0 flex-1 truncate font-semibold text-ink">
                       {combo.nombre}
                     </h2>
-                    {combo.estado ? (
+                    {!combo.activo ? (
+                      <Badge tone="neutral">Oculto</Badge>
+                    ) : combo.estado ? (
                       <Badge tone={combo.estado.publicado ? "accent" : "danger"}>
-                        {combo.estado.publicado ? "Visible en catálogo" : "No visible"}
+                        {combo.estado.publicado ? "Publicado" : "No visible"}
                       </Badge>
                     ) : (
                       <Badge tone="neutral">Sin verificar</Badge>
@@ -227,7 +261,7 @@ export default function CombosPage() {
                       </span>
                     ) : null}
                   </p>
-                  {combo.estado && !combo.estado.publicado ? (
+                  {combo.activo && combo.estado && !combo.estado.publicado ? (
                     <p className="text-xs font-medium text-danger">
                       {textoMotivoNoPublicado(combo.estado.motivo)}. Corregilo para
                       que se vea en el catálogo.
@@ -258,6 +292,24 @@ export default function CombosPage() {
                         Corregir
                       </Button>
                     )}
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => void alternarActivo(combo)}
+                      disabled={cambiandoActivo === combo.id}
+                      aria-label={
+                        combo.activo
+                          ? `Ocultar ${combo.nombre}`
+                          : `Publicar ${combo.nombre}`
+                      }
+                      title={combo.activo ? "Ocultar combo" : "Publicar combo"}
+                    >
+                      {combo.activo ? (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </Button>
                     <Button
                       size="icon"
                       variant="ghost"

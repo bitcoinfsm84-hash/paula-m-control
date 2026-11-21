@@ -46,6 +46,17 @@ export function fechaHoyLocal(ahora: Date = new Date()): string {
 }
 
 /**
+ * Fecha `YYYY-MM-DD` en UTC.
+ *
+ * Es la misma que usa `current_date` en Supabase (la base corre en UTC). Sirve
+ * para que el panel de combos evalúe `oculto_hasta` igual que la RPC pública y
+ * no haya diferencias cerca de la medianoche argentina.
+ */
+export function fechaHoyBaseDatos(ahora: Date = new Date()): string {
+  return ahora.toISOString().slice(0, 10);
+}
+
+/**
  * Estado de visibilidad de un producto en el catálogo.
  *
  * - `oculto=false` (o ausente) → `visible`.

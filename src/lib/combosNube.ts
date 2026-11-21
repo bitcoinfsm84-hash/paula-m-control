@@ -1,6 +1,6 @@
 import { getSupabaseClient, getSupabaseSession } from "@/lib/supabase/client";
 import { getSupabasePublico } from "@/lib/supabase/publico";
-import { fechaHoyLocal } from "@/lib/producto";
+import { fechaHoyBaseDatos } from "@/lib/producto";
 import type { ComboCatalogo, ItemComboCatalogo } from "@/lib/combos";
 
 /**
@@ -101,6 +101,8 @@ export type EstadoCombos =
 /** Combos activos y disponibles del catálogo público. */
 export async function consultarCombosPublicos(
   slug: string,
+  catalogo?: readonly import("@/lib/catalogo").ProductoCatalogo[],
+  negocioId?: string | null,
 ): Promise<EstadoCombos> {
   const cliente = getSupabasePublico();
   if (!cliente) return { estado: "no_sql" };
@@ -111,6 +113,18 @@ export async function consultarCombosPublicos(
     });
 
     if (error) {
+      // Respaldo: si la RPC no está disponible, leemos las tablas públicas
+      // (RLS sólo deja combos activos y sus ítems) y enriquecemos con el
+      // catálogo ya cargado. Así el combo aparece sin depender del schema
+      // cache de PostgREST.
+      const respaldo = await combosDesdeTablas(
+        negocioId,
+        catalogo,
+        cliente,
+      );
+      if (respaldo && respaldo.length > 0) {
+        return { estado: "ok", combos: respaldo };
+      }
       return esFuncionInexistente(error)
         ? { estado: "no_sql" }
         : { estado: "error", error: error.message };
@@ -119,19 +133,158 @@ export async function consultarCombosPublicos(
     const fila = comoObjeto(Array.isArray(data) ? data[0] : data);
     if (!fila) return { estado: "ok", combos: [] };
     const lista = Array.isArray(fila.combos) ? fila.combos : [];
+    const parseados = lista
+      .map(parseCombo)
+      .filter((combo): combo is ComboCatalogo => combo !== null);
 
-    return {
-      estado: "ok",
-      combos: lista
-        .map(parseCombo)
-        .filter((combo): combo is ComboCatalogo => combo !== null),
-    };
+    // Si la RPC devuelve vacío pero las tablas tienen combos activos, usar el
+    // respaldo (evita una vista vacía por datos/schema desactualizados).
+    if (parseados.length === 0) {
+      const respaldo = await combosDesdeTablas(
+        negocioId,
+        catalogo,
+        cliente,
+      );
+      if (respaldo && respaldo.length > 0) {
+        return { estado: "ok", combos: respaldo };
+      }
+    }
+
+    return { estado: "ok", combos: parseados };
   } catch (fallo) {
+    const respaldo = await combosDesdeTablas(
+      negocioId,
+      catalogo,
+      getSupabasePublico(),
+    ).catch(() => []);
+    if (respaldo && respaldo.length > 0) {
+      return { estado: "ok", combos: respaldo };
+    }
     return {
       estado: "error",
       error: fallo instanceof Error ? fallo.message : "Error de red.",
     };
   }
+}
+
+/**
+ * Respaldo sin RPC: combos activos + ítems directo de las tablas públicas.
+ *
+ * Sólo usa los productos que la vidriera ya considera visibles (`catalogo`),
+ * así respeta stock/activo/oculto aunque la RPC no esté.
+ */
+async function combosDesdeTablas(
+  negocioId: string | null | undefined,
+  catalogo: readonly import("@/lib/catalogo").ProductoCatalogo[] | undefined,
+  cliente: ReturnType<typeof getSupabasePublico>,
+): Promise<ComboCatalogo[] | null> {
+  const idNegocio = String(negocioId ?? "").trim();
+  if (!cliente || !idNegocio || !catalogo || catalogo.length === 0) return null;
+
+  const mapa = new Map(catalogo.map((producto) => [producto.id, producto]));
+
+  const { data: filasCombos, error } = await cliente
+    .from("combos")
+    .select(
+      "id, slug, nombre, descripcion, imagen_url, etiqueta, descuento_pct, activo",
+    )
+    .eq("negocio_id", idNegocio)
+    .eq("activo", true)
+    .order("nombre", { ascending: true });
+
+  if (error || !Array.isArray(filasCombos) || filasCombos.length === 0) {
+    return null;
+  }
+
+  const combos = filasCombos
+    .map((fila) => {
+      const objeto = comoObjeto(fila);
+      const id = objeto ? texto(objeto.id) : null;
+      if (!objeto || !id) return null;
+      return {
+        id,
+        slug: texto(objeto.slug),
+        nombre: texto(objeto.nombre) ?? "",
+        descripcion: texto(objeto.descripcion),
+        imagen_url: texto(objeto.imagen_url),
+        etiqueta: texto(objeto.etiqueta),
+        descuento_pct: Math.min(50, Math.max(0, numero(objeto.descuento_pct))),
+      };
+    })
+    .filter(
+      (fila): fila is NonNullable<typeof fila> => fila !== null && Boolean(fila.nombre),
+    );
+
+  if (combos.length === 0) return null;
+
+  const { data: filasItems, error: errorItems } = await cliente
+    .from("combo_items")
+    .select("combo_id, producto_id, cantidad, orden")
+    .in(
+      "combo_id",
+      combos.map((combo) => combo.id),
+    );
+
+  if (errorItems || !Array.isArray(filasItems)) return null;
+
+  const itemsPorCombo = new Map<
+    string,
+    Array<{ producto_id: string; cantidad: number; orden: number }>
+  >();
+  for (const fila of filasItems) {
+    const objeto = comoObjeto(fila);
+    const comboId = objeto ? texto(objeto.combo_id) : null;
+    const productoId = objeto ? texto(objeto.producto_id) : null;
+    if (!objeto || !comboId || !productoId) continue;
+    const lista = itemsPorCombo.get(comboId) ?? [];
+    lista.push({
+      producto_id: productoId,
+      cantidad: Math.min(99, Math.max(1, Math.trunc(numero(objeto.cantidad)))),
+      orden: Math.trunc(numero(objeto.orden)),
+    });
+    itemsPorCombo.set(comboId, lista);
+  }
+
+  const resultado: ComboCatalogo[] = [];
+  for (const combo of combos) {
+    const items = (itemsPorCombo.get(combo.id) ?? [])
+      .slice()
+      .sort((a, b) => a.orden - b.orden)
+      .map((item) => {
+        const producto = mapa.get(item.producto_id);
+        if (!producto) return null;
+        return {
+          producto_id: producto.id,
+          nombre: producto.nombre,
+          categoria: producto.categoria,
+          precio_venta: producto.precio_venta,
+          precio_oferta: producto.precio_oferta ?? null,
+          precio_cuotas: producto.precio_cuotas ?? null,
+          cantidad_cuotas: producto.cantidad_cuotas ?? null,
+          imagen_url: producto.imagen_url,
+          codigo: producto.codigo ?? null,
+          slug: producto.slug ?? null,
+          stock_actual: producto.stock_actual,
+          cantidad: item.cantidad,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+
+    if (items.length >= 2) {
+      resultado.push({
+        id: combo.id,
+        slug: combo.slug,
+        nombre: combo.nombre,
+        descripcion: combo.descripcion,
+        imagen_url: combo.imagen_url,
+        etiqueta: combo.etiqueta,
+        descuento_pct: combo.descuento_pct,
+        items,
+      });
+    }
+  }
+
+  return resultado;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -205,7 +358,7 @@ function ocultoVigente(fila: ProductoNube, hoy: string): boolean {
 export function calcularEstadoPublicacion(
   combo: Pick<ComboAdmin, "items" | "activo">,
   productos: ReadonlyMap<string, ProductoNube>,
-  hoy: string = fechaHoyLocal(),
+  hoy: string = fechaHoyBaseDatos(),
 ): EstadoPublicacion {
   let itemsEnNube = 0;
   let itemsDisponibles = 0;
@@ -499,7 +652,7 @@ export async function verificarProductosNube(
   const cliente = getSupabaseClient();
   if (!cliente || unicos.length === 0) return mapa;
 
-  const hoy = fechaHoyLocal();
+  const hoy = fechaHoyBaseDatos();
   try {
     const { data, error } = await cliente
       .from("productos")
@@ -562,6 +715,45 @@ export async function combosConProducto(
     return combos;
   } catch {
     return [];
+  }
+}
+
+/** Publica u oculta un combo con un solo update (sin tocar sus ítems). */
+export async function cambiarActivoComboNube(
+  id: string,
+  activo: boolean,
+  negocioId?: string | null,
+): Promise<ResultadoCombo> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, error: "Supabase no configurado." };
+
+  const negocioFiltro = String(negocioId ?? "").trim();
+  if (!negocioFiltro) {
+    return { ok: false, error: "No encontramos el negocio del combo." };
+  }
+
+  try {
+    const { data, error } = await cliente
+      .from("combos")
+      .update({ activo, actualizado_en: new Date().toISOString() })
+      .eq("id", id)
+      .eq("negocio_id", negocioFiltro)
+      .select("id")
+      .maybeSingle();
+
+    if (error) return { ok: false, error: error.message };
+    if (!data) {
+      return {
+        ok: false,
+        error: "No se cambió: no tenés permiso o el combo ya no existe.",
+      };
+    }
+    return { ok: true };
+  } catch (fallo) {
+    return {
+      ok: false,
+      error: fallo instanceof Error ? fallo.message : "Error de red.",
+    };
   }
 }
 
