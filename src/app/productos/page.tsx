@@ -1012,6 +1012,7 @@ export default function ProductosPage() {
           open={revisarAbierto}
           onClose={() => setRevisarAbierto(false)}
           productos={productos}
+          negocioId={negocio.id}
           onEditar={(producto) => {
             setRevisarAbierto(false);
             abrirEdicion(producto);

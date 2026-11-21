@@ -26,11 +26,13 @@ export function RevisarCatalogo({
   open,
   onClose,
   productos,
+  negocioId,
   onEditar,
 }: {
   open: boolean;
   onClose: () => void;
   productos: Producto[];
+  negocioId?: string | null;
   onEditar: (producto: Producto) => void;
 }) {
   const [combosNoVisibles, setCombosNoVisibles] = useState<ComboAdmin[]>([]);
@@ -40,7 +42,7 @@ export function RevisarCatalogo({
     if (!open) return;
     let activo = true;
     setCargandoCombos(true);
-    void listarCombosNube()
+    void listarCombosNube(negocioId)
       .then((resultado) => {
         if (!activo) return;
         setCombosNoVisibles(
@@ -58,7 +60,7 @@ export function RevisarCatalogo({
     return () => {
       activo = false;
     };
-  }, [open]);
+  }, [open, negocioId]);
 
   const conProblemas = useMemo(
     () =>

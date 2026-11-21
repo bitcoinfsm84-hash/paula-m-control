@@ -17,6 +17,7 @@ import { SinPermiso } from "@/components/auth/SinPermiso";
 import { ComboModal } from "@/components/combos/combo-modal";
 import { cn } from "@/lib/utils";
 import {
+  consultarCombosPublicos,
   eliminarComboNube,
   listarCombosNube,
   textoMotivoNoPublicado,
@@ -41,10 +42,12 @@ export default function CombosPage() {
   });
   const [aEliminar, setAEliminar] = useState<ComboAdmin | null>(null);
   const [eliminando, setEliminando] = useState(false);
+  // C5: diagnóstico de la RPC pública de combos.
+  const [avisoVidriera, setAvisoVidriera] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
     setCargando(true);
-    const resultado = await listarCombosNube();
+    const resultado = await listarCombosNube(negocioId);
     setCargando(false);
     if (!resultado.ok) {
       setError(resultado.error ?? "No pudimos cargar los combos.");
@@ -52,7 +55,39 @@ export default function CombosPage() {
     }
     setError("");
     setCombos(resultado.combos);
-  }, []);
+  }, [negocioId]);
+
+  // C5: si la vidriera pública no puede leer combos, avisarlo en el panel.
+  useEffect(() => {
+    let activo = true;
+    if (!negocio.slug) {
+      setAvisoVidriera(null);
+      return;
+    }
+    void consultarCombosPublicos(negocio.slug)
+      .then((estado) => {
+        if (!activo) return;
+        if (estado.estado === "ok") {
+          setAvisoVidriera(null);
+          return;
+        }
+        setAvisoVidriera(
+          estado.estado === "no_sql"
+            ? "La vidriera pública no encuentra la función de combos. Aplicá la Fase 58 en Supabase y recargá el schema cache (NOTIFY pgrst, 'reload schema')."
+            : `La vidriera pública no responde: ${
+                estado.error ?? "revisá la Fase 58 y el schema cache de Supabase."
+              }`,
+        );
+      })
+      .catch(() => {
+        if (activo) {
+          setAvisoVidriera("La vidriera pública no responde. Revisá la Fase 58 en Supabase.");
+        }
+      });
+    return () => {
+      activo = false;
+    };
+  }, [negocio.slug]);
 
   useEffect(() => {
     if (!editarProductos) return;
@@ -87,7 +122,7 @@ export default function CombosPage() {
   const confirmarEliminacion = async () => {
     if (!aEliminar) return;
     setEliminando(true);
-    const resultado = await eliminarComboNube(aEliminar.id);
+    const resultado = await eliminarComboNube(aEliminar.id, negocioId);
     setEliminando(false);
     if (!resultado.ok) {
       toast({
@@ -119,6 +154,15 @@ export default function CombosPage() {
           </Button>
         }
       />
+
+      {avisoVidriera ? (
+        <p
+          role="status"
+          className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-amber"
+        >
+          {avisoVidriera}
+        </p>
+      ) : null}
 
       {error ? (
         <p

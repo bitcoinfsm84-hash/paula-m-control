@@ -287,7 +287,7 @@ function sanitizar(datos: EntradaCombo) {
 }
 
 /** Lista los combos del negocio (staff), con sus ítems. */
-export async function listarCombosNube(): Promise<{
+export async function listarCombosNube(negocioId?: string | null): Promise<{
   ok: boolean;
   combos: ComboAdmin[];
   error?: string;
@@ -295,13 +295,17 @@ export async function listarCombosNube(): Promise<{
   const cliente = getSupabaseClient();
   if (!cliente) return { ok: false, combos: [], error: "Supabase no configurado." };
 
+  const negocioFiltro = String(negocioId ?? "").trim();
+
   try {
-    const { data, error } = await cliente
+    const consulta = cliente
       .from("combos")
       .select(
         "id, slug, nombre, descripcion, imagen_url, etiqueta, descuento_pct, activo, combo_items(producto_id, cantidad, orden)",
-      )
-      .order("nombre", { ascending: true });
+      );
+    const { data, error } = negocioFiltro
+      ? await consulta.eq("negocio_id", negocioFiltro).order("nombre", { ascending: true })
+      : await consulta.order("nombre", { ascending: true });
 
     if (error) return { ok: false, combos: [], error: error.message };
 
@@ -562,13 +566,30 @@ export async function combosConProducto(
 }
 
 /** Elimina un combo (los ítems caen por cascade). */
-export async function eliminarComboNube(id: string): Promise<ResultadoCombo> {
+export async function eliminarComboNube(
+  id: string,
+  negocioId?: string | null,
+): Promise<ResultadoCombo> {
   const cliente = getSupabaseClient();
   if (!cliente) return { ok: false, error: "Supabase no configurado." };
 
+  const negocioFiltro = String(negocioId ?? "").trim();
+
   try {
-    const { error } = await cliente.from("combos").delete().eq("id", id);
+    const consulta = cliente.from("combos").delete().eq("id", id);
+    const { data, error } = negocioFiltro
+      ? await consulta.eq("negocio_id", negocioFiltro).select("id")
+      : await consulta.select("id");
+
     if (error) return { ok: false, error: error.message };
+    // RLS puede devolver 204 sin error y 0 filas: eso NO es un borrado.
+    if (!Array.isArray(data) || data.length === 0) {
+      return {
+        ok: false,
+        error:
+          "No se borró: no tenés permiso de dueña o el combo ya no existe.",
+      };
+    }
     return { ok: true };
   } catch (fallo) {
     return {

@@ -1,8 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
-import { AlertTriangle, Minus, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Camera,
+  Minus,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
@@ -13,6 +22,7 @@ import { sincronizarAhora } from "@/db/syncEngine";
 import { formatMoney } from "@/lib/format";
 import { MAX_DESCUENTO_COMBO } from "@/lib/combos";
 import { problemasProducto } from "@/lib/producto";
+import { subirImagenProducto } from "@/lib/storageProductos";
 import {
   guardarComboNube,
   verificarProductosNube,
@@ -46,6 +56,8 @@ export function ComboModal({
   const [nombre, setNombre] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [imagenUrl, setImagenUrl] = useState("");
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
+  const archivoRef = useRef<HTMLInputElement | null>(null);
   const [etiqueta, setEtiqueta] = useState("");
   const [descuento, setDescuento] = useState("10");
   const [activo, setActivo] = useState(true);
@@ -226,6 +238,45 @@ export function ComboModal({
     onClose();
   };
 
+  const subirFoto = async (evento: ChangeEvent<HTMLInputElement>) => {
+    const archivo = evento.target.files?.[0] ?? null;
+    evento.target.value = "";
+    if (!archivo) return;
+
+    setSubiendoFoto(true);
+    const resultado = await subirImagenProducto(archivo, negocioId);
+    setSubiendoFoto(false);
+
+    if (!resultado.ok) {
+      toast({
+        title: "No pudimos subir la foto",
+        description: resultado.error,
+        tone: "error",
+      });
+      return;
+    }
+    if (resultado.local) {
+      toast({
+        title: "Modo local",
+        description:
+          "Activá la nube (Supabase) para subir fotos de combos. Mientras tanto podés pegar una URL.",
+        tone: "info",
+      });
+      return;
+    }
+    if (!resultado.url) {
+      toast({
+        title: "No pudimos subir la foto",
+        description: "Probá de nuevo o pegá una URL.",
+        tone: "error",
+      });
+      return;
+    }
+
+    setImagenUrl(resultado.url);
+    toast({ title: "Foto subida", tone: "success" });
+  };
+
   const nombreDe = (productoId: string) =>
     disponible.find((producto) => producto.id === productoId)?.nombre ?? "Producto";
 
@@ -260,16 +311,60 @@ export function ComboModal({
           />
         </Field>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Imagen (URL, opcional)" htmlFor="combo-imagen">
-            <Input
-              id="combo-imagen"
-              value={imagenUrl}
-              onChange={(evento) => setImagenUrl(evento.target.value)}
-              placeholder="https://…"
-              inputMode="url"
-            />
+        <div className="space-y-2">
+          <Field label="Imagen del combo (opcional)" htmlFor="combo-imagen">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                id="combo-imagen"
+                value={imagenUrl}
+                onChange={(evento) => setImagenUrl(evento.target.value)}
+                placeholder="https://…"
+                inputMode="url"
+                className="min-w-0 flex-1"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => archivoRef.current?.click()}
+                disabled={subiendoFoto}
+                className="shrink-0"
+                iconLeft={<Camera className="h-4 w-4" aria-hidden="true" />}
+              >
+                {subiendoFoto ? "Subiendo…" : "Subir foto"}
+              </Button>
+            </div>
           </Field>
+          <input
+            ref={archivoRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            onChange={(evento) => void subirFoto(evento)}
+          />
+          <p className="text-xs text-ink-3">
+            Subí una foto desde el dispositivo o pegá una URL.
+          </p>
+          {imagenUrl ? (
+            <div className="flex items-center gap-2">
+              <img
+                src={imagenUrl}
+                alt="Vista previa de la imagen del combo"
+                className="h-16 w-16 rounded-md border border-line object-cover"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setImagenUrl("")}
+                iconLeft={<X className="h-4 w-4" aria-hidden="true" />}
+              >
+                Quitar foto
+              </Button>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Etiqueta (opcional)" htmlFor="combo-etiqueta">
             <Input
               id="combo-etiqueta"
