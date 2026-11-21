@@ -2,10 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  codigoAutomatico,
   codigoEnUso,
   construirCopiaProducto,
   nombreCopia,
   normalizarCodigo,
+  prefijoCodigo,
 } from "../src/lib/producto.ts";
 import { construirCategorias } from "../src/components/productos/categorias.ts";
 
@@ -189,4 +191,63 @@ test("construirCopiaProducto respeta el rol y no comparte referencias", () => {
   assert.deepEqual(minimo.variantes, []);
   assert.deepEqual(minimo.etiquetas, []);
   assert.equal(minimo.codigo, null);
+});
+
+/* -------------------------------------------------------------------------- */
+/* Fase 53 — SKU automático                                                   */
+/* -------------------------------------------------------------------------- */
+
+test("prefijoCodigo sale de la categoría (o del nombre) sin acentos", () => {
+  assert.equal(prefijoCodigo("Zapatillas", "Calzado"), "CALZ");
+  assert.equal(prefijoCodigo("Diseño", "Accesorios"), "ACCE");
+  assert.equal(prefijoCodigo("Zapatillas", ""), "ZAPA");
+  assert.equal(prefijoCodigo("Ñandú", null), "NAND");
+  // Sin nombre ni categoría: prefijo seguro.
+  assert.equal(prefijoCodigo("", ""), "PROD");
+  assert.equal(prefijoCodigo(null, undefined), "PROD");
+  // Categorías con símbolos.
+  assert.equal(prefijoCodigo("X", "  ropa / kids "), "ROPA");
+});
+
+test("codigoAutomatico arranca en 001 y evita colisiones", () => {
+  assert.equal(codigoAutomatico("Zapatillas", "Calzado", []), "CALZ-001");
+
+  const existentes = [
+    { codigo: "CALZ-001" },
+    { codigo: "calz-002" }, // case-insensitive
+    { codigo: null },
+  ];
+  assert.equal(codigoAutomatico("Zapatillas", "Calzado", existentes), "CALZ-003");
+
+  // Otro prefijo arranca su propio correlativo.
+  assert.equal(
+    codigoAutomatico("Aritos", "Accesorios", existentes),
+    "ACCE-001",
+  );
+});
+
+test("codigoAutomatico no repite aunque el original use minúsculas", () => {
+  const existentes = [{ codigo: "calz-001" }, { codigo: "CALZ-002" }];
+  assert.equal(codigoAutomatico("Zapatillas", "Calzado", existentes), "CALZ-003");
+});
+
+test("duplicar con conCodigo genera un SKU nuevo y no copia el original", () => {
+  const original = {
+    nombre: "Zapatillas",
+    categoria: "Calzado",
+    codigo: "CALZ-001",
+    precio_venta: 1000,
+    precio_costo: 500,
+    stock_actual: 3,
+  };
+
+  const sinCodigo = construirCopiaProducto(original, [original], { esAdmin: true });
+  assert.equal(sinCodigo.codigo, null);
+
+  const conCodigo = construirCopiaProducto(original, [original], {
+    esAdmin: true,
+    conCodigo: true,
+  });
+  assert.equal(conCodigo.codigo, "CALZ-002");
+  assert.equal(conCodigo.nombre, "Zapatillas (copia)");
 });

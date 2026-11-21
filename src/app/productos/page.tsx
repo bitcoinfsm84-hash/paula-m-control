@@ -148,7 +148,11 @@ export default function ProductosPage() {
     if (!editarProductos || duplicandoId) return;
     setDuplicandoId(producto.id);
     try {
-      const datos = construirCopiaProducto(producto, productos, { esAdmin });
+      const datos = construirCopiaProducto(producto, productos, {
+        esAdmin,
+        // F3: la copia nace con un SKU único (CALZ-002, …) sin pisar el original.
+        conCodigo: true,
+      });
       const copia = await crearProductoLocal(datos);
       toast({
         title: "Copia creada",

@@ -32,6 +32,59 @@ export function codigoEnUso(
 }
 
 /* -------------------------------------------------------------------------- */
+/* SKU automático (Fase 53 / F3)                                              */
+/* -------------------------------------------------------------------------- */
+
+/** Tope de largo del código generado. */
+const MAX_CODIGO_AUTOMATICO = 24;
+
+/**
+ * Prefijo del código a partir de la categoría (o del nombre si no hay).
+ *
+ * Toma la primera palabra con letras/números, sin acentos ni símbolos, y usa
+ * hasta 4 caracteres en mayúsculas. Ej.: "Calzado" → `CALZ`, "Diseño" → `DISEN`.
+ */
+export function prefijoCodigo(
+  nombre: string | null | undefined,
+  categoria: string | null | undefined,
+): string {
+  const base = nombreComparable(categoria) || nombreComparable(nombre);
+  const palabra = base.split(" ").find((parte) => /[a-z0-9]/.test(parte)) ?? "";
+  const limpio = palabra.replace(/[^a-z0-9]/g, "");
+  return (limpio.slice(0, 4) || "PROD").toUpperCase();
+}
+
+/**
+ * Código único sugerido: `PREFIJO-001`, `PREFIJO-002`, …
+ *
+ * Compara contra los códigos ya usados (sin distinguir mayúsculas) para no
+ * repetir. Pensado para crear y para duplicar sin chocar con el original.
+ */
+export function codigoAutomatico(
+  nombre: string | null | undefined,
+  categoria: string | null | undefined,
+  existentes: ReadonlyArray<{ codigo?: string | null }> = [],
+): string {
+  const prefijo = prefijoCodigo(nombre, categoria);
+  const usados = new Set(
+    existentes
+      .map((producto) => normalizarCodigo(producto.codigo)?.toLowerCase())
+      .filter((codigo): codigo is string => Boolean(codigo)),
+  );
+
+  for (let numero = 1; numero <= 999; numero += 1) {
+    const candidato = `${prefijo}-${String(numero).padStart(3, "0")}`;
+    if (!usados.has(candidato.toLowerCase())) return candidato;
+  }
+
+  // Salida de emergencia: nunca devuelve un código vacío.
+  return `${prefijo}-${String(Date.now()).slice(-6)}`.slice(
+    0,
+    MAX_CODIGO_AUTOMATICO,
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /* Duplicar producto (Fase 44)                                                */
 /* -------------------------------------------------------------------------- */
 
@@ -145,19 +198,22 @@ function monto(valor: number | null | undefined): number {
  */
 export function construirCopiaProducto(
   producto: ProductoOrigen,
-  existentes: ReadonlyArray<{ nombre: string }> = [],
-  opciones: { esAdmin: boolean } = { esAdmin: false },
+  existentes: ReadonlyArray<{ nombre: string; codigo?: string | null }> = [],
+  opciones: { esAdmin: boolean; conCodigo?: boolean } = { esAdmin: false },
 ): CopiaProductoInput {
   const variantes = (producto.variantes ?? []).map((variante) => ({
     color: variante.color,
     imagen: variante.imagen ?? null,
   }));
+  const categoria = (producto.categoria ?? "").trim() || "General";
 
   return {
     nombre: nombreCopia(producto.nombre, existentes),
-    categoria: (producto.categoria ?? "").trim() || "General",
-    // La copia nace sin SKU: se lo carga después si hace falta.
-    codigo: null,
+    categoria,
+    // F3: la copia puede nacer con un SKU único (nunca el del original).
+    codigo: opciones.conCodigo
+      ? codigoAutomatico(producto.nombre, categoria, existentes)
+      : null,
     descripcion: producto.descripcion ?? null,
     variantes,
     etiquetas: [...(producto.etiquetas ?? [])],

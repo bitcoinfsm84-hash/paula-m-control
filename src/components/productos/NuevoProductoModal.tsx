@@ -27,7 +27,7 @@ import {
   type EtiquetaProducto,
 } from "@/lib/catalogo";
 import { formatMoney } from "@/lib/format";
-import { codigoEnUso, normalizarCodigo } from "@/lib/producto";
+import { codigoAutomatico, codigoEnUso, normalizarCodigo } from "@/lib/producto";
 import { subirImagenProducto, eliminarImagenProductoAnterior } from "@/lib/storageProductos";
 import type { Producto } from "@/types/models";
 
@@ -499,16 +499,31 @@ export function NuevoProductoModal({
             htmlFor="producto-codigo"
             hint="Opcional y único en tu negocio."
           >
-            <Input
-              id="producto-codigo"
-              value={codigo}
-              onChange={(evento) => setCodigo(evento.target.value)}
-              placeholder="Ej. VES-001"
-              autoCapitalize="characters"
-              autoComplete="off"
-              spellCheck={false}
-              className="font-mono uppercase"
-            />
+            <div className="flex gap-2">
+              <Input
+                id="producto-codigo"
+                value={codigo}
+                onChange={(evento) => setCodigo(evento.target.value)}
+                placeholder="Ej. VES-001"
+                autoCapitalize="characters"
+                autoComplete="off"
+                spellCheck={false}
+                className="font-mono uppercase"
+              />
+              {/* F3: sugiere un SKU único a partir de categoría/nombre. */}
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={() =>
+                  setCodigo(codigoAutomatico(nombre, categoria, productos))
+                }
+                title="Generar un código único"
+                className="shrink-0"
+              >
+                Generar
+              </Button>
+            </div>
           </Field>
 
           <Field

@@ -62,7 +62,7 @@ import {
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
 import type { CuotaCalculada } from "@/lib/cuotasCalculator";
-import { codigoEnUso, normalizarCodigo } from "@/lib/producto";
+import { codigoAutomatico, codigoEnUso, normalizarCodigo } from "@/lib/producto";
 import type {
   Cliente,
   ClienteConDeuda,
@@ -1189,12 +1189,19 @@ export function crearProductoLocal(
   return db.transaction("rw", [db.productos, db.sync_queue], async () => {
     const ahora = new Date().toISOString();
     const uid = userIdDeEscritura(userId);
-    const codigo = normalizarCodigo(productoData.codigo);
+    const existentes = await db.productos.toArray();
+    let codigo = normalizarCodigo(productoData.codigo);
     if (codigo) {
-      const existentes = await db.productos.toArray();
       if (codigoEnUso(existentes, codigo)) {
         throw new Error(`El código ${codigo} ya lo usa otro producto.`);
       }
+    } else {
+      // F3: sin SKU se genera uno único para no duplicar códigos en silencio.
+      codigo = codigoAutomatico(
+        productoData.nombre,
+        productoData.categoria,
+        existentes,
+      );
     }
 
     const base: Producto = {
