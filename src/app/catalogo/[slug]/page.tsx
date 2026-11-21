@@ -107,6 +107,11 @@ export default async function CatalogoPublicoPage({
   const referido = normalizarReferido(
     typeof consulta.ref === "string" ? consulta.ref : null,
   );
+  // F2: link directo a un combo (`?combo=<slug>`); se valida en la vidriera.
+  const comboInicial =
+    typeof consulta.combo === "string"
+      ? consulta.combo.trim().slice(0, 80) || null
+      : null;
   const datos = await leerCatalogo(slug);
 
   // Fase 45: 404 sólo si el catálogo realmente no existe. Un fallo de la RPC
@@ -158,6 +163,7 @@ export default async function CatalogoPublicoPage({
           referenciaInterna={referenciaInterna}
           combos={combos}
           favoritosTop={favoritosTop}
+          comboInicial={comboInicial}
         />
       )}
       </div>

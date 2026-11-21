@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, Minus, MessageCircle, Plus, Search, Trash2 } from "lucide-react";
+import { Check, Copy, Minus, MessageCircle, Plus, Search, Share2, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
+import { CompartirPlaca } from "@/components/catalogo/compartir-placa";
 import {
   destinoWhatsapp,
   linkWhatsapp,
   precioCatalogo,
   urlCatalogo,
   urlAbsoluta,
+  urlCombo,
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
@@ -92,6 +94,7 @@ export function ComboPublicoModal({
   const [busqueda, setBusqueda] = useState("");
   const [categoria, setCategoria] = useState("Todas");
   const [copiado, setCopiado] = useState(false);
+  const [placaAbierta, setPlacaAbierta] = useState(false);
 
   useEffect(() => {
     setLineas(lineasDesdeCombo(combo, catalogo));
@@ -172,6 +175,7 @@ export function ComboPublicoModal({
   };
 
   return (
+    <>
     <Sheet
       open
       onClose={onClose}
@@ -394,10 +398,43 @@ export function ComboPublicoModal({
           </Button>
         )}
 
+        <Button
+          type="button"
+          variant="outline"
+          size="md"
+          fullWidth
+          onClick={() => setPlacaAbierta(true)}
+          iconLeft={<Share2 className="h-4 w-4" aria-hidden="true" />}
+        >
+          Placa para Historias / Feed
+        </Button>
+
         <p className="text-center text-xs text-ink-3">
           Es una consulta: el combo no se cobra desde el catálogo.
         </p>
       </div>
     </Sheet>
+
+    <CompartirPlaca
+      open={placaAbierta}
+      onClose={() => setPlacaAbierta(false)}
+      datos={{
+        tipo: "combo",
+        nombre: combo.nombre,
+        precio: `Desde ${formatMoney(
+          totalCombo(lineasDesdeCombo(combo, catalogo), combo.descuento_pct).total,
+        )}`,
+        detalle: `${combo.items.length} productos${
+          combo.descuento_pct > 0 ? ` · −${combo.descuento_pct}%` : ""
+        }`,
+        imagenUrl: combo.imagen_url ?? combo.items[0]?.imagen_url ?? null,
+        negocio: negocio.nombre_negocio,
+        vendedor: vendedorNombre,
+        cta: "Consultá por WhatsApp",
+      }}
+      rutaCompartir={urlCombo(negocio.slug, combo.slug ?? combo.id, referido)}
+    />
+    </>
   );
 }
+

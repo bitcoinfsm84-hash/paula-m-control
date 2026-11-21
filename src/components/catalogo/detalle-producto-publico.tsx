@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CreditCard, Heart, RefreshCw, Ruler, ShoppingBag, Truck } from "lucide-react";
+import { ArrowRight, CreditCard, Heart, RefreshCw, Ruler, Share2, ShoppingBag, Truck } from "lucide-react";
 
 import { AccionesProducto } from "@/components/catalogo/acciones-producto";
 import { CarritoConsulta } from "@/components/catalogo/carrito-consulta";
+import { CompartirPlaca } from "@/components/catalogo/compartir-placa";
 import { alternarFavorito, guardarFavoritos, leerFavoritos } from "@/components/catalogo/carrito";
 import { leerIntereses } from "@/components/catalogo/intereses";
 import { registrarFavoritoPublico } from "@/lib/favoritosNube";
@@ -28,6 +29,7 @@ import {
   textoEnvios,
   textoRecomendado,
   urlCatalogo,
+  urlCompartirProducto,
   urlProducto,
   type NegocioCatalogo,
   type ProductoCatalogo,
@@ -105,6 +107,7 @@ export function DetalleProductoPublico({
     variantes[0]?.color ?? null,
   );
   const [guiaAbierta, setGuiaAbierta] = useState(false);
+  const [placaAbierta, setPlacaAbierta] = useState(false);
   // P2: carrito y favoritos compartidos con la vidriera.
   const carrito = useCarritoCatalogo(negocio.id, productos);
   const [favoritos, setFavoritos] = useState<string[]>([]);
@@ -359,6 +362,37 @@ export function DetalleProductoPublico({
             producto={producto}
             referido={referido}
             colorSeleccionado={colorSeleccionado}
+          />
+
+          <Button
+            type="button"
+            variant="outline"
+            size="md"
+            fullWidth
+            onClick={() => setPlacaAbierta(true)}
+            iconLeft={<Share2 className="h-4 w-4" aria-hidden="true" />}
+          >
+            Placa para Historias / Feed
+          </Button>
+
+          <CompartirPlaca
+            open={placaAbierta}
+            onClose={() => setPlacaAbierta(false)}
+            datos={{
+              tipo: "producto",
+              nombre: producto.nombre,
+              precio: formatMoney(oferta ?? producto.precio_venta),
+              detalle: resumenCuotas ? `En cuotas: ${resumenCuotas}` : null,
+              imagenUrl: imagen ?? producto.imagen_url,
+              negocio: negocio.nombre_negocio,
+              vendedor: recomendado,
+              cta: "Consultá por WhatsApp",
+            }}
+            rutaCompartir={urlCompartirProducto(
+              negocio.slug,
+              producto.slug ?? producto.id,
+              referido,
+            )}
           />
 
           <div className="grid grid-cols-3 gap-2 rounded-lg border border-line bg-surface-2/50 px-2 py-3 text-center">

@@ -50,6 +50,8 @@ export interface VidrieraCatalogoProps {
   combos?: ComboCatalogo[];
   /** Fase 60: productos más guardados por el público. */
   favoritosTop?: ProductoFavorito[];
+  /** F2: slug/id de combo a abrir desde `?combo=` al montar. */
+  comboInicial?: string | null;
 }
 
 /**
@@ -72,6 +74,7 @@ export function VidrieraCatalogo({
   referenciaInterna,
   combos = [],
   favoritosTop = [],
+  comboInicial,
 }: VidrieraCatalogoProps) {
   const visibles = useMemo(() => productosVisibles(productos), [productos]);
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
@@ -105,6 +108,19 @@ export function VidrieraCatalogo({
   // Fase 58: combo abierto en el modal público.
   const [comboAbierto, setComboAbierto] = useState<ComboCatalogo | null>(null);
   const router = useRouter();
+
+  // F2: `?combo=<slug>` abre el combo directo (una sola vez, con datos listos).
+  const comboInicialHecho = useRef(false);
+  useEffect(() => {
+    if (comboInicialHecho.current || !comboInicial || combos.length === 0) {
+      return;
+    }
+    comboInicialHecho.current = true;
+    const encontrado = combos.find(
+      (fila) => fila.slug === comboInicial || fila.id === comboInicial,
+    );
+    if (encontrado) setComboAbierto(encontrado);
+  }, [comboInicial, combos]);
 
   useEffect(() => {
     setFavoritos(leerFavoritos());

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   mensajeCompraProducto,
+  urlCombo,
   urlCompartirProducto,
   urlProducto,
 } from "../src/lib/catalogo.ts";
@@ -51,4 +52,17 @@ test("el mensaje de compra conserva vender=1 en su link", () => {
   );
 
   assert.match(mensaje, /vender=1/);
+});
+
+test("la URL de combo es limpia y conserva ref", () => {
+  assert.equal(
+    urlCombo("paula-m-control", "combo-verano"),
+    "/catalogo/paula-m-control?combo=combo-verano",
+  );
+  const conRef = urlCombo("paula-m-control", "combo-verano", REF);
+  assert.match(conRef, /combo=combo-verano/);
+  assert.match(conRef, /ref=/);
+  assert.doesNotMatch(conRef, /vender=1/);
+  // Sin combo, cae al catálogo (con ref si hay).
+  assert.equal(urlCombo("paula-m-control", null), "/catalogo/paula-m-control");
 });

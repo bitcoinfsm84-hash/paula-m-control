@@ -155,6 +155,27 @@ export function urlCompartirProducto(
   return urlProducto(slug, productoSlug, referido);
 }
 
+/**
+ * URL pública de un combo (F2): `/catalogo/<slug>?combo=<combo-slug>`.
+ *
+ * Nunca agrega `vender=1`; conserva `?ref=` si corresponde. La vidriera abre
+ * el modal del combo al montar cuando recibe `?combo=`.
+ */
+export function urlCombo(
+  slug: string,
+  comboSlug: string | null | undefined,
+  referido?: string | null,
+): string {
+  const base = urlCatalogo(slug);
+  const params = new URLSearchParams();
+  const combo = String(comboSlug ?? "").trim();
+  const ref = normalizarReferido(referido);
+  if (combo) params.set("combo", combo);
+  if (ref) params.set("ref", ref);
+  const consulta = params.toString();
+  return consulta ? `${base}?${consulta}` : base;
+}
+
 /** ¿El segmento de producto es un UUID viejo (para redirigir a su slug)? */export function esUuidProducto(valor: string | null | undefined): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
     (valor ?? "").trim(),
