@@ -28,6 +28,9 @@ import { conteosPorFiltro, textoVacioFiltro } from "./filtros";
 import { SugerenciaDiscreta } from "./sugerencia-discreta";
 import { sugerenciasDe } from "./sugerencias";
 import { ComboPublicoModal } from "./combo-publico";
+import { TiraFavoritos } from "./tira-favoritos";
+import { registrarFavoritoPublico } from "@/lib/favoritosNube";
+import type { ProductoFavorito } from "@/lib/favoritosNube";
 import { lineasDesdeCombo, totalCombo, type ComboCatalogo } from "@/lib/combos";
 import { TarjetaProducto } from "./tarjeta-producto";
 import { CarruselDestacados } from "./CarruselDestacados";
@@ -45,6 +48,8 @@ export interface VidrieraCatalogoProps {
   referenciaInterna?: string | null;
   /** Fase 58: combos activos y disponibles del catálogo. */
   combos?: ComboCatalogo[];
+  /** Fase 60: productos más guardados por el público. */
+  favoritosTop?: ProductoFavorito[];
 }
 
 /**
@@ -66,6 +71,7 @@ export function VidrieraCatalogo({
   vendedorNombre,
   referenciaInterna,
   combos = [],
+  favoritosTop = [],
 }: VidrieraCatalogoProps) {
   const visibles = useMemo(() => productosVisibles(productos), [productos]);
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
@@ -108,6 +114,10 @@ export function VidrieraCatalogo({
   const favoritosSet = useMemo(() => new Set(favoritos), [favoritos]);
 
   const alternar = (producto: ProductoCatalogo) => {
+    // Fase 60: al agregar (no al quitar) avisamos al contador público una vez.
+    if (!favoritos.includes(producto.id)) {
+      void registrarFavoritoPublico(negocio.slug, producto.id);
+    }
     setFavoritos((actual) => {
       const siguiente = alternarFavorito(actual, producto.id);
       guardarFavoritos(siguiente);
@@ -192,6 +202,12 @@ export function VidrieraCatalogo({
         }
         esFavorito={(producto) => favoritosSet.has(producto.id)}
         onFavorito={alternar}
+      />
+
+      <TiraFavoritos
+        negocio={negocio}
+        productos={favoritosTop}
+        referido={referido}
       />
 
       <div

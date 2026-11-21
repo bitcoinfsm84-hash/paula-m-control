@@ -9,6 +9,7 @@ import { AccionesProducto } from "@/components/catalogo/acciones-producto";
 import { CarritoConsulta } from "@/components/catalogo/carrito-consulta";
 import { alternarFavorito, guardarFavoritos, leerFavoritos } from "@/components/catalogo/carrito";
 import { leerIntereses } from "@/components/catalogo/intereses";
+import { registrarFavoritoPublico } from "@/lib/favoritosNube";
 import { SugerenciaDiscreta } from "@/components/catalogo/sugerencia-discreta";
 import { sugerenciasDe } from "@/components/catalogo/sugerencias";
 import { TarjetaProducto } from "@/components/catalogo/tarjeta-producto";
@@ -128,6 +129,10 @@ export function DetalleProductoPublico({
 
   const favorito = favoritos.includes(producto.id);
   const alternarFav = (objetivo: ProductoCatalogo) => {
+    // Fase 60: sólo contamos cuando se agrega (una vez por dispositivo).
+    if (!favoritos.includes(objetivo.id)) {
+      void registrarFavoritoPublico(negocio.slug, objetivo.id);
+    }
     setFavoritos((actual) => {
       const siguiente = alternarFavorito(actual, objetivo.id);
       guardarFavoritos(siguiente);

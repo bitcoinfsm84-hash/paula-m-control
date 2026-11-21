@@ -22,6 +22,7 @@ import {
 } from "@/lib/catalogo";
 import { consultarCatalogoPublico } from "@/lib/catalogoNube";
 import { consultarCombosPublicos } from "@/lib/combosNube";
+import { consultarFavoritosTop } from "@/lib/favoritosNube";
 import { obtenerDatosVendedor } from "@/lib/vendedoresNube";
 
 /**
@@ -131,6 +132,11 @@ export default async function CatalogoPublicoPage({
   const combosPublicos = await consultarCombosPublicos(negocio.slug);
   const combos = combosPublicos.estado === "ok" ? combosPublicos.combos : [];
 
+  // Fase 60: tira de "lo más guardado" (vacía si la migración no está).
+  const favoritosPublicos = await consultarFavoritosTop(negocio.slug);
+  const favoritosTop =
+    favoritosPublicos.estado === "ok" ? favoritosPublicos.productos : [];
+
   return (
     <TemaCatalogo tema={negocio.tema_catalogo}>
       <div className="pb-4 sm:pb-6">
@@ -151,6 +157,7 @@ export default async function CatalogoPublicoPage({
           vendedorNombre={vendedorNombre}
           referenciaInterna={referenciaInterna}
           combos={combos}
+          favoritosTop={favoritosTop}
         />
       )}
       </div>

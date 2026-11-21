@@ -101,7 +101,7 @@ function parseNegocio(valor: unknown): NegocioCatalogo | null {
   };
 }
 
-function parseProducto(valor: unknown): ProductoCatalogo | null {
+export function parseProducto(valor: unknown): ProductoCatalogo | null {
   const fila = comoObjeto(valor);
   if (!fila) return null;
 

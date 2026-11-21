@@ -35,6 +35,7 @@ import { SinPermiso } from "@/components/auth/SinPermiso";
 import { BalanceVault } from "@/components/balance/balance-vault";
 import { GastosProveedores } from "@/components/admin/gastos-proveedores";
 import { VentasPorLink } from "@/components/admin/ventas-por-link";
+import { InteresCatalogo } from "@/components/admin/interes-catalogo";
 import { actualizarNegocio } from "@/lib/negocioNube";
 import { CatalogoPublicoCard } from "@/components/cuenta/CatalogoPublicoCard";
 import { LiquidacionesRevendedoras } from "@/components/admin/liquidaciones-revendedoras";
@@ -87,6 +88,7 @@ type Seccion =
   | "proveedores"
   | "reportes"
   | "links"
+  | "interes"
   | "mensajes"
   | "liquidaciones"
   | "cuenta";
@@ -96,6 +98,7 @@ const SECCIONES: Array<{ value: Seccion; label: string }> = [
   { value: "proveedores", label: "Proveedores" },
   { value: "reportes", label: "Reportes" },
   { value: "links", label: "Ventas por link" },
+  { value: "interes", label: "Interés del catálogo" },
   { value: "mensajes", label: "Mensajes" },
   { value: "liquidaciones", label: "Liquidación Revendedoras" },
   { value: "cuenta", label: "Cuenta" },
@@ -166,6 +169,7 @@ function AdminContenido() {
       {seccion === "proveedores" ? <GastosProveedores /> : null}
       {seccion === "reportes" ? <SeccionReportes /> : null}
       {seccion === "links" ? <VentasPorLink /> : null}
+      {seccion === "interes" ? <InteresCatalogo /> : null}
       {seccion === "mensajes" ? <SeccionMensajes /> : null}
       {seccion === "liquidaciones" ? <LiquidacionesRevendedoras /> : null}
       {seccion === "cuenta" ? <SeccionCuenta /> : null}
