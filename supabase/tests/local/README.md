@@ -46,6 +46,7 @@ Resultado esperado: **exit code 0** en cada paso. La matriz RLS imprime
 | `295_auditoria_rpc_comisiones.sql` | Fase 59: privacidad de teléfono/nombre en RPC públicas (empleadas) y comisión de revendedora por `creado_por` **o** `origen_ref`. |
 | `300_favoritos_publicos.sql` | Fase 60: favoritos agregados anónimos, freno de 3 s, top público con umbral y ranking sólo para la dueña. |
 | `310_radar_demanda.sql` | Fase 61: búsquedas sin resultado (freno 10 min), radar y stock quieto sólo admin. |
+| `320_galeria_productos.sql` | Fase 62: columna `imagenes`, galería en RPC públicas y tope de 10. |
 ## Fase A — Founders / Lifetime (`240_founders_lifetime.sql`)
 
 Requiere la Fase 24 (`fase24-tools-saas.sql`) aplicada antes. Secuencia completa:
@@ -227,6 +228,19 @@ para comprobar idempotencia). Resultado esperado:
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase61-radar-demanda.sql -Name pr
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase61-radar-demanda.sql -Name pr # idempotencia
 .\.pgtest\pg.ps1 exec -File supabase\tests\local\310_radar_demanda.sql -Name pr
+```
+
+## Fase 62 — Galería de productos (`320_galeria_productos.sql`)
+
+Requiere la cadena hasta la Fase 61, más `fase62-galeria-productos.sql` (dos
+veces, para comprobar idempotencia). Resultado esperado:
+`GALERÍA DE PRODUCTOS (FASE 62): 5 verificaciones, TODO OK`.
+
+```powershell
+# ... misma cadena que arriba hasta fase61 ...
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase62-galeria-productos.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase62-galeria-productos.sql -Name pr # idempotencia
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\320_galeria_productos.sql -Name pr
 ```
 
 ## Los 3 modos del backfill (script automático)

@@ -29,7 +29,7 @@
 --   * `productos.cantidad_cuotas` integer nullable, CHECK > 0.
 --     No hay CHECK cruzado a propósito (mismo criterio que precio_cuotas).
 --   * El catálogo público (listado, ficha por UUID y ficha por slug) devuelve
---     `precio_cuotas` + `cantidad_cuotas` (15 claves) y sigue sin exponer
+--     `precio_cuotas` + `cantidad_cuotas` (16 claves, Fase 62 suma `imagenes`) y sigue sin exponer
 --     `precio_costo`.
 --   * Un producto sin plan devuelve `null` en ambas columnas (no 0).
 --   * Coherencia del plan: `precio_cuotas = cantidad_cuotas * valor_cuota`.
@@ -246,10 +246,10 @@ begin
     perform pg_temp.ok((v_listado->>'precio_venta')::numeric = v_contado,
         'precio_venta no cambió: sigue siendo el precio de contado');
 
-    -- Contrato exacto: 15 claves y SIN precio_costo.
+    -- Contrato exacto: 16 claves y SIN precio_costo.
     select count(*) into v_claves from jsonb_object_keys(v_listado);
-    perform pg_temp.ok(v_claves = 15,
-        'cada producto del listado tiene exactamente 15 claves');
+    perform pg_temp.ok(v_claves = 16,
+        'cada producto del listado tiene exactamente 16 claves');
     select count(*) into v_costo
       from jsonb_object_keys(v_listado) k
      where k = 'precio_costo';
@@ -267,7 +267,7 @@ begin
         'la ficha por UUID devuelve cantidad_cuotas');
     select count(*) into v_claves
       from jsonb_object_keys(v_ficha_uuid->'producto');
-    perform pg_temp.ok(v_claves = 15, 'la ficha por UUID tiene 15 claves');
+    perform pg_temp.ok(v_claves = 16, 'la ficha por UUID tiene 16 claves');
     select count(*) into v_costo
       from jsonb_object_keys(v_ficha_uuid->'producto') k
      where k = 'precio_costo';

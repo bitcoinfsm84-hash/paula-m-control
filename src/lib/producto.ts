@@ -132,6 +132,7 @@ export function problemasProducto(producto: {
   oculto?: boolean | null;
   oculto_hasta?: string | null;
   imagen_url?: string | null;
+  imagenes?: string[] | null;
   cantidad_cuotas?: number | null;
   precio_cuotas?: number | null;
 } | null | undefined): ProblemaProducto[] {
@@ -152,7 +153,7 @@ export function problemasProducto(producto: {
   if (estadoVisibilidad(producto) === "oculto") {
     problemas.push({ clave: "oculto", etiqueta: "Oculto" });
   }
-  if (!String(producto.imagen_url ?? "").trim()) {
+  if (!tieneFotoProducto(producto)) {
     problemas.push({ clave: "sin_imagen", etiqueta: "Sin imagen" });
   }
 
@@ -177,15 +178,24 @@ export function problemasProducto(producto: {
 
 /** ¿El producto ya tiene una foto cargada? (sólo flujo interno). */
 export function tieneFotoProducto(
-  producto: { imagen_url?: string | null } | null | undefined,
+  producto: {
+    imagen_url?: string | null;
+    imagenes?: string[] | null;
+  } | null | undefined,
 ): boolean {
+  if (
+    Array.isArray(producto?.imagenes) &&
+    producto.imagenes.some((url) => String(url ?? "").trim().length > 0)
+  ) {
+    return true;
+  }
   return String(producto?.imagen_url ?? "").trim().length > 0;
 }
 
 /** Productos que todavía no tienen foto (para el filtro "Faltan fotos"). */
-export function productosSinFoto<T extends { imagen_url?: string | null }>(
-  productos: readonly T[],
-): T[] {
+export function productosSinFoto<
+  T extends { imagen_url?: string | null; imagenes?: string[] | null },
+>(productos: readonly T[]): T[] {
   return productos.filter((producto) => !tieneFotoProducto(producto));
 }
 

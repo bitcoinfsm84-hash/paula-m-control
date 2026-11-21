@@ -150,6 +150,8 @@ export interface ProductoInput {
   guia_talles?: string | null;
   stock_actual: number;
   imagen_url?: string | null;
+  /** Fase 62: galería de hasta 10 fotos (la principal en primera posición). */
+  imagenes?: string[];
 }
 
 export interface ClienteInput {
@@ -1234,6 +1236,7 @@ export function crearProductoLocal(
       cantidad_cuotas: productoData.cantidad_cuotas ?? null,
       stock_actual: productoData.stock_actual,
       imagen_url: productoData.imagen_url ?? null,
+      imagenes: productoData.imagenes ?? [],
       activo: true,
       created_at: ahora,
       updated_at: ahora,
@@ -1291,7 +1294,8 @@ export async function actualizarProductoLocal(
           ? (actual.cantidad_cuotas ?? null)
           : datos.cantidad_cuotas,
       stock_actual: datos.stock_actual,
-      imagen_url: datos.imagen_url ?? null,
+      imagen_url: datos.imagen_url ?? (datos.imagenes?.[0] ?? null),
+      imagenes: datos.imagenes ?? actual.imagenes ?? [],
       updated_at: new Date().toISOString(),
     };
     await db.productos.put(actualizado);

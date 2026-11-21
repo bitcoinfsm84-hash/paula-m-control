@@ -7,7 +7,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
-import { AlertTriangle, Camera, X } from "lucide-react";
+import { AlertTriangle, Camera, Star, X } from "lucide-react";
 
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { Sheet } from "@/components/ui/sheet";
@@ -30,6 +30,13 @@ import {
 import { formatMoney } from "@/lib/format";
 import { codigoAutomatico, codigoEnUso, normalizarCodigo, tieneFotoProducto } from "@/lib/producto";
 import { combosConProducto } from "@/lib/combosNube";
+import {
+  MAX_FOTOS_PRODUCTO,
+  agregarFoto,
+  hacerPrincipal,
+  normalizarGaleria,
+  quitarFoto,
+} from "@/lib/galeriaProducto";
 import { subirImagenProducto, eliminarImagenProductoAnterior } from "@/lib/storageProductos";
 import type { Producto } from "@/types/models";
 
@@ -101,7 +108,14 @@ export function NuevoProductoModal({
       activo = false;
     };
   }, [producto?.id]);
-  const [imagenUrl, setImagenUrl] = useState(producto?.imagen_url ?? "");
+  const [imagenes, setImagenes] = useState<string[]>(() =>
+    normalizarGaleria(producto?.imagenes, producto?.imagen_url),
+  );
+  const imagenUrl = imagenes[0] ?? "";
+
+  useEffect(() => {
+    setImagenes(normalizarGaleria(producto?.imagenes, producto?.imagen_url));
+  }, [producto?.id]);
   const [variantesTexto, setVariantesTexto] = useState(
     (producto?.variantes ?? []).map((variante) => variante.color).join(", "),
   );
@@ -189,53 +203,70 @@ export function NuevoProductoModal({
   };
 
   const subirFoto = async (evento: ChangeEvent<HTMLInputElement>) => {
-    const archivo = evento.target.files?.[0] ?? null;
+    const archivos = Array.from(evento.target.files ?? []);
     // Permite volver a elegir el mismo archivo si la primera subida falló.
     evento.target.value = "";
-    if (!archivo) return;
+    if (archivos.length === 0) return;
 
-    if (!archivo.type.startsWith("image/")) {
+    let total = imagenes.length;
+    if (total >= MAX_FOTOS_PRODUCTO) {
       toast({
-        title: "Archivo no válido",
-        description: "Elegí una imagen JPG, PNG o WebP.",
-        tone: "error",
-      });
-      return;
-    }
-    if (archivo.size > MAX_FOTO_BYTES) {
-      toast({
-        title: "La foto es muy grande",
-        description: "Usá una imagen de hasta 8 MB.",
+        title: "Llegaste al máximo",
+        description: `Un producto puede tener hasta ${MAX_FOTOS_PRODUCTO} fotos.`,
         tone: "error",
       });
       return;
     }
 
     setSubiendoFoto(true);
+    let subidas = 0;
+    let guardadaLocal = false;
+
     try {
-      const resultado = await subirImagenProducto(archivo, negocioId);
-      if (!resultado.ok || !resultado.url) {
-        toast({
-          title: "No pudimos subir la foto",
-          description: resultado.error ?? "Probá de nuevo en unos segundos.",
-          tone: "error",
-        });
-        return;
+      for (const archivo of archivos) {
+        if (total >= MAX_FOTOS_PRODUCTO) break;
+
+        if (!archivo.type.startsWith("image/")) {
+          toast({
+            title: "Archivo no válido",
+            description: "Elegí una imagen JPG, PNG o WebP.",
+            tone: "error",
+          });
+          continue;
+        }
+        if (archivo.size > MAX_FOTO_BYTES) {
+          toast({
+            title: "La foto es muy grande",
+            description: "Usá una imagen de hasta 8 MB.",
+            tone: "error",
+          });
+          continue;
+        }
+
+        const resultado = await subirImagenProducto(archivo, negocioId);
+        if (!resultado.ok || !resultado.url) {
+          toast({
+            title: "No pudimos subir una foto",
+            description: resultado.error ?? "Probá de nuevo en unos segundos.",
+            tone: "error",
+          });
+          continue;
+        }
+
+        setImagenes((previas) => agregarFoto(previas, resultado.url));
+        total += 1;
+        subidas += 1;
+        if (resultado.local) guardadaLocal = true;
       }
 
-      setImagenUrl(resultado.url);
-      if (resultado.local) {
+      if (subidas > 0) {
         toast({
-          title: "Foto guardada localmente",
-          description:
-            "Se guardó localmente; se subirá cuando configures Supabase.",
-          tone: "info",
-        });
-      } else {
-        toast({
-          title: "Foto subida",
-          description: "Se va a ver en el catálogo público.",
-          tone: "success",
+          title:
+            subidas === 1 ? "Foto agregada" : `${subidas} fotos agregadas`,
+          description: guardadaLocal
+            ? "Se guardaron localmente; se subirán cuando configures Supabase."
+            : "La primera foto es la principal del catálogo.",
+          tone: guardadaLocal ? "info" : "success",
         });
       }
     } catch (fallo) {
@@ -369,6 +400,7 @@ export function NuevoProductoModal({
       cantidad_cuotas: cantidadNumero,
       stock_actual: stockNumero,
       imagen_url: imagenUrl.trim() || null,
+      imagenes,
     };
 
     try {
@@ -389,13 +421,18 @@ export function NuevoProductoModal({
         (otro) =>
           otro.id !== producto?.id &&
           Boolean(producto?.imagen_url) &&
-          otro.imagen_url === producto?.imagen_url,
+          (otro.imagen_url === producto?.imagen_url ||
+            Boolean(otro.imagenes?.includes(producto!.imagen_url as string))),
       );
+      const sigueEnGaleria =
+        Boolean(producto?.imagen_url) &&
+        imagenes.includes(producto!.imagen_url as string);
 
       if (
         producto?.imagen_url &&
         guardado.imagen_url &&
         guardado.imagen_url !== producto.imagen_url &&
+        !sigueEnGaleria &&
         /^https?:\/\//i.test(guardado.imagen_url) &&
         !imagenCompartida
       ) {
@@ -460,12 +497,17 @@ export function NuevoProductoModal({
           )}
 
           <div className="min-w-0 flex-1 space-y-0.5">
-            <p className="text-sm font-medium text-ink-2">Foto del producto</p>
-            <p className="text-xs text-ink-3">
-              Se muestra en el catálogo público y en las tarjetas. Si no subís
-              una, mostramos las iniciales.
+            <p className="text-sm font-medium text-ink-2">
+              Fotos del producto
+              <span className="ml-1 text-xs font-normal text-ink-3">
+                ({imagenes.length}/{MAX_FOTOS_PRODUCTO})
+              </span>
             </p>
-            {tieneFotoProducto({ imagen_url: imagenUrl }) ? (
+            <p className="text-xs text-ink-3">
+              La primera es la principal. Se muestran en el catálogo público y
+              en la ficha. Si no subís ninguna, mostramos las iniciales.
+            </p>
+            {tieneFotoProducto({ imagenes }) ? (
               <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
                 <span
                   aria-hidden="true"
@@ -488,34 +530,77 @@ export function NuevoProductoModal({
               size="sm"
               onClick={elegirFoto}
               loading={subiendoFoto}
-              disabled={guardando}
+              disabled={guardando || imagenes.length >= MAX_FOTOS_PRODUCTO}
               iconLeft={<Camera className="h-4 w-4" />}
             >
-              {imagenUrl ? "Cambiar foto" : "Subir foto"}
+              {imagenes.length > 0 ? "Agregar foto" : "Subir foto"}
             </Button>
-            {imagenUrl ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => setImagenUrl("")}
-                disabled={ocupado}
-                aria-label="Quitar la foto del producto"
-              >
-                <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </Button>
-            ) : null}
             <input
               ref={archivoRef}
               type="file"
               accept="image/*"
+              multiple
               onChange={(evento) => void subirFoto(evento)}
-              aria-label="Subir foto del producto"
+              aria-label="Subir fotos del producto"
               className="sr-only"
               tabIndex={-1}
             />
           </div>
         </div>
+
+        {imagenes.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {imagenes.map((url, indice) => (
+              <div
+                key={url}
+                className="group relative"
+                title={indice === 0 ? "Foto principal" : "Foto de la galería"}
+              >
+                <img
+                  src={url}
+                  alt=""
+                  aria-hidden="true"
+                  className={
+                    indice === 0
+                      ? "h-16 w-16 rounded-md border border-emerald-400 object-cover ring-2 ring-emerald-200"
+                      : "h-16 w-16 rounded-md border border-line object-cover"
+                  }
+                />
+                <span className="absolute left-0 top-0 rounded-br-md rounded-tl-md bg-ink/80 px-1 py-0.5 text-[9px] font-bold text-paper">
+                  {indice === 0 ? "Principal" : indice + 1}
+                </span>
+                {indice > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setImagenes(hacerPrincipal(imagenes, indice))}
+                    disabled={ocupado}
+                    title="Hacer principal"
+                    aria-label="Hacer foto principal"
+                    className="focus-ring absolute -left-1.5 -top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-sm transition hover:border-line-strong"
+                  >
+                    <Star className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setImagenes(quitarFoto(imagenes, indice))}
+                  disabled={ocupado}
+                  title="Quitar foto"
+                  aria-label="Quitar foto"
+                  className="focus-ring absolute -right-1.5 -top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-sm transition hover:border-danger hover:text-danger"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {imagenes.length >= MAX_FOTOS_PRODUCTO ? (
+          <p className="text-xs font-medium text-ink-3">
+            Llegaste al máximo de {MAX_FOTOS_PRODUCTO} fotos.
+          </p>
+        ) : null}
 
         <Field label="Nombre del producto" htmlFor="producto-nombre" required>
           <Input

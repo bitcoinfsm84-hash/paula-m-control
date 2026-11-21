@@ -12,6 +12,7 @@ import { alternarFavorito, guardarFavoritos, leerFavoritos } from "@/components/
 import { leerIntereses } from "@/components/catalogo/intereses";
 import { registrarFavoritoPublico, favoritoYaContadoEnEsteDispositivo } from "@/lib/favoritosNube";
 import { contarFavoritos } from "@/lib/favoritosContador";
+import { normalizarGaleria } from "@/lib/galeriaProducto";
 import { problemasProducto } from "@/lib/producto";
 import { SugerenciaDiscreta } from "@/components/catalogo/sugerencia-discreta";
 import { sugerenciasDe } from "@/components/catalogo/sugerencias";
@@ -113,6 +114,8 @@ export function DetalleProductoPublico({
   );
   const [guiaAbierta, setGuiaAbierta] = useState(false);
   const [placaAbierta, setPlacaAbierta] = useState(false);
+  // Fase 62: índice de la foto visible en la galería de la ficha.
+  const [fotoActiva, setFotoActiva] = useState(0);
   // B1b: si el plan de cuotas está incompleto no se genera la placa.
   const cuotasIncompletas = problemasProducto(producto).some(
     (problema) =>
@@ -130,6 +133,11 @@ export function DetalleProductoPublico({
     setFavoritos(leerFavoritos());
     setInteresesGuardados(leerIntereses().categorias);
   }, []);
+
+  // Al cambiar de color, volver a la primera foto de la galería.
+  useEffect(() => {
+    setFotoActiva(0);
+  }, [colorSeleccionado, producto.id]);
 
   // P5c-bis: sugerencia contextual de la ficha (relacionado, temporada, etc.).
   const sugerencia = useMemo(
@@ -167,7 +175,13 @@ export function DetalleProductoPublico({
   const variante = variantes.find(
     (item) => item.color === colorSeleccionado,
   );
-  const imagen = variante?.imagen ?? producto.imagen_url;
+  const fotos = useMemo(() => {
+    const base = normalizarGaleria(producto.imagenes, producto.imagen_url);
+    const deVariante = String(variante?.imagen ?? "").trim();
+    if (!deVariante) return base;
+    return [deVariante, ...base.filter((url) => url !== deVariante)];
+  }, [producto.imagenes, producto.imagen_url, variante?.imagen]);
+  const imagen = fotos[fotoActiva] ?? producto.imagen_url;
   const productoConImagen = { ...producto, imagen_url: imagen };
   const disponibilidad = etiquetaDisponibilidad(producto.stock_actual);
   const categoria = categoriaPublica(producto.categoria) || "Catálogo";
@@ -192,7 +206,39 @@ export function DetalleProductoPublico({
 
   return (
     <div className="mt-6 grid gap-6 lg:mt-9 lg:grid-cols-[minmax(0,56fr)_minmax(0,44fr)] lg:items-start lg:gap-12">
-      <ZoomImagenProducto producto={productoConImagen} />
+      <div className="space-y-3">
+        <ZoomImagenProducto producto={productoConImagen} />
+        {fotos.length > 1 ? (
+          <div
+            className="no-scrollbar flex gap-2 overflow-x-auto"
+            role="group"
+            aria-label="Fotos del producto"
+          >
+            {fotos.map((url, indice) => (
+              <button
+                key={url}
+                type="button"
+                onClick={() => setFotoActiva(indice)}
+                aria-pressed={fotoActiva === indice}
+                aria-label={`Ver foto ${indice + 1}`}
+                className={
+                  fotoActiva === indice
+                    ? "focus-ring shrink-0 overflow-hidden rounded-md border-2 border-accent"
+                    : "focus-ring shrink-0 overflow-hidden rounded-md border-2 border-transparent opacity-75 transition hover:opacity-100"
+                }
+              >
+                <img
+                  src={url}
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  className="h-16 w-16 object-cover"
+                />
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
 
       <div className="lg:pt-1">
         <p className="eyebrow">{categoria}</p>

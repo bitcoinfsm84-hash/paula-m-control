@@ -26,7 +26,9 @@ export function ImagenProducto({
   className,
   alt,
 }: ImagenProductoProps) {
-  const imagen = urlImagenVisible(producto.imagen_url);
+  const imagen =
+    urlImagenVisible(producto.imagen_url) ??
+    urlImagenVisible(producto.imagenes?.[0]);
   const respaldo = initials(producto.nombre) || "?";
   const textoAlt = alt ?? producto.nombre;
 

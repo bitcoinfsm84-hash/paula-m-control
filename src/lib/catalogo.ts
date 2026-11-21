@@ -93,6 +93,8 @@ export interface ProductoCatalogo {
   oculto_hasta?: string | null;
   stock_actual: number;
   imagen_url: string | null;
+  /** Fase 62: galería de hasta 10 fotos. */
+  imagenes?: string[] | null;
 }
 
 export interface CatalogoPublico {

@@ -799,9 +799,12 @@ export default function ProductosPage() {
                 <Card className="h-full">
                   <div className="p-4 md:p-5 flex h-full flex-col gap-3">
                     <div className="flex items-start gap-3">
-                      {producto.imagen_url ? (
+                      {(producto.imagen_url ?? producto.imagenes?.[0]) ? (
                         <img
-                          src={producto.imagen_url}
+                          src={
+                            (producto.imagen_url ??
+                              producto.imagenes?.[0]) as string
+                          }
                           alt=""
                           aria-hidden="true"
                           loading="lazy"

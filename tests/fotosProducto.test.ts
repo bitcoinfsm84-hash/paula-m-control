@@ -46,3 +46,12 @@ test("productosSinFoto no muta la lista original", () => {
   // Lista vacía.
   assert.deepEqual(productosSinFoto([]), []);
 });
+
+test("tieneFotoProducto también mira la galería", () => {
+  assert.equal(
+    tieneFotoProducto({ imagen_url: null, imagenes: ["https://x/a.jpg"] }),
+    true,
+  );
+  assert.equal(tieneFotoProducto({ imagen_url: null, imagenes: [] }), false);
+  assert.equal(tieneFotoProducto({ imagen_url: null, imagenes: ["  "] }), false);
+});

@@ -11,6 +11,7 @@ import {
   type ProductoCatalogoDetalle,
 } from "./catalogo.ts";
 import { getSupabasePublico } from "./supabase/publico.ts";
+import { normalizarGaleria } from "./galeriaProducto.ts";
 import { normalizarTemaCatalogo } from "./temaCatalogo.ts";
 
 /**
@@ -138,6 +139,7 @@ export function parseProducto(valor: unknown): ProductoCatalogo | null {
     precio_venta: numero(fila.precio_venta),
     stock_actual: Math.max(0, Math.trunc(numero(fila.stock_actual))),
     imagen_url: texto(fila.imagen_url),
+    imagenes: normalizarGaleria(fila.imagenes, fila.imagen_url),
   };
 }
 

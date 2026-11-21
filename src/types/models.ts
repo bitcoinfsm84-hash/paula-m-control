@@ -132,6 +132,8 @@ export interface Producto {
   guia_talles?: string | null;
   stock_actual: number;
   imagen_url: string | null;
+  /** Fase 62: galería de hasta 10 fotos (la principal sigue en `imagen_url`). */
+  imagenes?: string[] | null;
   /** Fase 56: si es true, no aparece en el catálogo público. */
   oculto?: boolean;
   /** Fase 56: fecha hasta la que queda oculto (NULL = indefinido). */
