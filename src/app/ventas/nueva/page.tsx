@@ -46,7 +46,7 @@ import {
   calcularPlanCuotas,
   describirVencimientos,
 } from "@/lib/cuotasCalculator";
-import { planParaVenta, precioParaVenta } from "@/lib/catalogo";
+import { esUuid, planParaVenta, precioParaVenta } from "@/lib/catalogo";
 import { FRECUENCIAS } from "@/lib/constants";
 import { formatDateShort, formatMoney, formatPhone } from "@/lib/format";
 import type { FrecuenciaCuota, Producto } from "@/types/models";
@@ -101,6 +101,9 @@ export default function NuevaVentaPage() {
   const searchParams = useSearchParams();
   const productoIdUrl = searchParams.get("producto_id");
   const clienteIdUrl = searchParams.get("cliente_id");
+  // Fase 55: link que originó la venta (sólo se guarda si es un uuid válido).
+  const refUrl = searchParams.get("ref");
+  const origenRef = esUuid(refUrl) ? refUrl!.trim() : null;
   const precargaHecha = useRef(false);
   const { toast } = useToast();
   const { clientes, isLoading: cargandoClientes } = useClientes();
@@ -428,6 +431,7 @@ export default function NuevaVentaPage() {
         frecuencia,
         cuotas,
         notas,
+        origenRef,
       });
 
       toast({

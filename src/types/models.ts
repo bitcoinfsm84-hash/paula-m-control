@@ -151,6 +151,11 @@ export interface Venta {
   cantidad_cuotas: number;
   estado: EstadoVenta;
   notas: string | null;
+  /**
+   * Fase 55: miembro que compartió el link (`?ref=`) que originó la venta.
+   * Atribución interna para el reporte "Ventas por link"; no genera comisiones.
+   */
+  origen_ref?: string | null;
   created_at: string;
   updated_at?: string;
 }

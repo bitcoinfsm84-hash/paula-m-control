@@ -7,6 +7,7 @@ import { ArrowRight, LogIn, ShoppingBag } from "lucide-react";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { Button } from "@/components/ui/button";
 import { consultarAccesoNube } from "@/lib/accesoNube";
+import { esRefVendedor } from "@/lib/vendedoresNube";
 
 type Estado = "verificando" | "sin-sesion" | "vendedor" | "otro";
 
@@ -22,11 +23,14 @@ export function BannerIntencionVenta({
   negocioId,
   negocioSlug,
   clienteId,
+  referido,
 }: {
   productoId: string;
   negocioId: string;
   negocioSlug: string;
   clienteId?: string | null;
+  /** Fase 55: link de quien compartió (`?ref=`), para atribuir la venta. */
+  referido?: string | null;
 }) {
   const router = useRouter();
   const { acceso: accesoEnMemoria } = useAcceso();
@@ -88,6 +92,11 @@ export function BannerIntencionVenta({
 
   const rutaVenta = `/ventas/nueva?producto_id=${encodeURIComponent(productoId)}${
     clienteId ? `&cliente_id=${encodeURIComponent(clienteId)}` : ""
+  }${
+    // Fase 55: sólo un uuid válido viaja como origen de la venta.
+    referido && esRefVendedor(referido)
+      ? `&ref=${encodeURIComponent(referido.trim())}`
+      : ""
   }`;
 
   const cargar = () => {

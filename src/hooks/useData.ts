@@ -63,6 +63,7 @@ import {
 } from "@/lib/supabase/client";
 import type { CuotaCalculada } from "@/lib/cuotasCalculator";
 import { codigoAutomatico, codigoEnUso, normalizarCodigo } from "@/lib/producto";
+import { esUuid } from "@/lib/catalogo";
 import type {
   Cliente,
   ClienteConDeuda,
@@ -1306,12 +1307,16 @@ export async function crearVentaACreditoLocal(params: {
   frecuencia: FrecuenciaCuota;
   cuotas: CuotaCalculada[];
   notas?: string | null;
+  /** Fase 55: miembro que compartió el link (`?ref=`) que originó la venta. */
+  origenRef?: string | null;
   userId?: string;
 }) {
   verificarSuscripcionParaAlta();
 
   const userId = userIdDeEscritura(params.userId);
   const total = params.cuotas.reduce((sum, c) => sum + c.monto, 0);
+  // Fase 55: sólo un uuid válido se guarda como origen (nunca texto libre).
+  const origenRef = esUuid(params.origenRef) ? params.origenRef!.trim() : null;
   if (params.items.length === 0) {
     throw new Error("La operación necesita al menos un concepto.");
   }
@@ -1354,6 +1359,7 @@ export async function crearVentaACreditoLocal(params: {
           cantidad_cuotas: params.cuotas.length,
           estado: "activa",
           notas,
+          origen_ref: origenRef,
           created_at: ahora,
           updated_at: ahora,
         } satisfies Venta,
@@ -1960,6 +1966,49 @@ export function useGastos(mes?: string): {
     gastos: data?.gastos ?? [],
     resumen: data?.resumen ?? totalesGastos([]),
     porCategoria: data?.porCategoria ?? [],
+    isLoading,
+    error: error?.message ?? dbStatus.error,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Reporte interno: ventas por link (Fase 55)                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Ventas con `origen_ref` del negocio activo (atribución interna).
+ *
+ * No calcula comisiones: sólo alimenta el reporte "Ventas por link".
+ */
+export function useVentasPorLink(): {
+  ventas: Venta[];
+  isLoading: boolean;
+  error: string | null;
+} {
+  const dbStatus = useDbStatus();
+  const { acceso } = useAcceso();
+  const { data, isLoading, error } = useDexieLiveQueryWithTimeout(
+    async () => {
+      const filas = await db.ventas.toArray();
+      const negocioId = acceso?.negocioId ?? null;
+      return filas.filter(
+        (venta) =>
+          Boolean(venta.origen_ref) &&
+          (!negocioId ||
+            venta.negocio_id === negocioId ||
+            venta.negocio_id == null),
+      );
+    },
+    [acceso?.negocioId],
+    {
+      timeoutMs: 10_000,
+      maxRetries: 2,
+      retryDelayMs: 1_000,
+    },
+  );
+
+  return {
+    ventas: data ?? [],
     isLoading,
     error: error?.message ?? dbStatus.error,
   };

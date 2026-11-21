@@ -39,6 +39,7 @@ Resultado esperado: **exit code 0** en cada paso. La matriz RLS imprime
 | `260_gastos_proveedores.sql` | Fase 47: `public.gastos` (pagos a proveedores), CHECKs, RLS sólo admin, empleada rechazada (42501) y soft delete. |
 | `265_negocio_envios.sql` | Fase 52: `negocios.envios_texto` (texto de envíos configurable), default en la RPC, CHECK de longitud y permisos de `anon`. |
 | `270_catalogo_vendedor.sql` | Fase 54: `catalogo_vendedor_json` devuelve `{nombre, telefono, rol}` sólo para miembros activos; roles admin/empleado/revendedor y casos nulos. |
+| `275_ventas_origen_ref.sql` | Fase 55: `ventas.origen_ref` (atribución interna por link), trigger que exige miembro activo del negocio y regresión de comisiones (empleada ≠ revendedora). |
 
 ## Fase A — Founders / Lifetime (`240_founders_lifetime.sql`)
 
@@ -139,6 +140,23 @@ para comprobar idempotencia). Resultado esperado:
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase54-vendedor-rol.sql -Name pr
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase54-vendedor-rol.sql -Name pr # idempotencia
 .\.pgtest\pg.ps1 exec -File supabase\tests\local\270_catalogo_vendedor.sql -Name pr
+```
+
+## Fase 55 — Ventas por link (`275_ventas_origen_ref.sql`)
+
+Requiere la cadena hasta la Fase 54, más las Fases 35 y 36 (para la regresión de
+comisiones), más `fase55-ventas-origen-ref.sql` (dos veces, para comprobar
+idempotencia). Resultado esperado:
+`VENTAS POR LINK (FASE 55): 11 verificaciones, TODO OK`.
+
+```powershell
+# ... misma cadena que arriba hasta fase34 ...
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase35-referidos.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase36-comisiones.sql -Name pr
+# ... fase40 a fase54 como arriba ...
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase55-ventas-origen-ref.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase55-ventas-origen-ref.sql -Name pr # idempotencia
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\275_ventas_origen_ref.sql -Name pr
 ```
 
 ## Los 3 modos del backfill (script automático)

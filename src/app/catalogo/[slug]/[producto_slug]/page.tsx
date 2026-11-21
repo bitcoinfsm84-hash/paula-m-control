@@ -170,6 +170,7 @@ export default async function ProductoPublicoPage({
           productoId={producto.id}
           negocioId={negocio.id}
           negocioSlug={negocio.slug}
+          referido={referido}
           clienteId={
             typeof consulta.cliente_id === "string"
               ? consulta.cliente_id
