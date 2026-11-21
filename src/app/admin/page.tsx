@@ -959,6 +959,8 @@ function SeccionCuenta() {
   const [guardando, setGuardando] = useState(false);
   const [sincronizando, setSincronizando] = useState(false);
   const [limpiandoCola, setLimpiandoCola] = useState(false);
+  /** Fase 49: limpiar la cola descarta cambios; pedir confirmación explícita. */
+  const [confirmarLimpiarCola, setConfirmarLimpiarCola] = useState(false);
   const [cerrandoSesion, setCerrandoSesion] = useState(false);
   const [confirmandoBorrado, setConfirmandoBorrado] = useState(false);
   const [textoBorrado, setTextoBorrado] = useState("");
@@ -1248,7 +1250,7 @@ function SeccionCuenta() {
             {sync.failedCount > 0 ? (
               <Button
                 variant="danger"
-                onClick={() => void limpiarCola()}
+                onClick={() => setConfirmarLimpiarCola(true)}
                 loading={limpiandoCola}
                 className="gap-2"
               >
@@ -1283,6 +1285,41 @@ function SeccionCuenta() {
           ) : null}
         </div>
       </Card>
+
+      <ConfirmDialog
+        open={confirmarLimpiarCola}
+        title="¿Limpiar la cola de errores?"
+        description={`Se van a descartar ${sync.failedCount} cambio${
+          sync.failedCount === 1 ? "" : "s"
+        } que no se pudieron subir.`}
+        confirmLabel="Limpiar cola"
+        cancelLabel="Cancelar"
+        tone="danger"
+        loading={limpiandoCola}
+        onConfirm={() => {
+          setConfirmarLimpiarCola(false);
+          void limpiarCola();
+        }}
+        onClose={() => {
+          if (!limpiandoCola) setConfirmarLimpiarCola(false);
+        }}
+      >
+        <div className="space-y-3 text-sm text-ink-2">
+          <p>
+            Estos cambios <strong className="text-ink">no se suben</strong> a la
+            nube y quedan solo en este dispositivo hasta que se vuelvan a cargar.
+          </p>
+          <p>
+            Si alguna cuota de esos cambios no existe en Supabase, la próxima
+            sincronización también la <strong className="text-ink">borra de este
+            dispositivo</strong>, porque deja de estar protegida por la cola.
+          </p>
+          <p className="text-xs text-ink-3">
+            Probá primero con «Sincronizar ahora»: la cola se ordena y los cambios
+            se corrigen solos antes de recurrir a limpiarla.
+          </p>
+        </div>
+      </ConfirmDialog>
 
       <Card>
         <div className="p-4 md:p-5 space-y-4">

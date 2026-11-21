@@ -11,7 +11,13 @@ import { getAccesoActual, esAdmin } from "@/lib/accesoActual";
 import { leerAccesoCache } from "@/lib/accesoNube";
 import { LAST_SYNC_KEY, USER_ID_LOCAL } from "@/lib/constants";
 import { registrarBackgroundSync } from "@/lib/backgroundSync";
-import { perteneceAlEquipo, type EquipoSync } from "@/lib/tenencia";
+import {
+  esHijaDeVenta,
+  negocioDeLaHija,
+  ordenarColaParaPush,
+  perteneceAlEquipo,
+  type EquipoSync,
+} from "@/lib/tenencia";
 import {
   getSupabaseClient,
   getSupabaseSession,
@@ -411,10 +417,38 @@ async function ejecutarSincronizacion(): Promise<ResultadoSincronizacion> {
   // Lo cargado offline pasa a nombre del usuario real antes de subir.
   await claimLocalData(userId);
 
-  const pendientes = await db.sync_queue
-    .where("status")
-    .equals("pending")
-    .toArray();
+  // Fase 49: la cola se lee de IndexedDB por clave primaria (UUID aleatorio),
+  // así que hay que ordenarla para que los padres suban antes que sus hijos.
+  const pendientes = ordenarColaParaPush(
+    await db.sync_queue.where("status").equals("pending").toArray(),
+  );
+
+  // Tenencia de las hijas: se resuelve con su venta (local y, si no está, en
+  // la nube). Se cachea por venta para no repetir lecturas en la misma corrida.
+  interface PadreVenta {
+    negocio_id?: string | null;
+  }
+  const cacheVentas = new Map<string, PadreVenta | null>();
+  const ventaParaAlinear = async (ventaId: string): Promise<PadreVenta | null> => {
+    if (cacheVentas.has(ventaId)) return cacheVentas.get(ventaId) ?? null;
+
+    const local = await db.ventas.get(ventaId);
+    let padre: PadreVenta | null = local
+      ? { negocio_id: local.negocio_id ?? null }
+      : null;
+
+    if (!padre) {
+      const { data } = await cliente
+        .from("ventas")
+        .select("negocio_id")
+        .eq("id", ventaId)
+        .maybeSingle();
+      padre = (data as PadreVenta | null) ?? null;
+    }
+
+    cacheVentas.set(ventaId, padre);
+    return padre;
+  };
 
   let successCount = 0;
   let failedCount = 0;
@@ -467,6 +501,23 @@ async function ejecutarSincronizacion(): Promise<ResultadoSincronizacion> {
             registro.negocio_id === "")
         ) {
           registro.negocio_id = contexto.negocioId;
+        }
+
+        // Fase 49: una hija sube SIEMPRE con el negocio de su venta (y después
+        // que ella, por el orden de la cola). Esto corrige payloads viejos
+        // desalineados y evita el 23514 del trigger multi-tenant.
+        if (esHijaDeVenta(item.table)) {
+          const ventaId = String(registro.venta_id ?? "").trim();
+          if (ventaId) {
+            const ventaPadre = await ventaParaAlinear(ventaId);
+            const negocioPadre = negocioDeLaHija(ventaPadre);
+            if (!negocioPadre) {
+              throw new Error(
+                `La venta de este cambio (${item.table}) ya no existe; no se puede subir sin su venta.`,
+              );
+            }
+            registro.negocio_id = negocioPadre;
+          }
         }
 
         // `cash_closures` es contabilidad: RLS solo deja subirlos a la dueña.

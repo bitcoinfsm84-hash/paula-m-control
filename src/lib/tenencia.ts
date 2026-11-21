@@ -233,3 +233,98 @@ export function estamparTenencia<T extends object>(
     creado_por?: string | null;
   };
 }
+
+/* -------------------------------------------------------------------------- */
+/* Cola de sincronización: orden y tenencia de hijas (Fase 49)                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Tablas que pueden aparecer en la cola (mismo conjunto que `SyncTable`).
+ *
+ * Se declara acá (y no se importa de Dexie) para que este módulo siga siendo
+ * puro y testeable con `node --test`.
+ */
+export type TablaColaSync =
+  | "clientes"
+  | "productos"
+  | "ventas"
+  | "venta_items"
+  | "cuotas"
+  | "pagos"
+  | "cash_closures"
+  | "gastos"
+  | "usuarios";
+
+/**
+ * Nivel de dependencia para subir a Supabase.
+ *
+ * Los padres van antes que los hijos: si una cuota sube antes que su venta, el
+ * trigger `mt_controlar_tenant` no encuentra la venta y lanza 23514 ("La fila
+ * y su venta deben pertenecer al mismo negocio").
+ */
+const NIVEL_PUSH: Record<TablaColaSync, number> = {
+  clientes: 0,
+  productos: 0,
+  gastos: 0,
+  cash_closures: 0,
+  usuarios: 0,
+  ventas: 1,
+  venta_items: 2,
+  cuotas: 2,
+  pagos: 3,
+};
+
+export function nivelDePush(tabla: string): number {
+  return NIVEL_PUSH[tabla as TablaColaSync] ?? 0;
+}
+
+/** Filas que necesitan que su venta exista (y con el mismo negocio). */
+const HIJAS_DE_VENTA: ReadonlySet<string> = new Set([
+  "venta_items",
+  "cuotas",
+  "pagos",
+]);
+
+/** ¿La tabla cuelga de una venta? (`venta_items`, `cuotas`, `pagos`) */
+export function esHijaDeVenta(tabla: string): boolean {
+  return HIJAS_DE_VENTA.has(tabla);
+}
+
+/**
+ * Negocio que debe llevar una fila hija: el de su venta.
+ *
+ * `null` = no hay padre (o no tiene negocio): el llamador decide qué hacer,
+ * nunca se inventa uno.
+ */
+export function negocioDeLaHija(
+  padre?: { negocio_id?: string | null } | null,
+): string | null {
+  const negocio = String(padre?.negocio_id ?? "").trim();
+  return negocio || null;
+}
+
+/**
+ * Ordena la cola para subir: padres antes que hijos y, dentro del mismo nivel,
+ * el orden de encolado (`created_at`) y el id como desempate estable.
+ *
+ * No muta la lista original. Es la pieza que hace determinista el push: la
+ * cola se lee de IndexedDB por clave primaria (UUID), así que sin esto el
+ * orden era aleatorio.
+ */
+export function ordenarColaParaPush<
+  T extends { table: string; created_at: string; id: string },
+>(items: readonly T[]): T[] {
+  return items
+    .map((item, indice) => ({ item, indice, nivel: nivelDePush(item.table) }))
+    .sort((a, b) => {
+      if (a.nivel !== b.nivel) return a.nivel - b.nivel;
+      const porFecha = String(a.item.created_at).localeCompare(
+        String(b.item.created_at),
+      );
+      if (porFecha !== 0) return porFecha;
+      const porId = String(a.item.id).localeCompare(String(b.item.id));
+      if (porId !== 0) return porId;
+      return a.indice - b.indice;
+    })
+    .map(({ item }) => item);
+}
