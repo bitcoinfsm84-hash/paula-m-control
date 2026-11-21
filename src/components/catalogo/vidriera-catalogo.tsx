@@ -12,6 +12,7 @@ import {
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
+import { conteosPorFiltro, textoVacioFiltro } from "./filtros";
 import { TarjetaProducto } from "./tarjeta-producto";
 import { CarruselDestacados } from "./CarruselDestacados";
 
@@ -51,6 +52,11 @@ export function VidrieraCatalogo({
       ),
     [visibles, busqueda, categoria, filtroRapido],
   );
+
+  // Fase 50: cuántos productos hay detrás de cada chip, para no mostrar botones
+  // que llevan a una grilla vacía sin explicación.
+  const conteos = useMemo(() => conteosPorFiltro(visibles), [visibles]);
+  const vacio = textoVacioFiltro(filtroRapido);
 
   useEffect(() => {
     if (!menuCategorias) return;
@@ -94,29 +100,40 @@ export function VidrieraCatalogo({
         role="group"
         aria-label="Filtros rápidos"
       >
-        {(
-          [
-            [null, "Todas"],
-            ["ofertas", "Ofertas"],
-            ["novedades", "Novedades"],
-            ["vendidos", "Más vendidos"],
-            ["temporada", "Nueva temporada"],
-          ] as const
-        ).map(([valor, label]) => {
-          const activo = filtroRapido === valor;
+        {conteos.map((filtro) => {
+          const activo = filtroRapido === filtro.valor;
+          const sinResultados = filtro.valor !== null && filtro.cantidad === 0;
+          const deshabilitado = sinResultados && !activo;
+
           return (
             <button
-              key={label}
+              key={filtro.etiqueta}
               type="button"
               aria-pressed={activo}
-              onClick={() => setFiltroRapido(valor)}
+              disabled={deshabilitado}
+              title={
+                deshabilitado ? "Sin productos con esta etiqueta" : undefined
+              }
+              onClick={() => setFiltroRapido(filtro.valor)}
               className={
                 activo
-                  ? "focus-ring rounded-full border border-accent bg-accent px-3 py-2 text-sm font-semibold text-surface"
-                  : "focus-ring rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
+                  ? "focus-ring inline-flex items-center gap-1.5 rounded-full border border-accent bg-accent px-3 py-2 text-sm font-semibold text-surface"
+                  : deshabilitado
+                    ? "inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-line bg-surface-2/60 px-3 py-2 text-sm font-medium text-ink-3"
+                    : "focus-ring inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
               }
             >
-              {label}
+              {filtro.etiqueta}
+              <span
+                aria-hidden="true"
+                className={
+                  activo
+                    ? "tabular rounded-full bg-surface/25 px-1.5 text-[11px] font-semibold"
+                    : "tabular rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold text-ink-3"
+                }
+              >
+                {filtro.cantidad}
+              </span>
             </button>
           );
         })}
@@ -265,17 +282,19 @@ export function VidrieraCatalogo({
             <SearchX aria-hidden="true" className="h-7 w-7" strokeWidth={1.7} />
           </span>
           <h3 className="mt-4 font-display text-xl text-ink">
-            No encontramos nada con esa búsqueda
+            {vacio ? vacio.titulo : "No encontramos nada con esa búsqueda"}
           </h3>
           <p className="mt-1 max-w-xs text-sm text-ink-2">
-            Probá con otra palabra o quitá el filtro de categoría.
+            {vacio
+              ? vacio.detalle
+              : "Probá con otra palabra o quitá el filtro de categoría."}
           </p>
           <button
             type="button"
             onClick={limpiarFiltros}
             className="focus-ring mt-5 inline-flex min-h-[44px] items-center justify-center rounded-md bg-ink px-5 text-sm font-semibold text-paper transition hover:bg-ink-2"
           >
-            Limpiar búsqueda
+            {vacio ? "Ver todas las prendas" : "Limpiar búsqueda"}
           </button>
         </div>
       ) : null}
