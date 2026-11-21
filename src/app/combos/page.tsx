@@ -219,14 +219,20 @@ export default function CombosPage() {
             <li key={combo.id} className="min-w-0">
               <Card className="flex h-full flex-col">
                 {combo.imagenUrl ? (
-                  <img
-                    src={combo.imagenUrl}
-                    alt=""
-                    aria-hidden="true"
-                    loading="lazy"
-                    className="h-32 w-full rounded-t-lg object-cover"
-                  />
-                ) : null}
+                  <div className="aspect-square w-full overflow-hidden rounded-t-lg bg-surface-2">
+                    <img
+                      src={combo.imagenUrl}
+                      alt=""
+                      aria-hidden="true"
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <div className="flex aspect-square w-full items-center justify-center rounded-t-lg border-b border-line bg-surface-2 text-ink-3">
+                    <Package className="h-8 w-8" strokeWidth={1.5} aria-hidden="true" />
+                  </div>
+                )}
                 <div className="flex flex-1 flex-col gap-2 p-4">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <h2 className="min-w-0 flex-1 truncate font-semibold text-ink">

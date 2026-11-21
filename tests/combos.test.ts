@@ -6,6 +6,8 @@ import {
   ajustarLinea,
   descuentoValido,
   disponiblesParaAgregar,
+  fotoProductoCombo,
+  inicialesProductoCombo,
   lineasDesdeCombo,
   mensajeCombo,
   quitarLinea,
@@ -258,4 +260,26 @@ test("sin vendedor saluda al negocio y agrega la referencia interna", () => {
   assert.match(mensaje, /^¡Hola Paula M Control!/);
   assert.match(mensaje, /Link de: Lucía/);
   assert.doesNotMatch(mensaje, /Descuento del combo/);
+});
+
+test("la foto del ítem del combo prioriza principal y galería", () => {
+  assert.equal(
+    fotoProductoCombo({ imagen_url: "https://x/principal.jpg" }),
+    "https://x/principal.jpg",
+  );
+  assert.equal(
+    fotoProductoCombo({
+      imagen_url: null,
+      imagenes: ["https://x/galeria.jpg"],
+    }),
+    "https://x/galeria.jpg",
+  );
+  assert.equal(fotoProductoCombo({ imagen_url: null, imagenes: [] }), null);
+  assert.equal(fotoProductoCombo(null), null);
+});
+
+test("iniciales del ítem para el fallback cuadrado", () => {
+  assert.equal(inicialesProductoCombo("Aritos de plata"), "AP");
+  assert.equal(inicialesProductoCombo("Buzo"), "B");
+  assert.equal(inicialesProductoCombo(""), "?");
 });

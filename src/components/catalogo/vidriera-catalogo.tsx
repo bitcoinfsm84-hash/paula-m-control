@@ -604,10 +604,10 @@ export function VidrieraCatalogo({
                         alt=""
                         aria-hidden="true"
                         loading="lazy"
-                        className="h-16 w-16 shrink-0 rounded-lg border border-line object-cover"
+                        className="aspect-square h-16 w-16 shrink-0 rounded-lg border border-line object-cover"
                       />
                     ) : (
-                      <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink-3">
+                      <span className="flex aspect-square h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink-3">
                         <Package aria-hidden="true" className="h-6 w-6" />
                       </span>
                     )}

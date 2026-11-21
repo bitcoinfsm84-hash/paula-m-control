@@ -14,6 +14,43 @@ import {
 
 export const MAX_DESCUENTO_COMBO = 50;
 
+/**
+ * Foto cuadrada de un producto dentro de un combo: principal o primera de la
+ * galería. `null` = sin foto (el componente usa iniciales).
+ */
+export function fotoProductoCombo(
+  producto:
+    | { imagen_url?: string | null; imagenes?: string[] | null }
+    | null
+    | undefined,
+): string | null {
+  const principal = String(producto?.imagen_url ?? "").trim();
+  if (principal) return principal;
+  const primera = Array.isArray(producto?.imagenes)
+    ? String(producto.imagenes[0] ?? "").trim()
+    : "";
+  return primera || null;
+}
+
+/** Iniciales para el fallback cuadrado cuando el producto no tiene foto. */
+export function inicialesProductoCombo(
+  nombre: string | null | undefined,
+): string {
+  const particulas = new Set(["de", "del", "la", "las", "el", "los", "y", "para", "con"]);
+  const palabras = String(nombre ?? "")
+    .split(/\s+/)
+    .filter(Boolean);
+  const significativas = palabras.filter(
+    (palabra) => !particulas.has(palabra.toLowerCase()),
+  );
+  const base = significativas.length > 0 ? significativas : palabras;
+  const texto = base
+    .slice(0, 2)
+    .map((parte) => parte[0]?.toUpperCase() ?? "")
+    .join("");
+  return texto || "?";
+}
+
 /** Ítem tal como lo devuelve la RPC pública. */
 export interface ItemComboCatalogo {
   producto_id: string;

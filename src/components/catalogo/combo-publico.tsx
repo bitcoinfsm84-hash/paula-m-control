@@ -22,6 +22,8 @@ import {
   agregarExtra,
   ajustarLinea,
   disponiblesParaAgregar,
+  fotoProductoCombo,
+  inicialesProductoCombo,
   lineasDesdeCombo,
   mensajeCombo,
   quitarLinea,
@@ -210,6 +212,15 @@ export function ComboPublicoModal({
           <p className="text-sm text-ink-2">{combo.descripcion}</p>
         ) : null}
 
+        {combo.imagen_url ? (
+          <img
+            src={combo.imagen_url}
+            alt={combo.nombre}
+            loading="lazy"
+            className="mx-auto aspect-square w-full max-w-[320px] rounded-lg border border-line object-cover"
+          />
+        ) : null}
+
         {itemsSinCuotas.length > 0 ? (
           <p className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-xs font-medium text-amber">
             {itemsSinCuotas.length} producto
@@ -222,13 +233,27 @@ export function ComboPublicoModal({
         <div className="space-y-1.5">
           {lineas.map((linea) => {
             const precio = linea.producto.precio_oferta ?? linea.producto.precio_venta;
+            const foto = fotoProductoCombo(linea.producto);
             return (
               <div
                 key={linea.id}
                 className="rounded-lg border border-line p-2.5"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                <div className="flex items-start gap-2">
+                  <span className="flex aspect-square h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface-2 text-xs font-bold text-ink-3">
+                    {foto ? (
+                      <img
+                        src={foto}
+                        alt=""
+                        aria-hidden="true"
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      inicialesProductoCombo(linea.producto.nombre)
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-ink">
                       {linea.producto.nombre}
                     </p>
@@ -353,11 +378,26 @@ export function ComboPublicoModal({
                 No hay productos para sumar con ese filtro.
               </li>
             ) : (
-              disponibles.slice(0, 25).map((producto) => (
+              disponibles.slice(0, 25).map((producto) => {
+                const foto = fotoProductoCombo(producto);
+                return (
                 <li
                   key={producto.id}
                   className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-surface-2"
                 >
+                  <span className="flex aspect-square h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface-2 text-[10px] font-bold text-ink-3">
+                    {foto ? (
+                      <img
+                        src={foto}
+                        alt=""
+                        aria-hidden="true"
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      inicialesProductoCombo(producto.nombre)
+                    )}
+                  </span>
                   <span className="min-w-0 flex-1 truncate text-sm text-ink">
                     {producto.nombre}
                     <span className="ml-1.5 text-xs text-ink-3 tabular">
@@ -373,7 +413,8 @@ export function ComboPublicoModal({
                     Sumar
                   </button>
                 </li>
-              ))
+                );
+              })
             )}
           </ul>
         </div>
