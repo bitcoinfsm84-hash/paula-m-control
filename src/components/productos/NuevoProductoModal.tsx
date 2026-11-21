@@ -28,7 +28,7 @@ import {
   type EtiquetaProducto,
 } from "@/lib/catalogo";
 import { formatMoney } from "@/lib/format";
-import { codigoAutomatico, codigoEnUso, normalizarCodigo } from "@/lib/producto";
+import { codigoAutomatico, codigoEnUso, normalizarCodigo, tieneFotoProducto } from "@/lib/producto";
 import { combosConProducto } from "@/lib/combosNube";
 import { subirImagenProducto, eliminarImagenProductoAnterior } from "@/lib/storageProductos";
 import type { Producto } from "@/types/models";
@@ -465,6 +465,20 @@ export function NuevoProductoModal({
               Se muestra en el catálogo público y en las tarjetas. Si no subís
               una, mostramos las iniciales.
             </p>
+            {tieneFotoProducto({ imagen_url: imagenUrl }) ? (
+              <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 rounded-full bg-emerald-500"
+                />
+                Foto cargada
+              </p>
+            ) : (
+              <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber">
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber" />
+                Falta foto
+              </p>
+            )}
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">

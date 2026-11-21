@@ -175,6 +175,20 @@ export function problemasProducto(producto: {
   return problemas;
 }
 
+/** ¿El producto ya tiene una foto cargada? (sólo flujo interno). */
+export function tieneFotoProducto(
+  producto: { imagen_url?: string | null } | null | undefined,
+): boolean {
+  return String(producto?.imagen_url ?? "").trim().length > 0;
+}
+
+/** Productos que todavía no tienen foto (para el filtro "Faltan fotos"). */
+export function productosSinFoto<T extends { imagen_url?: string | null }>(
+  productos: readonly T[],
+): T[] {
+  return productos.filter((producto) => !tieneFotoProducto(producto));
+}
+
 /* -------------------------------------------------------------------------- */
 /* SKU automático (Fase 53 / F3)                                              */
 /* -------------------------------------------------------------------------- */
