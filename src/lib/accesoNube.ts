@@ -60,6 +60,8 @@ interface RelacionNegocio {
   modulos?: unknown;
   /** Fase 34: Instagram público. */
   instagram_url?: string | null;
+  /** Fase 52: texto de envíos del catálogo. */
+  envios_texto?: string | null;
 }
 
 interface FilaMembresia {
@@ -332,6 +334,10 @@ function accesoDesdeMembresia(
     instagramUrl:
       typeof negocio?.instagram_url === "string" && negocio.instagram_url
         ? negocio.instagram_url
+        : null,
+    enviosTexto:
+      typeof negocio?.envios_texto === "string" && negocio.envios_texto
+        ? negocio.envios_texto
         : null,
     modulos: normalizarModulos(negocio?.modulos),
     activo: fila.activo !== false,

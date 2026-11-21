@@ -17,6 +17,8 @@ import {
   precioCatalogo,
   preciosProducto,
   textoCuotas,
+  textoEnvios,
+  textoRecomendado,
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
@@ -66,6 +68,8 @@ export interface DetalleProductoPublicoProps {
   urlVolver: string;
   /** E4: mismos productos de la categoría (con stock) para seguir mirando. */
   relacionados?: ProductoCatalogo[];
+  /** F1: nombre saneado de la vendedora del `?ref=` (o `null`). */
+  vendedorNombre?: string | null;
 }
 
 export function DetalleProductoPublico({
@@ -74,6 +78,7 @@ export function DetalleProductoPublico({
   referido,
   urlVolver,
   relacionados = [],
+  vendedorNombre,
 }: DetalleProductoPublicoProps) {
   const variantes = producto.variantes ?? [];
   const [colorSeleccionado, setColorSeleccionado] = useState<string | null>(
@@ -90,6 +95,8 @@ export function DetalleProductoPublico({
   const categoria = categoriaPublica(producto.categoria) || "Catálogo";
   const codigo = producto.codigo?.trim();
   const etiquetas = producto.etiquetas ?? [];
+  // F1: nunca mostrar un UUID crudo; sólo el nombre resuelto o texto libre.
+  const recomendado = textoRecomendado(referido, vendedorNombre);
   if (process.env.NODE_ENV !== "production") {
     console.debug("[catalogo] detalle", {
       nombre: producto.nombre,
@@ -264,7 +271,9 @@ export function DetalleProductoPublico({
           <div className="grid grid-cols-3 gap-2 rounded-lg border border-line bg-surface-2/50 px-2 py-3 text-center">
             <div className="flex flex-col items-center gap-1">
               <Truck aria-hidden="true" className="h-4 w-4 text-accent" />
-              <span className="text-[11px] leading-tight text-ink-2">Envíos a todo el país</span>
+              <span className="text-[11px] leading-tight text-ink-2">
+                {textoEnvios(negocio)}
+              </span>
             </div>
             <div className="flex flex-col items-center gap-1">
               <CreditCard aria-hidden="true" className="h-4 w-4 text-accent" />
@@ -289,10 +298,10 @@ export function DetalleProductoPublico({
             </button>
           ) : null}
 
-          {referido ? (
+          {recomendado ? (
             <p className="text-center text-xs text-ink-3">
               Te recomendó{" "}
-              <span className="font-semibold text-ink-2">{referido}</span>
+              <span className="font-semibold text-ink-2">{recomendado}</span>
             </p>
           ) : null}
 

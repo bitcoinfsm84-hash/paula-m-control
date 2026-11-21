@@ -37,6 +37,7 @@ Resultado esperado: **exit code 0** en cada paso. La matriz RLS imprime
 | `240_founders_lifetime.sql` | Fase A: licencias Founder/Lifetime (trazabilidad, auditoría, sin tope de equipo, MRR limpio y resguardo de saldo). |
 | `250_precio_cuotas.sql` | Fases 41 + 42: `precio_cuotas` + `cantidad_cuotas` (plan `N x $M`) y catálogo público con 15 claves, sin exponer el costo. |
 | `260_gastos_proveedores.sql` | Fase 47: `public.gastos` (pagos a proveedores), CHECKs, RLS sólo admin, empleada rechazada (42501) y soft delete. |
+| `265_negocio_envios.sql` | Fase 52: `negocios.envios_texto` (texto de envíos configurable), default en la RPC, CHECK de longitud y permisos de `anon`. |
 
 ## Fase A — Founders / Lifetime (`240_founders_lifetime.sql`)
 
@@ -111,6 +112,19 @@ Requiere la misma cadena que la Fase 42, más `fase47-gastos-proveedores.sql`
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase47-gastos-proveedores.sql -Name pr
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase47-gastos-proveedores.sql -Name pr # idempotencia
 .\.pgtest\pg.ps1 exec -File supabase\tests\local\260_gastos_proveedores.sql -Name pr
+```
+
+## Fase 52 — Texto de envíos del catálogo (`265_negocio_envios.sql`)
+
+Requiere la cadena hasta la Fase 47, más `fase52-negocio-envios.sql` (dos veces,
+para comprobar idempotencia). Resultado esperado:
+`TEXTO DE ENVÍOS (FASE 52): 10 verificaciones, TODO OK`.
+
+```powershell
+# ... misma cadena que arriba hasta fase47 ...
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase52-negocio-envios.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase52-negocio-envios.sql -Name pr # idempotencia
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\265_negocio_envios.sql -Name pr
 ```
 
 ## Los 3 modos del backfill (script automático)

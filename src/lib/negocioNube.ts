@@ -582,6 +582,8 @@ export interface DatosNegocio {
   temaCatalogo?: TemaCatalogo;
   /** Fase 34: Instagram del catálogo público. */
   instagramUrl?: string | null;
+  /** Fase 52: texto de envíos del catálogo (default si está vacío). */
+  enviosTexto?: string | null;
 }
 
 export interface ResultadoActualizarNegocio {
@@ -655,6 +657,15 @@ export async function actualizarNegocio(
   if (datos.instagramUrl !== undefined) {
     parche.instagram_url = (datos.instagramUrl ?? "").trim() || null;
   }
+  if (datos.enviosTexto !== undefined) {
+    // Mismo saneo que la ficha: sin control/HTML, espacios colapsados, ≤ 120.
+    parche.envios_texto =
+      String(datos.enviosTexto ?? "")
+        .replace(/[\u0000-\u001f\u007f<>]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 120) || null;
+  }
 
   const guardar = (cambios: Record<string, unknown>) =>
     cliente
@@ -672,6 +683,7 @@ export async function actualizarNegocio(
     delete sinLogo.logo_url;
     delete sinLogo.tema_catalogo;
     delete sinLogo.instagram_url;
+    delete sinLogo.envios_texto;
     resultado = await guardar(sinLogo);
   }
 

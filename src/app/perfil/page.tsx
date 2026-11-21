@@ -18,6 +18,7 @@ import {
 import { useSettings } from "@/hooks/useData";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { actualizarNegocio } from "@/lib/negocioNube";
+import { ENVIOS_TEXTO_DEFAULT } from "@/lib/catalogo";
 import { RegistroAccesos } from "@/components/cuenta/registro-accesos";
 import { BiometriaConfig } from "@/components/perfil/biometria-config";
 import { comprimirFoto } from "@/lib/imagen";
@@ -41,6 +42,7 @@ interface FormularioPerfil {
   negocioNombre: string;
   negocioTelefono: string;
   instagramUrl: string;
+  enviosTexto: string;
   perfilFoto: string;
   logoNegocio: string;
   temaCatalogo: TemaCatalogo;
@@ -53,6 +55,7 @@ const VACIO: FormularioPerfil = {
   negocioNombre: "",
   negocioTelefono: "",
   instagramUrl: "",
+  enviosTexto: ENVIOS_TEXTO_DEFAULT,
   perfilFoto: "",
   logoNegocio: "",
   temaCatalogo: TEMA_CATALOGO_DEFAULT,
@@ -82,6 +85,7 @@ export default function PerfilPage() {
       negocioNombre: settings.negocioNombre,
       negocioTelefono: settings.negocioTelefono,
       instagramUrl: negocio.instagramUrl ?? "",
+      enviosTexto: negocio.enviosTexto ?? ENVIOS_TEXTO_DEFAULT,
       perfilFoto: settings.perfilFoto,
       logoNegocio: "",
       temaCatalogo: negocio.temaCatalogo,
@@ -92,17 +96,32 @@ export default function PerfilPage() {
   // local, para que la empleada vea el nombre/logo reales del negocio.
   useEffect(() => {
     if (inicializadoNegocio.current) return;
-    if (!negocio.nombre && !negocio.logoUrl && !negocio.telefono && !negocio.instagramUrl) return;
+    if (
+      !negocio.nombre &&
+      !negocio.logoUrl &&
+      !negocio.telefono &&
+      !negocio.instagramUrl &&
+      !negocio.enviosTexto
+    ) {
+      return;
+    }
     inicializadoNegocio.current = true;
     setForm((actual) => ({
       ...actual,
       negocioNombre: negocio.nombre ?? actual.negocioNombre,
       negocioTelefono: negocio.telefono ?? actual.negocioTelefono,
       instagramUrl: negocio.instagramUrl ?? actual.instagramUrl,
+      enviosTexto: negocio.enviosTexto ?? actual.enviosTexto,
       logoNegocio: negocio.logoUrl ?? "",
       temaCatalogo: negocio.temaCatalogo,
     }));
-  }, [negocio.nombre, negocio.telefono, negocio.logoUrl, negocio.instagramUrl]);
+  }, [
+    negocio.nombre,
+    negocio.telefono,
+    negocio.logoUrl,
+    negocio.instagramUrl,
+    negocio.enviosTexto,
+  ]);
 
   const cambiar = (campo: keyof FormularioPerfil, valor: string) => {
     setForm((actual) => ({ ...actual, [campo]: valor }));
@@ -172,6 +191,9 @@ export default function PerfilPage() {
           telefono: form.negocioTelefono.trim(),
           logoUrl: form.logoNegocio.trim(),
           temaCatalogo: form.temaCatalogo,
+          // F1: el Instagram estaba en el formulario pero no se guardaba.
+          instagramUrl: form.instagramUrl.trim(),
+          enviosTexto: form.enviosTexto.trim(),
         });
         negocioOk = resultado.ok;
         if (!resultado.ok) {
@@ -470,6 +492,24 @@ export default function PerfilPage() {
                   readOnly={!esAdmin}
                 />
               </div>
+            </Field>
+
+            {/* F1: texto de envíos que se muestra en la ficha pública. */}
+            <Field
+              label="Texto de envíos del catálogo"
+              htmlFor="perfil-envios"
+              hint="Se muestra en cada producto. Vacío = texto por defecto."
+            >
+              <Input
+                id="perfil-envios"
+                value={form.enviosTexto}
+                onChange={(e) => cambiar("enviosTexto", e.target.value)}
+                maxLength={120}
+                autoComplete="off"
+                placeholder={ENVIOS_TEXTO_DEFAULT}
+                disabled={!esAdmin}
+                readOnly={!esAdmin}
+              />
             </Field>
 
             <Field

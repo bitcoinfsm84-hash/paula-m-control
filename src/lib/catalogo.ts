@@ -53,6 +53,8 @@ export interface NegocioCatalogo {
   tema_catalogo?: string | null;
   /** Instagram configurado por la dueña (Fase 34). */
   instagram_url?: string | null;
+  /** Fase 52: texto de envíos editable (default si está vacío). */
+  envios_texto?: string | null;
 }
 
 /** Producto tal como lo devuelve la RPC pública (sin costos ni user_id). */
@@ -313,6 +315,59 @@ export function referidoParaCompartir(
   if (!id) return null;
   if (rol === "revendedor" || rol === "empleado") return id;
   return null;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Texto de envíos y atribución visible (Fase 52 / F1)                        */
+/* -------------------------------------------------------------------------- */
+
+/** Texto de envíos por defecto cuando el negocio no cargó uno. */
+export const ENVIOS_TEXTO_DEFAULT =
+  "Envíos a domicilio en zona de Alta Gracia";
+
+const UUID_REF =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** ¿El valor tiene forma de UUID? */
+export function esUuid(valor: string | null | undefined): boolean {
+  return UUID_REF.test((valor ?? "").trim());
+}
+
+/**
+ * Texto de envíos que se muestra en la ficha pública.
+ *
+ * Usa el del negocio (saneado y recortado a 120) o el default cuando está
+ * vacío/NULL. Nunca queda una línea vacía en la ficha.
+ */
+export function textoEnvios(
+  negocio?: { envios_texto?: string | null } | null,
+): string {
+  const limpio = String(negocio?.envios_texto ?? "")
+    .replace(/[\u0000-\u001f\u007f<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+  return limpio || ENVIOS_TEXTO_DEFAULT;
+}
+
+/**
+ * Nombre visible para "Te recomendó…".
+ *
+ * - Si el servidor resolvió a la vendedora, se usa ese nombre.
+ * - Si el `?ref=` es un UUID sin nombre resuelto, devuelve `null` (nunca se
+ *   muestra un UUID crudo).
+ * - Si el `ref` es texto libre, se muestra saneado.
+ */
+export function textoRecomendado(
+  referido: string | null | undefined,
+  vendedorNombre?: string | null,
+): string | null {
+  const nombre = limpiarNombreVendedor(vendedorNombre);
+  if (nombre) return nombre;
+
+  const ref = normalizarReferido(referido);
+  if (!ref) return null;
+  return esUuid(ref) ? null : ref;
 }
 
 

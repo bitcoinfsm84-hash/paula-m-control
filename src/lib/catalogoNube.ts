@@ -97,6 +97,7 @@ function parseNegocio(valor: unknown): NegocioCatalogo | null {
     logo_url: texto(fila.logo_url),
     tema_catalogo: normalizarTemaCatalogo(fila.tema_catalogo),
     instagram_url: texto(fila.instagram_url),
+    envios_texto: texto(fila.envios_texto)?.slice(0, 120) ?? null,
   };
 }
 

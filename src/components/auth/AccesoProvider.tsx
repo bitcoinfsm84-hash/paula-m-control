@@ -101,6 +101,7 @@ export interface NegocioAcceso {
   logoUrl: string | null;
   temaCatalogo: TemaCatalogo;
   instagramUrl: string | null;
+  enviosTexto: string | null;
   modulos: ModulosNegocio;
 }
 
@@ -113,6 +114,7 @@ function negocioDe(acceso: Acceso | null): NegocioAcceso {
     logoUrl: acceso?.logoUrl ?? null,
     temaCatalogo: normalizarTemaCatalogo(acceso?.temaCatalogo),
     instagramUrl: acceso?.instagramUrl ?? null,
+    enviosTexto: acceso?.enviosTexto ?? null,
     modulos: normalizarModulos(acceso?.modulos),
   };
 }

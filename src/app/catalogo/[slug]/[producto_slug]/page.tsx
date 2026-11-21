@@ -12,6 +12,7 @@ import { imagenParaCompartir } from "@/components/catalogo/helpers";
 import {
   descripcionProducto,
   esUuidProducto,
+  limpiarNombreVendedor,
   normalizarReferido,
   precioCatalogo,
   productosVisibles,
@@ -19,6 +20,7 @@ import {
   urlProducto,
 } from "@/lib/catalogo";
 import { consultarCatalogoPublico, consultarProductoPublico } from "@/lib/catalogoNube";
+import { obtenerDatosVendedor } from "@/lib/vendedoresNube";
 import { relacionadosDe } from "@/components/catalogo/carrito";
 
 /**
@@ -117,6 +119,10 @@ export default async function ProductoPublicoPage({
     ? `${urlCatalogo(negocio.slug)}?ref=${encodeURIComponent(referido)}`
     : urlCatalogo(negocio.slug);
 
+  // F1: nombre de la vendedora para "Te recomendó…" (nunca un UUID crudo).
+  const vendedor = referido ? await obtenerDatosVendedor(negocio.slug, referido) : null;
+  const vendedorNombre = limpiarNombreVendedor(vendedor?.nombre);
+
   // E4: relacionados de la misma categoría (con stock real). Se reutiliza la
   // lectura del catálogo por request; si falla, la ficha sigue funcionando.
   const catalogo = await leerCatalogo(slug);
@@ -152,6 +158,7 @@ export default async function ProductoPublicoPage({
         referido={referido}
         urlVolver={urlVolver}
         relacionados={relacionados}
+        vendedorNombre={vendedorNombre}
       />
 
       {consulta.vender === "1" ? (
