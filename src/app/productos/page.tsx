@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ChevronDown,
@@ -9,6 +10,7 @@ import {
   EyeOff,
   Globe,
   LoaderCircle,
+  Lock,
   MessageCircle,
   Package,
   Pencil,
@@ -36,6 +38,7 @@ import { MasAcciones } from "@/components/productos/mas-acciones";
 import { ReemplazarFotoProducto } from "@/components/productos/reemplazar-foto-producto";
 import { OcultarProductoModal } from "@/components/productos/ocultar-producto";
 import { useAcceso } from "@/components/auth/AccesoProvider";
+import { usePerfilCompleto } from "@/hooks/usePerfilCompleto";
 import {
   actualizarVisibilidadProducto,
   crearProductoLocal,
@@ -86,6 +89,21 @@ export default function ProductosPage() {
   // El link público y el compartir por WhatsApp son para los tres roles.
   const { acceso, editarProductos, esAdmin, negocio, slug } = useAcceso();
   const { toast } = useToast();
+  // P5b: empleadas y revendedoras comparten sólo con el perfil completo.
+  const router = useRouter();
+  const { completo: perfilOk, textoFalta } = usePerfilCompleto();
+  const compartirBloqueado = !esAdmin && !perfilOk;
+
+  const exigirPerfil = (): boolean => {
+    if (esAdmin || perfilOk) return true;
+    toast({
+      title: "Completá tu perfil para compartir",
+      description: textoFalta,
+      tone: "error",
+    });
+    router.push("/perfil");
+    return false;
+  };
 
   const [busqueda, setBusqueda] = useState("");
   const [categoria, setCategoria] = useState(TODAS);
@@ -223,6 +241,7 @@ export default function ProductosPage() {
   };
 
   const compartirCatalogo = async () => {
+    if (!exigirPerfil()) return;
     const url = urlCatalogoAbsoluta();
     if (!url) {
       toast({
@@ -251,6 +270,7 @@ export default function ProductosPage() {
   };
 
   const compartirCatalogoWhatsApp = () => {
+    if (!exigirPerfil()) return;
     const url = urlCatalogoAbsoluta();
     if (!url) {
       toast({
@@ -303,6 +323,7 @@ export default function ProductosPage() {
    * stock. Si falta el slug (Fase 2.1 sin aplicar), avisamos sin abrir nada.
    */
   const compartirProducto = (producto: Producto) => {
+    if (!exigirPerfil()) return;
     if (producto.stock_actual <= 0) {
       // (D7) Antes era un `return` mudo: la revendedora tocaba y "no pasaba nada".
       toast({
@@ -461,7 +482,11 @@ export default function ProductosPage() {
               onClick={() => void compartirCatalogo()}
               className="focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm text-ink transition-colors hover:bg-surface-2"
             >
-              <Share2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+              {compartirBloqueado ? (
+                <Lock className="h-4 w-4 shrink-0 text-amber" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Share2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+              )}
               Compartir catálogo
             </button>
             <button
@@ -470,7 +495,11 @@ export default function ProductosPage() {
               onClick={compartirCatalogoWhatsApp}
               className="focus-ring flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm text-ink transition-colors hover:bg-surface-2"
             >
-              <MessageCircle className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+              {compartirBloqueado ? (
+                <Lock className="h-4 w-4 shrink-0 text-amber" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <MessageCircle className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+              )}
               Enviar por WhatsApp
             </button>
             <button
@@ -758,25 +787,37 @@ export default function ProductosPage() {
                           variant="ghost"
                           onClick={() => compartirProducto(producto)}
                           aria-label={
-                            producto.stock_actual > 0
-                              ? `Compartir ${producto.nombre} por WhatsApp`
-                              : `No se puede compartir ${producto.nombre}: está agotado`
+                            compartirBloqueado
+                              ? "Completá tu perfil para compartir"
+                              : producto.stock_actual > 0
+                                ? `Compartir ${producto.nombre} por WhatsApp`
+                                : `No se puede compartir ${producto.nombre}: está agotado`
                           }
                           title={
-                            producto.stock_actual > 0
-                              ? "Compartir por WhatsApp"
-                              : "Agotado: no se comparte en el catálogo"
+                            compartirBloqueado
+                              ? "Completá tu perfil para compartir"
+                              : producto.stock_actual > 0
+                                ? "Compartir por WhatsApp"
+                                : "Agotado: no se comparte en el catálogo"
                           }
                         >
-                          <MessageCircle
-                            className={
-                              producto.stock_actual > 0
-                                ? "h-4 w-4"
-                                : "h-4 w-4 text-ink-3"
-                            }
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
+                          {compartirBloqueado ? (
+                            <Lock
+                              className="h-4 w-4 text-amber"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <MessageCircle
+                              className={
+                                producto.stock_actual > 0
+                                  ? "h-4 w-4"
+                                  : "h-4 w-4 text-ink-3"
+                              }
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          )}
                         </Button>
                         {editarProductos ? (
                           <>

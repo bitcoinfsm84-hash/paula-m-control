@@ -36,6 +36,8 @@ export interface Settings {
   perfilNombre: string;
   perfilEmail: string;
   perfilDireccion: string;
+  /** Fase 57: teléfono personal del miembro (no el del negocio). */
+  perfilTelefono: string;
   /** Foto de perfil como data URL (JPEG comprimido). */
   perfilFoto: string;
   /** ISO de la última edición del perfil (para resolver conflictos con la nube). */
@@ -59,6 +61,7 @@ export const DEFAULT_SETTINGS: Settings = {
   perfilNombre: "",
   perfilEmail: "",
   perfilDireccion: "",
+  perfilTelefono: "",
   perfilFoto: "",
   perfilActualizadoEn: "",
   plantillaHoy: PLANTILLA_HOY_DEFAULT,

@@ -39,6 +39,7 @@ interface FormularioPerfil {
   perfilNombre: string;
   perfilEmail: string;
   perfilDireccion: string;
+  perfilTelefono: string;
   negocioNombre: string;
   negocioTelefono: string;
   instagramUrl: string;
@@ -52,6 +53,7 @@ const VACIO: FormularioPerfil = {
   perfilNombre: "",
   perfilEmail: "",
   perfilDireccion: "",
+  perfilTelefono: "",
   negocioNombre: "",
   negocioTelefono: "",
   instagramUrl: "",
@@ -82,6 +84,7 @@ export default function PerfilPage() {
       perfilNombre: settings.perfilNombre,
       perfilEmail: settings.perfilEmail,
       perfilDireccion: settings.perfilDireccion,
+      perfilTelefono: settings.perfilTelefono,
       negocioNombre: settings.negocioNombre,
       negocioTelefono: settings.negocioTelefono,
       instagramUrl: negocio.instagramUrl ?? "",
@@ -211,6 +214,7 @@ export default function PerfilPage() {
       await updateSettings({
         perfilNombre: form.perfilNombre.trim(),
         perfilEmail: form.perfilEmail.trim(),
+        perfilTelefono: form.perfilTelefono.trim(),
         perfilDireccion: form.perfilDireccion.trim(),
         // Solo pisamos el cache local del negocio si la nube lo confirmó: así
         // la cabecera nunca muestra un nombre que no quedó guardado.
@@ -252,7 +256,8 @@ export default function PerfilPage() {
 
       <Card>
         <div className="space-y-5 p-4 md:p-5">
-          {/* Foto */}
+          {/* Foto (sólo la dueña: la identidad pública es del negocio) */}
+          {esAdmin ? (
           <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center">
             <button
               type="button"
@@ -306,8 +311,9 @@ export default function PerfilPage() {
               />
             </div>
           </div>
+          ) : null}
 
-          <hr className="rule" />
+          {esAdmin ? <hr className="rule" /> : null}
 
           {/* Datos personales */}
           <div className="space-y-4">
@@ -345,6 +351,29 @@ export default function PerfilPage() {
                   value={form.perfilEmail}
                   onChange={(e) => cambiar("perfilEmail", e.target.value)}
                   placeholder="Ej. paula@negocio.com"
+                />
+              </div>
+            </Field>
+
+            <Field
+              label="Teléfono personal"
+              htmlFor="perfil-telefono-personal"
+              hint="Obligatorio para empleadas y revendedoras: lo usa la dueña para contactarte. No es el teléfono del negocio."
+            >
+              <div className="relative">
+                <Phone
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
+                  aria-hidden="true"
+                />
+                <Input
+                  id="perfil-telefono-personal"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  className="pl-9"
+                  value={form.perfilTelefono}
+                  onChange={(e) => cambiar("perfilTelefono", e.target.value)}
+                  placeholder="Ej. 351 555-4444"
                 />
               </div>
             </Field>

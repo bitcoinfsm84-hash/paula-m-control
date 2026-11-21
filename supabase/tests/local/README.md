@@ -41,6 +41,7 @@ Resultado esperado: **exit code 0** en cada paso. La matriz RLS imprime
 | `270_catalogo_vendedor.sql` | Fase 54: `catalogo_vendedor_json` devuelve `{nombre, telefono, rol}` sólo para miembros activos; roles admin/empleado/revendedor y casos nulos. |
 | `275_ventas_origen_ref.sql` | Fase 55: `ventas.origen_ref` (atribución interna por link), trigger que exige miembro activo del negocio y regresión de comisiones (empleada ≠ revendedora). |
 | `280_productos_ocultos.sql` | Fase 56: `productos.oculto` / `oculto_hasta`, filtro en las 3 RPC públicas, vencimiento automático y stock intacto. |
+| `285_perfil_telefono.sql` | Fase 57: `profiles.telefono_personal`, regla `perfil_completo` y `equipo_negocio` con teléfono y estado del perfil (sólo la dueña). |
 
 ## Fase A — Founders / Lifetime (`240_founders_lifetime.sql`)
 
@@ -171,6 +172,19 @@ veces, para comprobar idempotencia). Resultado esperado:
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase56-productos-ocultos.sql -Name pr
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase56-productos-ocultos.sql -Name pr # idempotencia
 .\.pgtest\pg.ps1 exec -File supabase\tests\local\280_productos_ocultos.sql -Name pr
+```
+
+## Fase 57 — Perfil completo (`285_perfil_telefono.sql`)
+
+Requiere la cadena hasta la Fase 56, más `fase57-perfil-telefono-personal.sql`
+(dos veces, para comprobar idempotencia). Resultado esperado:
+`PERFIL COMPLETO (FASE 57): 14 verificaciones, TODO OK`.
+
+```powershell
+# ... misma cadena que arriba hasta fase56 ...
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase57-perfil-telefono-personal.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase57-perfil-telefono-personal.sql -Name pr # idempotencia
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\285_perfil_telefono.sql -Name pr
 ```
 
 ## Los 3 modos del backfill (script automático)

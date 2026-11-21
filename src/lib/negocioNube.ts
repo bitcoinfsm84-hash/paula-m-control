@@ -42,6 +42,10 @@ export interface MiembroEquipo {
   usuarioId: string;
   email: string | null;
   nombre: string | null;
+  /** Fase 57: teléfono personal (o del negocio para la dueña). */
+  telefono?: string | null;
+  /** Fase 57: nombre con 2+ palabras y teléfono válido. */
+  perfilCompleto?: boolean;
   rol: RolMiembro;
   activo: boolean;
   creadoEn: string | null;
@@ -148,6 +152,8 @@ function parseMiembro(valor: unknown): MiembroEquipo | null {
     usuarioId,
     email: texto(fila.email),
     nombre: texto(fila.nombre),
+    telefono: texto(fila.telefono),
+    perfilCompleto: booleano(fila.perfil_completo),
     rol: rolDe(fila.rol),
     activo: fila.activo !== false,
     creadoEn: texto(fila.creado_en),

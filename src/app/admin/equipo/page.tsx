@@ -748,10 +748,24 @@ function EquipoContenido() {
                           <Badge tone={miembro.activo ? "accent" : "danger"}>
                             {etiquetaEstado(miembro.activo)}
                           </Badge>
+                          {!miembro.esDueno && miembro.rol !== "admin" ? (
+                            <Badge
+                              tone={miembro.perfilCompleto ? "accent" : "danger"}
+                            >
+                              {miembro.perfilCompleto
+                                ? "Perfil completo"
+                                : "Perfil incompleto"}
+                            </Badge>
+                          ) : null}
                         </div>
                         <p className="truncate text-sm text-ink-2">
                           {miembro.email ?? "Sin correo"}
                         </p>
+                        {miembro.telefono ? (
+                          <p className="truncate text-sm text-ink-2">
+                            {miembro.telefono}
+                          </p>
+                        ) : null}
                         {miembro.creadoEn ? (
                           <p className="text-xs text-ink-3">
                             Se unió el {formatDateShort(miembro.creadoEn)}

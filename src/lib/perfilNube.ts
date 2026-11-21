@@ -18,6 +18,7 @@ interface PerfilNubeRow {
   nombre: string | null;
   negocio_nombre: string | null;
   telefono: string | null;
+  telefono_personal: string | null;
   contacto_email: string | null;
   perfil_direccion: string | null;
   foto_url: string | null;
@@ -55,6 +56,7 @@ export async function subirPerfilNube(settings?: Settings): Promise<void> {
       contacto_email: local.perfilEmail || null,
       perfil_direccion: local.perfilDireccion || null,
       foto_url: local.perfilFoto || null,
+      telefono_personal: local.perfilTelefono || null,
       updated_at: actualizadoEn,
     },
     { onConflict: "id" },
@@ -77,7 +79,7 @@ export async function descargarPerfilNube(): Promise<PerfilNubeRow | null> {
   const { data, error } = await cliente
     .from("profiles")
     .select(
-      "nombre, negocio_nombre, telefono, contacto_email, perfil_direccion, foto_url, updated_at",
+      "nombre, negocio_nombre, telefono, telefono_personal, contacto_email, perfil_direccion, foto_url, updated_at",
     )
     .eq("id", uid)
     .maybeSingle();
@@ -104,7 +106,8 @@ export async function sincronizarPerfilNube(): Promise<void> {
       nube.contacto_email ||
       nube.perfil_direccion ||
       nube.foto_url ||
-      nube.telefono,
+      nube.telefono ||
+      nube.telefono_personal,
   );
 
   if (!nubeTieneDatos) {
@@ -118,6 +121,7 @@ export async function sincronizarPerfilNube(): Promise<void> {
       perfilNombre: nube.nombre ?? "",
       perfilEmail: nube.contacto_email ?? "",
       perfilDireccion: nube.perfil_direccion ?? "",
+      perfilTelefono: nube.telefono_personal ?? "",
       perfilFoto: nube.foto_url ?? "",
       negocioNombre: nube.negocio_nombre || local.negocioNombre,
       negocioTelefono: nube.telefono ?? local.negocioTelefono,
