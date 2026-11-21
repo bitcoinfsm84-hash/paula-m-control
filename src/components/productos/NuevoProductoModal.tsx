@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -28,6 +29,7 @@ import {
 } from "@/lib/catalogo";
 import { formatMoney } from "@/lib/format";
 import { codigoAutomatico, codigoEnUso, normalizarCodigo } from "@/lib/producto";
+import { combosConProducto } from "@/lib/combosNube";
 import { subirImagenProducto, eliminarImagenProductoAnterior } from "@/lib/storageProductos";
 import type { Producto } from "@/types/models";
 
@@ -80,6 +82,25 @@ export function NuevoProductoModal({
   const [stock, setStock] = useState(
     producto ? String(producto.stock_actual) : "1",
   );
+  const [combosDelProducto, setCombosDelProducto] = useState<
+    Array<{ id: string; nombre: string }>
+  >([]);
+
+  useEffect(() => {
+    if (!producto?.id) {
+      setCombosDelProducto([]);
+      return;
+    }
+    let activo = true;
+    void combosConProducto(producto.id)
+      .then((filas) => {
+        if (activo) setCombosDelProducto(filas);
+      })
+      .catch(() => undefined);
+    return () => {
+      activo = false;
+    };
+  }, [producto?.id]);
   const [imagenUrl, setImagenUrl] = useState(producto?.imagen_url ?? "");
   const [variantesTexto, setVariantesTexto] = useState(
     (producto?.variantes ?? []).map((variante) => variante.color).join(", "),
@@ -769,6 +790,18 @@ export function NuevoProductoModal({
             onChange={(evento) => setStock(evento.target.value)}
           />
         </Field>
+
+        {combosDelProducto.length > 0 ? (
+          <p className="flex items-start gap-1.5 rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-amber">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              Este producto está en {combosDelProducto.length} combo
+              {combosDelProducto.length === 1 ? "" : "s"} (
+              {combosDelProducto.map((combo) => combo.nombre).join(", ")}). Si lo
+              dejás sin stock u oculto, esos combos pueden dejar de publicarse.
+            </span>
+          </p>
+        ) : null}
 
         {error ? (
           <p

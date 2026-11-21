@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import {
   eliminarComboNube,
   listarCombosNube,
+  textoMotivoNoPublicado,
   type ComboAdmin,
 } from "@/lib/combosNube";
 
@@ -57,6 +58,17 @@ export default function CombosPage() {
     if (!editarProductos) return;
     void cargar();
   }, [cargar, editarProductos]);
+
+  // 3.5: deep link `/combos?editar=<id>` para abrir el modal directo.
+  const [deepLinkHecho, setDeepLinkHecho] = useState(false);
+  useEffect(() => {
+    if (deepLinkHecho || combos.length === 0) return;
+    const id = new URLSearchParams(window.location.search).get("editar");
+    setDeepLinkHecho(true);
+    if (!id) return;
+    const combo = combos.find((fila) => fila.id === id);
+    if (combo) setModal({ abierto: true, combo });
+  }, [combos, deepLinkHecho]);
 
   // A5: mientras el acceso carga no se muestra "Sin permiso".
   if (cargandoAcceso) {
@@ -144,9 +156,13 @@ export default function CombosPage() {
                     <h2 className="min-w-0 flex-1 truncate font-semibold text-ink">
                       {combo.nombre}
                     </h2>
-                    <Badge tone={combo.activo ? "accent" : "neutral"}>
-                      {combo.activo ? "Visible" : "Oculto"}
-                    </Badge>
+                    {combo.estado ? (
+                      <Badge tone={combo.estado.publicado ? "accent" : "danger"}>
+                        {combo.estado.publicado ? "Visible en catálogo" : "No visible"}
+                      </Badge>
+                    ) : (
+                      <Badge tone="neutral">Sin verificar</Badge>
+                    )}
                     {combo.descuentoPct > 0 ? (
                       <Badge tone="accent">−{combo.descuentoPct}%</Badge>
                     ) : null}
@@ -159,8 +175,45 @@ export default function CombosPage() {
                   <p className="text-sm text-ink-2">
                     {combo.items.length} producto
                     {combo.items.length === 1 ? "" : "s"} base
+                    {combo.estado ? (
+                      <span className="text-ink-3">
+                        {" "}
+                        · {combo.estado.itemsDisponibles} disponible
+                        {combo.estado.itemsDisponibles === 1 ? "" : "s"}
+                      </span>
+                    ) : null}
                   </p>
-                  <div className="mt-auto flex items-center justify-end gap-1 border-t border-line pt-2">
+                  {combo.estado && !combo.estado.publicado ? (
+                    <p className="text-xs font-medium text-danger">
+                      {textoMotivoNoPublicado(combo.estado.motivo)}. Corregilo para
+                      que se vea en el catálogo.
+                    </p>
+                  ) : null}
+                  {!combo.activo ? (
+                    <p className="text-xs font-medium text-ink-2">
+                      El combo está oculto: activalo para publicarlo.
+                    </p>
+                  ) : null}
+                  <div className="mt-auto flex flex-wrap items-center justify-end gap-1 border-t border-line pt-2">
+                    {combo.estado?.publicado && negocio.slug ? (
+                      <a
+                        href={`/catalogo/${encodeURIComponent(negocio.slug)}#combos`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="focus-ring mr-auto rounded-md px-2 py-1 text-xs font-semibold text-accent hover:underline"
+                      >
+                        Ver en catálogo
+                      </a>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="mr-auto text-accent"
+                        onClick={() => setModal({ abierto: true, combo })}
+                      >
+                        Corregir
+                      </Button>
+                    )}
                     <Button
                       size="icon"
                       variant="ghost"

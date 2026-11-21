@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -38,6 +38,7 @@ import { ImportExportProductos } from "@/components/productos/import-export-prod
 import { MasAcciones } from "@/components/productos/mas-acciones";
 import { ReemplazarFotoProducto } from "@/components/productos/reemplazar-foto-producto";
 import { OcultarProductoModal } from "@/components/productos/ocultar-producto";
+import { RevisarCatalogo } from "@/components/productos/revisar-catalogo";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { usePerfilCompleto } from "@/hooks/usePerfilCompleto";
 import {
@@ -49,6 +50,8 @@ import {
 import { sincronizarAhora } from "@/db/syncEngine";
 import { CATEGORIAS_PRODUCTO } from "@/lib/constants";
 import { construirCopiaProducto, estadoVisibilidad, etiquetaVisibilidad } from "@/lib/producto";
+import { problemasProducto } from "@/lib/producto";
+import { combosConProducto } from "@/lib/combosNube";
 import {
   compararCategoriaNombre,
   linkWhatsappCompartir,
@@ -161,6 +164,38 @@ export default function ProductosPage() {
     setAperturas((valor) => valor + 1);
     setModalAbierto(true);
   };
+
+  const [revisarAbierto, setRevisarAbierto] = useState(false);
+  const [combosDelProducto, setCombosDelProducto] = useState<
+    Array<{ id: string; nombre: string }>
+  >([]);
+  const deepLinkHecho = useRef(false);
+
+  // 3.5: deep link `/productos?editar=<id>` (atajo de 1 clic).
+  useEffect(() => {
+    if (deepLinkHecho.current || !editarProductos || productos.length === 0) {
+      return;
+    }
+    deepLinkHecho.current = true;
+    const id = new URLSearchParams(window.location.search).get("editar");
+    if (!id) return;
+    const producto = productos.find((fila) => fila.id === id);
+    if (producto) abrirEdicion(producto);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productos, editarProductos]);
+
+  // 3.4: avisar si el producto pertenece a combos antes de darlo de baja.
+  const pedirEliminar = async (producto: Producto) => {
+    setAEliminar(producto);
+    setCombosDelProducto([]);
+    const combos = await combosConProducto(producto.id).catch(() => []);
+    setCombosDelProducto(combos);
+  };
+
+  const problemasCatalogo = useMemo(
+    () => productos.filter((producto) => problemasProducto(producto).length > 0).length,
+    [productos],
+  );
 
   /**
    * Duplica un producto en un solo clic (Fase 44).
@@ -455,6 +490,20 @@ export default function ProductosPage() {
         <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:items-center">
           {editarProductos ? (
             <>
+              <Button
+                variant="outline"
+                onClick={() => setRevisarAbierto(true)}
+                className="w-full justify-center gap-2 md:w-auto"
+                iconLeft={
+                  <AlertTriangle
+                    className="h-4 w-4 text-amber"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                }
+              >
+                Revisar catálogo ({problemasCatalogo})
+              </Button>
               <Link
                 href="/combos"
                 className={cn(
@@ -905,7 +954,7 @@ export default function ProductosPage() {
                             <Button
                               size="icon"
                               variant="ghost"
-                              onClick={() => setAEliminar(producto)}
+                              onClick={() => void pedirEliminar(producto)}
                               aria-label={`Dar de baja ${producto.nombre}`}
                             >
                               <Trash2
@@ -941,12 +990,32 @@ export default function ProductosPage() {
         onGuardar={guardarVisibilidad}
       />
 
+      {editarProductos ? (
+        <RevisarCatalogo
+          open={revisarAbierto}
+          onClose={() => setRevisarAbierto(false)}
+          productos={productos}
+          onEditar={(producto) => {
+            setRevisarAbierto(false);
+            abrirEdicion(producto);
+          }}
+        />
+      ) : null}
+
       <ConfirmDialog
         open={Boolean(aEliminar)}
         title="¿Dar de baja el producto?"
         description={
           aEliminar
-            ? `${aEliminar.nombre} deja de aparecer en el catálogo y no se puede vender. Las ventas ya registradas quedan intactas.`
+            ? `${aEliminar.nombre} deja de aparecer en el catálogo y no se puede vender. Las ventas ya registradas quedan intactas.${
+                combosDelProducto.length > 0
+                  ? ` Está en ${combosDelProducto.length} combo${
+                      combosDelProducto.length === 1 ? "" : "s"
+                    } (${combosDelProducto
+                      .map((combo) => combo.nombre)
+                      .join(", ")}); al darlo de baja se quitará de ellos y pueden dejar de mostrarse.`
+                  : ""
+              }`
             : ""
         }
         confirmLabel="Dar de baja"

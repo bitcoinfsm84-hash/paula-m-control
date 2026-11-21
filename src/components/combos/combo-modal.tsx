@@ -1,17 +1,21 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Minus, Plus, Search, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Minus, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { useProductos } from "@/hooks/useData";
+import { sincronizarAhora } from "@/db/syncEngine";
 import { formatMoney } from "@/lib/format";
 import { MAX_DESCUENTO_COMBO } from "@/lib/combos";
+import { problemasProducto } from "@/lib/producto";
 import {
   guardarComboNube,
+  verificarProductosNube,
   type ComboAdmin,
 } from "@/lib/combosNube";
 
@@ -115,14 +119,82 @@ export function ComboModal({
     setItems((actual) => actual.filter((item) => item.productoId !== productoId));
   };
 
-  const guardar = async () => {
+  const [verificando, setVerificando] = useState(false);
+  const [bloqueos, setBloqueos] = useState<Array<{ productoId: string; motivo: string }>>([]);
+  const [advertencias, setAdvertencias] = useState<Array<{ productoId: string; motivo: string }>>([]);
+
+  const ETIQUETA_PROBLEMA: Record<string, string> = {
+    falta_en_nube: "No está sincronizado en la nube",
+    inactivo: "Dado de baja",
+    oculto: "Oculto en el catálogo",
+    sin_stock: "Sin stock",
+  };
+
+  const guardar = async (forzar = false) => {
     setError("");
+    setBloqueos([]);
+    setAdvertencias([]);
+
     if (!nombre.trim()) {
       setError("Poné el nombre del combo.");
       return;
     }
     if (items.length < 2) {
       setError("Un combo necesita al menos 2 productos.");
+      return;
+    }
+
+    // 3.2: subir lo pendiente y verificar el estado real de los productos en
+    // la nube antes de guardar (los combos viven solo en Supabase).
+    setVerificando(true);
+    try {
+      await sincronizarAhora().catch(() => undefined);
+    } finally {
+      setVerificando(false);
+    }
+
+    const estados = await verificarProductosNube(
+      items.map((item) => item.productoId),
+    );
+
+    const faltantes: Array<{ productoId: string; motivo: string }> = [];
+    const noDisponibles: Array<{ productoId: string; motivo: string }> = [];
+
+    for (const item of items) {
+      const estado = estados.get(item.productoId);
+      if (!estado?.existe) {
+        faltantes.push({ productoId: item.productoId, motivo: "falta_en_nube" });
+        continue;
+      }
+      if (!estado.activo) {
+        noDisponibles.push({ productoId: item.productoId, motivo: "inactivo" });
+      } else if (estado.oculto) {
+        noDisponibles.push({ productoId: item.productoId, motivo: "oculto" });
+      } else if (estado.stock <= 0) {
+        noDisponibles.push({ productoId: item.productoId, motivo: "sin_stock" });
+      }
+    }
+
+    if (faltantes.length > 0) {
+      setBloqueos(faltantes);
+      setError(
+        "Hay productos que todavía no están en la nube. Sincronizá o corregilos antes de guardar.",
+      );
+      return;
+    }
+
+    const disponibles = items.length - noDisponibles.length;
+    if (disponibles < 2) {
+      setBloqueos(noDisponibles);
+      setError(
+        "El combo necesita al menos 2 productos disponibles (con stock, activos y visibles).",
+      );
+      return;
+    }
+
+    if (noDisponibles.length > 0 && !forzar) {
+      setAdvertencias(noDisponibles);
+      setError("");
       return;
     }
 
@@ -333,30 +405,113 @@ export function ComboModal({
                 No hay productos para agregar con ese filtro.
               </li>
             ) : (
-              candidatos.slice(0, 30).map((producto) => (
-                <li
-                  key={producto.id}
-                  className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-surface-2"
-                >
-                  <span className="min-w-0 flex-1 truncate text-sm text-ink">
-                    {producto.nombre}
-                    <span className="ml-1.5 text-xs text-ink-3 tabular">
-                      {formatMoney(producto.precio_venta)}
-                    </span>
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => agregar(producto.id)}
-                    iconLeft={<Plus className="h-4 w-4" aria-hidden="true" />}
+              candidatos.slice(0, 30).map((producto) => {
+                const problemas = problemasProducto(producto);
+                return (
+                  <li
+                    key={producto.id}
+                    className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-surface-2"
                   >
-                    Agregar
-                  </Button>
-                </li>
-              ))
+                    <span className="min-w-0 flex-1 text-sm text-ink">
+                      <span className="block truncate">
+                        {producto.nombre}
+                        <span className="ml-1.5 text-xs text-ink-3 tabular">
+                          {formatMoney(producto.precio_venta)}
+                        </span>
+                      </span>
+                      {problemas.length > 0 ? (
+                        <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] font-medium text-amber">
+                          <AlertTriangle
+                            className="h-3 w-3"
+                            aria-hidden="true"
+                          />
+                          {problemas.map((problema) => problema.etiqueta).join(" · ")}
+                          <Link
+                            href={`/productos?editar=${encodeURIComponent(producto.id)}`}
+                            className="underline"
+                          >
+                            Corregir
+                          </Link>
+                        </span>
+                      ) : null}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => agregar(producto.id)}
+                      iconLeft={<Plus className="h-4 w-4" aria-hidden="true" />}
+                    >
+                      Agregar
+                    </Button>
+                  </li>
+                );
+              })
             )}
           </ul>
         </div>
+
+        {bloqueos.length > 0 || advertencias.length > 0 ? (
+          <div className="space-y-2 rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2.5">
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+              <AlertTriangle className="h-4 w-4 text-amber" aria-hidden="true" />
+              Revisá estos productos antes de publicar
+            </p>
+            <ul className="space-y-1.5">
+              {(bloqueos.length > 0 ? bloqueos : advertencias).map((fila) => (
+                <li
+                  key={fila.productoId}
+                  className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                >
+                  <span className="min-w-0 flex-1 truncate text-ink">
+                    {nombreDe(fila.productoId)}
+                    <span className="text-ink-2">
+                      {" "}
+                      · {ETIQUETA_PROBLEMA[fila.motivo] ?? fila.motivo}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Link
+                      href={`/productos?editar=${encodeURIComponent(fila.productoId)}`}
+                      className="focus-ring rounded-md px-2 py-1 text-xs font-semibold text-accent hover:underline"
+                    >
+                      Corregir
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => quitar(fila.productoId)}
+                      className="focus-ring rounded-md px-2 py-1 text-xs font-semibold text-danger hover:underline"
+                    >
+                      Quitar del combo
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void guardar()}
+                disabled={verificando || guardando}
+                iconLeft={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
+              >
+                Sincronizar de nuevo
+              </Button>
+              {advertencias.length > 0 && bloqueos.length === 0 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={() => void guardar(true)}
+                  disabled={verificando || guardando}
+                >
+                  Guardar igual
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
 
         {error ? (
           <p role="alert" className="text-sm font-medium text-danger">
@@ -369,9 +524,9 @@ export function ComboModal({
             type="button"
             variant="primary"
             onClick={() => void guardar()}
-            disabled={guardando}
+            disabled={guardando || verificando}
           >
-            {guardando ? "Guardando…" : "Guardar combo"}
+            {verificando ? "Verificando productos…" : guardando ? "Guardando…" : "Guardar combo"}
           </Button>
           <Button type="button" variant="ghost" onClick={onClose} disabled={guardando}>
             Cancelar

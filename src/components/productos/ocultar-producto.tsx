@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarClock, EyeOff } from "lucide-react";
+import { AlertTriangle, CalendarClock, EyeOff } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
+import { combosConProducto } from "@/lib/combosNube";
 import {
   estadoVisibilidad,
   fechaHoyLocal,
@@ -41,6 +42,7 @@ export function OcultarProductoModal({
   const [fecha, setFecha] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
+  const [combos, setCombos] = useState<Array<{ id: string; nombre: string }>>([]);
 
   useEffect(() => {
     if (!producto) return;
@@ -48,6 +50,11 @@ export function OcultarProductoModal({
     setFecha(String(producto.oculto_hasta ?? "").slice(0, 10));
     setError("");
     setGuardando(false);
+    // 3.4: si el producto está en combos, avisar que pueden dejar de publicarse.
+    setCombos([]);
+    void combosConProducto(producto.id)
+      .then((filas) => setCombos(filas))
+      .catch(() => undefined);
   }, [producto]);
 
   if (!producto) return null;
@@ -109,6 +116,19 @@ export function OcultarProductoModal({
             Ocultarlo no borra el producto ni cambia el stock: sólo deja de
             aparecer en el catálogo público.
           </p>
+          {combos.length > 0 ? (
+            <p className="mt-2 flex items-start gap-1.5 text-amber">
+              <AlertTriangle
+                className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                Está en {combos.length} combo{combos.length === 1 ? "" : "s"} (
+                {combos.map((combo) => combo.nombre).join(", ")}); al ocultarlo
+                pueden dejar de mostrarse.
+              </span>
+            </p>
+          ) : null}
         </div>
 
         <fieldset className="space-y-2">

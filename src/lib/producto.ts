@@ -93,6 +93,57 @@ export function etiquetaVisibilidad(
   return `Oculto hasta ${dia}/${mes}`;
 }
 
+/** Clave de un problema de catálogo detectado en un producto. */
+export type ClaveProblemaProducto =
+  | "sin_precio"
+  | "sin_categoria"
+  | "stock_0"
+  | "oculto"
+  | "sin_imagen";
+
+export interface ProblemaProducto {
+  clave: ClaveProblemaProducto;
+  etiqueta: string;
+}
+
+/**
+ * Problemas de catálogo de un producto (D1).
+ *
+ * Los usa la bandeja "Revisar catálogo" y el modal de combos para avisar antes
+ * de publicar. No bloquea: solo describe qué falta corregir.
+ */
+export function problemasProducto(producto: {
+  precio_venta?: number | null;
+  categoria?: string | null;
+  stock_actual?: number | null;
+  oculto?: boolean | null;
+  oculto_hasta?: string | null;
+  imagen_url?: string | null;
+} | null | undefined): ProblemaProducto[] {
+  if (!producto) return [];
+  const problemas: ProblemaProducto[] = [];
+  const precio = Number(producto.precio_venta);
+  const stock = Number(producto.stock_actual);
+
+  if (!Number.isFinite(precio) || precio <= 0) {
+    problemas.push({ clave: "sin_precio", etiqueta: "Sin precio" });
+  }
+  if (!String(producto.categoria ?? "").trim()) {
+    problemas.push({ clave: "sin_categoria", etiqueta: "Sin categoría" });
+  }
+  if (!Number.isFinite(stock) || Math.trunc(stock) <= 0) {
+    problemas.push({ clave: "stock_0", etiqueta: "Sin stock" });
+  }
+  if (estadoVisibilidad(producto) === "oculto") {
+    problemas.push({ clave: "oculto", etiqueta: "Oculto" });
+  }
+  if (!String(producto.imagen_url ?? "").trim()) {
+    problemas.push({ clave: "sin_imagen", etiqueta: "Sin imagen" });
+  }
+
+  return problemas;
+}
+
 /* -------------------------------------------------------------------------- */
 /* SKU automático (Fase 53 / F3)                                              */
 /* -------------------------------------------------------------------------- */

@@ -1,5 +1,6 @@
 import { getSupabaseClient, getSupabaseSession } from "@/lib/supabase/client";
 import { getSupabasePublico } from "@/lib/supabase/publico";
+import { fechaHoyLocal } from "@/lib/producto";
 import type { ComboCatalogo, ItemComboCatalogo } from "@/lib/combos";
 
 /**
@@ -147,6 +148,104 @@ export interface ComboAdmin {
   descuentoPct: number;
   activo: boolean;
   items: Array<{ productoId: string; cantidad: number; orden: number }>;
+  /** 3.1: estado real en el catálogo público (null si no se pudo verificar). */
+  estado: EstadoPublicacion | null;
+}
+
+export type MotivoNoPublicado =
+  | "falta_en_nube"
+  | "inactivo"
+  | "oculto"
+  | "sin_stock"
+  | "menos_de_2";
+
+export interface EstadoPublicacion {
+  itemsEnNube: number;
+  itemsDisponibles: number;
+  publicado: boolean;
+  motivo: MotivoNoPublicado | null;
+}
+
+/** Texto corto para explicar por qué un combo no está publicado. */
+export function textoMotivoNoPublicado(
+  motivo: MotivoNoPublicado | null | undefined,
+): string {
+  switch (motivo) {
+    case "falta_en_nube":
+      return "Falta sincronizar productos";
+    case "inactivo":
+      return "Tiene productos dados de baja";
+    case "oculto":
+      return "Tiene productos ocultos";
+    case "sin_stock":
+      return "Tiene productos sin stock";
+    case "menos_de_2":
+      return "Necesita 2+ productos disponibles";
+    default:
+      return "Visible en el catálogo";
+  }
+}
+
+interface ProductoNube {
+  id: string;
+  activo: boolean;
+  stock_actual: number;
+  oculto: boolean | null;
+  oculto_hasta: string | null;
+}
+
+function ocultoVigente(fila: ProductoNube, hoy: string): boolean {
+  if (!fila.oculto) return false;
+  const hasta = String(fila.oculto_hasta ?? "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(hasta)) return true;
+  return hasta > hoy;
+}
+
+/** 3.1: calcula si el combo se publica con el estado real de sus productos. */
+export function calcularEstadoPublicacion(
+  combo: Pick<ComboAdmin, "items" | "activo">,
+  productos: ReadonlyMap<string, ProductoNube>,
+  hoy: string = fechaHoyLocal(),
+): EstadoPublicacion {
+  let itemsEnNube = 0;
+  let itemsDisponibles = 0;
+  const motivos: MotivoNoPublicado[] = [];
+
+  for (const item of combo.items) {
+    const producto = productos.get(item.productoId);
+    if (!producto) {
+      motivos.push("falta_en_nube");
+      continue;
+    }
+    itemsEnNube += 1;
+    if (!producto.activo) {
+      motivos.push("inactivo");
+      continue;
+    }
+    if (ocultoVigente(producto, hoy)) {
+      motivos.push("oculto");
+      continue;
+    }
+    if (Math.trunc(Number(producto.stock_actual)) <= 0) {
+      motivos.push("sin_stock");
+      continue;
+    }
+    itemsDisponibles += 1;
+  }
+
+  const publicado = combo.activo && itemsDisponibles >= 2;
+  const prioridad: MotivoNoPublicado[] = [
+    "falta_en_nube",
+    "inactivo",
+    "oculto",
+    "sin_stock",
+  ];
+  const motivo = publicado
+    ? null
+    : prioridad.find((clave) => motivos.includes(clave)) ??
+      (itemsDisponibles < 2 ? "menos_de_2" : null);
+
+  return { itemsEnNube, itemsDisponibles, publicado, motivo };
 }
 
 export interface EntradaCombo {
@@ -207,7 +306,7 @@ export async function listarCombosNube(): Promise<{
     if (error) return { ok: false, combos: [], error: error.message };
 
     const combos: ComboAdmin[] = (Array.isArray(data) ? data : [])
-      .map((fila) => {
+      .map((fila): ComboAdmin | null => {
         const objeto = comoObjeto(fila);
         if (!objeto) return null;
         const id = texto(objeto.id);
@@ -244,11 +343,47 @@ export async function listarCombosNube(): Promise<{
           descuentoPct: Math.min(50, Math.max(0, numero(objeto.descuento_pct))),
           activo: objeto.activo !== false,
           items,
+          estado: null,
         } satisfies ComboAdmin;
       })
       .filter((combo): combo is ComboAdmin => combo !== null);
 
-    return { ok: true, combos };
+    // 3.1: estado real de publicación en el catálogo (productos en la nube).
+    const ids = [...new Set(combos.flatMap((combo) => combo.items.map((item) => item.productoId)))];
+    if (ids.length === 0) {
+      return { ok: true, combos };
+    }
+
+    const { data: filasProductos, error: errorProductos } = await cliente
+      .from("productos")
+      .select("id, activo, stock_actual, oculto, oculto_hasta")
+      .in("id", ids);
+
+    if (errorProductos) {
+      return { ok: true, combos };
+    }
+
+    const mapa = new Map<string, ProductoNube>();
+    for (const fila of Array.isArray(filasProductos) ? filasProductos : []) {
+      const objeto = comoObjeto(fila);
+      const id = objeto ? texto(objeto.id) : null;
+      if (!id) continue;
+      mapa.set(id, {
+        id,
+        activo: objeto?.activo !== false,
+        stock_actual: numero(objeto?.stock_actual),
+        oculto: Boolean(objeto?.oculto),
+        oculto_hasta: texto(objeto?.oculto_hasta),
+      });
+    }
+
+    return {
+      ok: true,
+      combos: combos.map((combo) => ({
+        ...combo,
+        estado: calcularEstadoPublicacion(combo, mapa),
+      })),
+    };
   } catch (fallo) {
     return {
       ok: false,
@@ -330,6 +465,99 @@ export async function guardarComboNube(datos: EntradaCombo): Promise<ResultadoCo
       ok: false,
       error: fallo instanceof Error ? fallo.message : "Error de red.",
     };
+  }
+}
+
+/** 3.2: estado de cada producto base en la nube (para validar antes de guardar). */
+export interface EstadoProductoNube {
+  productoId: string;
+  existe: boolean;
+  activo: boolean;
+  stock: number;
+  oculto: boolean;
+}
+
+export async function verificarProductosNube(
+  ids: readonly string[],
+): Promise<Map<string, EstadoProductoNube>> {
+  const unicos = [...new Set(ids.map((id) => String(id ?? "").trim()).filter(Boolean))];
+  const mapa = new Map<string, EstadoProductoNube>();
+  for (const id of unicos) {
+    mapa.set(id, {
+      productoId: id,
+      existe: false,
+      activo: false,
+      stock: 0,
+      oculto: false,
+    });
+  }
+
+  const cliente = getSupabaseClient();
+  if (!cliente || unicos.length === 0) return mapa;
+
+  const hoy = fechaHoyLocal();
+  try {
+    const { data, error } = await cliente
+      .from("productos")
+      .select("id, activo, stock_actual, oculto, oculto_hasta")
+      .in("id", unicos);
+    if (error) return mapa;
+
+    for (const fila of Array.isArray(data) ? data : []) {
+      const objeto = comoObjeto(fila);
+      const id = objeto ? texto(objeto.id) : null;
+      if (!id) continue;
+      const producto: ProductoNube = {
+        id,
+        activo: objeto?.activo !== false,
+        stock_actual: numero(objeto?.stock_actual),
+        oculto: Boolean(objeto?.oculto),
+        oculto_hasta: texto(objeto?.oculto_hasta),
+      };
+      mapa.set(id, {
+        productoId: id,
+        existe: true,
+        activo: producto.activo,
+        stock: Math.trunc(producto.stock_actual),
+        oculto: ocultoVigente(producto, hoy),
+      });
+    }
+
+    return mapa;
+  } catch {
+    return mapa;
+  }
+}
+
+/** 3.4: combos a los que pertenece un producto (para avisar en edición/baja). */
+export async function combosConProducto(
+  productoId: string,
+): Promise<Array<{ id: string; nombre: string }>> {
+  const cliente = getSupabaseClient();
+  const id = String(productoId ?? "").trim();
+  if (!cliente || !id) return [];
+
+  try {
+    const { data, error } = await cliente
+      .from("combo_items")
+      .select("combo_id, combos(id, nombre)")
+      .eq("producto_id", id);
+    if (error) return [];
+
+    const combos: Array<{ id: string; nombre: string }> = [];
+    const vistos = new Set<string>();
+    for (const fila of Array.isArray(data) ? data : []) {
+      const objeto = comoObjeto(fila);
+      const combo = objeto ? comoObjeto(objeto.combos) : null;
+      const comboId = combo ? texto(combo.id) : null;
+      const nombre = combo ? texto(combo.nombre) : null;
+      if (!comboId || vistos.has(comboId)) continue;
+      vistos.add(comboId);
+      combos.push({ id: comboId, nombre: nombre ?? "Combo" });
+    }
+    return combos;
+  } catch {
+    return [];
   }
 }
 
