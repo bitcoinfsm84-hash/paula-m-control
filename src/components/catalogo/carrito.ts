@@ -104,25 +104,57 @@ export interface ResumenCarrito {
   /** Suma de cantidades. */
   unidades: number;
   /** Total a precio de contado vigente (con oferta si corresponde). */
+  totalContado: number;
+  /** Total del plan en cuotas (los productos sin plan usan su contado). */
+  totalCuotas: number;
+  /** Total según la modalidad elegida. */
   total: number;
+  /** ¿Hay al menos un producto con plan en cuotas? */
+  conPlan: boolean;
 }
 
-/** Totales del carrito (contado vigente). */
-export function resumenCarrito(items: readonly ItemCarrito[]): ResumenCarrito {
+/** Modalidad de la consulta (Fase 57 / P3). */
+export type ModalidadCarrito = "contado" | "cuotas";
+
+/** ¿Algún producto del carrito tiene plan en cuotas? */
+export function hayPlanEnCarrito(items: readonly ItemCarrito[]): boolean {
+  return items.some(
+    (item) =>
+      item.cantidad > 0 &&
+      typeof preciosProducto(item.producto).cuotas === "number" &&
+      (preciosProducto(item.producto).cuotas ?? 0) > 0,
+  );
+}
+
+/** Totales del carrito (contado vigente y plan en cuotas). */
+export function resumenCarrito(
+  items: readonly ItemCarrito[],
+  modalidad: ModalidadCarrito = "contado",
+): ResumenCarrito {
   let unidades = 0;
-  let total = 0;
+  let totalContado = 0;
+  let totalCuotas = 0;
 
   for (const item of items) {
     const cantidad = Math.max(0, Math.trunc(Number(item.cantidad) || 0));
     if (cantidad === 0) continue;
+    const precio = preciosProducto(item.producto);
     unidades += cantidad;
-    total += preciosProducto(item.producto).contadoVigente * cantidad;
+    totalContado += precio.contadoVigente * cantidad;
+    totalCuotas += (precio.cuotas ?? precio.contadoVigente) * cantidad;
   }
+
+  const redondear = (valor: number) => Math.round(valor * 100) / 100;
+  const contado = redondear(totalContado);
+  const cuotas = redondear(totalCuotas);
 
   return {
     items: items.filter((item) => item.cantidad > 0).length,
     unidades,
-    total: Math.round(total * 100) / 100,
+    totalContado: contado,
+    totalCuotas: cuotas,
+    total: modalidad === "cuotas" && hayPlanEnCarrito(items) ? cuotas : contado,
+    conPlan: hayPlanEnCarrito(items),
   };
 }
 
@@ -170,11 +202,15 @@ export function mensajeConsultaCatalogo(opciones: {
   vendedor?: { nombre?: string | null } | null;
   /** Fase 54: nombre de la empleada que compartió el link (referencia interna). */
   referenciaInterna?: string | null;
+  /** Fase 57: modalidad consultada (contado o plan en cuotas). */
+  modalidad?: ModalidadCarrito;
   url: string;
 }): string {
   const { items, negocio, vendedor, url } = opciones;
   const validacion = validarConsulta(opciones.consulta);
   const consulta = validacion.ok ? validacion.texto : "";
+  const modalidad = opciones.modalidad === "cuotas" ? "cuotas" : "contado";
+  const resumen = resumenCarrito(items, modalidad);
 
   const nombre = (vendedor?.nombre ?? "").trim() || (negocio.nombre_negocio ?? "").trim();
   const saludo = nombre ? `¡Hola ${nombre}!` : "¡Hola!";
@@ -184,18 +220,27 @@ export function mensajeConsultaCatalogo(opciones: {
     .map((item) => {
       const nombreProducto = String(item.producto.nombre ?? "").trim().slice(0, 80);
       const precio = preciosProducto(item.producto);
-      const subtotal = precio.contadoVigente * item.cantidad;
-      const cuotas = precio.resumenCuotas ? ` (en cuotas ${precio.resumenCuotas})` : "";
-      return `• ${item.cantidad} × ${nombreProducto} — ${precioCatalogo(subtotal)}${cuotas}`;
+      const unitario =
+        modalidad === "cuotas" && precio.cuotas ? precio.cuotas : precio.contadoVigente;
+      const subtotal = unitario * item.cantidad;
+      const detalleCuotas =
+        modalidad === "cuotas" && precio.resumenCuotas
+          ? ` (${precio.resumenCuotas})`
+          : "";
+      return `• ${item.cantidad} × ${nombreProducto} — ${precioCatalogo(subtotal)}${detalleCuotas}`;
     });
 
-  const total = resumenCarrito(items).total;
   const partes = [
     `${saludo} Quiero hacer una consulta sobre estos productos del catálogo:`,
     "",
     ...lineas,
     "",
-    `Total (contado): ${precioCatalogo(total)}`,
+    modalidad === "cuotas"
+      ? `Modalidad: En cuotas${resumen.conPlan ? "" : " (sin plan cargado: se consulta contado)"}`
+      : "Modalidad: Contado",
+    modalidad === "cuotas" && resumen.conPlan
+      ? `Total en cuotas: ${precioCatalogo(resumen.totalCuotas)}`
+      : `Total (contado): ${precioCatalogo(resumen.totalContado)}`,
   ];
 
   if (consulta) {

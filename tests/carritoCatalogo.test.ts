@@ -6,6 +6,7 @@ import {
   ajustarCantidad,
   agregarAlCarrito,
   alternarFavorito,
+  hayPlanEnCarrito,
   leerFavoritos,
   mensajeConsultaCatalogo,
   normalizarFavoritos,
@@ -152,13 +153,15 @@ test("mensajeConsultaCatalogo arma saludo, ítems, total, consulta y link", () =
     consulta: "¿Hacen envío a Rosario?",
     negocio: { nombre_negocio: "Paula M Control", slug: "paula-m-control" },
     vendedor: { nombre: "Lucía" },
+    modalidad: "cuotas",
     url: "https://app/catalogo/paula-m-control?ref=abc",
   });
 
   assert.match(mensaje, /^¡Hola Lucía!/);
   assert.match(mensaje, /• 2 × Aritos — \$/);
-  assert.match(mensaje, /en cuotas 3 x \$/);
-  assert.match(mensaje, /Total \(contado\): \$/);
+  assert.match(mensaje, /\(3 x \$/);
+  assert.match(mensaje, /Modalidad: En cuotas/);
+  assert.match(mensaje, /Total en cuotas: \$/);
   assert.match(mensaje, /Mi consulta: «¿Hacen envío a Rosario\?»/);
   assert.match(mensaje, /Link del catálogo: https:\/\/app\/catalogo/);
 });
@@ -190,6 +193,75 @@ test("la consulta agrega la referencia interna de la empleada", () => {
   assert.match(mensaje, /\nLink de: Lucía/);
   // No saluda a la empleada: el mensaje va al negocio.
   assert.match(mensaje, /^¡Hola Paula M Control!/);
+});
+
+test("la consulta en contado no muestra el bloque de cuotas", () => {
+  const items = agregarAlCarrito(
+    [],
+    producto({ id: "p-1", nombre: "Aritos", precio_venta: 1000, stock_actual: 10 }),
+  );
+  const mensaje = mensajeConsultaCatalogo({
+    items,
+    consulta: "¿Tienen envío?",
+    negocio: { nombre_negocio: "Paula M Control", slug: "paula-m-control" },
+    url: "",
+  });
+
+  assert.match(mensaje, /Modalidad: Contado/);
+  assert.match(mensaje, /Total \(contado\): \$/);
+  assert.doesNotMatch(mensaje, /en cuotas/);
+});
+
+/* -------------------------------------------------------------------------- */
+/* P3 — modalidad contado / cuotas                                            */
+/* -------------------------------------------------------------------------- */
+
+test("resumenCarrito calcula ambos totales y marca si hay plan", () => {
+  const conPlan = producto({
+    id: "p-1",
+    nombre: "Aritos",
+    precio_venta: 1000,
+    precio_cuotas: 3000,
+    cantidad_cuotas: 3,
+    stock_actual: 10,
+  });
+  const sinPlan = producto({ id: "p-2", nombre: "Zapatillas", precio_venta: 5000 });
+
+  const items = ajustarCantidad(
+    agregarAlCarrito(agregarAlCarrito([], conPlan), sinPlan),
+    "p-1",
+    2,
+  );
+
+  const contado = resumenCarrito(items, "contado");
+  assert.equal(contado.totalContado, 7000);
+  // 2 × 3000 (plan) + 1 × 5000 (sin plan usa contado).
+  assert.equal(contado.totalCuotas, 11000);
+  assert.equal(contado.total, 7000);
+  assert.equal(contado.conPlan, true);
+
+  const cuotas = resumenCarrito(items, "cuotas");
+  assert.equal(cuotas.total, 11000);
+
+  // Sin plan en el carrito, "cuotas" cae a contado.
+  const soloContado = resumenCarrito(
+    agregarAlCarrito([], sinPlan),
+    "cuotas",
+  );
+  assert.equal(soloContado.conPlan, false);
+  assert.equal(soloContado.total, 5000);
+});
+
+test("hayPlanEnCarrito detecta productos con plan", () => {
+  assert.equal(hayPlanEnCarrito([]), false);
+  assert.equal(
+    hayPlanEnCarrito([{ producto: producto({ precio_cuotas: null }), cantidad: 1 }]),
+    false,
+  );
+  assert.equal(
+    hayPlanEnCarrito([{ producto: producto({ precio_cuotas: 3000 }), cantidad: 1 }]),
+    true,
+  );
 });
 
 /* -------------------------------------------------------------------------- */

@@ -14,16 +14,12 @@ import {
 } from "@/lib/catalogo";
 import { formatMoney } from "@/lib/format";
 import {
-  agregarAlCarrito,
-  ajustarCantidad,
   alternarFavorito,
   guardarFavoritos,
   leerFavoritos,
-  quitarDelCarrito,
-  resumenCarrito,
-  type ItemCarrito,
 } from "./carrito";
 import { CarritoConsulta } from "./carrito-consulta";
+import { useCarritoCatalogo } from "./useCarritoCatalogo";
 import { conteosPorFiltro, textoVacioFiltro } from "./filtros";
 import { TarjetaProducto } from "./tarjeta-producto";
 import { CarruselDestacados } from "./CarruselDestacados";
@@ -68,9 +64,21 @@ export function VidrieraCatalogo({
   const [menuCategorias, setMenuCategorias] = useState(false);
   const menuCategoriasRef = useRef<HTMLDivElement>(null);
 
-  // E3: carrito en memoria. E4: favoritos persistidos en el dispositivo.
-  const [carrito, setCarrito] = useState<ItemCarrito[]>([]);
-  const [carritoAbierto, setCarritoAbierto] = useState(false);
+  // E3/P2: carrito compartido con la ficha (sessionStorage + rehidratación).
+  const {
+    items: carrito,
+    resumen,
+    modalidad,
+    setModalidad,
+    abierto: carritoAbierto,
+    abrir,
+    cerrar,
+    agregar,
+    cambiarCantidad,
+    quitar,
+    vaciar,
+  } = useCarritoCatalogo(negocio.id, visibles);
+  // E4: favoritos persistidos en el dispositivo.
   const [favoritos, setFavoritos] = useState<string[]>([]);
   const [soloGuardados, setSoloGuardados] = useState(false);
 
@@ -78,20 +86,7 @@ export function VidrieraCatalogo({
     setFavoritos(leerFavoritos());
   }, []);
 
-  const resumen = useMemo(() => resumenCarrito(carrito), [carrito]);
   const favoritosSet = useMemo(() => new Set(favoritos), [favoritos]);
-
-  const agregar = (producto: ProductoCatalogo) => {
-    setCarrito((actual) => agregarAlCarrito(actual, producto));
-  };
-
-  const cambiarCantidad = (productoId: string, cantidad: number) => {
-    setCarrito((actual) => ajustarCantidad(actual, productoId, cantidad));
-  };
-
-  const quitar = (productoId: string) => {
-    setCarrito((actual) => quitarDelCarrito(actual, productoId));
-  };
 
   const alternar = (producto: ProductoCatalogo) => {
     setFavoritos((actual) => {
@@ -412,7 +407,7 @@ export function VidrieraCatalogo({
           <div className="fixed inset-x-3 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-2xl sm:inset-x-auto sm:left-1/2 sm:w-[min(36rem,calc(100vw-2rem))] sm:-translate-x-1/2">
           <button
             type="button"
-            onClick={() => setCarritoAbierto(true)}
+            onClick={() => abrir()}
             className="focus-ring flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl border border-white/15 bg-ink px-4 text-paper shadow-2xl transition hover:opacity-95"
           >
             <span className="flex items-center gap-2 text-sm font-semibold">
@@ -431,11 +426,13 @@ export function VidrieraCatalogo({
 
       <CarritoConsulta
         open={carritoAbierto}
-        onClose={() => setCarritoAbierto(false)}
+        onClose={cerrar}
         items={carrito}
         onCantidad={cambiarCantidad}
         onQuitar={quitar}
-        onVaciar={() => setCarrito([])}
+        onVaciar={vaciar}
+        modalidad={modalidad}
+        onModalidad={setModalidad}
         negocio={negocio}
         vendedorTelefono={vendedorTelefono}
         vendedorNombre={vendedorNombre}

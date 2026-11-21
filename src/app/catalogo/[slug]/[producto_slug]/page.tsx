@@ -17,6 +17,7 @@ import {
   normalizarReferido,
   precioCatalogo,
   productosVisibles,
+  referenciaInternaDe,
   urlCatalogo,
   urlProducto,
 } from "@/lib/catalogo";
@@ -123,17 +124,22 @@ export default async function ProductoPublicoPage({
   // F1: nombre de la vendedora para "Te recomendó…" (nunca un UUID crudo).
   // Fase 54: sólo la revendedora es pública; una empleada no se muestra.
   const vendedor = referido ? await obtenerDatosVendedor(negocio.slug, referido) : null;
-  const vendedorNombre = esVendedorPublico(vendedor?.rol)
+  const vendedorPublico = esVendedorPublico(vendedor?.rol);
+  const vendedorNombre = vendedorPublico
     ? limpiarNombreVendedor(vendedor?.nombre)
     : null;
+  const vendedorTelefono = vendedorPublico ? vendedor?.telefono ?? null : null;
+  const referenciaInterna = referenciaInternaDe(vendedor?.rol, vendedor?.nombre);
 
   // E4: relacionados de la misma categoría (con stock real). Se reutiliza la
   // lectura del catálogo por request; si falla, la ficha sigue funcionando.
+  // P2: el catálogo fresco también rehidrata el carrito compartido.
   const catalogo = await leerCatalogo(slug);
-  const relacionados =
+  const productosCatalogo =
     catalogo.estado === "ok"
-      ? relacionadosDe(productosVisibles(catalogo.datos.productos), producto, 4)
+      ? productosVisibles(catalogo.datos.productos)
       : [];
+  const relacionados = relacionadosDe(productosCatalogo, producto, 4);
 
   return (
     <TemaCatalogo tema={negocio.tema_catalogo}>
@@ -163,6 +169,9 @@ export default async function ProductoPublicoPage({
         urlVolver={urlVolver}
         relacionados={relacionados}
         vendedorNombre={vendedorNombre}
+        productos={productosCatalogo}
+        vendedorTelefono={vendedorTelefono}
+        referenciaInterna={referenciaInterna}
       />
 
       {consulta.vender === "1" ? (

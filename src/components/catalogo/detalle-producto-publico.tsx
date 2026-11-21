@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CreditCard, RefreshCw, Ruler, Truck } from "lucide-react";
+import { ArrowRight, CreditCard, Heart, RefreshCw, Ruler, ShoppingBag, Truck } from "lucide-react";
 
 import { AccionesProducto } from "@/components/catalogo/acciones-producto";
+import { CarritoConsulta } from "@/components/catalogo/carrito-consulta";
+import { alternarFavorito, guardarFavoritos, leerFavoritos } from "@/components/catalogo/carrito";
 import { TarjetaProducto } from "@/components/catalogo/tarjeta-producto";
+import { useCarritoCatalogo } from "@/components/catalogo/useCarritoCatalogo";
 import { ZoomImagenProducto } from "@/components/catalogo/zoom-imagen-producto";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import {
   categoriaVisible as categoriaPublica,
@@ -22,6 +25,7 @@ import {
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
+import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /**
@@ -70,6 +74,12 @@ export interface DetalleProductoPublicoProps {
   relacionados?: ProductoCatalogo[];
   /** F1: nombre saneado de la vendedora del `?ref=` (o `null`). */
   vendedorNombre?: string | null;
+  /** P2: catálogo fresco para rehidratar el carrito compartido. */
+  productos?: ProductoCatalogo[];
+  /** P2: destino del WhatsApp de la consulta (sólo si es público). */
+  vendedorTelefono?: string | null;
+  /** Fase 54: referencia interna cuando compartió una empleada. */
+  referenciaInterna?: string | null;
 }
 
 export function DetalleProductoPublico({
@@ -79,12 +89,33 @@ export function DetalleProductoPublico({
   urlVolver,
   relacionados = [],
   vendedorNombre,
+  productos = [],
+  vendedorTelefono,
+  referenciaInterna,
 }: DetalleProductoPublicoProps) {
   const variantes = producto.variantes ?? [];
   const [colorSeleccionado, setColorSeleccionado] = useState<string | null>(
     variantes[0]?.color ?? null,
   );
   const [guiaAbierta, setGuiaAbierta] = useState(false);
+  // P2: carrito y favoritos compartidos con la vidriera.
+  const carrito = useCarritoCatalogo(negocio.id, productos);
+  const [favoritos, setFavoritos] = useState<string[]>([]);
+
+  useEffect(() => {
+    setFavoritos(leerFavoritos());
+  }, []);
+
+  const favorito = favoritos.includes(producto.id);
+  const alternarFav = (objetivo: ProductoCatalogo) => {
+    setFavoritos((actual) => {
+      const siguiente = alternarFavorito(actual, objetivo.id);
+      guardarFavoritos(siguiente);
+      return siguiente;
+    });
+  };
+  const cantidadEnCarrito =
+    carrito.items.find((item) => item.producto.id === producto.id)?.cantidad ?? 0;
 
   const variante = variantes.find(
     (item) => item.color === colorSeleccionado,
@@ -140,9 +171,29 @@ export function DetalleProductoPublico({
             </span>
           ) : null}
         </div>
-        <h1 className="mt-2 font-display text-display-sm text-ink">
-          {producto.nombre}
-        </h1>
+        <div className="mt-2 flex items-start justify-between gap-3">
+          <h1 className="font-display text-display-sm text-ink">
+            {producto.nombre}
+          </h1>
+          <button
+            type="button"
+            onClick={() => alternarFav(producto)}
+            aria-pressed={favorito}
+            aria-label={
+              favorito
+                ? `Quitar ${producto.nombre} de guardados`
+                : `Guardar ${producto.nombre} para después`
+            }
+            title={favorito ? "Quitar de guardados" : "Guardar para después"}
+            className="focus-ring mt-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink transition hover:border-line-strong"
+          >
+            <Heart
+              aria-hidden="true"
+              className={favorito ? "h-5 w-5 fill-danger text-danger" : "h-5 w-5"}
+              strokeWidth={1.9}
+            />
+          </button>
+        </div>
 
         <div className="mt-4 space-y-2">
           <div>
@@ -202,6 +253,23 @@ export function DetalleProductoPublico({
             Código: <span className="font-mono text-ink">{codigo}</span>
           </p>
         ) : null}
+
+        {/* P2: agregar a la consulta (carrito compartido con la vidriera). */}
+        <Button
+          type="button"
+          variant="primary"
+          size="lg"
+          fullWidth
+          className="mt-4"
+          onClick={() => carrito.agregar(producto)}
+          iconLeft={
+            <ShoppingBag aria-hidden="true" className="h-4 w-4" strokeWidth={1.9} />
+          }
+        >
+          {cantidadEnCarrito > 0
+            ? `En la consulta · ${cantidadEnCarrito}`
+            : "Agregar a la consulta"}
+        </Button>
 
         {variantes.length > 0 ? (
           <div className="mt-6">
@@ -333,12 +401,57 @@ export function DetalleProductoPublico({
                   negocio={negocio}
                   producto={fila}
                   referido={referido}
+                  onAgregar={carrito.agregar}
+                  cantidadEnCarrito={
+                    carrito.items.find((item) => item.producto.id === fila.id)
+                      ?.cantidad ?? 0
+                  }
+                  favorito={favoritos.includes(fila.id)}
+                  onFavorito={alternarFav}
                 />
               </li>
             ))}
           </ul>
         </section>
       ) : null}
+
+      {/* P2: barra del carrito compartido + consulta. */}
+      {carrito.items.length > 0 ? (
+        <div className="fixed inset-x-3 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-2xl sm:inset-x-auto sm:left-1/2 sm:w-[min(36rem,calc(100vw-2rem))] sm:-translate-x-1/2">
+          <button
+            type="button"
+            onClick={carrito.abrir}
+            className="focus-ring flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl border border-white/15 bg-ink px-4 text-paper shadow-2xl transition hover:opacity-95"
+          >
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <ShoppingBag aria-hidden="true" className="h-5 w-5" />
+              {carrito.resumen.unidades}{" "}
+              {carrito.resumen.unidades === 1 ? "unidad" : "unidades"}
+              <span className="text-paper/60">·</span>
+              <span className="tabular">{formatMoney(carrito.resumen.total)}</span>
+            </span>
+            <span className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-surface">
+              Ver consulta
+            </span>
+          </button>
+        </div>
+      ) : null}
+
+      <CarritoConsulta
+        open={carrito.abierto}
+        onClose={carrito.cerrar}
+        items={carrito.items}
+        onCantidad={carrito.cambiarCantidad}
+        onQuitar={carrito.quitar}
+        onVaciar={carrito.vaciar}
+        modalidad={carrito.modalidad}
+        onModalidad={carrito.setModalidad}
+        negocio={negocio}
+        vendedorTelefono={vendedorTelefono}
+        vendedorNombre={vendedorNombre}
+        referenciaInterna={referenciaInterna}
+        referido={referido}
+      />
 
       <Sheet
         open={guiaAbierta}

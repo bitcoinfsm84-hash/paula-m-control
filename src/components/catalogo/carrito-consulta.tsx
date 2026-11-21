@@ -13,6 +13,7 @@ import {
   resumenCarrito,
   validarConsulta,
   type ItemCarrito,
+  type ModalidadCarrito,
 } from "./carrito";
 import {
   destinoWhatsapp,
@@ -29,6 +30,9 @@ export interface CarritoConsultaProps {
   onCantidad: (productoId: string, cantidad: number) => void;
   onQuitar: (productoId: string) => void;
   onVaciar: () => void;
+  /** Fase 57: modalidad de la consulta (contado o plan en cuotas). */
+  modalidad: ModalidadCarrito;
+  onModalidad: (modalidad: ModalidadCarrito) => void;
   negocio: NegocioCatalogo;
   vendedorTelefono?: string | null;
   vendedorNombre?: string | null;
@@ -64,6 +68,8 @@ export function CarritoConsulta({
   onCantidad,
   onQuitar,
   onVaciar,
+  modalidad,
+  onModalidad,
   negocio,
   vendedorTelefono,
   vendedorNombre,
@@ -87,7 +93,7 @@ export function CarritoConsulta({
     return () => window.clearTimeout(timer);
   }, [copiado]);
 
-  const resumen = resumenCarrito(items);
+  const resumen = resumenCarrito(items, modalidad);
   const validacion = validarConsulta(texto);
   const destino = destinoWhatsapp(
     { telefono: negocio.telefono, nombre_negocio: negocio.nombre_negocio },
@@ -110,6 +116,7 @@ export function CarritoConsulta({
         negocio,
         vendedor: { nombre: vendedorNombre },
         referenciaInterna,
+        modalidad,
         url,
       })
     : "";
@@ -146,7 +153,11 @@ export function CarritoConsulta({
         ) : (
           <ul className="space-y-2">
             {items.map((item) => {
-              const { contadoVigente, resumenCuotas } = preciosProducto(item.producto);
+              const { contadoVigente, cuotas, resumenCuotas } = preciosProducto(
+                item.producto,
+              );
+              const unitario =
+                modalidad === "cuotas" && cuotas ? cuotas : contadoVigente;
               return (
                 <li
                   key={item.producto.id}
@@ -158,7 +169,7 @@ export function CarritoConsulta({
                         {item.producto.nombre}
                       </p>
                       <p className="text-sm text-ink-2 tabular">
-                        {formatMoney(contadoVigente)}
+                        {formatMoney(unitario)}
                         {resumenCuotas ? ` · ${resumenCuotas}` : ""}
                       </p>
                     </div>
@@ -197,7 +208,7 @@ export function CarritoConsulta({
                       </Button>
                     </div>
                     <span className="tabular font-semibold text-ink">
-                      {formatMoney(contadoVigente * item.cantidad)}
+                      {formatMoney(unitario * item.cantidad)}
                     </span>
                   </div>
                 </li>
@@ -205,6 +216,53 @@ export function CarritoConsulta({
             })}
           </ul>
         )}
+
+        {items.length > 0 ? (
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Modalidad de la consulta"
+          >
+            <span className="text-sm text-ink-2">Consultar por:</span>
+            <button
+              type="button"
+              aria-pressed={modalidad === "contado"}
+              onClick={() => onModalidad("contado")}
+              className={
+                modalidad === "contado"
+                  ? "focus-ring rounded-full border border-accent bg-accent px-3 py-1.5 text-sm font-semibold text-surface"
+                  : "focus-ring rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink-2 hover:border-line-strong"
+              }
+            >
+              Contado
+            </button>
+            <button
+              type="button"
+              aria-pressed={modalidad === "cuotas"}
+              onClick={() => onModalidad("cuotas")}
+              disabled={!resumen.conPlan}
+              title={
+                !resumen.conPlan
+                  ? "Ningún producto del carrito tiene plan en cuotas"
+                  : "Consultar el plan en cuotas"
+              }
+              className={
+                !resumen.conPlan
+                  ? "cursor-not-allowed rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-sm font-medium text-ink-3"
+                  : modalidad === "cuotas"
+                    ? "focus-ring rounded-full border border-accent bg-accent px-3 py-1.5 text-sm font-semibold text-surface"
+                    : "focus-ring rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink-2 hover:border-line-strong"
+              }
+            >
+              En cuotas
+            </button>
+            {!resumen.conPlan ? (
+              <span className="text-xs text-ink-3">
+                Ningún producto tiene plan en cuotas.
+              </span>
+            ) : null}
+          </div>
+        ) : null}
 
         {items.length > 0 ? (
           <div className="flex items-baseline justify-between gap-3 rounded-md border border-line bg-surface-2/50 px-3 py-2.5">
@@ -216,6 +274,14 @@ export function CarritoConsulta({
               {formatMoney(resumen.total)}
             </span>
           </div>
+        ) : null}
+
+        {items.length > 0 && resumen.conPlan ? (
+          <p className="text-right text-xs text-ink-3 tabular">
+            {modalidad === "cuotas"
+              ? `Contado: ${formatMoney(resumen.totalContado)}`
+              : `En cuotas: ${formatMoney(resumen.totalCuotas)}`}
+          </p>
         ) : null}
 
         <div className="space-y-1.5">
