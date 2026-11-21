@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Check, ChevronDown, Heart, Search, SearchX, ShoppingBag, X } from "lucide-react";
 
 import {
@@ -8,6 +9,7 @@ import {
   filtrarCatalogo,
   filtrarPorPromocion,
   productosVisibles,
+  urlProducto,
   type FiltroPromocion,
   type NegocioCatalogo,
   type ProductoCatalogo,
@@ -21,8 +23,10 @@ import {
 import { CarritoConsulta } from "./carrito-consulta";
 import { useCarritoCatalogo } from "./useCarritoCatalogo";
 import { InteresesComprador } from "./intereses-comprador";
-import { filtrarPorIntereses } from "./intereses";
+import { filtrarPorIntereses, leerIntereses } from "./intereses";
 import { conteosPorFiltro, textoVacioFiltro } from "./filtros";
+import { SugerenciaDiscreta } from "./sugerencia-discreta";
+import { sugerenciasDe } from "./sugerencias";
 import { TarjetaProducto } from "./tarjeta-producto";
 import { CarruselDestacados } from "./CarruselDestacados";
 
@@ -85,9 +89,13 @@ export function VidrieraCatalogo({
   const [soloGuardados, setSoloGuardados] = useState(false);
   // P4: categorías elegidas en "¿Qué estás buscando?" (sólo en esta visita).
   const [categoriasInteres, setCategoriasInteres] = useState<string[]>([]);
+  // P5c-bis: intereses guardados para la micro-sugerencia.
+  const [interesesGuardados, setInteresesGuardados] = useState<string[]>([]);
+  const router = useRouter();
 
   useEffect(() => {
     setFavoritos(leerFavoritos());
+    setInteresesGuardados(leerIntereses().categorias);
   }, []);
 
   const favoritosSet = useMemo(() => new Set(favoritos), [favoritos]);
@@ -124,6 +132,15 @@ export function VidrieraCatalogo({
   // que llevan a una grilla vacía sin explicación.
   const conteos = useMemo(() => conteosPorFiltro(visibles), [visibles]);
   const vacio = textoVacioFiltro(filtroRapido);
+  // P5c-bis: una sola micro-sugerencia, siempre con datos reales.
+  const sugerencia = useMemo(
+    () =>
+      sugerenciasDe({
+        productos: visibles,
+        intereses: { categorias: interesesGuardados },
+      }),
+    [visibles, interesesGuardados],
+  );
 
   useEffect(() => {
     if (!menuCategorias) return;
@@ -486,6 +503,21 @@ export function VidrieraCatalogo({
         vendedorNombre={vendedorNombre}
         referenciaInterna={referenciaInterna}
         referido={referido}
+      />
+
+      <SugerenciaDiscreta
+        sugerencia={sugerencia}
+        elevada={carrito.length > 0}
+        pausada={carritoAbierto}
+        onNavegar={(elegida) => {
+          if (elegida.productoSlug) {
+            router.push(
+              urlProducto(negocio.slug, elegida.productoSlug, referido),
+            );
+            return;
+          }
+          if (elegida.categoria) setCategoria(elegida.categoria);
+        }}
       />
     </section>
   );

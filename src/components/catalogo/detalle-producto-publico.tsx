@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, CreditCard, Heart, RefreshCw, Ruler, ShoppingBag, Truck } from "lucide-react";
 
 import { AccionesProducto } from "@/components/catalogo/acciones-producto";
 import { CarritoConsulta } from "@/components/catalogo/carrito-consulta";
 import { alternarFavorito, guardarFavoritos, leerFavoritos } from "@/components/catalogo/carrito";
+import { leerIntereses } from "@/components/catalogo/intereses";
+import { SugerenciaDiscreta } from "@/components/catalogo/sugerencia-discreta";
+import { sugerenciasDe } from "@/components/catalogo/sugerencias";
 import { TarjetaProducto } from "@/components/catalogo/tarjeta-producto";
 import { useCarritoCatalogo } from "@/components/catalogo/useCarritoCatalogo";
 import { ZoomImagenProducto } from "@/components/catalogo/zoom-imagen-producto";
@@ -22,6 +26,8 @@ import {
   textoCuotas,
   textoEnvios,
   textoRecomendado,
+  urlCatalogo,
+  urlProducto,
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
@@ -101,10 +107,24 @@ export function DetalleProductoPublico({
   // P2: carrito y favoritos compartidos con la vidriera.
   const carrito = useCarritoCatalogo(negocio.id, productos);
   const [favoritos, setFavoritos] = useState<string[]>([]);
+  const [interesesGuardados, setInteresesGuardados] = useState<string[]>([]);
+  const router = useRouter();
 
   useEffect(() => {
     setFavoritos(leerFavoritos());
+    setInteresesGuardados(leerIntereses().categorias);
   }, []);
+
+  // P5c-bis: sugerencia contextual de la ficha (relacionado, temporada, etc.).
+  const sugerencia = useMemo(
+    () =>
+      sugerenciasDe({
+        productos: [...productos, producto],
+        productoActual: producto,
+        intereses: { categorias: interesesGuardados },
+      }),
+    [productos, producto, interesesGuardados],
+  );
 
   const favorito = favoritos.includes(producto.id);
   const alternarFav = (objetivo: ProductoCatalogo) => {
@@ -451,6 +471,24 @@ export function DetalleProductoPublico({
         vendedorNombre={vendedorNombre}
         referenciaInterna={referenciaInterna}
         referido={referido}
+      />
+
+      <SugerenciaDiscreta
+        sugerencia={sugerencia}
+        elevada={carrito.items.length > 0}
+        pausada={carrito.abierto}
+        onNavegar={(elegida) => {
+          if (elegida.productoSlug) {
+            router.push(
+              urlProducto(negocio.slug, elegida.productoSlug, referido),
+            );
+            return;
+          }
+          const volver = referido
+            ? `${urlCatalogo(negocio.slug)}?ref=${encodeURIComponent(referido)}`
+            : urlCatalogo(negocio.slug);
+          router.push(volver);
+        }}
       />
 
       <Sheet
