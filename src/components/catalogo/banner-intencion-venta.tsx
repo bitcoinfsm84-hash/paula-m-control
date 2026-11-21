@@ -44,6 +44,7 @@ export function BannerIntencionVenta({
         if (
           mismoNegocio &&
           (accesoEnMemoria.rol === "admin" ||
+            accesoEnMemoria.rol === "empleado" ||
             accesoEnMemoria.rol === "revendedor")
         ) {
           if (activo) setEstado("vendedor");
@@ -67,7 +68,9 @@ export function BannerIntencionVenta({
       if (
         acceso &&
         mismoNegocio &&
-        (acceso.rol === "admin" || acceso.rol === "revendedor")
+        (acceso.rol === "admin" ||
+          acceso.rol === "empleado" ||
+          acceso.rol === "revendedor")
       ) {
         setEstado("vendedor");
         return;

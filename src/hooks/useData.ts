@@ -1298,7 +1298,6 @@ export async function crearVentaACreditoLocal(params: {
   }>;
   frecuencia: FrecuenciaCuota;
   cuotas: CuotaCalculada[];
-  recargoPct?: number;
   notas?: string | null;
   userId?: string;
 }) {

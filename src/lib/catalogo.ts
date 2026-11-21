@@ -812,3 +812,52 @@ export function preciosProducto(
     resumenCuotas,
   };
 }
+
+/* -------------------------------------------------------------------------- */
+/* Puente catálogo → venta (Fase 51 / E5)                                     */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Precio con el que un producto entra a una venta: **la oferta vigente** si
+ * existe (lo que la clienta vio en el catálogo), si no el contado.
+ */
+export function precioParaVenta(
+  producto: Parameters<typeof preciosProducto>[0],
+): number {
+  return preciosProducto(producto).contadoVigente;
+}
+
+/** Plan del producto listo para aplicar en Nueva venta. */
+export interface PlanParaVenta {
+  /** Cantidad de cuotas (N). */
+  cantidad: number;
+  /** Total financiado (N × M). */
+  total: number;
+  /** Valor de cada cuota (M). */
+  valorCuota: number;
+  /** Etiqueta corta: `"3 x $ 10.000"`. */
+  resumen: string;
+}
+
+/**
+ * Plan `N x $M` del producto, o `null` si se vende sólo al contado.
+ *
+ * Exige cantidad **y** total: una fila legada con sólo el total no es un plan
+ * aplicable (no se sabe en cuántas cuotas se cobra).
+ */
+export function planParaVenta(
+  producto: Parameters<typeof preciosProducto>[0],
+): PlanParaVenta | null {
+  const precios = preciosProducto(producto);
+  if (precios.cuotas == null || precios.cuotas <= 0) return null;
+  if (precios.cantidadCuotas == null || precios.cantidadCuotas <= 0) return null;
+
+  return {
+    cantidad: precios.cantidadCuotas,
+    total: precios.cuotas,
+    valorCuota: precios.valorCuota,
+    resumen:
+      precios.resumenCuotas ??
+      `${precios.cantidadCuotas} x ${precioCatalogo(precios.valorCuota)}`,
+  };
+}

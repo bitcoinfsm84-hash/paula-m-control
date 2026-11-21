@@ -46,6 +46,7 @@ import {
   calcularPlanCuotas,
   describirVencimientos,
 } from "@/lib/cuotasCalculator";
+import { planParaVenta, precioParaVenta } from "@/lib/catalogo";
 import { FRECUENCIAS } from "@/lib/constants";
 import { formatDateShort, formatMoney, formatPhone } from "@/lib/format";
 import type { FrecuenciaCuota, Producto } from "@/types/models";
@@ -116,6 +117,8 @@ export default function NuevaVentaPage() {
   const [interes, setInteres] = useState("0");
   const [frecuencia, setFrecuencia] = useState<FrecuenciaCuota>("semanal");
   const [cantidadCuotas, setCantidadCuotas] = useState(4);
+  // E5: aplicar el plan N×M que la clienta vio en el catálogo.
+  const [usarPlan, setUsarPlan] = useState(false);
   const [saltarDomingos, setSaltarDomingos] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [productoRapidoAbierto, setProductoRapidoAbierto] = useState(false);
@@ -167,7 +170,8 @@ export default function NuevaVentaPage() {
                 {
                   productoId: producto.id,
                   nombre: producto.nombre,
-                  precioUnitario: producto.precio_venta,
+                  // E5: lo que la clienta vio en el catálogo (oferta si hay).
+                  precioUnitario: precioParaVenta(producto),
                   cantidad: 1,
                 },
               ],
@@ -217,22 +221,47 @@ export default function NuevaVentaPage() {
     ? Math.max(0, numeroDe(montoPrestamo))
     : subtotalProductos;
 
-  const total = useMemo(
-    () => (base <= 0 ? 0 : Math.round(base * (1 + interesNumero / 100))),
-    [base, interesNumero],
-  );
+  // E5: plan del producto cuando la venta tiene un solo ítem (1 unidad) con
+  // plan propio. Con más cantidad, el total del plan ya no representa la venta.
+  const planProducto = useMemo(() => {
+    if (esPrestamo || items.length !== 1) return null;
+    if ((items[0]?.cantidad ?? 0) !== 1) return null;
+    const producto = productos.find((fila) => fila.id === items[0]?.productoId);
+    return producto ? planParaVenta(producto) : null;
+  }, [esPrestamo, items, productos]);
+
+  const planActivo = Boolean(usarPlan && planProducto);
+
+  // Si cambia el carrito y el plan deja de aplicar, se desactiva solo.
+  useEffect(() => {
+    if (!planProducto) setUsarPlan(false);
+  }, [planProducto]);
+
+  const total = useMemo(() => {
+    if (planActivo && planProducto) return planProducto.total;
+    return base <= 0 ? 0 : Math.round(base * (1 + interesNumero / 100));
+  }, [base, interesNumero, planActivo, planProducto]);
+
+  // Con el plan aplicado mandan sus cuotas (N), no el selector manual.
+  const cuotasDelPlan = planActivo && planProducto ? planProducto.cantidad : cantidadCuotas;
 
   const cuotas = useMemo(
     () =>
       calcularPlanCuotas({
         total,
-        cantidadCuotas,
+        cantidadCuotas: cuotasDelPlan,
         frecuencia,
         saltarDomingos,
         fechaInicio,
       }),
-    [total, cantidadCuotas, frecuencia, saltarDomingos, fechaInicio],
+    [total, cuotasDelPlan, frecuencia, saltarDomingos, fechaInicio],
   );
+
+  const aplicarPlan = () => {
+    if (!planProducto) return;
+    setUsarPlan(true);
+    setCantidadCuotas(clampCuotas(planProducto.cantidad));
+  };
 
   const descripcionVencimientos = useMemo(
     () =>
@@ -329,7 +358,8 @@ export default function NuevaVentaPage() {
         {
           productoId: producto.id,
           nombre: producto.nombre,
-          precioUnitario: producto.precio_venta,
+          // E5: la venta usa el precio vigente del catálogo (oferta incluida).
+          precioUnitario: precioParaVenta(producto),
           cantidad: 1,
         },
       ];
@@ -397,7 +427,6 @@ export default function NuevaVentaPage() {
         items: conceptos,
         frecuencia,
         cuotas,
-        recargoPct: interesNumero,
         notas,
       });
 
@@ -1005,6 +1034,45 @@ export default function NuevaVentaPage() {
                   </Badge>
                 </div>
 
+                {/* E5: plan N×M que la clienta vio en el catálogo. */}
+                {planProducto ? (
+                  <div className="rounded-md border border-accent/40 bg-accent-soft/40 px-3 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-ink">
+                          Plan del producto
+                        </p>
+                        <p className="text-sm text-ink-2 tabular">
+                          {planProducto.resumen} · total{" "}
+                          {formatMoney(planProducto.total)}
+                        </p>
+                      </div>
+                      {planActivo ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setUsarPlan(false)}
+                        >
+                          Quitar plan
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={aplicarPlan}
+                        >
+                          Usar plan del producto
+                        </Button>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-ink-3">
+                      {planActivo
+                        ? `Se cobra el plan del catálogo: ${planProducto.resumen}.`
+                        : "Aplica las cuotas y el total que vio la clienta en el catálogo."}
+                    </p>
+                  </div>
+                ) : null}
+
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field
                     label="Monto base"
@@ -1047,6 +1115,7 @@ export default function NuevaVentaPage() {
                       inputMode="decimal"
                       value={interes}
                       onChange={(evento) => setInteres(evento.target.value)}
+                      disabled={planActivo}
                     />
                   </Field>
                 </div>
@@ -1060,7 +1129,8 @@ export default function NuevaVentaPage() {
                         type="button"
                         onClick={() => setInteres(String(pct))}
                         aria-pressed={activo}
-                        className={`focus-ring min-h-[36px] rounded-sm border px-2.5 text-sm font-semibold transition-colors ${
+                        disabled={planActivo}
+                        className={`focus-ring min-h-[36px] rounded-sm border px-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                           activo
                             ? "border-accent bg-accent-soft text-accent"
                             : "border-line bg-surface text-ink-2 hover:bg-surface-2"
@@ -1074,8 +1144,16 @@ export default function NuevaVentaPage() {
 
                 <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-md border border-line bg-surface-2/50 px-3 py-2.5">
                   <span className="text-sm text-ink-2">
-                    {formatMoney(base)}
-                    {interesNumero > 0 ? ` + ${interesNumero}% de interés` : " sin interés"}
+                    {planActivo && planProducto ? (
+                      `Plan del producto: ${planProducto.resumen}`
+                    ) : (
+                      <>
+                        {formatMoney(base)}
+                        {interesNumero > 0
+                          ? ` + ${interesNumero}% de interés`
+                          : " sin interés"}
+                      </>
+                    )}
                   </span>
                   <span className="amount text-h2 text-ink tabular">
                     {formatMoney(total)}
@@ -1099,9 +1177,11 @@ export default function NuevaVentaPage() {
                   <div>
                     <p className="font-semibold text-ink">Cantidad de cuotas</p>
                     <p className="text-sm text-ink-3 tabular">
-                      {cuotas.length > 0
-                        ? `Aproximado ${formatMoney(montoCuotaReferencia)} por cuota`
-                        : "Elegí el monto primero"}
+                      {planActivo && planProducto
+                        ? `Plan del catálogo: ${planProducto.cantidad} cuotas de ${formatMoney(planProducto.valorCuota)}`
+                        : cuotas.length > 0
+                          ? `Aproximado ${formatMoney(montoCuotaReferencia)} por cuota`
+                          : "Elegí el monto primero"}
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
@@ -1109,7 +1189,7 @@ export default function NuevaVentaPage() {
                       size="icon"
                       variant="outline"
                       onClick={() => setCantidadCuotas((valor) => clampCuotas(valor - 1))}
-                      disabled={cantidadCuotas <= 1}
+                      disabled={planActivo || cantidadCuotas <= 1}
                       aria-label="Quitar una cuota"
                     >
                       <Minus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
@@ -1120,10 +1200,11 @@ export default function NuevaVentaPage() {
                       max={MAX_CUOTAS}
                       step="1"
                       inputMode="numeric"
-                      value={cantidadCuotas}
+                      value={cuotasDelPlan}
                       onChange={(evento) =>
                         setCantidadCuotas(clampCuotas(numeroDe(evento.target.value)))
                       }
+                      readOnly={planActivo}
                       aria-label="Cantidad de cuotas"
                       className="h-11 w-16 px-1 text-center text-h2 font-semibold"
                     />
@@ -1131,7 +1212,7 @@ export default function NuevaVentaPage() {
                       size="icon"
                       variant="outline"
                       onClick={() => setCantidadCuotas((valor) => clampCuotas(valor + 1))}
-                      disabled={cantidadCuotas >= MAX_CUOTAS}
+                      disabled={planActivo || cantidadCuotas >= MAX_CUOTAS}
                       aria-label="Agregar una cuota"
                     >
                       <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
