@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, Heart, Search, SearchX, ShoppingBag, X } from "lucide-react";
+import { Check, ChevronDown, Heart, Package, Search, SearchX, ShoppingBag, X } from "lucide-react";
 
 import {
   categoriasCatalogo,
@@ -27,6 +27,8 @@ import { filtrarPorIntereses, leerIntereses } from "./intereses";
 import { conteosPorFiltro, textoVacioFiltro } from "./filtros";
 import { SugerenciaDiscreta } from "./sugerencia-discreta";
 import { sugerenciasDe } from "./sugerencias";
+import { ComboPublicoModal } from "./combo-publico";
+import { lineasDesdeCombo, totalCombo, type ComboCatalogo } from "@/lib/combos";
 import { TarjetaProducto } from "./tarjeta-producto";
 import { CarruselDestacados } from "./CarruselDestacados";
 
@@ -41,6 +43,8 @@ export interface VidrieraCatalogoProps {
   vendedorNombre?: string | null;
   /** Fase 54: referencia interna cuando el link lo compartió una empleada. */
   referenciaInterna?: string | null;
+  /** Fase 58: combos activos y disponibles del catálogo. */
+  combos?: ComboCatalogo[];
 }
 
 /**
@@ -61,6 +65,7 @@ export function VidrieraCatalogo({
   vendedorTelefono,
   vendedorNombre,
   referenciaInterna,
+  combos = [],
 }: VidrieraCatalogoProps) {
   const visibles = useMemo(() => productosVisibles(productos), [productos]);
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
@@ -91,6 +96,8 @@ export function VidrieraCatalogo({
   const [categoriasInteres, setCategoriasInteres] = useState<string[]>([]);
   // P5c-bis: intereses guardados para la micro-sugerencia.
   const [interesesGuardados, setInteresesGuardados] = useState<string[]>([]);
+  // Fase 58: combo abierto en el modal público.
+  const [comboAbierto, setComboAbierto] = useState<ComboCatalogo | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -455,6 +462,74 @@ export function VidrieraCatalogo({
         </div>
       ) : null}
 
+      {/* Fase 58: combos del catálogo (oferta descriptiva, sin venta directa). */}
+      {combos.length > 0 ? (
+        <section aria-labelledby="combos" className="mt-10">
+          <div className="flex items-center justify-between gap-3 border-b border-line pb-2">
+            <h2 id="combos" className="eyebrow">
+              Combos
+            </h2>
+            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-2">
+              {combos.length === 1 ? "1 combo" : `${combos.length} combos`}
+            </p>
+          </div>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {combos.map((combo) => {
+              const total = totalCombo(
+                lineasDesdeCombo(combo, visibles),
+                combo.descuento_pct,
+              ).total;
+              return (
+                <li key={combo.id} className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setComboAbierto(combo)}
+                    className="focus-ring flex w-full items-start gap-3 rounded-xl border border-line bg-surface p-3 text-left transition hover:border-line-strong"
+                  >
+                    {combo.imagen_url ? (
+                      <img
+                        src={combo.imagen_url}
+                        alt=""
+                        aria-hidden="true"
+                        loading="lazy"
+                        className="h-16 w-16 shrink-0 rounded-lg border border-line object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink-3">
+                        <Package aria-hidden="true" className="h-6 w-6" />
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate font-semibold text-ink">
+                          {combo.nombre}
+                        </span>
+                        {combo.descuento_pct > 0 ? (
+                          <span className="shrink-0 rounded-full bg-danger px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            −{combo.descuento_pct}%
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="mt-0.5 block text-sm text-ink-2">
+                        {combo.items.length} productos · desde {formatMoney(total)}
+                      </span>
+                      {combo.etiqueta ? (
+                        <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-wide text-ink-3">
+                          {combo.etiqueta}
+                        </span>
+                      ) : null}
+                      <span className="mt-1 block text-sm font-semibold text-accent">
+                        Ver combo →
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
       {/* P4: intereses opcionales del comprador (sólo en el dispositivo). */}
       <InteresesComprador
         categorias={categorias}
@@ -519,6 +594,19 @@ export function VidrieraCatalogo({
           if (elegida.categoria) setCategoria(elegida.categoria);
         }}
       />
+
+      {comboAbierto ? (
+        <ComboPublicoModal
+          negocio={negocio}
+          combo={comboAbierto}
+          catalogo={visibles}
+          referido={referido}
+          vendedorTelefono={vendedorTelefono}
+          vendedorNombre={vendedorNombre}
+          referenciaInterna={referenciaInterna}
+          onClose={() => setComboAbierto(null)}
+        />
+      ) : null}
     </section>
   );
 }

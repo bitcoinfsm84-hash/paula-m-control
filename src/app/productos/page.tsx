@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -21,7 +22,7 @@ import {
 } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Field, Input } from "@/components/ui/input";
@@ -59,6 +60,7 @@ import {
   urlProducto,
 } from "@/lib/catalogo";
 import { formatMoney } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { Producto } from "@/types/models";
 
 const TODAS = "Todas";
@@ -452,13 +454,25 @@ export default function ProductosPage() {
 
         <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:items-center">
           {editarProductos ? (
-            <Button
-              onClick={abrirNuevo}
-              className="w-full justify-center gap-2 md:w-auto"
-            >
-              <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              Nuevo producto
-            </Button>
+            <>
+              <Link
+                href="/combos"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "md" }),
+                  "w-full justify-center gap-2 md:w-auto",
+                )}
+              >
+                <Package className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                Combos
+              </Link>
+              <Button
+                onClick={abrirNuevo}
+                className="w-full justify-center gap-2 md:w-auto"
+              >
+                <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                Nuevo producto
+              </Button>
+            </>
           ) : null}
 
           <MasAcciones>

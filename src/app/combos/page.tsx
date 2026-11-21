@@ -1,0 +1,217 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Package, Pencil, Plus, Trash2 } from "lucide-react";
+
+import { PageHeader } from "@/components/ui/page-header";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
+import { useAcceso } from "@/components/auth/AccesoProvider";
+import { SinPermiso } from "@/components/auth/SinPermiso";
+import { ComboModal } from "@/components/combos/combo-modal";
+import { cn } from "@/lib/utils";
+import {
+  eliminarComboNube,
+  listarCombosNube,
+  type ComboAdmin,
+} from "@/lib/combosNube";
+
+/**
+ * Combos del catálogo (Fase 58) — panel de la dueña y empleadas.
+ *
+ * Los combos se guardan directo en Supabase: no usan Dexie ni el motor de sync.
+ */
+export default function CombosPage() {
+  const { editarProductos, negocio } = useAcceso();
+  const negocioId = negocio.id;
+  const { toast } = useToast();
+  const [combos, setCombos] = useState<ComboAdmin[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState("");
+  const [modal, setModal] = useState<{ abierto: boolean; combo: ComboAdmin | null }>({
+    abierto: false,
+    combo: null,
+  });
+  const [aEliminar, setAEliminar] = useState<ComboAdmin | null>(null);
+  const [eliminando, setEliminando] = useState(false);
+
+  const cargar = useCallback(async () => {
+    setCargando(true);
+    const resultado = await listarCombosNube();
+    setCargando(false);
+    if (!resultado.ok) {
+      setError(resultado.error ?? "No pudimos cargar los combos.");
+      return;
+    }
+    setError("");
+    setCombos(resultado.combos);
+  }, []);
+
+  useEffect(() => {
+    if (!editarProductos) return;
+    void cargar();
+  }, [cargar, editarProductos]);
+
+  if (!editarProductos) {
+    return <SinPermiso motivo="Los combos los arma la dueña o una empleada con permiso de productos." />;
+  }
+
+  const confirmarEliminacion = async () => {
+    if (!aEliminar) return;
+    setEliminando(true);
+    const resultado = await eliminarComboNube(aEliminar.id);
+    setEliminando(false);
+    if (!resultado.ok) {
+      toast({
+        title: "No pudimos eliminar el combo",
+        description: resultado.error,
+        tone: "error",
+      });
+      return;
+    }
+    toast({ title: "Combo eliminado", tone: "success" });
+    setAEliminar(null);
+    void cargar();
+  };
+
+  return (
+    <div className="space-y-5 pb-8">
+      <PageHeader
+        eyebrow="Catálogo"
+        title="Combos"
+        subtitle="Agrupá productos con un descuento manual. El catálogo lo muestra como oferta y la consulta llega por WhatsApp."
+        backHref="/productos"
+        action={
+          <Button
+            variant="primary"
+            onClick={() => setModal({ abierto: true, combo: null })}
+            iconLeft={<Plus className="h-4 w-4" aria-hidden="true" />}
+          >
+            Nuevo combo
+          </Button>
+        }
+      />
+
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-md border border-danger/30 bg-danger-soft/40 px-3 py-2 text-sm text-danger"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      {cargando ? (
+        <ListSkeleton rows={3} />
+      ) : combos.length === 0 ? (
+        <EmptyState
+          icon={Package}
+          title="Todavía no hay combos"
+          description="Armá un combo con 2 o más productos y un descuento. Aparece en tu catálogo público."
+        />
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {combos.map((combo) => (
+            <li key={combo.id} className="min-w-0">
+              <Card className="flex h-full flex-col">
+                {combo.imagenUrl ? (
+                  <img
+                    src={combo.imagenUrl}
+                    alt=""
+                    aria-hidden="true"
+                    loading="lazy"
+                    className="h-32 w-full rounded-t-lg object-cover"
+                  />
+                ) : null}
+                <div className="flex flex-1 flex-col gap-2 p-4">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h2 className="min-w-0 flex-1 truncate font-semibold text-ink">
+                      {combo.nombre}
+                    </h2>
+                    <Badge tone={combo.activo ? "accent" : "neutral"}>
+                      {combo.activo ? "Visible" : "Oculto"}
+                    </Badge>
+                    {combo.descuentoPct > 0 ? (
+                      <Badge tone="accent">−{combo.descuentoPct}%</Badge>
+                    ) : null}
+                  </div>
+                  {combo.etiqueta ? (
+                    <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">
+                      {combo.etiqueta}
+                    </p>
+                  ) : null}
+                  <p className="text-sm text-ink-2">
+                    {combo.items.length} producto
+                    {combo.items.length === 1 ? "" : "s"} base
+                  </p>
+                  <div className="mt-auto flex items-center justify-end gap-1 border-t border-line pt-2">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => setModal({ abierto: true, combo })}
+                      aria-label={`Editar ${combo.nombre}`}
+                      title="Editar combo"
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => setAEliminar(combo)}
+                      aria-label={`Eliminar ${combo.nombre}`}
+                      title="Eliminar combo"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex justify-center">
+        <Link
+          href="/productos"
+          className={cn(buttonVariants({ variant: "outline", size: "md" }))}
+        >
+          Volver a productos
+        </Link>
+      </div>
+
+      {modal.abierto && negocioId ? (
+        <ComboModal
+          combo={modal.combo}
+          negocioId={negocioId}
+          onClose={() => setModal({ abierto: false, combo: null })}
+          onGuardado={() => void cargar()}
+        />
+      ) : null}
+
+      <ConfirmDialog
+        open={Boolean(aEliminar)}
+        title="¿Eliminar el combo?"
+        description={
+          aEliminar
+            ? `${aEliminar.nombre} deja de mostrarse en el catálogo. Los productos y las ventas no se tocan.`
+            : ""
+        }
+        confirmLabel="Eliminar"
+        cancelLabel="Cancelar"
+        tone="danger"
+        loading={eliminando}
+        onConfirm={confirmarEliminacion}
+        onClose={() => {
+          if (!eliminando) setAEliminar(null);
+        }}
+      />
+    </div>
+  );
+}

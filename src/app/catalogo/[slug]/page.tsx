@@ -21,6 +21,7 @@ import {
   urlCatalogo,
 } from "@/lib/catalogo";
 import { consultarCatalogoPublico } from "@/lib/catalogoNube";
+import { consultarCombosPublicos } from "@/lib/combosNube";
 import { obtenerDatosVendedor } from "@/lib/vendedoresNube";
 
 /**
@@ -126,6 +127,10 @@ export default async function CatalogoPublicoPage({
     : null;
   const referenciaInterna = referenciaInternaDe(vendedor?.rol, vendedor?.nombre);
 
+  // Fase 58: combos activos y disponibles (si la migración no está, no rompe).
+  const combosPublicos = await consultarCombosPublicos(negocio.slug);
+  const combos = combosPublicos.estado === "ok" ? combosPublicos.combos : [];
+
   return (
     <TemaCatalogo tema={negocio.tema_catalogo}>
       <div className="pb-4 sm:pb-6">
@@ -145,6 +150,7 @@ export default async function CatalogoPublicoPage({
           vendedorTelefono={vendedorPublico ? vendedor?.telefono ?? null : null}
           vendedorNombre={vendedorNombre}
           referenciaInterna={referenciaInterna}
+          combos={combos}
         />
       )}
       </div>
