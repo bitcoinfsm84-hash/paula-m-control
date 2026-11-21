@@ -7,6 +7,7 @@ import {
   layoutPlaca,
   nombreArchivoPlaca,
   normalizarWhatsappPlaca,
+  resolverLogoPlaca,
   textoPiePlaca,
 } from "../src/lib/placa.ts";
 
@@ -92,16 +93,45 @@ test("la foto es 1:1 en ambos formatos", () => {
   }
 
   assert.equal(layoutPlaca("historia").anchoFoto, 920);
-  assert.equal(layoutPlaca("feed").anchoFoto, 460);
+  assert.equal(layoutPlaca("feed").anchoFoto, 520);
 });
 
-test("Feed achica la foto y limita el detalle a una línea", () => {
+test("Feed amplía la foto 1:1 sin pisar el encabezado ni el pie", () => {
+  const feed = layoutPlaca("feed");
+  assert.equal(feed.anchoFoto, 520);
+  assert.equal(feed.altoFoto, 520);
+  assert.ok(feed.anchoFoto > 460, "la foto de Feed es más grande");
+  assert.ok(feed.yMarca < feed.ySubtitulo, "marca antes del subtítulo");
+  assert.ok(feed.ySubtitulo < feed.yFoto, "el encabezado termina antes de la foto");
+  assert.equal(feed.cabe, true);
+});
+
+test("Feed achica la foto respecto de Historias y limita el detalle", () => {
   const feed = layoutPlaca("feed");
   const historia = layoutPlaca("historia");
-  assert.equal(feed.altoFoto, 460);
+  assert.equal(feed.altoFoto, 520);
   assert.equal(feed.maxLineasDetalle, 1);
   assert.equal(historia.maxLineasDetalle, 2);
   assert.ok(historia.altoFoto > feed.altoFoto);
+});
+
+test("el logo circular usa la URL o cae a las iniciales", () => {
+  assert.deepEqual(
+    resolverLogoPlaca("Paula M Control", "https://x/logo.png"),
+    { url: "https://x/logo.png", iniciales: "PM" },
+  );
+  assert.deepEqual(resolverLogoPlaca("Paula M Control", null), {
+    url: null,
+    iniciales: "PM",
+  });
+  assert.deepEqual(resolverLogoPlaca("Paula M Control", "  "), {
+    url: null,
+    iniciales: "PM",
+  });
+  assert.deepEqual(resolverLogoPlaca("", "javascript:alert(1)"), {
+    url: null,
+    iniciales: "PM",
+  });
 });
 
 test("el pie usa el WhatsApp de la vendedora o del negocio", () => {

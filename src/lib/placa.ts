@@ -25,6 +25,8 @@ export interface DatosPlaca {
   vendedor?: string | null;
   /** WhatsApp de la vendedora o del negocio, según el origen. */
   whatsapp?: string | null;
+  /** Logo del negocio (opcional; si falta, se dibuja el monograma). */
+  logoUrl?: string | null;
   /** Texto de cierre. */
   cta?: string | null;
 }
@@ -131,6 +133,28 @@ function iniciales(nombre: string): string {
     .join("");
 }
 
+export interface LogoPlaca {
+  url: string | null;
+  iniciales: string;
+}
+
+/**
+ * Resuelve el logo circular: URL válida o respaldo con iniciales.
+ * (Función pura, testeable sin canvas.)
+ */
+export function resolverLogoPlaca(
+  negocio: string | null | undefined,
+  logoUrl: unknown,
+): LogoPlaca {
+  const inicialesTexto = iniciales(String(negocio ?? "")) || "PM";
+  const url = String(logoUrl ?? "").trim();
+  const valida = /^(https?:\/\/|data:image\/|\/(?!\/))/i.test(url);
+  return {
+    url: valida ? url : null,
+    iniciales: inicialesTexto,
+  };
+}
+
 /**
  * Layout de la placa (función pura): reserva el pie y calcula si el contenido
  * entra. En Feed la foto es más baja y el detalle va en 1 línea para que las
@@ -140,6 +164,11 @@ export interface LayoutPlaca {
   ancho: number;
   alto: number;
   margen: number;
+  /** Arriba del logo y del nombre de la tienda. */
+  yMarca: number;
+  ySubtitulo: number;
+  diametroLogo: number;
+  xTextoMarca: number;
   xFoto: number;
   yFoto: number;
   /** La foto es siempre cuadrada: `anchoFoto === altoFoto`. */
@@ -163,19 +192,23 @@ export function layoutPlaca(formato: FormatoPlaca): LayoutPlaca {
   const esHistoria = formato === "historia";
   const margen = 80;
   const anchoUtil = ancho - margen * 2;
-  const yFoto = 190;
-  // 1:1 en ambos formatos: Historias usa todo el ancho útil (920) y Feed una
-  // foto más chica (460) para que el título, precio, cuotas y pie entren.
-  const anchoFoto = esHistoria ? anchoUtil : 460;
+  const yMarca = esHistoria ? 72 : 54;
+  const ySubtitulo = esHistoria ? 126 : 100;
+  const diametroLogo = esHistoria ? 64 : 56;
+  const xTextoMarca = margen + diametroLogo + 16;
+  const yFoto = esHistoria ? 190 : 150;
+  // 1:1 en ambos formatos. En Feed la foto se agrandó a 520 y el encabezado
+  // se compactó para que título, precio, cuotas y pie sigan entrando.
+  const anchoFoto = esHistoria ? anchoUtil : 520;
   const altoFoto = anchoFoto;
   const xFoto = margen + (anchoUtil - anchoFoto) / 2;
-  const yTexto = yFoto + altoFoto + (esHistoria ? 60 : 50);
-  const fuenteNombre = esHistoria ? 62 : 54;
-  const lineaNombre = esHistoria ? 72 : 60;
+  const yTexto = yFoto + altoFoto + (esHistoria ? 60 : 44);
+  const fuenteNombre = esHistoria ? 62 : 50;
+  const lineaNombre = esHistoria ? 72 : 54;
   const fuentePrecio = esHistoria ? 58 : 50;
-  const avancePrecio = esHistoria ? 74 : 60;
-  const fuenteDetalle = esHistoria ? 34 : 30;
-  const lineaDetalle = esHistoria ? 42 : 34;
+  const avancePrecio = esHistoria ? 74 : 52;
+  const fuenteDetalle = esHistoria ? 34 : 28;
+  const lineaDetalle = esHistoria ? 42 : 30;
   const maxLineasDetalle = esHistoria ? 2 : 1;
   const yPie = alto - margen - 60;
   const yMaxContenido =
@@ -189,6 +222,10 @@ export function layoutPlaca(formato: FormatoPlaca): LayoutPlaca {
     ancho,
     alto,
     margen,
+    yMarca,
+    ySubtitulo,
+    diametroLogo,
+    xTextoMarca,
     xFoto,
     yFoto,
     anchoFoto,
@@ -211,6 +248,7 @@ function dibujarPlaca(
   datos: DatosPlaca,
   formato: FormatoPlaca,
   imagen: HTMLImageElement | null,
+  logo: HTMLImageElement | null,
 ): HTMLCanvasElement | null {
   if (typeof document === "undefined") return null;
   const layout = layoutPlaca(formato);
@@ -226,18 +264,61 @@ function dibujarPlaca(
 
   const anchoUtil = ancho - margen * 2;
 
-  // Marca
+  // Marca: logo circular + nombre de la tienda.
+  const marca = resolverLogoPlaca(datos.negocio, datos.logoUrl);
+  const diametro = layout.diametroLogo;
+  const centroX = margen + diametro / 2;
+  const centroY = layout.yMarca + diametro / 2 - 6;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(centroX, centroY, diametro / 2, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = "#efe9dd";
+  ctx.fillRect(centroX - diametro / 2, centroY - diametro / 2, diametro, diametro);
+  if (logo) {
+    const escala = Math.max(diametro / logo.width, diametro / logo.height);
+    const anchoLogo = logo.width * escala;
+    const altoLogo = logo.height * escala;
+    ctx.drawImage(
+      logo,
+      centroX - anchoLogo / 2,
+      centroY - altoLogo / 2,
+      anchoLogo,
+      altoLogo,
+    );
+  } else {
+    ctx.fillStyle = COLORES.tinta2;
+    ctx.font = `600 ${Math.round(diametro * 0.42)}px Georgia, serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(marca.iniciales, centroX, centroY + 1);
+    ctx.textAlign = "left";
+  }
+  ctx.restore();
+
+  // Borde suave del círculo.
+  ctx.strokeStyle = COLORES.linea;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(centroX, centroY, diametro / 2 - 1, 0, Math.PI * 2);
+  ctx.stroke();
+
   ctx.fillStyle = COLORES.tinta;
   ctx.font = "600 40px Georgia, serif";
   ctx.textBaseline = "top";
-  ctx.fillText(String(datos.negocio ?? "").slice(0, 34), margen, 72);
+  ctx.fillText(
+    String(datos.negocio ?? "").slice(0, 28),
+    layout.xTextoMarca,
+    layout.yMarca,
+  );
 
   ctx.fillStyle = COLORES.tinta2;
   ctx.font = "500 26px Arial, sans-serif";
   ctx.fillText(
     datos.tipo === "combo" ? "COMBO DEL CATÁLOGO" : "DEL CATÁLOGO",
-    margen,
-    126,
+    layout.xTextoMarca,
+    layout.ySubtitulo,
   );
 
   // Foto 1:1 (o monograma de respaldo)
@@ -384,13 +465,18 @@ export async function generarPlacaBlob(
 ): Promise<Blob | null> {
   if (typeof document === "undefined") return null;
 
-  const imagen = datos.imagenUrl ? await cargarImagen(datos.imagenUrl) : null;
+  const marca = resolverLogoPlaca(datos.negocio, datos.logoUrl);
+  const [imagen, logo] = await Promise.all([
+    datos.imagenUrl ? cargarImagen(datos.imagenUrl) : Promise.resolve(null),
+    marca.url ? cargarImagen(marca.url) : Promise.resolve(null),
+  ]);
 
   // Cualquier fallo de dibujo (CORS, API de canvas) cae al respaldo sin foto.
+  // Si el logo es el que "tinta" el canvas, se reintenta sin logo.
   try {
-    const conFoto = dibujarPlaca(datos, formato, imagen);
-    if (conFoto) {
-      const blob = await canvasABlob(conFoto);
+    const conTodo = dibujarPlaca(datos, formato, imagen, logo);
+    if (conTodo) {
+      const blob = await canvasABlob(conTodo);
       if (blob) return blob;
     }
   } catch {
@@ -398,7 +484,17 @@ export async function generarPlacaBlob(
   }
 
   try {
-    const sinFoto = dibujarPlaca(datos, formato, null);
+    const sinLogo = dibujarPlaca(datos, formato, imagen, null);
+    if (sinLogo) {
+      const blob = await canvasABlob(sinLogo);
+      if (blob) return blob;
+    }
+  } catch {
+    /* seguimos con el respaldo */
+  }
+
+  try {
+    const sinFoto = dibujarPlaca(datos, formato, null, null);
     if (!sinFoto) return null;
     return await canvasABlob(sinFoto);
   } catch {
