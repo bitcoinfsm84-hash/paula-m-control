@@ -170,7 +170,7 @@ export function AccionesProducto({
             rutaCanonica,
             window.location.origin,
           )
-        : urlCompartir;
+        : rutaCanonica;
 
     const ok = await copiarTexto(absoluta);
 
@@ -188,10 +188,12 @@ export function AccionesProducto({
    * falla, copia el link limpio. Cancelar (`AbortError`) no es un error.
    */
   async function compartir() {
+    // A14: URL limpia resuelta en el handler con el origen real (nunca
+    // `vender=1`, aunque el componente todavía no haya montado el estado).
     const absoluta =
-      origen && typeof window !== "undefined"
-        ? urlAbsoluta(rutaCanonica, origen)
-        : url;
+      typeof window !== "undefined"
+        ? urlAbsoluta(rutaCanonica, window.location.origin)
+        : rutaCanonica;
 
     if (
       typeof navigator !== "undefined" &&

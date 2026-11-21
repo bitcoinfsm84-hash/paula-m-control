@@ -42,6 +42,8 @@ export interface ComboCatalogo {
 }
 
 export interface LineaCombo {
+  /** Clave única de la línea: `<producto>:base` o `<producto>:extra`. */
+  id: string;
   producto: ProductoCatalogo;
   cantidad: number;
   /** `true` = ítem base del combo (con descuento); `false` = extra. */
@@ -86,6 +88,7 @@ export function lineasDesdeCombo(
     const stock = stockDe(producto);
     if (stock <= 0) continue;
     lineas.push({
+      id: `${item.producto_id}:base`,
       producto,
       cantidad: Math.min(Math.max(1, item.cantidad), stock),
       base: true,
@@ -125,58 +128,89 @@ export function totalCombo(
   };
 }
 
-/** Agrega un extra (o suma cantidad si ya existe); respeta el stock. */
+/** Cantidad total de un producto repartida entre todas sus líneas. */
+function cantidadEnLineas(
+  lineas: readonly LineaCombo[],
+  productoId: string,
+  exceptoId?: string,
+): number {
+  return lineas
+    .filter((linea) => linea.producto.id === productoId && linea.id !== exceptoId)
+    .reduce((suma, linea) => suma + linea.cantidad, 0);
+}
+
+/**
+ * Agrega un extra a **precio de lista** (A11).
+ *
+ * Si el producto ya está como base, se crea una línea extra separada: el
+ * descuento del combo no se extiende a las unidades extra. Respeta el stock
+ * total (base + extra).
+ */
 export function agregarExtra(
   lineas: readonly LineaCombo[],
   producto: ProductoCatalogo,
 ): LineaCombo[] {
   const stock = stockDe(producto);
-  if (stock <= 0) return [...lineas];
+  const total = cantidadEnLineas(lineas, producto.id);
+  if (stock <= 0 || total >= stock) return [...lineas];
 
-  const existente = lineas.find((linea) => linea.producto.id === producto.id);
-  if (existente) {
-    const nueva = Math.min(stock, existente.cantidad + 1);
-    if (nueva === existente.cantidad) return [...lineas];
+  const extra = lineas.find(
+    (linea) => linea.producto.id === producto.id && !linea.base,
+  );
+
+  if (extra) {
     return lineas.map((linea) =>
-      linea.producto.id === producto.id ? { ...linea, cantidad: nueva } : linea,
+      linea.id === extra.id ? { ...linea, cantidad: linea.cantidad + 1 } : linea,
     );
   }
 
-  return [...lineas, { producto, cantidad: 1, base: false }];
+  return [
+    ...lineas,
+    { id: `${producto.id}:extra`, producto, cantidad: 1, base: false },
+  ];
 }
 
-/** Fija la cantidad de una línea (1..stock). */
+/** Fija la cantidad de una línea (1..stock disponible para esa línea). */
 export function ajustarLinea(
   lineas: readonly LineaCombo[],
-  productoId: string,
+  lineaId: string,
   cantidad: number,
 ): LineaCombo[] {
-  return lineas.map((linea) => {
-    if (linea.producto.id !== productoId) return linea;
-    const tope = Math.max(1, stockDe(linea.producto));
-    const pedida = Math.trunc(Number(cantidad));
-    const nueva = Math.min(tope, Math.max(1, Number.isFinite(pedida) ? pedida : 1));
-    return { ...linea, cantidad: nueva };
-  });
+  const objetivo = lineas.find((linea) => linea.id === lineaId);
+  if (!objetivo) return [...lineas];
+
+  const otras = cantidadEnLineas(lineas, objetivo.producto.id, lineaId);
+  const tope = Math.max(1, stockDe(objetivo.producto) - otras);
+  const pedida = Math.trunc(Number(cantidad));
+  const nueva = Math.min(tope, Math.max(1, Number.isFinite(pedida) ? pedida : 1));
+
+  return lineas.map((linea) =>
+    linea.id === lineaId ? { ...linea, cantidad: nueva } : linea,
+  );
 }
 
-/** Quita una línea (base o extra). */
+/** Quita una línea (base o extra) por su clave. */
 export function quitarLinea(
   lineas: readonly LineaCombo[],
-  productoId: string,
+  lineaId: string,
 ): LineaCombo[] {
-  return lineas.filter((linea) => linea.producto.id !== productoId);
+  return lineas.filter((linea) => linea.id !== lineaId);
 }
 
-/** Productos del catálogo que todavía no están en el combo. */
+/**
+ * Productos del catálogo con stock disponible para sumar.
+ *
+ * Incluye los que ya son base si todavía les queda stock: sumarlos crea una
+ * línea extra a precio de lista.
+ */
 export function disponiblesParaAgregar(
   lineas: readonly LineaCombo[],
   catalogo: readonly ProductoCatalogo[],
 ): ProductoCatalogo[] {
-  const ids = new Set(lineas.map((linea) => linea.producto.id));
-  return catalogo.filter(
-    (producto) => !ids.has(producto.id) && stockDe(producto) > 0,
-  );
+  return catalogo.filter((producto) => {
+    const stock = stockDe(producto);
+    return stock > 0 && cantidadEnLineas(lineas, producto.id) < stock;
+  });
 }
 
 /**

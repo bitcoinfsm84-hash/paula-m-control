@@ -51,8 +51,18 @@ function combo(items: ComboCatalogo["items"]): ComboCatalogo {
 
 test("totalCombo descuenta sólo la base y suma extras a precio de lista", () => {
   const lineas: LineaCombo[] = [
-    { producto: producto({ id: "a", precio_venta: 1000 }), cantidad: 2, base: true },
-    { producto: producto({ id: "b", precio_venta: 500 }), cantidad: 1, base: false },
+    {
+      id: "a:base",
+      producto: producto({ id: "a", precio_venta: 1000 }),
+      cantidad: 2,
+      base: true,
+    },
+    {
+      id: "b:extra",
+      producto: producto({ id: "b", precio_venta: 500 }),
+      cantidad: 1,
+      base: false,
+    },
   ];
 
   const total = totalCombo(lineas, 10);
@@ -73,7 +83,12 @@ test("descuentoValido acota a 0..50 y redondea", () => {
 
 test("con 0% el total es la suma de las líneas", () => {
   const lineas: LineaCombo[] = [
-    { producto: producto({ id: "a", precio_venta: 1000 }), cantidad: 1, base: true },
+    {
+      id: "a:base",
+      producto: producto({ id: "a", precio_venta: 1000 }),
+      cantidad: 1,
+      base: true,
+    },
   ];
   const total = totalCombo(lineas, 0);
   assert.equal(total.descuento, 0);
@@ -103,45 +118,90 @@ test("lineasDesdeCombo usa el catálogo fresco, descarta faltantes y recorta sto
   assert.equal(lineas[0]?.base, true);
 });
 
-test("agregarExtra suma, respeta stock y no agrega sin stock", () => {
-  const a = producto({ id: "a", stock_actual: 2 });
+test("agregarExtra de un producto que ya es base crea una línea extra sin descuento", () => {
+  const a = producto({ id: "a", stock_actual: 3 });
   const b = producto({ id: "b", stock_actual: 5 });
 
-  let lineas: LineaCombo[] = [{ producto: a, cantidad: 1, base: true }];
+  let lineas: LineaCombo[] = [
+    { id: "a:base", producto: a, cantidad: 1, base: true },
+  ];
 
-  lineas = agregarExtra(lineas, a); // ya está: suma
-  assert.equal(lineas[0]?.cantidad, 2);
-  lineas = agregarExtra(lineas, a); // tope stock
-  assert.equal(lineas[0]?.cantidad, 2);
-
-  lineas = agregarExtra(lineas, b);
+  // A11: sumar el mismo producto NO extiende el descuento: va como extra.
+  lineas = agregarExtra(lineas, a);
   assert.equal(lineas.length, 2);
+  assert.equal(lineas[0]?.base, true);
+  assert.equal(lineas[0]?.cantidad, 1);
   assert.equal(lineas[1]?.base, false);
+  assert.equal(lineas[1]?.cantidad, 1);
+
+  // El total descuenta 1 unidad base y cobra la extra a lista.
+  const total = totalCombo(lineas, 50);
+  assert.equal(total.subtotalBase, a.precio_venta);
+  assert.equal(total.descuento, a.precio_venta * 0.5);
+  assert.equal(total.subtotalExtras, a.precio_venta);
+  assert.equal(total.total, a.precio_venta * 0.5 + a.precio_venta);
+
+  // Sumar de nuevo incrementa la línea extra (tope stock 3: 1 base + 2 extra).
+  lineas = agregarExtra(lineas, a);
+  assert.equal(lineas[1]?.cantidad, 2);
+  lineas = agregarExtra(lineas, a);
+  assert.equal(lineas[1]?.cantidad, 2); // tope
+  assert.equal(lineas.length, 2);
+
+  // Otro producto se suma como extra nuevo.
+  lineas = agregarExtra(lineas, b);
+  assert.equal(lineas.length, 3);
+  assert.equal(lineas[2]?.base, false);
 
   const sinStock = producto({ id: "c", stock_actual: 0 });
-  assert.equal(agregarExtra(lineas, sinStock).length, 2);
+  assert.equal(agregarExtra(lineas, sinStock).length, 3);
 });
 
-test("ajustar y quitar líneas", () => {
+test("ajustar y quitar líneas por clave (base y extra conviven)", () => {
   const a = producto({ id: "a", stock_actual: 3 });
-  const lineas: LineaCombo[] = [{ producto: a, cantidad: 1, base: true }];
+  const lineas: LineaCombo[] = [
+    { id: "a:base", producto: a, cantidad: 1, base: true },
+    { id: "a:extra", producto: a, cantidad: 1, base: false },
+  ];
 
-  assert.equal(ajustarLinea(lineas, "a", 10)[0]?.cantidad, 3);
-  assert.equal(ajustarLinea(lineas, "a", 0)[0]?.cantidad, 1);
-  assert.deepEqual(quitarLinea(lineas, "a"), []);
+  // El tope de la extra es stock - base.
+  assert.equal(ajustarLinea(lineas, "a:extra", 10)[1]?.cantidad, 2);
+  assert.equal(ajustarLinea(lineas, "a:extra", 0)[1]?.cantidad, 1);
+  assert.equal(ajustarLinea(lineas, "a:base", 10)[0]?.cantidad, 2);
+
+  assert.deepEqual(
+    quitarLinea(lineas, "a:extra").map((linea) => linea.id),
+    ["a:base"],
+  );
+  assert.deepEqual(quitarLinea(lineas, "a:base").map((linea) => linea.id), [
+    "a:extra",
+  ]);
 });
 
-test("disponiblesParaAgregar excluye los que ya están y los sin stock", () => {
-  const a = producto({ id: "a" });
+test("disponiblesParaAgregar incluye base con stock restante y excluye sin stock", () => {
+  const a = producto({ id: "a", stock_actual: 2 });
   const b = producto({ id: "b" });
   const sinStock = producto({ id: "c", stock_actual: 0 });
 
   const disponibles = disponiblesParaAgregar(
-    [{ producto: a, cantidad: 1, base: true }],
+    [{ id: "a:base", producto: a, cantidad: 1, base: true }],
     [a, b, sinStock],
   );
+  // `a` sigue disponible porque le queda 1 unidad de stock para sumar como extra.
   assert.deepEqual(
     disponibles.map((fila) => fila.id),
+    ["a", "b"],
+  );
+
+  const completo = disponiblesParaAgregar(
+    [
+      { id: "a:base", producto: a, cantidad: 1, base: true },
+      { id: "a:extra", producto: a, cantidad: 1, base: false },
+    ],
+    [a, b],
+  );
+  assert.deepEqual(
+    completo.map((fila) => fila.id),
     ["b"],
   );
 });
@@ -152,8 +212,18 @@ test("disponiblesParaAgregar excluye los que ya están y los sin stock", () => {
 
 test("mensajeCombo detalla base, extras, descuento y total", () => {
   const lineas: LineaCombo[] = [
-    { producto: producto({ id: "a", nombre: "Aritos", precio_venta: 10000 }), cantidad: 2, base: true },
-    { producto: producto({ id: "b", nombre: "Pulsera", precio_venta: 5000 }), cantidad: 1, base: false },
+    {
+      id: "a:base",
+      producto: producto({ id: "a", nombre: "Aritos", precio_venta: 10000 }),
+      cantidad: 2,
+      base: true,
+    },
+    {
+      id: "b:extra",
+      producto: producto({ id: "b", nombre: "Pulsera", precio_venta: 5000 }),
+      cantidad: 1,
+      base: false,
+    },
   ];
 
   const mensaje = mensajeCombo({
@@ -177,7 +247,9 @@ test("mensajeCombo detalla base, extras, descuento y total", () => {
 test("sin vendedor saluda al negocio y agrega la referencia interna", () => {
   const mensaje = mensajeCombo({
     combo: { nombre: "Combo Verano", descuento_pct: 0 },
-    lineas: [{ producto: producto({ id: "a" }), cantidad: 1, base: true }],
+    lineas: [
+      { id: "a:base", producto: producto({ id: "a" }), cantidad: 1, base: true },
+    ],
     negocio: { nombre_negocio: "Paula M Control" },
     referenciaInterna: "Lucía",
     url: "",

@@ -281,13 +281,13 @@ export async function guardarComboNube(datos: EntradaCombo): Promise<ResultadoCo
     descuento_pct: limpio.descuento,
     activo: datos.activo,
     actualizado_en: new Date().toISOString(),
-    ...(userId ? { creado_por: userId } : {}),
   };
 
   try {
     let comboId = datos.id?.trim() || null;
 
     if (comboId) {
+      // A7: en edición NO se toca `creado_por` (queda quien lo creó).
       const { data, error } = await cliente
         .from("combos")
         .update(fila)
@@ -299,7 +299,7 @@ export async function guardarComboNube(datos: EntradaCombo): Promise<ResultadoCo
     } else {
       const { data, error } = await cliente
         .from("combos")
-        .insert(fila)
+        .insert({ ...fila, ...(userId ? { creado_por: userId } : {}) })
         .select("id")
         .maybeSingle();
       if (error) return { ok: false, error: error.message };

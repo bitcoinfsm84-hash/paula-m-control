@@ -43,6 +43,7 @@ Resultado esperado: **exit code 0** en cada paso. La matriz RLS imprime
 | `280_productos_ocultos.sql` | Fase 56: `productos.oculto` / `oculto_hasta`, filtro en las 3 RPC públicas, vencimiento automático y stock intacto. |
 | `285_perfil_telefono.sql` | Fase 57: `profiles.telefono_personal`, regla `perfil_completo` y `equipo_negocio` con teléfono y estado del perfil (sólo la dueña). |
 | `290_combos.sql` | Fase 58: tablas `combos`/`combo_items`, slug, constraints y RPC públicas que filtran ocultos/sin stock y combos con menos de 2 ítems. |
+| `295_auditoria_rpc_comisiones.sql` | Fase 59: privacidad de teléfono/nombre en RPC públicas (empleadas) y comisión de revendedora por `creado_por` **o** `origen_ref`. |
 
 ## Fase A — Founders / Lifetime (`240_founders_lifetime.sql`)
 
@@ -182,23 +183,23 @@ Requiere la cadena hasta la Fase 56, más `fase57-perfil-telefono-personal.sql`
 `PERFIL COMPLETO (FASE 57): 14 verificaciones, TODO OK`.
 
 ```powershell
-# ... misma cadena que arriba hasta fase56 ...
-.\.pgtest\pg.ps1 exec -File supabase\sql\fase57-perfil-telefono-personal.sql -Name pr
-.\.pgtest\pg.ps1 exec -File supabase\sql\fase57-perfil-telefono-personal.sql -Name pr # idempotencia
-.\.pgtest\pg.ps1 exec -File supabase\tests\local\285_perfil_telefono.sql -Name pr
-```
-
-## Fase 58 — Combos (`290_combos.sql`)
-
-Requiere la cadena hasta la Fase 57, más `fase58-combos-catalogo.sql` (dos
-veces, para comprobar idempotencia). Resultado esperado:
-`COMBOS (FASE 58): 13 verificaciones, TODO OK`.
-
-```powershell
 # ... misma cadena que arriba hasta fase57 ...
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase58-combos-catalogo.sql -Name pr
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase58-combos-catalogo.sql -Name pr # idempotencia
 .\.pgtest\pg.ps1 exec -File supabase\tests\local\290_combos.sql -Name pr
+```
+
+## Fase 59 — Auditoría A–Z (`295_auditoria_rpc_comisiones.sql`)
+
+Requiere la cadena hasta la Fase 58, más `fase59-auditoria-rpc-comisiones.sql`
+(dos veces, para comprobar idempotencia). Resultado esperado:
+`AUDITORÍA A–Z (FASE 59): 11 verificaciones, TODO OK`.
+
+```powershell
+# ... misma cadena que arriba hasta fase58 ...
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase59-auditoria-rpc-comisiones.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase59-auditoria-rpc-comisiones.sql -Name pr # idempotencia
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\295_auditoria_rpc_comisiones.sql -Name pr
 ```
 
 ## Los 3 modos del backfill (script automático)

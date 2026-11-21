@@ -105,6 +105,8 @@ export function ComboPublicoModal({
 
   const pct = combo.descuento_pct;
   const total = useMemo(() => totalCombo(lineas, pct), [lineas, pct]);
+  // A6: sin líneas no hay nada que consultar.
+  const valido = lineas.length > 0;
 
   const categorias = useMemo(() => {
     const set = new Set<string>();
@@ -190,7 +192,7 @@ export function ComboPublicoModal({
             const precio = linea.producto.precio_oferta ?? linea.producto.precio_venta;
             return (
               <div
-                key={linea.producto.id}
+                key={linea.id}
                 className="rounded-lg border border-line p-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
@@ -205,7 +207,7 @@ export function ComboPublicoModal({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setLineas((actual) => quitarLinea(actual, linea.producto.id))}
+                    onClick={() => setLineas((actual) => quitarLinea(actual, linea.id))}
                     aria-label={`Quitar ${linea.producto.nombre}`}
                     className="focus-ring inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-danger"
                   >
@@ -219,7 +221,7 @@ export function ComboPublicoModal({
                       variant="outline"
                       onClick={() =>
                         setLineas((actual) =>
-                          ajustarLinea(actual, linea.producto.id, linea.cantidad - 1),
+                          ajustarLinea(actual, linea.id, linea.cantidad - 1),
                         )
                       }
                       disabled={linea.cantidad <= 1}
@@ -235,10 +237,17 @@ export function ComboPublicoModal({
                       variant="outline"
                       onClick={() =>
                         setLineas((actual) =>
-                          ajustarLinea(actual, linea.producto.id, linea.cantidad + 1),
+                          ajustarLinea(actual, linea.id, linea.cantidad + 1),
                         )
                       }
-                      disabled={linea.cantidad >= linea.producto.stock_actual}
+                      disabled={
+                        lineas
+                          .filter(
+                            (fila) => fila.producto.id === linea.producto.id,
+                          )
+                          .reduce((suma, fila) => suma + fila.cantidad, 0) >=
+                        linea.producto.stock_actual
+                      }
                       aria-label={`Agregar una unidad de ${linea.producto.nombre}`}
                     >
                       <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
@@ -337,7 +346,25 @@ export function ComboPublicoModal({
           </ul>
         </div>
 
-        {whatsapp ? (
+        {!valido ? (
+          <div className="space-y-1">
+            <Button
+              type="button"
+              variant="primary"
+              size="lg"
+              fullWidth
+              disabled
+              iconLeft={
+                <MessageCircle aria-hidden="true" className="h-4 w-4" />
+              }
+            >
+              Enviar consulta por WhatsApp
+            </Button>
+            <p className="text-center text-xs text-ink-3">
+              Agregá al menos un producto para consultar el combo.
+            </p>
+          </div>
+        ) : whatsapp ? (
           <a
             href={whatsapp}
             target="_blank"
@@ -354,6 +381,7 @@ export function ComboPublicoModal({
             size="lg"
             fullWidth
             onClick={() => void enviarCopiando()}
+            disabled={!valido}
             iconLeft={
               copiado ? (
                 <Check aria-hidden="true" className="h-4 w-4" />

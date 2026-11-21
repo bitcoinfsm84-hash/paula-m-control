@@ -64,6 +64,7 @@ import {
 import type { CuotaCalculada } from "@/lib/cuotasCalculator";
 import { codigoAutomatico, codigoEnUso, normalizarCodigo } from "@/lib/producto";
 import { esUuid } from "@/lib/catalogo";
+import { obtenerDatosVendedor } from "@/lib/vendedoresNube";
 import type {
   Cliente,
   ClienteConDeuda,
@@ -255,6 +256,7 @@ const CAMPOS_PERFIL: ReadonlyArray<keyof Settings> = [
   "perfilNombre",
   "perfilEmail",
   "perfilDireccion",
+  "perfilTelefono",
   "perfilFoto",
   "negocioNombre",
   "negocioTelefono",
@@ -1354,8 +1356,22 @@ export async function crearVentaACreditoLocal(params: {
 
   const userId = userIdDeEscritura(params.userId);
   const total = params.cuotas.reduce((sum, c) => sum + c.monto, 0);
-  // Fase 55: sólo un uuid válido se guarda como origen (nunca texto libre).
-  const origenRef = esUuid(params.origenRef) ? params.origenRef!.trim() : null;
+  // Fase 55/59 (A2): sólo un uuid válido y de un miembro ACTIVO se guarda como
+  // origen. Si el link es viejo (miembro desactivado) o no hay red, se degrada
+  // a null para que el trigger de `ventas.origen_ref` no deje la venta `failed`
+  // en el sync.
+  let origenRef = esUuid(params.origenRef) ? params.origenRef!.trim() : null;
+  if (origenRef) {
+    const slug = getAccesoActual()?.slug ?? null;
+    if (!slug) {
+      origenRef = null;
+    } else {
+      const vendedor = await obtenerDatosVendedor(slug, origenRef).catch(
+        () => null,
+      );
+      if (!vendedor) origenRef = null;
+    }
+  }
   if (params.items.length === 0) {
     throw new Error("La operación necesita al menos un concepto.");
   }

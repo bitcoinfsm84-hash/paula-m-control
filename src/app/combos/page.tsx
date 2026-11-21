@@ -28,7 +28,7 @@ import {
  * Los combos se guardan directo en Supabase: no usan Dexie ni el motor de sync.
  */
 export default function CombosPage() {
-  const { editarProductos, negocio } = useAcceso();
+  const { editarProductos, esAdmin, cargando: cargandoAcceso, negocio } = useAcceso();
   const negocioId = negocio.id;
   const { toast } = useToast();
   const [combos, setCombos] = useState<ComboAdmin[]>([]);
@@ -57,6 +57,16 @@ export default function CombosPage() {
     if (!editarProductos) return;
     void cargar();
   }, [cargar, editarProductos]);
+
+  // A5: mientras el acceso carga no se muestra "Sin permiso".
+  if (cargandoAcceso) {
+    return (
+      <div className="space-y-5 pb-8">
+        <PageHeader eyebrow="Catálogo" title="Combos" backHref="/productos" />
+        <ListSkeleton rows={3} />
+      </div>
+    );
+  }
 
   if (!editarProductos) {
     return <SinPermiso motivo="Los combos los arma la dueña o una empleada con permiso de productos." />;
@@ -160,15 +170,18 @@ export default function CombosPage() {
                     >
                       <Pencil className="h-4 w-4" aria-hidden="true" />
                     </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => setAEliminar(combo)}
-                      aria-label={`Eliminar ${combo.nombre}`}
-                      title="Eliminar combo"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </Button>
+                    {/* A3: el borrado es sólo de la dueña (RLS combos_delete_admin). */}
+                    {esAdmin ? (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => setAEliminar(combo)}
+                        aria-label={`Eliminar ${combo.nombre}`}
+                        title="Eliminar combo"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
               </Card>
