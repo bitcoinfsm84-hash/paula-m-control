@@ -30,6 +30,7 @@ import { sugerenciasDe } from "./sugerencias";
 import { ComboPublicoModal } from "./combo-publico";
 import { TiraFavoritos } from "./tira-favoritos";
 import { registrarFavoritoPublico } from "@/lib/favoritosNube";
+import { registrarBusquedaPublica } from "@/lib/radarNube";
 import type { ProductoFavorito } from "@/lib/favoritosNube";
 import { lineasDesdeCombo, totalCombo, type ComboCatalogo } from "@/lib/combos";
 import { TarjetaProducto } from "./tarjeta-producto";
@@ -160,6 +161,21 @@ export function VidrieraCatalogo({
     favoritosSet,
     categoriasInteres,
   ]);
+
+  // F3a: búsqueda sin resultados (sólo texto, sin filtros de categoría/etiqueta).
+  const resultadosBusqueda = useMemo(
+    () => filtrarCatalogo(visibles, busqueda, null),
+    [visibles, busqueda],
+  );
+
+  useEffect(() => {
+    const texto = busqueda.trim();
+    if (!texto || resultadosBusqueda.length > 0) return;
+    const timer = window.setTimeout(() => {
+      void registrarBusquedaPublica(negocio.slug, texto, 0);
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [busqueda, resultadosBusqueda.length, negocio.slug]);
 
   // Fase 50: cuántos productos hay detrás de cada chip, para no mostrar botones
   // que llevan a una grilla vacía sin explicación.

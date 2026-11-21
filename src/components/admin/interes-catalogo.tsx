@@ -1,16 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Heart } from "lucide-react";
+import { Heart, Search } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatMoney } from "@/lib/format";
+import { formatDateShort, formatMoney } from "@/lib/format";
 import {
   consultarFavoritosRanking,
   type FilaRankingFavoritos,
 } from "@/lib/favoritosNube";
+import {
+  consultarRadarBusquedas,
+  consultarRadarStockQuieto,
+} from "@/lib/radarNube";
+import type { BusquedaRadar, ProductoStockQuieto } from "@/lib/radar";
 
 /**
  * Fase 60: "Lo más guardado en el catálogo".
@@ -22,6 +27,11 @@ export function InteresCatalogo() {
   const [items, setItems] = useState<FilaRankingFavoritos[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
+  // F3a: radar de demanda.
+  const [busquedas, setBusquedas] = useState<BusquedaRadar[]>([]);
+  const [stockQuieto, setStockQuieto] = useState<ProductoStockQuieto[]>([]);
+  const [cargandoRadar, setCargandoRadar] = useState(true);
+  const [errorRadar, setErrorRadar] = useState("");
 
   useEffect(() => {
     let activo = true;
@@ -41,6 +51,37 @@ export function InteresCatalogo() {
         if (!activo) return;
         setCargando(false);
         setError("No pudimos cargar el ranking.");
+      });
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  // F3a: búsquedas sin resultado + stock quieto (sólo dueña).
+  useEffect(() => {
+    let activo = true;
+    setCargandoRadar(true);
+    void Promise.all([
+      consultarRadarBusquedas(),
+      consultarRadarStockQuieto(45),
+    ])
+      .then(([radarBusquedas, radarStock]) => {
+        if (!activo) return;
+        setCargandoRadar(false);
+        if (radarBusquedas.ok) setBusquedas(radarBusquedas.items);
+        if (radarStock.ok) setStockQuieto(radarStock.items);
+        if (!radarBusquedas.ok) {
+          setErrorRadar(radarBusquedas.error ?? "No pudimos cargar el radar.");
+        } else if (!radarStock.ok) {
+          setErrorRadar(radarStock.error ?? "No pudimos cargar el stock quieto.");
+        } else {
+          setErrorRadar("");
+        }
+      })
+      .catch(() => {
+        if (!activo) return;
+        setCargandoRadar(false);
+        setErrorRadar("No pudimos cargar el radar.");
       });
     return () => {
       activo = false;
@@ -147,6 +188,104 @@ export function InteresCatalogo() {
           </ul>
         </Card>
       )}
+
+      {/* F3a: radar de demanda (búsquedas sin resultado + stock quieto). */}
+      <section className="space-y-3 border-t border-line pt-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="text-h3 text-ink">Radar de demanda</h3>
+            <p className="mt-1 text-sm text-ink-2">
+              Señales para decidir qué traer o mover. Tampoco es venta, caja,
+              balance ni comisión.
+            </p>
+          </div>
+          <Search
+            className="mt-1 h-5 w-5 shrink-0 text-ink-3"
+            aria-hidden="true"
+          />
+        </div>
+
+        {cargandoRadar ? (
+          <p className="text-sm text-ink-3">Cargando radar…</p>
+        ) : errorRadar ? (
+          <p className="rounded-md border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink-2">
+            {errorRadar} (verificá que la Fase 61 esté aplicada en Supabase).
+          </p>
+        ) : (
+          <div className="grid gap-3 lg:grid-cols-2">
+            <Card>
+              <div className="border-b border-line px-4 py-3">
+                <p className="text-sm font-semibold text-ink">
+                  Búsquedas sin resultado
+                </p>
+                <p className="text-xs text-ink-3">Top 20 acumulado</p>
+              </div>
+              {busquedas.length === 0 ? (
+                <p className="px-4 py-4 text-sm text-ink-2">
+                  Nadie buscó algo que no tengas (o todavía no hay datos).
+                </p>
+              ) : (
+                <ul className="divide-y divide-line/60">
+                  {busquedas.map((fila) => (
+                    <li
+                      key={fila.texto}
+                      className="flex items-center justify-between gap-2 px-4 py-2.5"
+                    >
+                      <span className="min-w-0 flex-1 truncate text-sm text-ink">
+                        “{fila.texto}”
+                      </span>
+                      <span className="shrink-0 text-xs text-ink-3">
+                        {fila.ultimaVez ? formatDateShort(fila.ultimaVez) : ""}
+                      </span>
+                      <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-bold text-ink-2 tabular">
+                        {fila.veces}×
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+
+            <Card>
+              <div className="border-b border-line px-4 py-3">
+                <p className="text-sm font-semibold text-ink">
+                  Stock quieto (45 días)
+                </p>
+                <p className="text-xs text-ink-3">
+                  Con stock y sin ventas en los últimos 45 días
+                </p>
+              </div>
+              {stockQuieto.length === 0 ? (
+                <p className="px-4 py-4 text-sm text-ink-2">
+                  Todo lo que tenés con stock se movió en los últimos 45 días.
+                </p>
+              ) : (
+                <ul className="divide-y divide-line/60">
+                  {stockQuieto.map((fila) => (
+                    <li
+                      key={fila.productoId}
+                      className="flex items-center justify-between gap-2 px-4 py-2.5"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm text-ink">
+                          {fila.nombre}
+                        </span>
+                        <span className="block truncate text-xs text-ink-3">
+                          {fila.categoria ?? "Sin categoría"} ·{" "}
+                          {formatMoney(fila.precioVenta)}
+                        </span>
+                      </span>
+                      <span className="shrink-0 rounded-full bg-amber-soft/70 px-2 py-0.5 text-xs font-bold text-amber tabular">
+                        {fila.stock} u.
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
