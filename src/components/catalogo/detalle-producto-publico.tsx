@@ -10,7 +10,8 @@ import { CarritoConsulta } from "@/components/catalogo/carrito-consulta";
 import { CompartirPlaca } from "@/components/catalogo/compartir-placa";
 import { alternarFavorito, guardarFavoritos, leerFavoritos } from "@/components/catalogo/carrito";
 import { leerIntereses } from "@/components/catalogo/intereses";
-import { registrarFavoritoPublico } from "@/lib/favoritosNube";
+import { registrarFavoritoPublico, favoritoYaContadoEnEsteDispositivo } from "@/lib/favoritosNube";
+import { contarFavoritos } from "@/lib/favoritosContador";
 import { problemasProducto } from "@/lib/producto";
 import { SugerenciaDiscreta } from "@/components/catalogo/sugerencia-discreta";
 import { sugerenciasDe } from "@/components/catalogo/sugerencias";
@@ -90,6 +91,8 @@ export interface DetalleProductoPublicoProps {
   vendedorTelefono?: string | null;
   /** Fase 54: referencia interna cuando compartió una empleada. */
   referenciaInterna?: string | null;
+  /** Bloque 4: total público de guardados (♥ N). */
+  guardados?: number | null;
 }
 
 export function DetalleProductoPublico({
@@ -102,6 +105,7 @@ export function DetalleProductoPublico({
   productos = [],
   vendedorTelefono,
   referenciaInterna,
+  guardados,
 }: DetalleProductoPublicoProps) {
   const variantes = producto.variantes ?? [];
   const [colorSeleccionado, setColorSeleccionado] = useState<string | null>(
@@ -117,6 +121,8 @@ export function DetalleProductoPublico({
   // P2: carrito y favoritos compartidos con la vidriera.
   const carrito = useCarritoCatalogo(negocio.id, productos);
   const [favoritos, setFavoritos] = useState<string[]>([]);
+  const [incrementoFavoritos, setIncrementoFavoritos] = useState(0);
+  const guardadosVisibles = contarFavoritos(guardados, incrementoFavoritos);
   const [interesesGuardados, setInteresesGuardados] = useState<string[]>([]);
   const router = useRouter();
 
@@ -138,9 +144,16 @@ export function DetalleProductoPublico({
 
   const favorito = favoritos.includes(producto.id);
   const alternarFav = (objetivo: ProductoCatalogo) => {
-    // Fase 60: sólo contamos cuando se agrega (una vez por dispositivo).
-    if (!favoritos.includes(objetivo.id)) {
+    const agregando = !favoritos.includes(objetivo.id);
+    if (agregando) {
+      // Fase 60: sólo contamos cuando se agrega (una vez por dispositivo).
+      const yaContado = favoritoYaContadoEnEsteDispositivo(objetivo.id);
       void registrarFavoritoPublico(negocio.slug, objetivo.id);
+      if (objetivo.id === producto.id && !yaContado) {
+        setIncrementoFavoritos(1);
+      }
+    } else if (objetivo.id === producto.id) {
+      setIncrementoFavoritos(0);
     }
     setFavoritos((actual) => {
       const siguiente = alternarFavorito(actual, objetivo.id);
@@ -219,13 +232,18 @@ export function DetalleProductoPublico({
                 : `Guardar ${producto.nombre} para después`
             }
             title={favorito ? "Quitar de guardados" : "Guardar para después"}
-            className="focus-ring mt-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink transition hover:border-line-strong"
+            className="focus-ring mt-1 inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1 rounded-full border border-line bg-surface px-2 text-ink transition hover:border-line-strong"
           >
             <Heart
               aria-hidden="true"
               className={favorito ? "h-5 w-5 fill-danger text-danger" : "h-5 w-5"}
               strokeWidth={1.9}
             />
+            {guardadosVisibles != null ? (
+              <span className="tabular text-xs font-semibold">
+                {guardadosVisibles}
+              </span>
+            ) : null}
           </button>
         </div>
 

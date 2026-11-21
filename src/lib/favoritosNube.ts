@@ -68,6 +68,14 @@ function marcarContado(productoId: string): void {
   }
 }
 
+/** ¿Este dispositivo ya sumó un guardado para este producto? */
+export function favoritoYaContadoEnEsteDispositivo(
+  productoId: string | null | undefined,
+): boolean {
+  const id = String(productoId ?? "").trim();
+  return id ? yaContado(id) : true;
+}
+
 /** Suma 1 al contador público (una vez por producto y dispositivo). */
 export async function registrarFavoritoPublico(
   slug: string | null | undefined,

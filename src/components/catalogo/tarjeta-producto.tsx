@@ -26,6 +26,8 @@ export interface TarjetaProductoProps {
   cantidadEnCarrito?: number;
   /** E4: favoritos guardados en el dispositivo. */
   favorito?: boolean;
+  /** Bloque 4: total público de guardados (♥ N). */
+  guardados?: number | null;
   onFavorito?: (producto: ProductoCatalogo) => void;
 }
 
@@ -43,9 +45,11 @@ export function TarjetaProducto({
   onAgregar,
   cantidadEnCarrito = 0,
   favorito = false,
+  guardados,
   onFavorito,
 }: TarjetaProductoProps) {
   const escasez = textoEscasez(producto.stock_actual);
+  const guardadosNumero = Math.trunc(Number(guardados));
   const codigo = producto.codigo?.trim();
   const etiquetas = producto.etiquetas ?? [];
   // Fase 41: una sola regla para los dos precios (contado con oferta + cuotas).
@@ -111,13 +115,18 @@ export function TarjetaProducto({
                 : `Guardar ${producto.nombre} para después`
             }
             title={favorito ? "Quitar de guardados" : "Guardar para después"}
-            className="focus-ring absolute right-2 top-2 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface/90 text-ink shadow-sm backdrop-blur-sm transition hover:bg-surface"
+            className="focus-ring absolute right-2 top-2 z-20 inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-full bg-surface/90 px-2 text-ink shadow-sm backdrop-blur-sm transition hover:bg-surface"
           >
             <Heart
               aria-hidden="true"
               className={favorito ? "h-4 w-4 fill-danger text-danger" : "h-4 w-4"}
               strokeWidth={1.9}
             />
+            {Number.isFinite(guardadosNumero) && guardadosNumero > 0 ? (
+              <span className="tabular text-[11px] font-bold leading-none">
+                {guardadosNumero}
+              </span>
+            ) : null}
           </button>
         ) : null}
       </div>

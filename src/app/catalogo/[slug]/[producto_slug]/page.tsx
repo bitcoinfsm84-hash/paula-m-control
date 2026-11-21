@@ -22,6 +22,7 @@ import {
   urlProducto,
 } from "@/lib/catalogo";
 import { consultarCatalogoPublico, consultarProductoPublico } from "@/lib/catalogoNube";
+import { consultarFavoritosTop } from "@/lib/favoritosNube";
 import { obtenerDatosVendedor } from "@/lib/vendedoresNube";
 import { relacionadosDe } from "@/components/catalogo/carrito";
 
@@ -141,6 +142,15 @@ export default async function ProductoPublicoPage({
       : [];
   const relacionados = relacionadosDe(productosCatalogo, producto, 4);
 
+  // Bloque 4: total público de guardados para mostrarlo junto al corazón.
+  const favoritosProducto = await consultarFavoritosTop(negocio.slug, 20, 1);
+  const guardados =
+    favoritosProducto.estado === "ok"
+      ? favoritosProducto.productos.find(
+          (fila) => fila.producto.id === producto.id,
+        )?.favoritos ?? null
+      : null;
+
   return (
     <TemaCatalogo tema={negocio.tema_catalogo}>
       <article className="pb-4 sm:pb-6">
@@ -172,6 +182,7 @@ export default async function ProductoPublicoPage({
         productos={productosCatalogo}
         vendedorTelefono={vendedorTelefono}
         referenciaInterna={referenciaInterna}
+        guardados={guardados}
       />
 
       {consulta.vender === "1" ? (

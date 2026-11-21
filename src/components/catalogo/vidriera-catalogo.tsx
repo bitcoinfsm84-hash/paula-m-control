@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, Heart, Package, Search, SearchX, ShoppingBag, X } from "lucide-react";
+import { Check, ChevronDown, Heart, Layers, Package, Search, SearchX, ShoppingBag, Sparkles, X } from "lucide-react";
 
 import {
   categoriasCatalogo,
@@ -29,7 +29,8 @@ import { SugerenciaDiscreta } from "./sugerencia-discreta";
 import { sugerenciasDe } from "./sugerencias";
 import { ComboPublicoModal } from "./combo-publico";
 import { TiraFavoritos } from "./tira-favoritos";
-import { registrarFavoritoPublico } from "@/lib/favoritosNube";
+import { registrarFavoritoPublico, favoritoYaContadoEnEsteDispositivo } from "@/lib/favoritosNube";
+import { contarFavoritos } from "@/lib/favoritosContador";
 import { registrarBusquedaPublica } from "@/lib/radarNube";
 import type { ProductoFavorito } from "@/lib/favoritosNube";
 import { lineasDesdeCombo, totalCombo, type ComboCatalogo } from "@/lib/combos";
@@ -102,6 +103,8 @@ export function VidrieraCatalogo({
   // E4: favoritos persistidos en el dispositivo.
   const [favoritos, setFavoritos] = useState<string[]>([]);
   const [soloGuardados, setSoloGuardados] = useState(false);
+  // Bloque 4: +1 optimista en el contador cuando el visitante marca el corazón.
+  const [contadosLocales, setContadosLocales] = useState<Set<string>>(new Set());
   // P4: categorías elegidas en "¿Qué estás buscando?" (sólo en esta visita).
   const [categoriasInteres, setCategoriasInteres] = useState<string[]>([]);
   // P5c-bis: intereses guardados para la micro-sugerencia.
@@ -130,10 +133,32 @@ export function VidrieraCatalogo({
 
   const favoritosSet = useMemo(() => new Set(favoritos), [favoritos]);
 
+  // Bloque 4: total público por producto (top) + +1 optimista del navegador.
+  const baseFavoritos = useMemo(
+    () => new Map(favoritosTop.map((fila) => [fila.producto.id, fila.favoritos])),
+    [favoritosTop],
+  );
+  const guardadosDe = (productoId: string) =>
+    contarFavoritos(
+      baseFavoritos.get(productoId),
+      contadosLocales.has(productoId) ? 1 : 0,
+    );
+
   const alternar = (producto: ProductoCatalogo) => {
-    // Fase 60: al agregar (no al quitar) avisamos al contador público una vez.
-    if (!favoritos.includes(producto.id)) {
+    const agregando = !favoritos.includes(producto.id);
+    if (agregando) {
+      // Fase 60: al agregar avisamos al contador público una vez por equipo.
+      const yaContado = favoritoYaContadoEnEsteDispositivo(producto.id);
       void registrarFavoritoPublico(negocio.slug, producto.id);
+      if (!yaContado) {
+        setContadosLocales((previos) => new Set(previos).add(producto.id));
+      }
+    } else if (contadosLocales.has(producto.id)) {
+      setContadosLocales((previos) => {
+        const siguiente = new Set(previos);
+        siguiente.delete(producto.id);
+        return siguiente;
+      });
     }
     setFavoritos((actual) => {
       const siguiente = alternarFavorito(actual, producto.id);
@@ -284,6 +309,39 @@ export function VidrieraCatalogo({
             </button>
           );
         })}
+
+        {combos.length > 0 ? (
+          <button
+            type="button"
+            onClick={() =>
+              document.getElementById("combos")?.scrollIntoView({
+                behavior: "smooth",
+                block: "start",
+              })
+            }
+            className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft/60 px-3 py-2 text-sm font-semibold text-accent transition hover:border-accent"
+          >
+            <Layers aria-hidden="true" className="h-4 w-4" />
+            Combos
+            <span className="tabular rounded-full bg-surface/70 px-1.5 text-[11px] font-semibold">
+              {combos.length}
+            </span>
+          </button>
+        ) : null}
+
+        <button
+          type="button"
+          onClick={() =>
+            document.getElementById("intereses-comprador")?.scrollIntoView({
+              behavior: "smooth",
+              block: "start",
+            })
+          }
+          className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
+        >
+          <Sparkles aria-hidden="true" className="h-4 w-4" />
+          ¿Qué buscás?
+        </button>
 
         {favoritos.length > 0 ? (
           <button
@@ -471,6 +529,7 @@ export function VidrieraCatalogo({
                 carrito.find((item) => item.producto.id === producto.id)?.cantidad ?? 0
               }
               favorito={favoritosSet.has(producto.id)}
+              guardados={guardadosDe(producto.id)}
               onFavorito={alternar}
             />
           </li>
@@ -512,7 +571,7 @@ export function VidrieraCatalogo({
 
       {/* Fase 58: combos del catálogo (oferta descriptiva, sin venta directa). */}
       {combos.length > 0 ? (
-        <section aria-labelledby="combos" className="mt-10">
+        <section aria-labelledby="combos" className="mt-10 scroll-mt-24">
           <div className="flex items-center justify-between gap-3 border-b border-line pb-2">
             <h2 id="combos" className="eyebrow">
               Combos
@@ -579,14 +638,16 @@ export function VidrieraCatalogo({
       ) : null}
 
       {/* P4: intereses opcionales del comprador (sólo en el dispositivo). */}
-      <InteresesComprador
-        categorias={categorias}
-        onVerInteres={(elegidas) => {
-          setCategoriasInteres(elegidas);
-          setSoloGuardados(false);
-        }}
-        onVerTodo={() => setCategoriasInteres([])}
-      />
+      <div id="intereses-comprador" className="scroll-mt-24">
+        <InteresesComprador
+          categorias={categorias}
+          onVerInteres={(elegidas) => {
+            setCategoriasInteres(elegidas);
+            setSoloGuardados(false);
+          }}
+          onVerTodo={() => setCategoriasInteres([])}
+        />
+      </div>
 
       {/* E3: barra del carrito + consulta (el catálogo no vende ni cobra). */}
       {carrito.length > 0 ? (
