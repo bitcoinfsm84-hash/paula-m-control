@@ -404,6 +404,7 @@ export function DetalleProductoPublico({
               imagenUrl: imagen ?? producto.imagen_url,
               negocio: negocio.nombre_negocio,
               vendedor: recomendado,
+              whatsapp: vendedorTelefono ?? negocio.telefono ?? null,
               cta: "Consultá por WhatsApp",
             }}
             rutaCompartir={urlCompartirProducto(

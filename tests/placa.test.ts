@@ -6,10 +6,12 @@ import {
   envolverTexto,
   layoutPlaca,
   nombreArchivoPlaca,
+  normalizarWhatsappPlaca,
+  textoPiePlaca,
 } from "../src/lib/placa.ts";
 
 /**
- * F2 — utilidades puras de la placa (sin DOM).
+ * F2 / Bloque 4 — utilidades puras de la placa (sin DOM).
  */
 
 test("las dimensiones son 1080×1920 y 1080×1080", () => {
@@ -67,6 +69,32 @@ test("el layout de placa reserva el pie y entra en los dos formatos", () => {
   }
 });
 
+test("la foto es 1:1 en ambos formatos", () => {
+  for (const formato of ["historia", "feed"] as const) {
+    const layout = layoutPlaca(formato);
+    assert.equal(
+      layout.altoFoto,
+      layout.anchoFoto,
+      `${formato}: la foto es cuadrada`,
+    );
+    assert.ok(
+      layout.xFoto >= layout.margen,
+      `${formato}: la foto respeta el margen`,
+    );
+    assert.ok(
+      layout.xFoto + layout.anchoFoto <= layout.ancho - layout.margen,
+      `${formato}: la foto no se sale del lienzo`,
+    );
+    assert.ok(
+      layout.yFoto + layout.altoFoto < layout.yTexto,
+      `${formato}: la foto termina antes del texto`,
+    );
+  }
+
+  assert.equal(layoutPlaca("historia").anchoFoto, 920);
+  assert.equal(layoutPlaca("feed").anchoFoto, 460);
+});
+
 test("Feed achica la foto y limita el detalle a una línea", () => {
   const feed = layoutPlaca("feed");
   const historia = layoutPlaca("historia");
@@ -74,4 +102,37 @@ test("Feed achica la foto y limita el detalle a una línea", () => {
   assert.equal(feed.maxLineasDetalle, 1);
   assert.equal(historia.maxLineasDetalle, 2);
   assert.ok(historia.altoFoto > feed.altoFoto);
+});
+
+test("el pie usa el WhatsApp de la vendedora o del negocio", () => {
+  assert.equal(
+    normalizarWhatsappPlaca("+54 9 11 5555-5555"),
+    "+5491155555555",
+  );
+  assert.equal(normalizarWhatsappPlaca(""), null);
+  assert.equal(normalizarWhatsappPlaca("123"), null);
+
+  assert.deepEqual(
+    textoPiePlaca({
+      whatsapp: "+54 9 11 5555-5555",
+      vendedor: "Ana",
+      cta: "Consultá por WhatsApp",
+    }),
+    {
+      principal: "WhatsApp: +5491155555555",
+      secundaria: "Recomendado por Ana",
+    },
+  );
+
+  // Sin número: fallback limpio, sin vendedora.
+  assert.deepEqual(
+    textoPiePlaca({ whatsapp: null, vendedor: null, cta: null }),
+    { principal: "Consultá por WhatsApp", secundaria: null },
+  );
+
+  // CTA propio cuando no hay número.
+  assert.equal(
+    textoPiePlaca({ whatsapp: null, vendedor: null, cta: "Escribinos" }).principal,
+    "Escribinos",
+  );
 });

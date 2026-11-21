@@ -23,6 +23,8 @@ export interface DatosPlaca {
   negocio: string;
   /** Vendedora, si el link trae `?ref=`. */
   vendedor?: string | null;
+  /** WhatsApp de la vendedora o del negocio, según el origen. */
+  whatsapp?: string | null;
   /** Texto de cierre. */
   cta?: string | null;
 }
@@ -138,7 +140,10 @@ export interface LayoutPlaca {
   ancho: number;
   alto: number;
   margen: number;
+  xFoto: number;
   yFoto: number;
+  /** La foto es siempre cuadrada: `anchoFoto === altoFoto`. */
+  anchoFoto: number;
   altoFoto: number;
   yTexto: number;
   fuenteNombre: number;
@@ -157,8 +162,13 @@ export function layoutPlaca(formato: FormatoPlaca): LayoutPlaca {
   const { ancho, alto } = dimensionesPlaca(formato);
   const esHistoria = formato === "historia";
   const margen = 80;
+  const anchoUtil = ancho - margen * 2;
   const yFoto = 190;
-  const altoFoto = esHistoria ? 980 : 460;
+  // 1:1 en ambos formatos: Historias usa todo el ancho útil (920) y Feed una
+  // foto más chica (460) para que el título, precio, cuotas y pie entren.
+  const anchoFoto = esHistoria ? anchoUtil : 460;
+  const altoFoto = anchoFoto;
+  const xFoto = margen + (anchoUtil - anchoFoto) / 2;
   const yTexto = yFoto + altoFoto + (esHistoria ? 60 : 50);
   const fuenteNombre = esHistoria ? 62 : 54;
   const lineaNombre = esHistoria ? 72 : 60;
@@ -179,7 +189,9 @@ export function layoutPlaca(formato: FormatoPlaca): LayoutPlaca {
     ancho,
     alto,
     margen,
+    xFoto,
     yFoto,
+    anchoFoto,
     altoFoto,
     yTexto,
     fuenteNombre,
@@ -228,26 +240,25 @@ function dibujarPlaca(
     126,
   );
 
-  // Foto (o monograma de respaldo)
-  const yFoto = layout.yFoto;
-  const altoFoto = layout.altoFoto;
+  // Foto 1:1 (o monograma de respaldo)
+  const { xFoto, yFoto, anchoFoto, altoFoto } = layout;
   ctx.save();
   ctx.beginPath();
   if (typeof ctx.roundRect === "function") {
-    ctx.roundRect(margen, yFoto, anchoUtil, altoFoto, 36);
+    ctx.roundRect(xFoto, yFoto, anchoFoto, altoFoto, 36);
   } else {
-    ctx.rect(margen, yFoto, anchoUtil, altoFoto);
+    ctx.rect(xFoto, yFoto, anchoFoto, altoFoto);
   }
   ctx.clip();
   ctx.fillStyle = "#efe9dd";
-  ctx.fillRect(margen, yFoto, anchoUtil, altoFoto);
+  ctx.fillRect(xFoto, yFoto, anchoFoto, altoFoto);
   if (imagen) {
-    const escala = Math.max(anchoUtil / imagen.width, altoFoto / imagen.height);
+    const escala = Math.max(anchoFoto / imagen.width, altoFoto / imagen.height);
     const w = imagen.width * escala;
     const h = imagen.height * escala;
     ctx.drawImage(
       imagen,
-      margen + (anchoUtil - w) / 2,
+      xFoto + (anchoFoto - w) / 2,
       yFoto + (altoFoto - h) / 2,
       w,
       h,
@@ -259,7 +270,7 @@ function dibujarPlaca(
     ctx.textBaseline = "middle";
     ctx.fillText(
       iniciales(datos.nombre) || "PM",
-      margen + anchoUtil / 2,
+      xFoto + anchoFoto / 2,
       yFoto + altoFoto / 2,
     );
     ctx.textAlign = "left";
@@ -306,16 +317,50 @@ function dibujarPlaca(
 
   // Pie (siempre reservado por el layout)
   const yPie = layout.yPie;
+  const pie = textoPiePlaca(datos);
   ctx.fillStyle = COLORES.tinta;
   ctx.font = "600 34px Arial, sans-serif";
-  ctx.fillText(String(datos.cta ?? "Consultá por WhatsApp"), margen, yPie);
-  if (datos.vendedor) {
+  ctx.fillText(pie.principal.slice(0, 54), margen, yPie);
+  if (pie.secundaria) {
     ctx.fillStyle = COLORES.tinta2;
     ctx.font = "500 28px Arial, sans-serif";
-    ctx.fillText(`Recomendado por ${datos.vendedor}`.slice(0, 52), margen, yPie + 44);
+    ctx.fillText(pie.secundaria.slice(0, 52), margen, yPie + 44);
   }
 
   return canvas;
+}
+
+/** Normaliza un teléfono para el pie: `+5491155555555` (o `null`). */
+export function normalizarWhatsappPlaca(valor: unknown): string | null {
+  const crudo = String(valor ?? "").trim();
+  if (!crudo) return null;
+  const digitos = crudo.replace(/\D/g, "");
+  if (digitos.length < 8 || digitos.length > 15) return null;
+  return `+${digitos}`;
+}
+
+export interface TextoPiePlaca {
+  principal: string;
+  secundaria: string | null;
+}
+
+/**
+ * Texto del pie según el origen: número de la revendedora o del negocio, y
+ * fallback limpio a "Consultá por WhatsApp" si no hay número cargado.
+ */
+export function textoPiePlaca(
+  datos: Pick<DatosPlaca, "whatsapp" | "vendedor" | "cta">,
+): TextoPiePlaca {
+  const numero = normalizarWhatsappPlaca(datos.whatsapp);
+  const cta = String(datos.cta ?? "").trim();
+  const principal = numero
+    ? `WhatsApp: ${numero}`
+    : cta || "Consultá por WhatsApp";
+  const vendedor = String(datos.vendedor ?? "").trim();
+  return {
+    principal,
+    secundaria: vendedor ? `Recomendado por ${vendedor}` : null,
+  };
 }
 
 function canvasABlob(canvas: HTMLCanvasElement): Promise<Blob | null> {

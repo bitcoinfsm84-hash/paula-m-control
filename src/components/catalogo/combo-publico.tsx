@@ -458,6 +458,7 @@ export function ComboPublicoModal({
         imagenUrl: combo.imagen_url ?? combo.items[0]?.imagen_url ?? null,
         negocio: negocio.nombre_negocio,
         vendedor: vendedorNombre,
+        whatsapp: vendedorTelefono ?? negocio.telefono ?? null,
         cta: "Consultá por WhatsApp",
       }}
       rutaCompartir={urlCombo(negocio.slug, combo.slug ?? combo.id, referido)}
