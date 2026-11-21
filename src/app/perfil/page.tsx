@@ -345,6 +345,11 @@ export default function PerfilPage() {
             </Field>
           </div>
 
+          {/* Identidad del negocio: solo la dueña.
+              Para empleado/revendedor el bloque NO se renderiza: no se muestra
+              (ni siquiera deshabilitado) porque la identidad es del negocio. */}
+          {esAdmin ? (
+            <>
           <hr className="rule" />
 
           {/* Identidad del negocio (solo la dueña la edita) */}
@@ -501,11 +506,12 @@ export default function PerfilPage() {
             </Field>
 
             <p className="text-xs text-ink-3">
-              {esAdmin
-                ? "Estos datos se guardan en tu negocio y los usan todas las personas del equipo."
-                : "Solo la dueña puede editar el nombre, el teléfono y el logo del negocio."}
+              Estos datos se guardan en tu negocio y los usan todas las personas del
+              equipo.
             </p>
           </div>
+            </>
+          ) : null}
 
           {error ? (
             <p className="text-sm text-danger" role="alert">
@@ -550,7 +556,8 @@ export default function PerfilPage() {
               iconLeft={<Check className="h-4 w-4" aria-hidden="true" />}
               className="min-h-12 sm:min-h-11"
             >
-              Guardar perfil
+              {/* (D7) El botón dice exactamente qué se guarda según el rol. */}
+              {esAdmin ? "Guardar perfil y negocio" : "Guardar mis datos"}
             </Button>
           </div>
         </div>

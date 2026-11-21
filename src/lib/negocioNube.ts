@@ -623,6 +623,17 @@ export async function actualizarNegocio(
     };
   }
 
+  // Defensa en profundidad: la identidad del negocio es de la dueña. La UI ya
+  // oculta el bloque para empleado/revendedor, pero el guard vive acá para que
+  // ninguna llamada (consola, reintento, bug de render) pueda alterarla.
+  if (acceso.rol !== "admin") {
+    return {
+      ok: false,
+      motivo: "sin_permiso",
+      error: "Solo la dueña puede cambiar la identidad del negocio.",
+    };
+  }
+
   const nombre = (datos.nombre ?? "").trim();
   if (!nombre) {
     return { ok: false, motivo: "error", error: "Poné el nombre del negocio." };
