@@ -162,6 +162,12 @@ export function VidrieraCatalogo({
         negocio={negocio}
         productos={visibles}
         referido={referido}
+        onAgregar={agregar}
+        cantidadEnCarrito={(producto) =>
+          carrito.find((item) => item.producto.id === producto.id)?.cantidad ?? 0
+        }
+        esFavorito={(producto) => favoritosSet.has(producto.id)}
+        onFavorito={alternar}
       />
 
       <div

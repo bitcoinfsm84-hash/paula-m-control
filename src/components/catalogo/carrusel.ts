@@ -1,0 +1,70 @@
+// Imports relativos: se testea con node --test (sin alias `@/`).
+import type { ProductoCatalogo } from "../../lib/catalogo.ts";
+
+/**
+ * Selección de la fila superior de la vidriera (P5c).
+ *
+ * Sólo productos **etiquetados** (más vendido, oferta, nuevo o temporada) y con
+ * stock: si no hay ninguno, el carrusel no se muestra y la grilla queda como
+ * única superficie (así no se duplican los mismos productos).
+ */
+
+export const MAX_DESTACADOS = 8;
+
+const ETIQUETAS: ReadonlyArray<{ clave: RegExp; peso: number }> = [
+  { clave: /vendido/, peso: 0 },
+  { clave: /oferta/, peso: 1 },
+  { clave: /nuevo/, peso: 2 },
+  { clave: /temporada/, peso: 3 },
+];
+
+function normalizarEtiqueta(valor: string): string {
+  return String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
+/** Peso de un producto según su mejor etiqueta (9 = no es destacado). */
+export function pesoDestacado(
+  producto: Pick<ProductoCatalogo, "etiquetas">,
+): number {
+  let mejor = 9;
+  for (const etiqueta of producto.etiquetas ?? []) {
+    const texto = normalizarEtiqueta(etiqueta);
+    for (const regla of ETIQUETAS) {
+      if (regla.clave.test(texto) && regla.peso < mejor) mejor = regla.peso;
+    }
+  }
+  return mejor;
+}
+
+/** ¿El producto va a la fila de destacados? */
+export function esDestacado(
+  producto: Pick<ProductoCatalogo, "etiquetas" | "stock_actual">,
+): boolean {
+  return (
+    Number(producto.stock_actual) > 0 && pesoDestacado(producto) < 9
+  );
+}
+
+/**
+ * Destacados ordenados por prioridad (más vendido → oferta → nuevo →
+ * temporada) y con tope. `[]` si no hay ninguno etiquetado.
+ */
+export function destacadosDe(
+  productos: readonly ProductoCatalogo[],
+  limite: number = MAX_DESTACADOS,
+): ProductoCatalogo[] {
+  const tope = Number.isFinite(limite) && limite > 0 ? Math.trunc(limite) : MAX_DESTACADOS;
+
+  return productos
+    .filter(esDestacado)
+    .sort(
+      (a, b) =>
+        pesoDestacado(a) - pesoDestacado(b) ||
+        String(a.nombre).localeCompare(String(b.nombre), "es"),
+    )
+    .slice(0, tope);
+}

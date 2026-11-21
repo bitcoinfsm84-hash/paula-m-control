@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, MessageCircle } from "lucide-react";
+import { Check, Copy, MessageCircle, Share2 } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import {
   destinoWhatsapp,
   esVendedorPublico,
@@ -13,7 +14,7 @@ import {
   preciosProducto,
   referenciaInternaDe,
   urlAbsoluta,
-  urlProducto,
+  urlCompartirProducto,
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
@@ -84,6 +85,7 @@ export function AccionesProducto({
   referido,
   colorSeleccionado,
 }: AccionesProductoProps) {
+  const { toast } = useToast();
   const [origen, setOrigen] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
   const [mensajeCopiado, setMensajeCopiado] = useState(false);
@@ -120,7 +122,7 @@ export function AccionesProducto({
     return () => window.clearTimeout(timer);
   }, [mensajeCopiado]);
 
-  const rutaCanonica = urlProducto(
+  const rutaCanonica = urlCompartirProducto(
     negocio.slug,
     producto.slug ?? producto.id,
     referido,
@@ -132,6 +134,8 @@ export function AccionesProducto({
     : referido;
   const rutaVenta = `${rutaCanonica}${rutaCanonica.includes("?") ? "&" : "?"}vender=1`;
   const url = origen ? urlAbsoluta(rutaVenta, origen) : rutaVenta;
+  // P5c: URL pública para copiar/compartir (sin `vender=1`).
+  const urlCompartir = origen ? urlAbsoluta(rutaCanonica, origen) : rutaCanonica;
   // El mensaje usa el precio que ve la clienta: la oferta si está vigente.
   const { contadoVigente, resumenCuotas } = preciosProducto(producto);
   // Fase 54: sólo la revendedora se muestra como vendedora pública; una
@@ -162,10 +166,11 @@ export function AccionesProducto({
     const absoluta =
       typeof window !== "undefined"
         ? urlAbsoluta(
-            rutaVenta,
+            // P5c: compartir/copiar usa la URL limpia (nunca `vender=1`).
+            rutaCanonica,
             window.location.origin,
           )
-        : url;
+        : urlCompartir;
 
     const ok = await copiarTexto(absoluta);
 
@@ -175,6 +180,54 @@ export function AccionesProducto({
     } else {
       setCopiado(false);
       setErrorCopia(true);
+    }
+  }
+
+  /**
+   * P5c: compartir nativo (WhatsApp/SMS/etc.). Si el navegador no lo soporta o
+   * falla, copia el link limpio. Cancelar (`AbortError`) no es un error.
+   */
+  async function compartir() {
+    const absoluta =
+      origen && typeof window !== "undefined"
+        ? urlAbsoluta(rutaCanonica, origen)
+        : url;
+
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function"
+    ) {
+      try {
+        await navigator.share({
+          title: producto.nombre,
+          text: `Mirá ${producto.nombre} en el catálogo`,
+          url: absoluta,
+        });
+        return;
+      } catch (fallo) {
+        const cancelado =
+          fallo instanceof DOMException && fallo.name === "AbortError";
+        if (cancelado) return;
+      }
+    }
+
+    const ok = await copiarTexto(absoluta);
+    if (ok) {
+      setErrorCopia(false);
+      setCopiado(true);
+      toast({
+        title: "Link copiado",
+        description: "Ya podés pegarlo en WhatsApp o donde quieras.",
+        tone: "success",
+      });
+    } else {
+      setCopiado(false);
+      setErrorCopia(true);
+      toast({
+        title: "No pudimos compartir",
+        description: "Copiá el link a mano desde el aviso.",
+        tone: "error",
+      });
     }
   }
 
@@ -246,6 +299,21 @@ export function AccionesProducto({
         {copiado ? "¡Copiado!" : "Copiar Link"}
       </Button>
 
+      {/* P5c: compartir nativo con fallback a copiar el link limpio. */}
+      <Button
+        type="button"
+        variant="ghost"
+        size="md"
+        fullWidth
+        onClick={() => void compartir()}
+        iconLeft={
+          <Share2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+        }
+        className="gap-2"
+      >
+        Compartir
+      </Button>
+
       {copiado ? (
         <p role="status" className="text-center text-sm font-medium text-accent">
           ¡Copiado! Ya podés pegarlo en WhatsApp.
@@ -259,7 +327,7 @@ export function AccionesProducto({
         >
           <p>No pudimos copiarlo. Copiá el link a mano:</p>
           <code className="block select-all break-all rounded-sm bg-surface px-2 py-1 font-mono text-xs text-ink">
-            {url}
+            {urlCompartir}
           </code>
         </div>
       ) : null}

@@ -140,8 +140,22 @@ export function urlProducto(
   return ref ? `${base}?ref=${encodeURIComponent(ref)}` : base;
 }
 
-/** ¿El segmento de producto es un UUID viejo (para redirigir a su slug)? */
-export function esUuidProducto(valor: string | null | undefined): boolean {
+/**
+ * URL pública para **compartir o copiar** la ficha de un producto (P5c).
+ *
+ * Nunca agrega `?vender=1`: comparte la ficha limpia, con `?ref=` sólo si
+ * corresponde. El mensaje de compra usa `urlProducto` + `vender=1` a propósito
+ * (así la dueña ve el banner de venta al abrirlo).
+ */
+export function urlCompartirProducto(
+  slug: string,
+  productoSlug: string,
+  referido?: string | null,
+): string {
+  return urlProducto(slug, productoSlug, referido);
+}
+
+/** ¿El segmento de producto es un UUID viejo (para redirigir a su slug)? */export function esUuidProducto(valor: string | null | undefined): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
     (valor ?? "").trim(),
   );

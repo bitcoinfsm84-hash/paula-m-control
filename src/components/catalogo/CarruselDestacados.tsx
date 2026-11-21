@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart, Plus, ShoppingBag } from "lucide-react";
 
 import {
   precioCatalogo,
@@ -14,6 +14,7 @@ import {
 } from "@/lib/catalogo";
 import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { destacadosDe, MAX_DESTACADOS } from "./carrusel";
 import { urlImagenVisible } from "./helpers";
 import { ImagenConRespaldo } from "./imagen-con-respaldo";
 
@@ -21,45 +22,35 @@ export interface CarruselDestacadosProps {
   negocio: NegocioCatalogo;
   productos: ProductoCatalogo[];
   referido?: string | null;
+  /** P5c: mismas acciones que la grilla (carrito y favoritos). */
+  onAgregar?: (producto: ProductoCatalogo) => void;
+  cantidadEnCarrito?: (producto: ProductoCatalogo) => number;
+  esFavorito?: (producto: ProductoCatalogo) => boolean;
+  onFavorito?: (producto: ProductoCatalogo) => void;
 }
 
 /**
  * Carrusel de productos destacados estilo MercadoLibre.
  *
- * La foto va completa (object-contain) sobre un fondo claro y la información
- * debajo, en una tarjeta sólida. En móvil se ve una tarjeta al 85% del ancho;
- * en escritorio entran 3 o 4. Prioriza más vendidos/ofertas y rota cada 4 s.
+ * Sólo aparecen productos **etiquetados** (más vendido, oferta, nuevo o
+ * temporada), con tope de 8; si no hay ninguno, no se muestra (la grilla queda
+ * como única superficie y no se duplican productos). La foto va completa
+ * (object-contain) y la información debajo, en una tarjeta sólida. En móvil se
+ * ve una tarjeta al 85% del ancho; en escritorio entran 3 o 4.
  */
 export function CarruselDestacados({
   negocio,
   productos,
   referido,
+  onAgregar,
+  cantidadEnCarrito,
+  esFavorito,
+  onFavorito,
 }: CarruselDestacadosProps) {
-  const destacados = useMemo(() => {
-    const elegibles = productos.filter(
-      (producto) => producto.stock_actual > 0,
-    );
-    const conFoto = elegibles.filter((producto) =>
-      Boolean(producto.imagen_url?.trim()),
-    );
-
-    const etiquetados = elegibles.filter((producto) => {
-      const etiquetas = (producto.etiquetas ?? []).map((etiqueta) =>
-        etiqueta.toLowerCase(),
-      );
-      return etiquetas.some(
-        (etiqueta) =>
-          etiqueta.includes("vendido") ||
-          etiqueta.includes("oferta") ||
-          etiqueta.includes("nuevo") ||
-          etiqueta.includes("temporada"),
-      );
-    });
-
-    // Todos los productos con etiqueta promocional; si no hay ninguno,
-    // mostramos los que tienen foto. No se recorta el array.
-    return etiquetados.length > 0 ? etiquetados : conFoto;
-  }, [productos]);
+  const destacados = useMemo(
+    () => destacadosDe(productos, MAX_DESTACADOS),
+    [productos],
+  );
 
   const [indice, setIndice] = useState(0);
   const [pausado, setPausado] = useState(false);
@@ -183,16 +174,19 @@ export function CarruselDestacados({
             );
 
             return (
-              <Link
+              <div
                 key={producto.id}
-                href={urlProducto(
-                  negocio.slug,
-                  producto.slug ?? producto.id,
-                  referido,
-                )}
-                className="focus-ring group flex w-[85vw] shrink-0 snap-center flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-sm transition duration-[var(--dur)] ease-paper hover:-translate-y-0.5 hover:shadow-md sm:w-[280px]"
-                aria-label={`Ver ${producto.nombre}`}
+                className="group relative flex w-[85vw] shrink-0 snap-center flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-sm transition duration-[var(--dur)] ease-paper hover:-translate-y-0.5 hover:shadow-md sm:w-[280px]"
               >
+                <Link
+                  href={urlProducto(
+                    negocio.slug,
+                    producto.slug ?? producto.id,
+                    referido,
+                  )}
+                  className="focus-ring flex flex-1 flex-col"
+                  aria-label={`Ver ${producto.nombre}`}
+                >
                 <div className="relative aspect-square w-full overflow-hidden bg-[#f4f4f2]">
                   <ImagenConRespaldo
                     src={urlImagenVisible(producto.imagen_url) ?? ""}
@@ -256,7 +250,67 @@ export function CarruselDestacados({
                     Ver producto →
                   </span>
                 </div>
-              </Link>
+                </Link>
+
+                {onFavorito ? (
+                  <button
+                    type="button"
+                    onClick={() => onFavorito(producto)}
+                    aria-pressed={esFavorito?.(producto) ?? false}
+                    aria-label={
+                      esFavorito?.(producto)
+                        ? `Quitar ${producto.nombre} de guardados`
+                        : `Guardar ${producto.nombre} para después`
+                    }
+                    title={
+                      esFavorito?.(producto)
+                        ? "Quitar de guardados"
+                        : "Guardar para después"
+                    }
+                    className="focus-ring absolute right-2 top-2 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface/90 text-ink shadow-sm backdrop-blur-sm transition hover:bg-surface"
+                  >
+                    <Heart
+                      aria-hidden="true"
+                      className={
+                        esFavorito?.(producto)
+                          ? "h-4 w-4 fill-danger text-danger"
+                          : "h-4 w-4"
+                      }
+                      strokeWidth={1.9}
+                    />
+                  </button>
+                ) : null}
+
+                {onAgregar ? (
+                  <div className="border-t border-line px-2.5 py-2">
+                    <button
+                      type="button"
+                      onClick={() => onAgregar(producto)}
+                      className="focus-ring inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-2 text-[13px] font-semibold text-ink transition hover:border-line-strong hover:bg-surface-2"
+                    >
+                      {(cantidadEnCarrito?.(producto) ?? 0) > 0 ? (
+                        <>
+                          <ShoppingBag
+                            aria-hidden="true"
+                            className="h-4 w-4"
+                            strokeWidth={1.9}
+                          />
+                          En el carrito · {cantidadEnCarrito?.(producto)}
+                        </>
+                      ) : (
+                        <>
+                          <Plus
+                            aria-hidden="true"
+                            className="h-4 w-4"
+                            strokeWidth={2}
+                          />
+                          Agregar
+                        </>
+                      )}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
             );
           })}
         </div>
