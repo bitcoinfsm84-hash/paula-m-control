@@ -39,6 +39,7 @@ import {
   type RadarDelDia,
 } from "@/lib/domain";
 import {
+  clienteAptoParaVenta,
   clientesVisibles,
   esClienteVisible,
   estamparTenencia,
@@ -195,6 +196,8 @@ export interface SyncStatus {
   online: boolean;
   pendingCount: number;
   failedCount: number;
+  /** Plan 2.5: cambios esperando que suba la venta/cliente. */
+  waitingCount: number;
   lastSyncedAt: string | null;
   isLoading: boolean;
   error: string | null;
@@ -1060,6 +1063,11 @@ export function useSyncStatus(): SyncStatus {
         (item) => item.status === "pending" || item.status === "syncing",
       ).length,
       failedCount: items.filter((item) => item.status === "failed").length,
+      waitingCount: items.filter(
+        (item) =>
+          item.status === "pending" &&
+          String(item.errorMessage ?? "").startsWith("Esperando"),
+      ).length,
     };
   }, []);
 
@@ -1105,6 +1113,7 @@ export function useSyncStatus(): SyncStatus {
     online,
     pendingCount: cola?.pendingCount ?? 0,
     failedCount: cola?.failedCount ?? 0,
+    waitingCount: cola?.waitingCount ?? 0,
     lastSyncedAt: ultima ?? null,
     isLoading: (cola === undefined || sesion.cargando) && !dbStatus.error,
     error: dbStatus.error,
@@ -1399,6 +1408,10 @@ export async function crearVentaACreditoLocal(params: {
       // cliente es viejo y no tiene negocio, manda el del acceso.
       const acceso = getAccesoActual();
       const cliente = await db.clientes.get(params.clienteId);
+      // Plan 2.5b: no crear ventas que después no van a poder subir.
+      const apto = clienteAptoParaVenta(cliente, acceso);
+      if (!apto.ok) throw new Error(apto.mensaje);
+
       const negocioId = negocioParaEscritura(acceso, cliente);
       const tenenciaHija = negocioId ? { negocio_id: negocioId } : undefined;
 

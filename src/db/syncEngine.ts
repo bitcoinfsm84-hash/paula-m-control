@@ -12,8 +12,9 @@ import { leerAccesoCache } from "@/lib/accesoNube";
 import { LAST_SYNC_KEY, USER_ID_LOCAL } from "@/lib/constants";
 import { registrarBackgroundSync } from "@/lib/backgroundSync";
 import {
+  clienteAptoParaVenta,
   esHijaDeVenta,
-  negocioDeLaHija,
+  evaluarDependenciaHija,
   ordenarColaParaPush,
   perteneceAlEquipo,
   type EquipoSync,
@@ -78,6 +79,8 @@ const TABLAS_OPCIONALES: ReadonlySet<SyncTable> = new Set<SyncTable>(["gastos"])
 export interface ResultadoSincronizacion {
   successCount: number;
   failedCount: number;
+  /** Plan 2.5: hijas que esperan a que suba su padre (no gastan reintentos). */
+  deferredCount?: number;
   /** Último error real de PostgreSQL/Supabase, si hubo. */
   lastError?: string;
 }
@@ -89,6 +92,8 @@ export interface SyncState {
   syncing: boolean;
   pendingCount: number;
   failedCount: number;
+  /** Plan 2.5: cambios esperando a que suba la venta/cliente. */
+  waitingCount: number;
   lastSyncedAt: string | null;
 }
 
@@ -417,43 +422,141 @@ async function ejecutarSincronizacion(): Promise<ResultadoSincronizacion> {
   // Lo cargado offline pasa a nombre del usuario real antes de subir.
   await claimLocalData(userId);
 
-  // Fase 49: la cola se lee de IndexedDB por clave primaria (UUID aleatorio),
+  // Plan 2.5: la cola se lee de IndexedDB por clave primaria (UUID aleatorio),
   // así que hay que ordenarla para que los padres suban antes que sus hijos.
   const pendientes = ordenarColaParaPush(
     await db.sync_queue.where("status").equals("pending").toArray(),
   );
 
-  // Tenencia de las hijas: se resuelve con su venta (local y, si no está, en
-  // la nube). Se cachea por venta para no repetir lecturas en la misma corrida.
-  interface PadreVenta {
-    negocio_id?: string | null;
-  }
-  const cacheVentas = new Map<string, PadreVenta | null>();
-  const ventaParaAlinear = async (ventaId: string): Promise<PadreVenta | null> => {
-    if (cacheVentas.has(ventaId)) return cacheVentas.get(ventaId) ?? null;
-
-    const local = await db.ventas.get(ventaId);
-    let padre: PadreVenta | null = local
-      ? { negocio_id: local.negocio_id ?? null }
-      : null;
-
-    if (!padre) {
-      const { data } = await cliente
-        .from("ventas")
-        .select("negocio_id")
-        .eq("id", ventaId)
-        .maybeSingle();
-      padre = (data as PadreVenta | null) ?? null;
-    }
-
-    cacheVentas.set(ventaId, padre);
-    return padre;
-  };
-
   let successCount = 0;
   let failedCount = 0;
+  let deferredCount = 0;
   let lastError: string | undefined;
   const ahoraMs = Date.now();
+
+  // Plan 2.5: estado de padres. La nube manda (S1); el local solo es respaldo.
+  interface PadreNube {
+    existe: boolean;
+    negocio_id: string | null;
+    venta_id?: string | null;
+  }
+  const cacheNube = new Map<string, PadreNube>();
+  const padreEnNube = async (
+    tabla: "ventas" | "cuotas" | "clientes",
+    id: string,
+  ): Promise<PadreNube> => {
+    const clave = `${tabla}:${id}`;
+    const cacheado = cacheNube.get(clave);
+    if (cacheado) return cacheado;
+
+    const { data, error } = await cliente
+      .from(tabla)
+      .select(
+        tabla === "cuotas" ? "id, negocio_id, venta_id" : "id, negocio_id",
+      )
+      .eq("id", id)
+      .maybeSingle();
+
+    const fila = (data as Record<string, unknown> | null) ?? null;
+    const valor: PadreNube = {
+      existe: !error && Boolean(fila),
+      negocio_id:
+        typeof fila?.negocio_id === "string" ? fila.negocio_id : null,
+      venta_id: typeof fila?.venta_id === "string" ? fila.venta_id : null,
+    };
+    cacheNube.set(clave, valor);
+    return valor;
+  };
+
+  // Padres con operación en la cola (para priorizarlos si una hija los espera).
+  const colaPadre = new Map<string, SyncQueueItem>();
+  for (const fila of await db.sync_queue
+    .where("status")
+    .anyOf("pending", "failed")
+    .toArray()) {
+    colaPadre.set(`${fila.table}:${fila.recordId}`, fila);
+  }
+
+  const REQUEUE_MAX = 2;
+  // Padres que ya se encolaron en esta corrida (evita duplicados).
+  const padresEncolados = new Set<string>();
+
+  /**
+   * Deja el padre listo para el próximo intento: si estaba en backoff le quita
+   * la espera; si había fallado lo reencola (máximo 2 veces, S2).
+   */
+  const priorizarPadre = async (
+    tabla: "ventas" | "clientes" | "cuotas",
+    recordId: string,
+  ): Promise<boolean> => {
+    const candidato = colaPadre.get(`${tabla}:${recordId}`);
+    const actual = candidato ? await db.sync_queue.get(candidato.id) : null;
+    const ahora = new Date().toISOString();
+
+    if (actual) {
+      if (actual.status === "failed") {
+        const conteo = actual.requeueCount ?? 0;
+        if (conteo >= REQUEUE_MAX) return false;
+        await db.sync_queue.update(actual.id, {
+          status: "pending",
+          retryCount: 0,
+          requeueCount: conteo + 1,
+          nextRetryAt: undefined,
+          errorMessage: undefined,
+          updated_at: ahora,
+        });
+        return true;
+      }
+      if (actual.status === "pending" && actual.nextRetryAt) {
+        await db.sync_queue.update(actual.id, {
+          nextRetryAt: undefined,
+          updated_at: ahora,
+        });
+      }
+      return actual.status === "pending";
+    }
+
+    // Sin item en la cola (venta/cliente creada antes del motor): se encola.
+    const clave = `${tabla}:${recordId}`;
+    if (padresEncolados.has(clave)) return true;
+
+    const local =
+      tabla === "ventas"
+        ? await db.ventas.get(recordId)
+        : tabla === "clientes"
+          ? await db.clientes.get(recordId)
+          : await db.cuotas.get(recordId);
+    if (!local) return false;
+
+    await encolarOperacion(tabla, "INSERT", recordId, local);
+    padresEncolados.add(clave);
+    return true;
+  };
+
+  // S3: esperar al padre sin gastar reintentos.
+  const deferirHija = async (item: SyncQueueItem, mensaje: string) => {
+    await db.sync_queue.update(item.id, {
+      status: "pending",
+      errorMessage: mensaje,
+      nextRetryAt: new Date(Date.now() + 45_000).toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+    deferredCount += 1;
+    lastError = mensaje;
+  };
+
+  // S5: error accionable que no entra en loop de reintentos.
+  const fallarDirecto = async (item: SyncQueueItem, mensaje: string) => {
+    await db.sync_queue.update(item.id, {
+      status: "failed",
+      errorMessage: mensaje,
+      retryCount: Math.max(item.retryCount, MAX_REINTENTOS_SYNC),
+      nextRetryAt: undefined,
+      updated_at: new Date().toISOString(),
+    });
+    failedCount += 1;
+    lastError = mensaje;
+  };
 
   for (const item of pendientes) {
     if (item.nextRetryAt) {
@@ -503,20 +606,146 @@ async function ejecutarSincronizacion(): Promise<ResultadoSincronizacion> {
           registro.negocio_id = contexto.negocioId;
         }
 
-        // Fase 49: una hija sube SIEMPRE con el negocio de su venta (y después
-        // que ella, por el orden de la cola). Esto corrige payloads viejos
-        // desalineados y evita el 23514 del trigger multi-tenant.
-        if (esHijaDeVenta(item.table)) {
+        // Plan 2.5: una hija nunca sube si su padre aún no está en la nube.
+        // Espera sin gastar reintentos y prioriza al padre (S1/S3).
+        if (esHijaDeVenta(item.table) && contexto.negocioId) {
           const ventaId = String(registro.venta_id ?? "").trim();
-          if (ventaId) {
-            const ventaPadre = await ventaParaAlinear(ventaId);
-            const negocioPadre = negocioDeLaHija(ventaPadre);
-            if (!negocioPadre) {
-              throw new Error(
-                `La venta de este cambio (${item.table}) ya no existe; no se puede subir sin su venta.`,
+          if (!ventaId) {
+            await fallarDirecto(
+              item,
+              `La fila (${item.table}) no tiene venta; no se puede subir.`,
+            );
+            continue;
+          }
+
+          // Para `pagos`, primero tiene que existir la cuota en la nube.
+          if (item.table === "pagos") {
+            const cuotaId = String(registro.cuota_id ?? "").trim();
+            if (!cuotaId) {
+              await fallarDirecto(
+                item,
+                "El pago no tiene cuota; no se puede subir.",
               );
+              continue;
             }
-            registro.negocio_id = negocioPadre;
+
+            const cuotaNube = await padreEnNube("cuotas", cuotaId);
+            if (!cuotaNube.existe) {
+              const localCuota = await db.cuotas.get(cuotaId);
+              const priorizada =
+                localCuota && (await priorizarPadre("cuotas", cuotaId));
+              if (!priorizada) {
+                await fallarDirecto(
+                  item,
+                  "La cuota de este pago no está en la nube ni en la cola; reintentá manualmente.",
+                );
+                continue;
+              }
+              await deferirHija(item, "Esperando que suba la cuota del pago…");
+              continue;
+            }
+
+            if (cuotaNube.venta_id && cuotaNube.venta_id !== ventaId) {
+              await fallarDirecto(
+                item,
+                "El pago apunta a una cuota de otra venta. Corregilo y reintentá.",
+              );
+              continue;
+            }
+          }
+
+          const ventaNube = await padreEnNube("ventas", ventaId);
+          const localVenta = await db.ventas.get(ventaId);
+          const decision = evaluarDependenciaHija({
+            padreEnNube: ventaNube.existe,
+            padreLocal: Boolean(localVenta),
+            padreEnCola: colaPadre.has(`ventas:${ventaId}`),
+          });
+
+          if (decision === "fallar") {
+            await fallarDirecto(
+              item,
+              `La venta de este cambio (${item.table}) no existe; no se puede subir sin su venta.`,
+            );
+            continue;
+          }
+
+          if (decision === "esperar") {
+            const priorizada = await priorizarPadre("ventas", ventaId);
+            if (!priorizada) {
+              await fallarDirecto(
+                item,
+                "La venta padre quedó fallida y no se pudo reencolar. Reintentá manualmente.",
+              );
+              continue;
+            }
+            await deferirHija(item, "Esperando que suba la venta en la nube…");
+            continue;
+          }
+
+          // S1: manda el negocio de la venta en la nube.
+          registro.negocio_id = ventaNube.negocio_id ?? contexto.negocioId;
+        }
+
+        // Plan 2.5: antes de subir una venta, su cliente tiene que existir en
+        // la nube y ser del mismo negocio (S4/S5).
+        if (item.table === "ventas" && contexto.negocioId) {
+          const clienteId = String(registro.cliente_id ?? "").trim();
+          const negocioVenta = String(registro.negocio_id ?? "").trim();
+
+          if (!clienteId) {
+            await fallarDirecto(
+              item,
+              "La venta no tiene cliente. Corregila y reintentá.",
+            );
+            continue;
+          }
+
+          const clienteNube = await padreEnNube("clientes", clienteId);
+          if (!clienteNube.existe) {
+            const localCliente = await db.clientes.get(clienteId);
+            const apto = clienteAptoParaVenta(localCliente, getAccesoActual());
+            const negocioLocal = String(localCliente?.negocio_id ?? "").trim();
+            // Fila legada sin negocio: el acceso lo completa al subir.
+            const negocioLocalEfectivo =
+              negocioLocal || String(contexto.negocioId ?? "");
+            const coincide =
+              negocioLocalEfectivo.length > 0 &&
+              negocioVenta.length > 0 &&
+              negocioLocalEfectivo === negocioVenta;
+
+            if (!apto.ok || !localCliente || !coincide) {
+              await fallarDirecto(
+                item,
+                `No se puede subir la venta: ${
+                  apto.mensaje || "el cliente no coincide con el negocio de la venta."
+                } Corregí el cliente y reintentá.`,
+              );
+              continue;
+            }
+
+            const priorizado = await priorizarPadre("clientes", clienteId);
+            if (!priorizado) {
+              await fallarDirecto(
+                item,
+                "El cliente de esta venta no está en la nube ni en la cola. Reintentá manualmente.",
+              );
+              continue;
+            }
+            await deferirHija(item, "Esperando que suba el cliente de la venta…");
+            continue;
+          }
+
+          if (
+            clienteNube.negocio_id &&
+            negocioVenta &&
+            clienteNube.negocio_id !== negocioVenta
+          ) {
+            await fallarDirecto(
+              item,
+              "El cliente de esta venta pertenece a otro negocio. Revisá el cliente y reintentá.",
+            );
+            continue;
           }
         }
 
@@ -572,7 +801,7 @@ async function ejecutarSincronizacion(): Promise<ResultadoSincronizacion> {
     await guardarUltimaSincronizacion(new Date().toISOString());
   }
 
-  return { successCount, failedCount, lastError };
+  return { successCount, failedCount, deferredCount, lastError };
 }
 
 /** Reinicia los fallidos definitivos y vuelve a intentar. Devuelve cuántos. */
@@ -593,6 +822,7 @@ export async function reintentarFallidos(): Promise<number> {
       status: "pending",
       errorMessage: undefined,
       retryCount: 0,
+      requeueCount: 0,
       nextRetryAt: undefined,
       updated_at: new Date().toISOString(),
     });
@@ -614,6 +844,7 @@ export async function getSyncState(): Promise<SyncState> {
       syncing: false,
       pendingCount: 0,
       failedCount: 0,
+      waitingCount: 0,
       lastSyncedAt: null,
     };
   }
@@ -633,6 +864,11 @@ export async function getSyncState(): Promise<SyncState> {
       (item) => item.status === "pending" || item.status === "syncing",
     ).length,
     failedCount: items.filter((item) => item.status === "failed").length,
+    waitingCount: items.filter(
+      (item) =>
+        item.status === "pending" &&
+        String(item.errorMessage ?? "").startsWith("Esperando"),
+    ).length,
     lastSyncedAt: ultima?.value ?? null,
   };
 }

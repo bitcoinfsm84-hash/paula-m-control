@@ -2,10 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  clienteAptoParaVenta,
   clientesVisibles,
   esClienteVisible,
   esDelNegocio,
   estamparTenencia,
+  evaluarDependenciaHija,
   filtrarPorClientes,
   filtrarPorNegocio,
   idsVisibles,
@@ -371,5 +373,63 @@ test("negocioParaEscritura prioriza al padre y cae al acceso", () => {
   assert.equal(
     negocioParaEscritura(accesoDe("admin", { negocioId: null })),
     null,
+  );
+});
+
+/* -------------------------------------------------------------------------- */
+/* Plan 2.5 — dependencias de sync                                            */
+/* -------------------------------------------------------------------------- */
+
+test("clienteAptoParaVenta rechaza cliente inexistente u otro negocio", () => {
+  const sinCliente = clienteAptoParaVenta(null, admin);
+  assert.equal(sinCliente.ok, false);
+  assert.equal(sinCliente.motivo, "no_existe");
+
+  const mismoNegocio = clienteAptoParaVenta({ negocio_id: NEGOCIO_A }, admin);
+  assert.equal(mismoNegocio.ok, true);
+
+  const otroNegocio = clienteAptoParaVenta({ negocio_id: NEGOCIO_B }, admin);
+  assert.equal(otroNegocio.ok, false);
+  assert.equal(otroNegocio.motivo, "otro_negocio");
+
+  // Fila legada sin negocio: se acepta y el acceso completa el tenant.
+  assert.equal(clienteAptoParaVenta({ negocio_id: null }, admin).ok, true);
+});
+
+test("evaluarDependenciaHija decide subir, esperar o fallar", () => {
+  assert.equal(
+    evaluarDependenciaHija({
+      padreEnNube: true,
+      padreLocal: false,
+      padreEnCola: false,
+    }),
+    "subir",
+  );
+
+  assert.equal(
+    evaluarDependenciaHija({
+      padreEnNube: false,
+      padreLocal: true,
+      padreEnCola: false,
+    }),
+    "esperar",
+  );
+
+  assert.equal(
+    evaluarDependenciaHija({
+      padreEnNube: false,
+      padreLocal: false,
+      padreEnCola: true,
+    }),
+    "esperar",
+  );
+
+  assert.equal(
+    evaluarDependenciaHija({
+      padreEnNube: false,
+      padreLocal: false,
+      padreEnCola: false,
+    }),
+    "fallar",
   );
 });

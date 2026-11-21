@@ -54,6 +54,8 @@ export interface SyncQueueItem {
   retryCount: number;
   /** Próximo intento permitido (ISO) cuando se aplica backoff. */
   nextRetryAt?: string;
+  /** Plan 2.5: reencolados automáticos del padre (tope 2). */
+  requeueCount?: number;
   created_at: string;
   updated_at: string;
 }

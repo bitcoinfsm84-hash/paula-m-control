@@ -316,6 +316,9 @@ export default function CuentaPage() {
               <dt className="text-ink-3">Cambios pendientes</dt>
               <dd className="font-medium text-ink-2 tabular">
                 {sync.pendingCount}
+                {sync.waitingCount > 0
+                  ? ` · ${sync.waitingCount} esperando la venta`
+                  : ""}
                 {sync.failedCount > 0
                   ? ` · ${sync.failedCount} con error`
                   : ""}

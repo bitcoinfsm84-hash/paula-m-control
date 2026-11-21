@@ -1230,7 +1230,12 @@ function SeccionCuenta() {
                 {sync.configured ? (
                   <>
                     {sync.pendingCount}
-                    {sync.failedCount > 0 ? ` · ${sync.failedCount} con error` : ""}
+                    {sync.waitingCount > 0
+                      ? ` · ${sync.waitingCount} esperando la venta`
+                      : ""}
+                    {sync.failedCount > 0
+                      ? ` · ${sync.failedCount} con error`
+                      : ""}
                   </>
                 ) : (
                   "Modo local"

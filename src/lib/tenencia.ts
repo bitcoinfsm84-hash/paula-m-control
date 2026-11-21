@@ -189,6 +189,70 @@ export function negocioParaEscritura(
   return acceso?.negocioId ?? null;
 }
 
+/* -------------------------------------------------------------------------- */
+/* Plan 2.5 — dependencias de sync                                            */
+/* -------------------------------------------------------------------------- */
+
+export type MotivoClienteNoApto = "no_existe" | "otro_negocio";
+
+export interface ResultadoClienteVenta {
+  ok: boolean;
+  motivo?: MotivoClienteNoApto;
+  mensaje: string;
+}
+
+/**
+ * ¿El cliente puede usarse para crear/vender?
+ *
+ * Bloquea ventas que después no podrán subir a la nube por el trigger
+ * multi-tenant: cliente inexistente o de otro negocio.
+ */
+export function clienteAptoParaVenta(
+  cliente: { negocio_id?: string | null } | null | undefined,
+  acceso: Acceso | null | undefined,
+): ResultadoClienteVenta {
+  if (!cliente) {
+    return {
+      ok: false,
+      motivo: "no_existe",
+      mensaje: "El cliente no existe en este dispositivo.",
+    };
+  }
+
+  const negocioCliente = String(cliente.negocio_id ?? "").trim();
+  const negocioAcceso = String(acceso?.negocioId ?? "").trim();
+
+  if (negocioCliente && negocioAcceso && negocioCliente !== negocioAcceso) {
+    return {
+      ok: false,
+      motivo: "otro_negocio",
+      mensaje: "El cliente pertenece a otro negocio.",
+    };
+  }
+
+  return { ok: true, mensaje: "" };
+}
+
+export type DecisionDependencia = "subir" | "esperar" | "fallar";
+
+/**
+ * Decide qué hacer con una fila hija antes de subirla (Plan 2.5).
+ *
+ * - `subir`: el padre ya está en la nube.
+ * - `esperar`: el padre existe localmente o está en la cola → no gastar
+ *   reintentos y reintentar en la próxima pasada.
+ * - `fallar`: no hay padre por ningún lado → error accionable.
+ */
+export function evaluarDependenciaHija(estado: {
+  padreEnNube: boolean;
+  padreLocal: boolean;
+  padreEnCola: boolean;
+}): DecisionDependencia {
+  if (estado.padreEnNube) return "subir";
+  if (estado.padreLocal || estado.padreEnCola) return "esperar";
+  return "fallar";
+}
+
 /**
  * Estampa la pertenencia en una fila antes de guardarla.
  *
