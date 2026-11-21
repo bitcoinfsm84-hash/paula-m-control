@@ -220,3 +220,224 @@ export function utilidadDelMes(cobrado: number, egresos: number): number {
   const gastos = Number.isFinite(egresos) ? egresos : 0;
   return redondear2(cobros - gastos);
 }
+
+/* -------------------------------------------------------------------------- */
+/* Proveedores: orden contable (Fase 48)                                      */
+/* -------------------------------------------------------------------------- */
+
+/** Texto normalizado para comparar: sin acentos, minúsculas y espacios colapsados. */
+function claveTexto(valor: string | null | undefined): string {
+  return String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Normaliza el nombre visible del proveedor: recorta y colapsa espacios,
+ * **conservando mayúsculas y acentos** (no reescribimos lo que escribió la dueña).
+ */
+export function normalizarProveedor(valor: string | null | undefined): string {
+  return String(valor ?? "").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Clave de agrupación del proveedor: “Textiles Sur”, “textiles  sur” y
+ * “Textiles Sür” caen en la misma clave. Se usa para agrupar y comparar, nunca
+ * para guardar.
+ */
+export function claveProveedor(valor: string | null | undefined): string {
+  return claveTexto(valor);
+}
+
+interface FichaProveedor {
+  /** Variante visible: la usada más recientemente. */
+  nombre: string;
+  fecha: string;
+  cantidad: number;
+  total: number;
+}
+
+/**
+ * Agrupa por proveedor (clave normalizada) acumulando cantidad, total y la
+ * última fecha. El nombre visible es el de la variante más reciente.
+ */
+function agruparProveedores(gastos: readonly Gasto[]): Map<string, FichaProveedor> {
+  const mapa = new Map<string, FichaProveedor>();
+
+  for (const gasto of gastos) {
+    if (gasto.activo === false) continue;
+    const nombre = normalizarProveedor(gasto.proveedor);
+    if (!nombre) continue;
+
+    const clave = claveProveedor(nombre);
+    const fecha = String(gasto.fecha ?? "");
+    const actual = mapa.get(clave);
+
+    if (!actual) {
+      mapa.set(clave, {
+        nombre,
+        fecha,
+        cantidad: 1,
+        total: montoValido(gasto.monto),
+      });
+      continue;
+    }
+
+    actual.cantidad += 1;
+    actual.total += montoValido(gasto.monto);
+    // La variante más reciente es la que se muestra.
+    if (fecha >= actual.fecha) {
+      actual.nombre = nombre;
+      actual.fecha = fecha;
+    }
+  }
+
+  return mapa;
+}
+
+/** Monto válido (positivo y finito), o 0. */
+function montoValido(valor: unknown): number {
+  const monto = Number(valor);
+  return Number.isFinite(monto) && monto > 0 ? monto : 0;
+}
+
+/**
+ * Proveedores ya usados, sin duplicados por mayúsculas/espacios/acentos.
+ *
+ * Orden: los más usados primero; a igual cantidad, el usado más recientemente.
+ * Pensado para el autocompletado del formulario.
+ */
+export function proveedoresSugeridos(
+  gastos: readonly Gasto[],
+  limite = 20,
+): string[] {
+  const tope = Number.isFinite(limite) && limite > 0 ? Math.trunc(limite) : 20;
+
+  return [...agruparProveedores(gastos).values()]
+    .sort(
+      (a, b) =>
+        b.cantidad - a.cantidad ||
+        (b.fecha > a.fecha ? 1 : b.fecha < a.fecha ? -1 : 0) ||
+        a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" }),
+    )
+    .slice(0, tope)
+    .map((ficha) => ficha.nombre);
+}
+
+/**
+ * Si lo tipeado es una variante de un proveedor ya usado, devuelve el nombre
+ * canónico para ofrecerlo. `null` si es nuevo o si coincide exactamente.
+ *
+ * No corrige nada por sí sola: la UI decide si aplicar el nombre sugerido.
+ */
+export function sugerenciaProveedor(
+  entrada: string,
+  gastos: readonly Gasto[],
+): string | null {
+  const escrito = normalizarProveedor(entrada);
+  if (!escrito) return null;
+
+  const ficha = agruparProveedores(gastos).get(claveProveedor(escrito));
+  if (!ficha) return null;
+  if (ficha.nombre === escrito) return null;
+  return ficha.nombre;
+}
+
+export interface TotalProveedor {
+  proveedor: string;
+  total: number;
+  cantidad: number;
+  /** Porcentaje del total del período (redondeado). */
+  porcentaje: number;
+}
+
+/**
+ * Totales por proveedor, de mayor a menor.
+ *
+ * El porcentaje se calcula sobre el total de los gastos recibidos y se
+ * redondea; la suma puede dar 99/101 por redondeo (se muestra como referencia).
+ */
+export function totalesPorProveedor(gastos: readonly Gasto[]): TotalProveedor[] {
+  const mapa = agruparProveedores(gastos);
+  const general = [...mapa.values()].reduce((total, ficha) => total + ficha.total, 0);
+
+  return [...mapa.values()]
+    .map((ficha) => ({
+      proveedor: ficha.nombre,
+      total: redondear2(ficha.total),
+      cantidad: ficha.cantidad,
+      porcentaje:
+        general > 0 ? Math.round((ficha.total / general) * 100) : 0,
+    }))
+    .sort(
+      (a, b) =>
+        b.total - a.total ||
+        a.proveedor.localeCompare(b.proveedor, "es", { sensitivity: "base" }),
+    );
+}
+
+export interface FiltrosGastos {
+  /** Texto libre: se compara contra el proveedor (sin acentos ni mayúsculas). */
+  texto?: string;
+  medio?: MedioGasto | "todos";
+  categoria?: string | "todas";
+}
+
+/** Filtra la lista (no el resumen). Los desactivados nunca se muestran. */
+export function filtrarGastos(
+  gastos: readonly Gasto[],
+  filtros: FiltrosGastos = {},
+): Gasto[] {
+  const buscar = claveTexto(filtros.texto);
+  const medio = filtros.medio ?? "todos";
+  const categoria = filtros.categoria ?? "todas";
+  const categoriaClave = claveTexto(categoria);
+  const filtraCategoria = categoriaClave !== "todas" && categoriaClave !== "";
+
+  return gastos.filter((gasto) => {
+    if (gasto.activo === false) return false;
+    if (buscar && !claveProveedor(gasto.proveedor).includes(buscar)) return false;
+    if (medio !== "todos" && gasto.medio !== medio) return false;
+    if (filtraCategoria && claveTexto(gasto.categoria) !== categoriaClave) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export type CriterioOrdenGastos = "fecha" | "monto" | "proveedor";
+
+/** Ordena una copia de la lista; no muta la entrada. */
+export function ordenarGastos(
+  gastos: readonly Gasto[],
+  criterio: CriterioOrdenGastos = "fecha",
+): Gasto[] {
+  const copia = [...gastos];
+
+  if (criterio === "monto") {
+    return copia.sort(
+      (a, b) => montoValido(b.monto) - montoValido(a.monto),
+    );
+  }
+
+  if (criterio === "proveedor") {
+    return copia.sort(
+      (a, b) =>
+        normalizarProveedor(a.proveedor).localeCompare(
+          normalizarProveedor(b.proveedor),
+          "es",
+          { sensitivity: "base" },
+        ) || String(b.fecha).localeCompare(String(a.fecha)),
+    );
+  }
+
+  // Fecha (más reciente primero); mismo día, lo último cargado arriba.
+  return copia.sort(
+    (a, b) =>
+      String(b.fecha).localeCompare(String(a.fecha)) ||
+      String(b.created_at).localeCompare(String(a.created_at)),
+  );
+}

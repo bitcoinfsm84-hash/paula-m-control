@@ -4,11 +4,18 @@ import assert from "node:assert/strict";
 import {
   CATEGORIAS_GASTO,
   MEDIOS_GASTO,
+  claveProveedor,
   esMedioGasto,
+  filtrarGastos,
   gastosDelDia,
   gastosDelMes,
+  normalizarProveedor,
+  ordenarGastos,
+  proveedoresSugeridos,
+  sugerenciaProveedor,
   totalesGastos,
   totalesPorCategoria,
+  totalesPorProveedor,
   utilidadDelMes,
   validarGasto,
 } from "../src/lib/gastos.ts";
@@ -188,4 +195,130 @@ test("utilidadDelMes resta egresos y admite negativos", () => {
   assert.equal(utilidadDelMes(10.005, 0.005), 10);
   // Valores inválidos no producen NaN.
   assert.equal(utilidadDelMes(Number.NaN, Number.NaN), 0);
+});
+
+/* -------------------------------------------------------------------------- */
+/* Fase 48 — proveedores: normalización, sugerencias y orden                  */
+/* -------------------------------------------------------------------------- */
+
+test("normalizarProveedor conserva mayúsculas y colapsa espacios", () => {
+  assert.equal(normalizarProveedor("  Textiles   Sur  "), "Textiles Sur");
+  assert.equal(normalizarProveedor("Diseño Ñandú"), "Diseño Ñandú");
+  assert.equal(normalizarProveedor(null), "");
+  assert.equal(normalizarProveedor("   "), "");
+});
+
+test("claveProveedor unifica mayúsculas, espacios y acentos", () => {
+  for (const variante of [
+    "Textiles Sur",
+    "textiles sur",
+    "  TEXTILES   SUR ",
+    "Téxtiles Sür",
+  ]) {
+    assert.equal(claveProveedor(variante), "textiles sur", variante);
+  }
+  assert.equal(claveProveedor(""), "");
+});
+
+test("proveedoresSugeridos deduplica, ordena por uso y limita", () => {
+  const gastos = [
+    gasto({ id: "1", proveedor: "Textiles Sur", fecha: "2026-11-10" }),
+    gasto({ id: "2", proveedor: "Textiles Sur", fecha: "2026-11-12" }),
+    // Variante: misma clave, se muestra la más reciente.
+    gasto({ id: "3", proveedor: "textiles  sur", fecha: "2026-11-15" }),
+    gasto({ id: "4", proveedor: "Insumos Pepe", fecha: "2026-11-01" }),
+    gasto({ id: "5", proveedor: "Anulado SA", fecha: "2026-11-02", activo: false }),
+    gasto({ id: "6", proveedor: "   ", fecha: "2026-11-03" }),
+  ];
+
+  const sugeridos = proveedoresSugeridos(gastos);
+  assert.deepEqual(sugeridos, ["textiles sur", "Insumos Pepe"]);
+
+  // Límite.
+  assert.deepEqual(proveedoresSugeridos(gastos, 1), ["textiles sur"]);
+  // Lista vacía.
+  assert.deepEqual(proveedoresSugeridos([]), []);
+});
+
+test("sugerenciaProveedor ofrece el nombre canónico solo si hace falta", () => {
+  const gastos = [
+    gasto({ id: "1", proveedor: "Textiles Sur", fecha: "2026-11-10" }),
+  ];
+
+  // Variante por mayúsculas/espacios → sugiere el canónico.
+  assert.equal(sugerenciaProveedor("textiles  sur", gastos), "Textiles Sur");
+  assert.equal(sugerenciaProveedor("TEXTILES SUR", gastos), "Textiles Sur");
+
+  // Idéntico o nuevo → no sugiere nada.
+  assert.equal(sugerenciaProveedor("Textiles Sur", gastos), null);
+  assert.equal(sugerenciaProveedor("Proveedor Nuevo", gastos), null);
+  assert.equal(sugerenciaProveedor("   ", gastos), null);
+});
+
+test("totalesPorProveedor agrupa variantes y calcula porcentaje", () => {
+  const filas = totalesPorProveedor([
+    gasto({ id: "1", proveedor: "Textiles Sur", monto: 500, fecha: "2026-11-01" }),
+    gasto({ id: "2", proveedor: "textiles sur", monto: 100, fecha: "2026-11-05" }),
+    gasto({ id: "3", proveedor: "Insumos Pepe", monto: 400, fecha: "2026-11-03" }),
+    gasto({ id: "4", proveedor: "Anulado SA", monto: 999, activo: false }),
+  ]);
+
+  assert.deepEqual(filas, [
+    { proveedor: "textiles sur", total: 600, cantidad: 2, porcentaje: 60 },
+    { proveedor: "Insumos Pepe", total: 400, cantidad: 1, porcentaje: 40 },
+  ]);
+
+  assert.deepEqual(totalesPorProveedor([]), []);
+});
+
+test("filtrarGastos busca sin acentos y filtra por medio/categoría", () => {
+  const lista = [
+    gasto({ id: "1", proveedor: "Textiles Sur", categoria: "Insumos", medio: "efectivo" }),
+    gasto({ id: "2", proveedor: "Diseño Ñandú", categoria: "Insumos", medio: "transferencia" }),
+    gasto({ id: "3", proveedor: "Fletes", categoria: "envíos", medio: "efectivo" }),
+    gasto({ id: "4", proveedor: "Anulado", categoria: "Insumos", activo: false }),
+  ];
+
+  assert.deepEqual(
+    filtrarGastos(lista, { texto: "nandu" }).map((g) => g.id),
+    ["2"],
+  );
+  assert.deepEqual(
+    filtrarGastos(lista, { medio: "efectivo" }).map((g) => g.id),
+    ["1", "3"],
+  );
+  assert.deepEqual(
+    filtrarGastos(lista, { categoria: "insumos" }).map((g) => g.id),
+    ["1", "2"],
+  );
+  // Combinado.
+  assert.deepEqual(
+    filtrarGastos(lista, { categoria: "Insumos", medio: "transferencia" }).map((g) => g.id),
+    ["2"],
+  );
+  // "todas"/"todos" no filtra.
+  assert.equal(filtrarGastos(lista, { categoria: "todas", medio: "todos" }).length, 3);
+});
+
+test("ordenarGastos no muta y respeta los 3 criterios", () => {
+  const lista = [
+    gasto({ id: "a", proveedor: "Zeta", monto: 100, fecha: "2026-11-01" }),
+    gasto({ id: "b", proveedor: "alfa", monto: 900, fecha: "2026-11-03" }),
+    gasto({ id: "c", proveedor: "Beta", monto: 500, fecha: "2026-11-02" }),
+  ];
+  const original = [...lista];
+
+  assert.deepEqual(
+    ordenarGastos(lista, "fecha").map((g) => g.id),
+    ["b", "c", "a"],
+  );
+  assert.deepEqual(
+    ordenarGastos(lista, "monto").map((g) => g.id),
+    ["b", "c", "a"],
+  );
+  assert.deepEqual(
+    ordenarGastos(lista, "proveedor").map((g) => g.proveedor),
+    ["alfa", "Beta", "Zeta"],
+  );
+  assert.deepEqual(lista, original);
 });

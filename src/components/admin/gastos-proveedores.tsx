@@ -17,31 +17,36 @@ import {
   eliminarGastoLocal,
   useGastos,
 } from "@/hooks/useData";
-import { CATEGORIAS_GASTO, MEDIOS_GASTO } from "@/lib/gastos";
+import {
+  CATEGORIAS_GASTO,
+  MEDIOS_GASTO,
+  filtrarGastos,
+  gastosDelMes,
+  normalizarProveedor,
+  ordenarGastos,
+  proveedoresSugeridos,
+  sugerenciaProveedor,
+  totalesGastos,
+  totalesPorCategoria,
+  totalesPorProveedor,
+  type CriterioOrdenGastos,
+} from "@/lib/gastos";
 import { formatMoney, todayISO } from "@/lib/format";
 import type { Gasto, GastoInput, MedioGasto } from "@/types/models";
 
 /**
- * Proveedores y egresos (Fase 47).
+ * Proveedores y egresos (Fases 47 y 48).
  *
  * Es la pantalla donde la dueña registra lo que paga: proveedores, insumos,
  * compras y servicios. Vive dentro de `/admin` (ya protegido por rol) y la
  * RLS de `gastos` vuelve a exigir admin, así que no hay doble camino.
  *
- * Los gastos se guardan en el dispositivo y se sincronizan como el resto; el
- * cierre de caja descuenta los del día y el Balance muestra egresos/utilidad.
+ * Fase 48: autocompletado de proveedores ya usados, aviso de unificación de
+ * variantes, resumen por proveedor y filtros/orden de la lista. El resumen y
+ * las tarjetas siempre son del mes completo: filtrar no cambia los totales.
  */
 
 const MES_ACTUAL = () => todayISO().slice(0, 7);
-
-const FORM_VACIO = (): FormularioGasto => ({
-  proveedor: "",
-  categoria: "insumos",
-  monto: "",
-  medio: "efectivo",
-  fecha: todayISO(),
-  notas: "",
-});
 
 interface FormularioGasto {
   proveedor: string;
@@ -51,6 +56,15 @@ interface FormularioGasto {
   fecha: string;
   notas: string;
 }
+
+const FORM_VACIO = (): FormularioGasto => ({
+  proveedor: "",
+  categoria: "insumos",
+  monto: "",
+  medio: "efectivo",
+  fecha: todayISO(),
+  notas: "",
+});
 
 /** dd/mm a partir de YYYY-MM-DD (sin corrimientos de zona horaria). */
 function fechaCorta(fecha: string): string {
@@ -66,7 +80,14 @@ function etiquetaMedio(medio: MedioGasto): string {
 export function GastosProveedores() {
   const { toast } = useToast();
   const [mes, setMes] = useState(MES_ACTUAL);
-  const { gastos, resumen, porCategoria, isLoading, error } = useGastos(mes);
+  // Todo el historial: alimenta el autocompletado y el mes se filtra abajo.
+  const { gastos, isLoading, error } = useGastos();
+
+  const [texto, setTexto] = useState("");
+  const [medio, setMedio] = useState<MedioGasto | "todos">("todos");
+  const [categoria, setCategoria] = useState<string>("todas");
+  const [orden, setOrden] = useState<CriterioOrdenGastos>("fecha");
+  const [verTodosProveedores, setVerTodosProveedores] = useState(false);
 
   const [modalAbierto, setModalAbierto] = useState(false);
   const [enEdicion, setEnEdicion] = useState<Gasto | null>(null);
@@ -77,6 +98,47 @@ export function GastosProveedores() {
 
   const hoy = todayISO();
   const mesMaximo = useMemo(() => MES_ACTUAL(), []);
+
+  const delMes = useMemo(() => gastosDelMes(gastos, mes), [gastos, mes]);
+  const resumen = useMemo(() => totalesGastos(delMes), [delMes]);
+  const porCategoria = useMemo(() => totalesPorCategoria(delMes), [delMes]);
+  const porProveedor = useMemo(() => totalesPorProveedor(delMes), [delMes]);
+
+  const categoriasDelMes = useMemo(() => {
+    const vistas = new Map<string, string>();
+    for (const gasto of delMes) {
+      const limpia = normalizarProveedor(gasto.categoria);
+      if (limpia) vistas.set(limpia.toLowerCase(), limpia);
+    }
+    return [...vistas.values()].sort((a, b) =>
+      a.localeCompare(b, "es", { sensitivity: "base" }),
+    );
+  }, [delMes]);
+
+  const sugerencias = useMemo(() => proveedoresSugeridos(gastos), [gastos]);
+  const sugerencia = useMemo(
+    () => sugerenciaProveedor(form.proveedor, gastos),
+    [form.proveedor, gastos],
+  );
+
+  const hayFiltros =
+    texto.trim() !== "" || medio !== "todos" || categoria !== "todas";
+
+  const visibles = useMemo(
+    () =>
+      ordenarGastos(
+        filtrarGastos(delMes, { texto, medio, categoria }),
+        orden,
+      ),
+    [delMes, texto, medio, categoria, orden],
+  );
+
+  const limpiarFiltros = () => {
+    setTexto("");
+    setMedio("todos");
+    setCategoria("todas");
+    setOrden("fecha");
+  };
 
   const abrirNuevo = () => {
     setEnEdicion(null);
@@ -109,7 +171,7 @@ export function GastosProveedores() {
 
   const guardar = async () => {
     const monto = Number(form.monto.replace(",", "."));
-    if (!form.proveedor.trim()) {
+    if (!normalizarProveedor(form.proveedor)) {
       toast({ title: "Falta el proveedor", tone: "error" });
       return;
     }
@@ -140,7 +202,7 @@ export function GastosProveedores() {
         await crearGastoLocal(datos);
         toast({
           title: "Pago registrado",
-          description: `${form.proveedor.trim()} · ${formatMoney(monto)}`,
+          description: `${normalizarProveedor(form.proveedor)} · ${formatMoney(monto)}`,
           tone: "success",
         });
       }
@@ -182,6 +244,7 @@ export function GastosProveedores() {
   };
 
   const otros = Math.max(0, resumen.total - resumen.efectivo - resumen.transferencia);
+  const proveedoresVisibles = verTodosProveedores ? porProveedor : porProveedor.slice(0, 5);
 
   return (
     <div className="space-y-5">
@@ -256,60 +319,172 @@ export function GastosProveedores() {
         </p>
       ) : null}
 
-      {isLoading ? (
-        <p className="text-sm text-ink-3">Cargando pagos…</p>
-      ) : gastos.length === 0 ? (
-        <EmptyState
-          icon={Receipt}
-          title="Todavía no registraste pagos este mes"
-          description="Cargá lo que le pagaste a proveedores para que el balance refleje la utilidad real."
-        />
-      ) : (
-        <ul className="space-y-2">
-          {gastos.map((gasto) => (
-            <li key={gasto.id}>
-              <Card>
-                <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-ink">
-                      {gasto.proveedor}
-                    </p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink-3">
-                      <span className="tabular">{fechaCorta(gasto.fecha)}</span>
-                      <Badge tone="neutral">{gasto.categoria}</Badge>
-                      <span>{etiquetaMedio(gasto.medio)}</span>
-                      {gasto.notas ? (
-                        <span className="max-w-[16rem] truncate">{gasto.notas}</span>
-                      ) : null}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <p className="tabular text-lg font-semibold text-ink">
-                      {formatMoney(gasto.monto)}
-                    </p>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => abrirEdicion(gasto)}
-                      aria-label={`Editar pago a ${gasto.proveedor}`}
-                    >
-                      <Pencil className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => setAEliminar(gasto)}
-                      aria-label={`Anular pago a ${gasto.proveedor}`}
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-            </li>
-          ))}
-        </ul>
-      )}
+      {porProveedor.length > 0 ? (
+        <Card>
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-semibold text-ink">Por proveedor</p>
+              {porProveedor.length > 5 ? (
+                <button
+                  type="button"
+                  onClick={() => setVerTodosProveedores((valor) => !valor)}
+                  className="focus-ring rounded-md px-2 py-1 text-xs font-semibold text-accent hover:underline"
+                >
+                  {verTodosProveedores
+                    ? "Ver menos"
+                    : `Ver todos (${porProveedor.length})`}
+                </button>
+              ) : null}
+            </div>
+            <ul className="mt-2 space-y-1.5">
+              {proveedoresVisibles.map((fila) => (
+                <li
+                  key={fila.proveedor}
+                  className="flex items-center justify-between gap-3 text-sm"
+                >
+                  <span className="min-w-0 truncate text-ink-2">
+                    {fila.proveedor}
+                    <span className="ml-1 text-xs text-ink-3">
+                      ({fila.cantidad} · {fila.porcentaje}%)
+                    </span>
+                  </span>
+                  <span className="tabular shrink-0 text-ink">
+                    {formatMoney(fila.total)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Card>
+      ) : null}
+
+      <Card>
+        <div className="space-y-3 p-4">
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label="Buscar proveedor" htmlFor="gastos-buscar" className="min-w-[12rem] flex-1">
+              <Input
+                id="gastos-buscar"
+                type="search"
+                value={texto}
+                onChange={(evento) => setTexto(evento.target.value)}
+                placeholder="Ej. textiles"
+                maxLength={80}
+              />
+            </Field>
+            <Field label="Medio" htmlFor="gastos-medio" className="w-[9rem]">
+              <Select
+                id="gastos-medio"
+                value={medio}
+                onChange={(evento) =>
+                  setMedio(evento.target.value as MedioGasto | "todos")
+                }
+              >
+                <option value="todos">Todos</option>
+                {MEDIOS_GASTO.map((opcion) => (
+                  <option key={opcion.valor} value={opcion.valor}>
+                    {opcion.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Categoría" htmlFor="gastos-categoria-filtro" className="w-[10rem]">
+              <Select
+                id="gastos-categoria-filtro"
+                value={categoria}
+                onChange={(evento) => setCategoria(evento.target.value)}
+              >
+                <option value="todas">Todas</option>
+                {categoriasDelMes.map((nombre) => (
+                  <option key={nombre} value={nombre}>
+                    {nombre}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Orden" htmlFor="gastos-orden" className="w-[10.5rem]">
+              <Select
+                id="gastos-orden"
+                value={orden}
+                onChange={(evento) =>
+                  setOrden(evento.target.value as CriterioOrdenGastos)
+                }
+              >
+                <option value="fecha">Fecha (más reciente)</option>
+                <option value="monto">Monto (mayor)</option>
+                <option value="proveedor">Proveedor (A-Z)</option>
+              </Select>
+            </Field>
+            {hayFiltros ? (
+              <Button variant="ghost" size="sm" onClick={limpiarFiltros}>
+                Limpiar filtros
+              </Button>
+            ) : null}
+          </div>
+
+          {isLoading ? (
+            <p className="text-sm text-ink-3">Cargando pagos…</p>
+          ) : visibles.length === 0 ? (
+            hayFiltros ? (
+              <EmptyState
+                icon={Receipt}
+                title="Ningún pago coincide con esos filtros"
+                description="Probá con otro proveedor o quitá los filtros."
+              />
+            ) : (
+              <EmptyState
+                icon={Receipt}
+                title="Todavía no registraste pagos este mes"
+                description="Cargá lo que le pagaste a proveedores para que el balance refleje la utilidad real."
+              />
+            )
+          ) : (
+            <ul className="space-y-2">
+              {visibles.map((gasto) => (
+                <li key={gasto.id}>
+                  <Card>
+                    <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-ink">
+                          {gasto.proveedor}
+                        </p>
+                        <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink-3">
+                          <span className="tabular">{fechaCorta(gasto.fecha)}</span>
+                          <Badge tone="neutral">{gasto.categoria}</Badge>
+                          <span>{etiquetaMedio(gasto.medio)}</span>
+                          {gasto.notas ? (
+                            <span className="max-w-[16rem] truncate">{gasto.notas}</span>
+                          ) : null}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <p className="tabular text-lg font-semibold text-ink">
+                          {formatMoney(gasto.monto)}
+                        </p>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => abrirEdicion(gasto)}
+                          aria-label={`Editar pago a ${gasto.proveedor}`}
+                        >
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => setAEliminar(gasto)}
+                          aria-label={`Anular pago a ${gasto.proveedor}`}
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Card>
 
       {porCategoria.length > 1 ? (
         <Card>
@@ -345,13 +520,33 @@ export function GastosProveedores() {
           <Field label="Proveedor" htmlFor="gasto-proveedor" required>
             <Input
               id="gasto-proveedor"
+              list="gasto-proveedores"
               value={form.proveedor}
               onChange={(evento) => cambiar("proveedor", evento.target.value)}
               placeholder="Ej. Textiles Sur"
               maxLength={80}
               autoComplete="off"
             />
+            <datalist id="gasto-proveedores">
+              {sugerencias.map((proveedor) => (
+                <option key={proveedor} value={proveedor} />
+              ))}
+            </datalist>
           </Field>
+
+          {sugerencia ? (
+            <p className="text-xs text-ink-2">
+              Ya usaste{" "}
+              <button
+                type="button"
+                onClick={() => cambiar("proveedor", sugerencia)}
+                className="focus-ring rounded font-semibold text-accent hover:underline"
+              >
+                «{sugerencia}»
+              </button>
+              . ¿Unificamos el nombre?
+            </p>
+          ) : null}
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Monto ($)" htmlFor="gasto-monto" required>
