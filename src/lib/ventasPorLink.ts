@@ -13,6 +13,8 @@ export interface VentaConOrigen {
   total: number;
   fecha: string;
   estado?: string | null;
+  /** Cuenta que cargó la venta (Fase 35). */
+  creado_por?: string | null;
 }
 
 export interface MiembroLink {
@@ -31,6 +33,10 @@ export interface FilaVentaPorLink {
   total: number;
   /** Fecha de la venta más reciente con ese link. */
   ultimaFecha: string;
+  /** Quién cargó la venta más reciente (uuid), o `null`. */
+  cargadoPor: string | null;
+  /** Nombre de quien cargó la venta más reciente, o `null`. */
+  cargadoPorNombre: string | null;
 }
 
 const ROLES: ReadonlyArray<string> = ["admin", "empleado", "revendedor"];
@@ -62,6 +68,7 @@ export function agruparVentasPorLink(
     const monto = Number(venta.total);
     const total = Number.isFinite(monto) && monto > 0 ? monto : 0;
     const fecha = String(venta.fecha ?? "");
+    const creadoPor = String(venta.creado_por ?? "").trim() || null;
     const actual = mapa.get(ref);
     const miembro = porUsuario.get(ref);
 
@@ -73,13 +80,23 @@ export function agruparVentasPorLink(
         cantidad: 1,
         total,
         ultimaFecha: fecha,
+        cargadoPor: creadoPor,
+        cargadoPorNombre: creadoPor
+          ? porUsuario.get(creadoPor)?.nombre?.trim() || null
+          : null,
       });
       continue;
     }
 
     actual.cantidad += 1;
     actual.total += total;
-    if (fecha > actual.ultimaFecha) actual.ultimaFecha = fecha;
+    if (fecha > actual.ultimaFecha) {
+      actual.ultimaFecha = fecha;
+      actual.cargadoPor = creadoPor;
+      actual.cargadoPorNombre = creadoPor
+        ? porUsuario.get(creadoPor)?.nombre?.trim() || null
+        : null;
+    }
   }
 
   return [...mapa.values()]

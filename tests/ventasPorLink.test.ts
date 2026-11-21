@@ -39,6 +39,8 @@ test("agrupa por link y suma cantidad y total", () => {
       cantidad: 1,
       total: 2000,
       ultimaFecha: "2026-11-03",
+      cargadoPor: null,
+      cargadoPorNombre: null,
     },
     {
       ref: EMPLEADA,
@@ -47,8 +49,33 @@ test("agrupa por link y suma cantidad y total", () => {
       cantidad: 2,
       total: 1500,
       ultimaFecha: "2026-11-05",
+      cargadoPor: null,
+      cargadoPorNombre: null,
     },
   ]);
+});
+
+test("muestra quién cargó la venta más reciente (Cargó)", () => {
+  const filas = agruparVentasPorLink(
+    [
+      {
+        origen_ref: EMPLEADA,
+        total: 1000,
+        fecha: "2026-11-01",
+        creado_por: EMPLEADA,
+      },
+      {
+        origen_ref: EMPLEADA,
+        total: 2000,
+        fecha: "2026-11-06",
+        creado_por: REVENDEDORA,
+      },
+    ],
+    MIEMBROS,
+  );
+
+  assert.equal(filas[0]?.cargadoPor, REVENDEDORA);
+  assert.equal(filas[0]?.cargadoPorNombre, "Sofía");
 });
 
 test("ignora ventas sin link y canceladas", () => {

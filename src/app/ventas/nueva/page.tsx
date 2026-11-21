@@ -30,6 +30,7 @@ import { ListSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { Avatar } from "@/components/ui/avatar";
 import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
+import { useAcceso } from "@/components/auth/AccesoProvider";
 import { BloqueoCard } from "@/components/suscripcion/BloqueoCard";
 import { Monograma } from "@/components/productos/Monograma";
 import { ProductoRapidoModal } from "@/components/productos/ProductoRapidoModal";
@@ -48,8 +49,10 @@ import {
 } from "@/lib/cuotasCalculator";
 import { esUuid, planParaVenta, precioParaVenta } from "@/lib/catalogo";
 import { FRECUENCIAS } from "@/lib/constants";
+import { listarEquipo } from "@/lib/negocioNube";
 import { formatDateShort, formatMoney, formatPhone } from "@/lib/format";
 import type { FrecuenciaCuota, Producto } from "@/types/models";
+import type { MiembroEquipo } from "@/lib/negocioNube";
 
 type Modo = "producto" | "prestamo";
 
@@ -106,6 +109,30 @@ export default function NuevaVentaPage() {
   const origenRef = esUuid(refUrl) ? refUrl!.trim() : null;
   const precargaHecha = useRef(false);
   const { toast } = useToast();
+  // P5 (D2): la dueña puede atribuir la venta a quien la atendió.
+  const { acceso, esAdmin } = useAcceso();
+  const [atendio, setAtendio] = useState<string | null>(null);
+  const [equipo, setEquipo] = useState<MiembroEquipo[]>([]);
+
+  useEffect(() => {
+    if (!esAdmin) return;
+    // Por defecto: el link que originó la venta o la propia dueña.
+    setAtendio((actual) => actual ?? origenRef ?? acceso?.userId ?? null);
+  }, [esAdmin, origenRef, acceso?.userId]);
+
+  useEffect(() => {
+    if (!esAdmin) return;
+    let activo = true;
+    void listarEquipo()
+      .then((resultado) => {
+        if (!activo || !resultado.ok) return;
+        setEquipo(resultado.miembros.filter((miembro) => miembro.activo));
+      })
+      .catch(() => undefined);
+    return () => {
+      activo = false;
+    };
+  }, [esAdmin]);
   const { clientes, isLoading: cargandoClientes } = useClientes();
   const { productos, isLoading: cargandoProductos } = useProductos();
   const { bloqueado, motivo, diasRestantes, abrirAviso } = useSuscripcion();
@@ -431,7 +458,7 @@ export default function NuevaVentaPage() {
         frecuencia,
         cuotas,
         notas,
-        origenRef,
+        origenRef: esUuid(atendio) ? atendio : origenRef,
       });
 
       toast({
@@ -1251,6 +1278,34 @@ export default function NuevaVentaPage() {
                     />
                   </button>
                 </div>
+
+                {/* P5 (D2): atribución interna para la dueña. */}
+                {esAdmin ? (
+                  <Field
+                    label="Atendió"
+                    htmlFor="venta-atendio"
+                    hint="Referencia interna de quién tomó la venta. No cambia el total ni genera comisiones."
+                  >
+                    <select
+                      id="venta-atendio"
+                      value={atendio ?? ""}
+                      onChange={(evento) => setAtendio(evento.target.value || null)}
+                      className="focus-ring h-11 w-full rounded-md border border-line bg-surface px-3 text-body text-ink"
+                    >
+                      <option value="">Sin atribuir</option>
+                      {acceso?.userId &&
+                      !equipo.some((miembro) => miembro.usuarioId === acceso.userId) ? (
+                        <option value={acceso.userId}>Vos</option>
+                      ) : null}
+                      {equipo.map((miembro) => (
+                        <option key={miembro.usuarioId} value={miembro.usuarioId}>
+                          {miembro.nombre ?? miembro.email ?? "Miembro"}
+                          {miembro.usuarioId === acceso?.userId ? " (vos)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                ) : null}
 
                 {/* Resumen visual del plan */}
                 <div className="rounded-lg border border-accent/25 bg-accent-soft/40 px-3 py-3">

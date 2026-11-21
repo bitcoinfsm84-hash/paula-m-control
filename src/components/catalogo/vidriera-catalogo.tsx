@@ -20,6 +20,8 @@ import {
 } from "./carrito";
 import { CarritoConsulta } from "./carrito-consulta";
 import { useCarritoCatalogo } from "./useCarritoCatalogo";
+import { InteresesComprador } from "./intereses-comprador";
+import { filtrarPorIntereses } from "./intereses";
 import { conteosPorFiltro, textoVacioFiltro } from "./filtros";
 import { TarjetaProducto } from "./tarjeta-producto";
 import { CarruselDestacados } from "./CarruselDestacados";
@@ -81,6 +83,8 @@ export function VidrieraCatalogo({
   // E4: favoritos persistidos en el dispositivo.
   const [favoritos, setFavoritos] = useState<string[]>([]);
   const [soloGuardados, setSoloGuardados] = useState(false);
+  // P4: categorías elegidas en "¿Qué estás buscando?" (sólo en esta visita).
+  const [categoriasInteres, setCategoriasInteres] = useState<string[]>([]);
 
   useEffect(() => {
     setFavoritos(leerFavoritos());
@@ -98,14 +102,23 @@ export function VidrieraCatalogo({
 
   const filtrados = useMemo(() => {
     const base = soloGuardados
-      ? filtrarCatalogo(
-          visibles.filter((producto) => favoritosSet.has(producto.id)),
-          busqueda,
-          categoria,
-        )
-      : filtrarCatalogo(visibles, busqueda, categoria);
-    return filtrarPorPromocion(base, filtroRapido);
-  }, [visibles, busqueda, categoria, filtroRapido, soloGuardados, favoritosSet]);
+      ? visibles.filter((producto) => favoritosSet.has(producto.id))
+      : visibles;
+    // P4: "Ver lo que me interesa" filtra por las categorías elegidas.
+    const porInteres = filtrarPorIntereses(base, { categorias: categoriasInteres });
+    return filtrarPorPromocion(
+      filtrarCatalogo(porInteres, busqueda, categoria),
+      filtroRapido,
+    );
+  }, [
+    visibles,
+    busqueda,
+    categoria,
+    filtroRapido,
+    soloGuardados,
+    favoritosSet,
+    categoriasInteres,
+  ]);
 
   // Fase 50: cuántos productos hay detrás de cada chip, para no mostrar botones
   // que llevan a una grilla vacía sin explicación.
@@ -140,6 +153,7 @@ export function VidrieraCatalogo({
     setCategoria(null);
     setFiltroRapido(null);
     setSoloGuardados(false);
+    setCategoriasInteres([]);
   };
 
   return (
@@ -349,6 +363,24 @@ export function VidrieraCatalogo({
         ) : null}
       </div>
 
+      {categoriasInteres.length > 0 ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/40 bg-accent-soft/40 px-3 py-2 text-sm">
+          <span className="text-ink-2">
+            Mostrando lo que te interesa:{" "}
+            <span className="font-semibold text-ink">
+              {categoriasInteres.join(", ")}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setCategoriasInteres([])}
+            className="focus-ring rounded-md px-2 py-1 text-sm font-semibold text-accent hover:underline"
+          >
+            Ver todo el catálogo
+          </button>
+        </div>
+      ) : null}
+
       <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-7 sm:mt-6 md:grid-cols-3 md:gap-x-4 md:gap-y-9 xl:grid-cols-4">
         {filtrados.map((producto) => (
           <li key={producto.id} className="min-w-0">
@@ -399,6 +431,16 @@ export function VidrieraCatalogo({
           </button>
         </div>
       ) : null}
+
+      {/* P4: intereses opcionales del comprador (sólo en el dispositivo). */}
+      <InteresesComprador
+        categorias={categorias}
+        onVerInteres={(elegidas) => {
+          setCategoriasInteres(elegidas);
+          setSoloGuardados(false);
+        }}
+        onVerTodo={() => setCategoriasInteres([])}
+      />
 
       {/* E3: barra del carrito + consulta (el catálogo no vende ni cobra). */}
       {carrito.length > 0 ? (

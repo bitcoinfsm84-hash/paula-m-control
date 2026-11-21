@@ -80,7 +80,8 @@ export function VentasPorLink() {
             Sirve para medir el rendimiento de los links (por ejemplo, los de las
             empleadas). <strong className="text-ink">No genera comisiones ni
             liquidaciones</strong>: la liquidación es exclusiva de las
-            revendedoras.
+            revendedoras. <span className="text-ink">“Cargó”</span> es la cuenta
+            que registró la venta.
           </p>
         </div>
       </Card>
@@ -129,11 +130,12 @@ export function VentasPorLink() {
       ) : (
         <Card>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[34rem] border-collapse text-sm">
+            <table className="w-full min-w-[40rem] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-3">
                   <th className="px-4 py-3 font-semibold">Miembro</th>
                   <th className="px-4 py-3 font-semibold">Rol</th>
+                  <th className="px-4 py-3 font-semibold">Cargó</th>
                   <th className="px-4 py-3 text-right font-semibold">Ventas</th>
                   <th className="px-4 py-3 text-right font-semibold">Total</th>
                   <th className="px-4 py-3 text-right font-semibold">Última</th>
@@ -152,6 +154,10 @@ export function VentasPorLink() {
                     </td>
                     <td className="px-4 py-3">
                       <Badge tone="neutral">{fila.rol ?? "sin rol"}</Badge>
+                    </td>
+                    <td className="px-4 py-3 text-ink-2">
+                      {fila.cargadoPorNombre ??
+                        (fila.cargadoPor ? "Miembro del equipo" : "—")}
                     </td>
                     <td className="px-4 py-3 text-right tabular text-ink">
                       {fila.cantidad}
