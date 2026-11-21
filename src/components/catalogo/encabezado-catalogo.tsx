@@ -9,6 +9,8 @@ import { textoProductos } from "./helpers";
 export interface EncabezadoCatalogoProps {
   negocio: NegocioCatalogo;
   cantidadProductos: number;
+  /** Nombre de la vendedora del `?ref=`, ya saneado (Fase 51 / E1). */
+  vendedorNombre?: string | null;
 }
 
 /**
@@ -22,6 +24,7 @@ export interface EncabezadoCatalogoProps {
 export function EncabezadoCatalogo({
   negocio,
   cantidadProductos,
+  vendedorNombre,
 }: EncabezadoCatalogoProps) {
   const whatsapp = linkWhatsappNegocio(
     negocio.telefono,
@@ -41,6 +44,12 @@ export function EncabezadoCatalogo({
           <p className="tabular mt-1 text-sm text-ink-3">
             {textoProductos(cantidadProductos)}
           </p>
+          {vendedorNombre ? (
+            <p className="mt-0.5 text-sm text-ink-3">
+              Recomendado por{" "}
+              <span className="font-semibold text-ink-2">{vendedorNombre}</span>
+            </p>
+          ) : null}
         </div>
       </div>
 

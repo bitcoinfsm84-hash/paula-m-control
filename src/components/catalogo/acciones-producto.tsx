@@ -5,7 +5,10 @@ import { Check, Copy, MessageCircle } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
-  linkWhatsappCompraProducto,
+  destinoWhatsapp,
+  limpiarNombreVendedor,
+  linkWhatsapp,
+  mensajeCompraProducto,
   preciosProducto,
   urlAbsoluta,
   urlProducto,
@@ -81,6 +84,7 @@ export function AccionesProducto({
 }: AccionesProductoProps) {
   const [origen, setOrigen] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
+  const [mensajeCopiado, setMensajeCopiado] = useState(false);
   const [errorCopia, setErrorCopia] = useState(false);
   const [vendedor, setVendedor] = useState<DatosVendedor | null>(null);
 
@@ -108,6 +112,12 @@ export function AccionesProducto({
     return () => window.clearTimeout(timer);
   }, [copiado]);
 
+  useEffect(() => {
+    if (!mensajeCopiado) return;
+    const timer = window.setTimeout(() => setMensajeCopiado(false), 2200);
+    return () => window.clearTimeout(timer);
+  }, [mensajeCopiado]);
+
   const rutaCanonica = urlProducto(
     negocio.slug,
     producto.slug ?? producto.id,
@@ -120,17 +130,25 @@ export function AccionesProducto({
   const url = origen ? urlAbsoluta(rutaVenta, origen) : rutaVenta;
   // El mensaje usa el precio que ve la clienta: la oferta si está vigente.
   const { contadoVigente, resumenCuotas } = preciosProducto(producto);
-  const whatsapp = linkWhatsappCompraProducto(
-    vendedor?.telefono ?? negocio.telefono,
+  // Fase 51 / E1: una sola regla de destino (vendedora → negocio → copiar).
+  const destino = destinoWhatsapp(negocio, vendedor);
+  const nombreVendedor = limpiarNombreVendedor(vendedor?.nombre);
+  const mensaje = mensajeCompraProducto(
     producto.nombre,
     producto.codigo,
     contadoVigente,
     url,
     referidoVisible,
     colorSeleccionado,
-    vendedor?.nombre,
+    nombreVendedor,
     resumenCuotas,
   );
+  const whatsapp = destino ? linkWhatsapp(destino.telefono, mensaje) : null;
+
+  async function copiarMensaje() {
+    const ok = await copiarTexto(mensaje);
+    setMensajeCopiado(ok);
+  }
 
   async function copiarLink() {
     const absoluta =
@@ -171,7 +189,36 @@ export function AccionesProducto({
           />
           Comprar por WhatsApp
         </a>
-      ) : null}
+      ) : (
+        <div className="space-y-2">
+          <Button
+            type="button"
+            variant="primary"
+            size="lg"
+            fullWidth
+            onClick={() => void copiarMensaje()}
+            className="min-h-[56px] gap-2 text-[1.0625rem]"
+            iconLeft={
+              mensajeCopiado ? (
+                <Check aria-hidden="true" className="h-5 w-5" strokeWidth={2} />
+              ) : (
+                <MessageCircle
+                  aria-hidden="true"
+                  className="h-5 w-5"
+                  strokeWidth={1.9}
+                />
+              )
+            }
+          >
+            {mensajeCopiado ? "¡Mensaje copiado!" : "Copiar mensaje para WhatsApp"}
+          </Button>
+          <p className="text-center text-xs text-ink-3">
+            {destino
+              ? "Copiá el mensaje y envialo por WhatsApp."
+              : "El negocio no tiene un teléfono cargado: copiá el mensaje y envialo a mano."}
+          </p>
+        </div>
+      )}
 
       <Button
         type="button"

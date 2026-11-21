@@ -241,6 +241,81 @@ export function linkWhatsappCompartir(texto: string): string {
   return `https://wa.me/?text=${encodeURIComponent(texto.trim())}`;
 }
 
+/* -------------------------------------------------------------------------- */
+/* Identidad de la vendedora y destino del WhatsApp (Fase 51 / E1-E2)         */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Nombre visible de la vendedora: recorta, colapsa espacios y quita
+ * caracteres de control/HTML. Nunca se interpreta como markup.
+ */
+export function limpiarNombreVendedor(
+  valor: string | null | undefined,
+): string | null {
+  const texto = String(valor ?? "")
+    .replace(/[\u0000-\u001f\u007f<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60);
+  return texto || null;
+}
+
+/**
+ * ¿Qué cuenta debe recibir el WhatsApp del catálogo?
+ *
+ * Regla única: la vendedora del `?ref=` si tiene teléfono; si no, el negocio;
+ * si no hay ninguno, `null` (la UI ofrece copiar el mensaje a mano).
+ */
+export interface DestinoWhatsapp {
+  /** Teléfono ya normalizado para `wa.me`. */
+  telefono: string;
+  /** Nombre a saludar/mostrar (saneado). */
+  nombre: string | null;
+  origen: "vendedora" | "negocio";
+}
+
+export function destinoWhatsapp(
+  negocio: { telefono?: string | null; nombre_negocio?: string | null },
+  vendedor?: { telefono?: string | null; nombre?: string | null } | null,
+): DestinoWhatsapp | null {
+  const telefonoVendedora = normalizarWhatsapp(vendedor?.telefono);
+  if (telefonoVendedora) {
+    return {
+      telefono: telefonoVendedora,
+      nombre: limpiarNombreVendedor(vendedor?.nombre),
+      origen: "vendedora",
+    };
+  }
+
+  const telefonoNegocio = normalizarWhatsapp(negocio?.telefono);
+  if (telefonoNegocio) {
+    return {
+      telefono: telefonoNegocio,
+      nombre: limpiarNombreVendedor(negocio?.nombre_negocio),
+      origen: "negocio",
+    };
+  }
+
+  return null;
+}
+
+/**
+ * `?ref=` que debe llevar un link compartido desde el panel.
+ *
+ * Revendedoras y empleadas comparten con su propio uuid (atribución de
+ * contacto); la dueña no necesita atribuirse a sí misma.
+ */
+export function referidoParaCompartir(
+  rol: string | null | undefined,
+  userId: string | null | undefined,
+): string | null {
+  const id = String(userId ?? "").trim();
+  if (!id) return null;
+  if (rol === "revendedor" || rol === "empleado") return id;
+  return null;
+}
+
+
 /**
  * Texto para compartir un producto desde la app privada.
  *

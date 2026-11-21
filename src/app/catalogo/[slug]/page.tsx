@@ -12,12 +12,14 @@ import {
   imagenParaCompartir,
 } from "@/components/catalogo/helpers";
 import {
+  limpiarNombreVendedor,
   linkWhatsappNegocio,
   normalizarReferido,
   productosVisibles,
   urlCatalogo,
 } from "@/lib/catalogo";
 import { consultarCatalogoPublico } from "@/lib/catalogoNube";
+import { obtenerDatosVendedor } from "@/lib/vendedoresNube";
 
 /**
  * Catálogo público de un negocio: la vidriera que se comparte por WhatsApp.
@@ -111,12 +113,18 @@ export default async function CatalogoPublicoPage({
   const { negocio, productos } = datos.datos;
   const visibles = productosVisibles(productos);
 
+  // Fase 51 / E1: si el link vino de una vendedora, se muestra su nombre en el
+  // encabezado. La RPC valida que sea miembro activo del negocio; si no, null.
+  const vendedor = referido ? await obtenerDatosVendedor(negocio.slug, referido) : null;
+  const vendedorNombre = limpiarNombreVendedor(vendedor?.nombre);
+
   return (
     <TemaCatalogo tema={negocio.tema_catalogo}>
       <div className="pb-4 sm:pb-6">
       <EncabezadoCatalogo
         negocio={negocio}
         cantidadProductos={visibles.length}
+        vendedorNombre={vendedorNombre}
       />
 
       {visibles.length === 0 ? (

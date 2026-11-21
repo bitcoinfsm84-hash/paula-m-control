@@ -46,6 +46,7 @@ import {
   linkWhatsappCompartir,
   mensajeCompartirProducto,
   preciosProducto,
+  referidoParaCompartir,
   urlAbsoluta,
   urlCatalogo,
   urlProducto,
@@ -166,8 +167,9 @@ export default function ProductosPage() {
     }
   };
 
-  const referidoPropio =
-    acceso?.rol === "revendedor" ? acceso.userId : null;
+  // Fase 51 / E2: revendedoras y empleadas comparten con su propio `?ref=`
+  // (atribución de contacto). La dueña no se atribuye a sí misma.
+  const referidoPropio = referidoParaCompartir(acceso?.rol, acceso?.userId);
 
   const urlCatalogoAbsoluta = (): string | null => {
     if (!slug) return null;
@@ -307,11 +309,24 @@ export default function ProductosPage() {
       url,
       preciosProducto(producto).resumenCuotas,
     );
-    window.open(
-      linkWhatsappCompartir(texto),
-      "_blank",
-      "noopener,noreferrer",
-    );
+    // Fase 51 / E2: abrimos sin `noopener` para poder detectar el bloqueo de
+    // popups (con `noopener` el navegador devuelve null SIEMPRE) y anulamos el
+    // opener a mano para mantener la seguridad.
+    const ventana = window.open(linkWhatsappCompartir(texto), "_blank");
+    if (ventana) {
+      try {
+        ventana.opener = null;
+      } catch {
+        /* algunos navegadores lo bloquean: no es crítico */
+      }
+      return;
+    }
+    toast({
+      title: "El navegador bloqueó WhatsApp",
+      description:
+        "Habilitá las ventanas emergentes para este sitio y volvé a intentar.",
+      tone: "info",
+    });
   };
 
   const cerrarModal = () => {
@@ -687,21 +702,31 @@ export default function ProductosPage() {
                         </p>
                       )}
                       <div className="flex shrink-0 items-center gap-1">
-                        {producto.stock_actual > 0 ? (
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => compartirProducto(producto)}
-                            aria-label={`Compartir ${producto.nombre} por WhatsApp`}
-                            title="Compartir por WhatsApp"
-                          >
-                            <MessageCircle
-                              className="h-4 w-4"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                          </Button>
-                        ) : null}
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => compartirProducto(producto)}
+                          aria-label={
+                            producto.stock_actual > 0
+                              ? `Compartir ${producto.nombre} por WhatsApp`
+                              : `No se puede compartir ${producto.nombre}: está agotado`
+                          }
+                          title={
+                            producto.stock_actual > 0
+                              ? "Compartir por WhatsApp"
+                              : "Agotado: no se comparte en el catálogo"
+                          }
+                        >
+                          <MessageCircle
+                            className={
+                              producto.stock_actual > 0
+                                ? "h-4 w-4"
+                                : "h-4 w-4 text-ink-3"
+                            }
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        </Button>
                         {editarProductos ? (
                           <>
                             <ReemplazarFotoProducto
