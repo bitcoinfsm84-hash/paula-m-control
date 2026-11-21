@@ -48,6 +48,7 @@ Resultado esperado: **exit code 0** en cada paso. La matriz RLS imprime
 | `310_radar_demanda.sql` | Fase 61: búsquedas sin resultado (freno 10 min), radar y stock quieto sólo admin. |
 | `320_galeria_productos.sql` | Fase 62: columna `imagenes`, galería en RPC públicas y tope de 10. |
 | `330_semaforo_fotos.sql` | Fase 63: columnas del semáforo de fotos, constraint y no exposición pública. |
+| `340_guardar_combo_sondeos.sql` | Fase 64: `guardar_combo` atómico y sondeos (crear/votar/cerrar). |
 ## Fase A — Founders / Lifetime (`240_founders_lifetime.sql`)
 
 Requiere la Fase 24 (`fase24-tools-saas.sql`) aplicada antes. Secuencia completa:
@@ -255,6 +256,19 @@ veces, para comprobar idempotencia). Resultado esperado:
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase63-semaforo-fotos.sql -Name pr
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase63-semaforo-fotos.sql -Name pr # idempotencia
 .\.pgtest\pg.ps1 exec -File supabase\tests\local\330_semaforo_fotos.sql -Name pr
+```
+
+## Fase 64 — Combos atómicos + sondeos (`340_guardar_combo_sondeos.sql`)
+
+Requiere la cadena hasta la Fase 63, más `fase64-guardar-combo-sondeos.sql`
+(dos veces, para comprobar idempotencia). Resultado esperado:
+`COMBOS ATÓMICOS + SONDEOS (FASE 64): 11 verificaciones, TODO OK`.
+
+```powershell
+# ... misma cadena que arriba hasta fase63 ...
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase64-guardar-combo-sondeos.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase64-guardar-combo-sondeos.sql -Name pr # idempotencia
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\340_guardar_combo_sondeos.sql -Name pr
 ```
 
 ## Los 3 modos del backfill (script automático)

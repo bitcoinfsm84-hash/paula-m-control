@@ -28,7 +28,9 @@ import { conteosPorFiltro, textoVacioFiltro } from "./filtros";
 import { SugerenciaDiscreta } from "./sugerencia-discreta";
 import { sugerenciasDe } from "./sugerencias";
 import { ComboPublicoModal } from "./combo-publico";
+import { SondeoDemanda } from "./sondeo-demanda";
 import { TiraFavoritos } from "./tira-favoritos";
+import type { SondeoPublico } from "@/lib/sondeos";
 import { registrarFavoritoPublico, favoritoYaContadoEnEsteDispositivo } from "@/lib/favoritosNube";
 import { contarFavoritos } from "@/lib/favoritosContador";
 import { registrarBusquedaPublica } from "@/lib/radarNube";
@@ -54,6 +56,8 @@ export interface VidrieraCatalogoProps {
   favoritosTop?: ProductoFavorito[];
   /** F2: slug/id de combo a abrir desde `?combo=` al montar. */
   comboInicial?: string | null;
+  /** F3b: sondeo de demanda activo (opcional). */
+  sondeo?: SondeoPublico | null;
 }
 
 /**
@@ -77,6 +81,7 @@ export function VidrieraCatalogo({
   combos = [],
   favoritosTop = [],
   comboInicial,
+  sondeo,
 }: VidrieraCatalogoProps) {
   const visibles = useMemo(() => productosVisibles(productos), [productos]);
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
@@ -636,6 +641,9 @@ export function VidrieraCatalogo({
           </ul>
         </section>
       ) : null}
+
+      {/* F3b: sondeo de demanda (si hay uno activo). */}
+      {sondeo ? <SondeoDemanda sondeo={sondeo} /> : null}
 
       {/* P4: intereses opcionales del comprador (sólo en el dispositivo). */}
       <div id="intereses-comprador" className="scroll-mt-24">

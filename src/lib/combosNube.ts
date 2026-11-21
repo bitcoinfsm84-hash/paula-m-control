@@ -1,4 +1,4 @@
-import { getSupabaseClient, getSupabaseSession } from "@/lib/supabase/client";
+import { getSupabaseClient } from "@/lib/supabase/client";
 import { getSupabasePublico } from "@/lib/supabase/publico";
 import { fechaHoyBaseDatos } from "@/lib/producto";
 import type { ComboCatalogo, ItemComboCatalogo } from "@/lib/combos";
@@ -335,7 +335,7 @@ export function textoMotivoNoPublicado(
     case "menos_de_2":
       return "Necesita 2+ productos disponibles";
     default:
-      return "Visible en el catálogo";
+      return "No se publica en el catálogo";
   }
 }
 
@@ -561,62 +561,38 @@ export async function guardarComboNube(datos: EntradaCombo): Promise<ResultadoCo
     return { ok: false, error: "Un combo necesita al menos 2 productos." };
   }
 
-  const sesion = await getSupabaseSession();
-  const userId = sesion?.user?.id ?? null;
-
-  const fila = {
-    negocio_id: datos.negocioId,
-    nombre: limpio.nombre,
-    descripcion: limpio.descripcion,
-    imagen_url: limpio.imagenUrl,
-    etiqueta: limpio.etiqueta,
-    descuento_pct: limpio.descuento,
-    activo: datos.activo,
-    actualizado_en: new Date().toISOString(),
-  };
-
   try {
-    let comboId = datos.id?.trim() || null;
+    // Fase 64: una sola transacción en la base (combo + ítems atómicos).
+    const { data, error } = await cliente.rpc("guardar_combo", {
+      p_id: datos.id?.trim() || null,
+      p_negocio_id: datos.negocioId,
+      p_nombre: limpio.nombre,
+      p_descripcion: limpio.descripcion,
+      p_imagen_url: limpio.imagenUrl,
+      p_etiqueta: limpio.etiqueta,
+      p_descuento_pct: limpio.descuento,
+      p_activo: datos.activo,
+      p_items: limpio.items.map((item) => ({
+        producto_id: item.productoId,
+        cantidad: item.cantidad,
+      })),
+    });
 
-    if (comboId) {
-      // A7: en edición NO se toca `creado_por` (queda quien lo creó).
-      const { data, error } = await cliente
-        .from("combos")
-        .update(fila)
-        .eq("id", comboId)
-        .select("id")
-        .maybeSingle();
-      if (error) return { ok: false, error: error.message };
-      if (!data) return { ok: false, error: "No tenés permiso para editar este combo." };
-    } else {
-      const { data, error } = await cliente
-        .from("combos")
-        .insert({ ...fila, ...(userId ? { creado_por: userId } : {}) })
-        .select("id")
-        .maybeSingle();
-      if (error) return { ok: false, error: error.message };
-      comboId = texto(data?.id);
-      if (!comboId) return { ok: false, error: "La base no devolvió el combo." };
+    if (error) {
+      if (esFuncionInexistente(error)) {
+        return {
+          ok: false,
+          error:
+            "Falta aplicar la Fase 64 en Supabase (guardar_combo). Aplicá el SQL y recargá el schema cache.",
+        };
+      }
+      return { ok: false, error: error.message };
     }
 
-    const { error: errorBorrar } = await cliente
-      .from("combo_items")
-      .delete()
-      .eq("combo_id", comboId);
-    if (errorBorrar) return { ok: false, id: comboId, error: errorBorrar.message };
-
-    const filas = limpio.items.map((item, indice) => ({
-      combo_id: comboId,
-      negocio_id: datos.negocioId,
-      producto_id: item.productoId,
-      cantidad: item.cantidad,
-      orden: indice,
-    }));
-
-    const { error: errorItems } = await cliente.from("combo_items").insert(filas);
-    if (errorItems) return { ok: false, id: comboId, error: errorItems.message };
-
-    return { ok: true, id: comboId };
+    const fila = comoObjeto(Array.isArray(data) ? data[0] : data);
+    const id = fila ? texto(fila.id) : null;
+    if (!id) return { ok: false, error: "La base no devolvió el combo." };
+    return { ok: true, id };
   } catch (fallo) {
     return {
       ok: false,
