@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, Search, SearchX, X } from "lucide-react";
+import { Check, ChevronDown, Heart, Search, SearchX, ShoppingBag, X } from "lucide-react";
 
 import {
   categoriasCatalogo,
@@ -12,6 +12,18 @@ import {
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
+import { formatMoney } from "@/lib/format";
+import {
+  agregarAlCarrito,
+  ajustarCantidad,
+  alternarFavorito,
+  guardarFavoritos,
+  leerFavoritos,
+  quitarDelCarrito,
+  resumenCarrito,
+  type ItemCarrito,
+} from "./carrito";
+import { CarritoConsulta } from "./carrito-consulta";
 import { conteosPorFiltro, textoVacioFiltro } from "./filtros";
 import { TarjetaProducto } from "./tarjeta-producto";
 import { CarruselDestacados } from "./CarruselDestacados";
@@ -21,20 +33,29 @@ export interface VidrieraCatalogoProps {
   productos: ProductoCatalogo[];
   /** `?ref=` de la URL: se propaga a cada ficha para la atribución. */
   referido?: string | null;
+  /** Teléfono de la vendedora del `?ref=` (para el destino del WhatsApp). */
+  vendedorTelefono?: string | null;
+  /** Nombre de la vendedora del `?ref=` (ya saneado en el servidor). */
+  vendedorNombre?: string | null;
 }
 
 /**
- * Vidriera con filtros por categoría (Fase 7).
+ * Vidriera con filtros por categoría (Fase 7) + carrito de consulta (Fase 51).
  *
  * Es el único bloque interactivo del catálogo: filtra en memoria, sin recargar
  * ni volver a pedir la RPC. La grilla es 2 columnas en celular (tipo Instagram),
  * 3 en tablet y 4 en escritorio. Los productos sin stock se descartan acá
  * además de la RPC, para que nunca quede una tarjeta vacía.
+ *
+ * El carrito vive en memoria (no se persiste) y los favoritos en
+ * `localStorage`: el catálogo no vende ni cobra, sólo arma una consulta.
  */
 export function VidrieraCatalogo({
   negocio,
   productos,
   referido,
+  vendedorTelefono,
+  vendedorNombre,
 }: VidrieraCatalogoProps) {
   const visibles = useMemo(() => productosVisibles(productos), [productos]);
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
@@ -44,14 +65,49 @@ export function VidrieraCatalogo({
   const [menuCategorias, setMenuCategorias] = useState(false);
   const menuCategoriasRef = useRef<HTMLDivElement>(null);
 
-  const filtrados = useMemo(
-    () =>
-      filtrarPorPromocion(
-        filtrarCatalogo(visibles, busqueda, categoria),
-        filtroRapido,
-      ),
-    [visibles, busqueda, categoria, filtroRapido],
-  );
+  // E3: carrito en memoria. E4: favoritos persistidos en el dispositivo.
+  const [carrito, setCarrito] = useState<ItemCarrito[]>([]);
+  const [carritoAbierto, setCarritoAbierto] = useState(false);
+  const [favoritos, setFavoritos] = useState<string[]>([]);
+  const [soloGuardados, setSoloGuardados] = useState(false);
+
+  useEffect(() => {
+    setFavoritos(leerFavoritos());
+  }, []);
+
+  const resumen = useMemo(() => resumenCarrito(carrito), [carrito]);
+  const favoritosSet = useMemo(() => new Set(favoritos), [favoritos]);
+
+  const agregar = (producto: ProductoCatalogo) => {
+    setCarrito((actual) => agregarAlCarrito(actual, producto));
+  };
+
+  const cambiarCantidad = (productoId: string, cantidad: number) => {
+    setCarrito((actual) => ajustarCantidad(actual, productoId, cantidad));
+  };
+
+  const quitar = (productoId: string) => {
+    setCarrito((actual) => quitarDelCarrito(actual, productoId));
+  };
+
+  const alternar = (producto: ProductoCatalogo) => {
+    setFavoritos((actual) => {
+      const siguiente = alternarFavorito(actual, producto.id);
+      guardarFavoritos(siguiente);
+      return siguiente;
+    });
+  };
+
+  const filtrados = useMemo(() => {
+    const base = soloGuardados
+      ? filtrarCatalogo(
+          visibles.filter((producto) => favoritosSet.has(producto.id)),
+          busqueda,
+          categoria,
+        )
+      : filtrarCatalogo(visibles, busqueda, categoria);
+    return filtrarPorPromocion(base, filtroRapido);
+  }, [visibles, busqueda, categoria, filtroRapido, soloGuardados, favoritosSet]);
 
   // Fase 50: cuántos productos hay detrás de cada chip, para no mostrar botones
   // que llevan a una grilla vacía sin explicación.
@@ -85,6 +141,7 @@ export function VidrieraCatalogo({
     setBusqueda("");
     setCategoria(null);
     setFiltroRapido(null);
+    setSoloGuardados(false);
   };
 
   return (
@@ -137,6 +194,36 @@ export function VidrieraCatalogo({
             </button>
           );
         })}
+
+        {favoritos.length > 0 ? (
+          <button
+            type="button"
+            aria-pressed={soloGuardados}
+            onClick={() => setSoloGuardados((valor) => !valor)}
+            className={
+              soloGuardados
+                ? "focus-ring inline-flex items-center gap-1.5 rounded-full border border-danger bg-danger px-3 py-2 text-sm font-semibold text-surface"
+                : "focus-ring inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
+            }
+          >
+            <Heart
+              aria-hidden="true"
+              className={soloGuardados ? "h-4 w-4 fill-current" : "h-4 w-4"}
+              strokeWidth={1.9}
+            />
+            Guardados
+            <span
+              aria-hidden="true"
+              className={
+                soloGuardados
+                  ? "tabular rounded-full bg-surface/25 px-1.5 text-[11px] font-semibold"
+                  : "tabular rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold text-ink-3"
+              }
+            >
+              {favoritos.length}
+            </span>
+          </button>
+        ) : null}
       </div>
 
       <div className="mt-7 flex items-baseline justify-between gap-4 border-b border-line pb-2 sm:mt-8">
@@ -271,6 +358,12 @@ export function VidrieraCatalogo({
               negocio={negocio}
               producto={producto}
               referido={referido}
+              onAgregar={agregar}
+              cantidadEnCarrito={
+                carrito.find((item) => item.producto.id === producto.id)?.cantidad ?? 0
+              }
+              favorito={favoritosSet.has(producto.id)}
+              onFavorito={alternar}
             />
           </li>
         ))}
@@ -279,25 +372,72 @@ export function VidrieraCatalogo({
       {filtrados.length === 0 ? (
         <div className="mt-6 flex flex-col items-center rounded-xl border border-line bg-surface px-6 py-10 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-accent-soft text-accent">
-            <SearchX aria-hidden="true" className="h-7 w-7" strokeWidth={1.7} />
+            {soloGuardados ? (
+              <Heart aria-hidden="true" className="h-7 w-7" strokeWidth={1.7} />
+            ) : (
+              <SearchX aria-hidden="true" className="h-7 w-7" strokeWidth={1.7} />
+            )}
           </span>
           <h3 className="mt-4 font-display text-xl text-ink">
-            {vacio ? vacio.titulo : "No encontramos nada con esa búsqueda"}
+            {soloGuardados && favoritos.length === 0 && !vacio
+              ? "Todavía no guardaste productos"
+              : vacio
+                ? vacio.titulo
+                : "No encontramos nada con esa búsqueda"}
           </h3>
           <p className="mt-1 max-w-xs text-sm text-ink-2">
-            {vacio
-              ? vacio.detalle
-              : "Probá con otra palabra o quitá el filtro de categoría."}
+            {soloGuardados && favoritos.length === 0 && !vacio
+              ? "Tocá el corazón de un producto para volver a encontrarlo acá."
+              : vacio
+                ? vacio.detalle
+                : "Probá con otra palabra o quitá el filtro de categoría."}
           </p>
           <button
             type="button"
             onClick={limpiarFiltros}
             className="focus-ring mt-5 inline-flex min-h-[44px] items-center justify-center rounded-md bg-ink px-5 text-sm font-semibold text-paper transition hover:bg-ink-2"
           >
-            {vacio ? "Ver todas las prendas" : "Limpiar búsqueda"}
+            {soloGuardados || vacio ? "Ver todas las prendas" : "Limpiar búsqueda"}
           </button>
         </div>
       ) : null}
+
+      {/* E3: barra del carrito + consulta (el catálogo no vende ni cobra). */}
+      {carrito.length > 0 ? (
+        <>
+          <div className="h-20" aria-hidden="true" />
+          <div className="fixed inset-x-3 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-2xl sm:inset-x-auto sm:left-1/2 sm:w-[min(36rem,calc(100vw-2rem))] sm:-translate-x-1/2">
+          <button
+            type="button"
+            onClick={() => setCarritoAbierto(true)}
+            className="focus-ring flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl border border-white/15 bg-ink px-4 text-paper shadow-2xl transition hover:opacity-95"
+          >
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <ShoppingBag aria-hidden="true" className="h-5 w-5" />
+              {resumen.unidades} {resumen.unidades === 1 ? "unidad" : "unidades"}
+              <span className="text-paper/60">·</span>
+              <span className="tabular">{formatMoney(resumen.total)}</span>
+            </span>
+            <span className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-surface">
+              Ver consulta
+            </span>
+          </button>
+          </div>
+        </>
+      ) : null}
+
+      <CarritoConsulta
+        open={carritoAbierto}
+        onClose={() => setCarritoAbierto(false)}
+        items={carrito}
+        onCantidad={cambiarCantidad}
+        onQuitar={quitar}
+        onVaciar={() => setCarrito([])}
+        negocio={negocio}
+        vendedorTelefono={vendedorTelefono}
+        vendedorNombre={vendedorNombre}
+        referido={referido}
+      />
     </section>
   );
 }

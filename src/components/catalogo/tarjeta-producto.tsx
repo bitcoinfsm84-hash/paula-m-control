@@ -1,8 +1,10 @@
+"use client";
+
 import Link from "next/link";
+import { Heart, Plus, ShoppingBag } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import {
-  etiquetaDisponibilidad,
   precioCatalogo,
   preciosProducto,
   textoCuotas,
@@ -10,6 +12,7 @@ import {
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
+import { textoEscasez } from "./carrito";
 import { ImagenProducto } from "./imagen-producto";
 
 export interface TarjetaProductoProps {
@@ -17,21 +20,32 @@ export interface TarjetaProductoProps {
   producto: ProductoCatalogo;
   /** Nombre de quien recomendó (llega por `?ref=` y se propaga a la ficha). */
   referido?: string | null;
+  /** E3: agrega al carrito (sin salir de la vidriera). */
+  onAgregar?: (producto: ProductoCatalogo) => void;
+  /** E3: unidades ya elegidas en el carrito. */
+  cantidadEnCarrito?: number;
+  /** E4: favoritos guardados en el dispositivo. */
+  favorito?: boolean;
+  onFavorito?: (producto: ProductoCatalogo) => void;
 }
 
 /**
  * Ficha de la vidriera estilo Instagram: foto 4:5, nombre a una línea y precio.
  *
  * La imagen y el nombre son UN solo link a la ficha (sin links anidados). El
- * aviso de stock aparece solo con 1 o 2 unidades, en tono danger/terracota; los
- * productos sin stock no llegan acá (la RPC y la grilla los descartan).
+ * aviso de stock aparece con 1 a 3 unidades (dato real), y las acciones de
+ * carrito/favoritos se muestran solo cuando la vidriera pasa los callbacks.
  */
 export function TarjetaProducto({
   negocio,
   producto,
   referido,
+  onAgregar,
+  cantidadEnCarrito = 0,
+  favorito = false,
+  onFavorito,
 }: TarjetaProductoProps) {
-  const disponibilidad = etiquetaDisponibilidad(producto.stock_actual);
+  const escasez = textoEscasez(producto.stock_actual);
   const codigo = producto.codigo?.trim();
   const etiquetas = producto.etiquetas ?? [];
   // Fase 41: una sola regla para los dos precios (contado con oferta + cuotas).
@@ -85,6 +99,27 @@ export function TarjetaProducto({
             ))}
           </div>
         ) : null}
+
+        {onFavorito ? (
+          <button
+            type="button"
+            onClick={() => onFavorito(producto)}
+            aria-pressed={favorito}
+            aria-label={
+              favorito
+                ? `Quitar ${producto.nombre} de guardados`
+                : `Guardar ${producto.nombre} para después`
+            }
+            title={favorito ? "Quitar de guardados" : "Guardar para después"}
+            className="focus-ring absolute right-2 top-2 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface/90 text-ink shadow-sm backdrop-blur-sm transition hover:bg-surface"
+          >
+            <Heart
+              aria-hidden="true"
+              className={favorito ? "h-4 w-4 fill-danger text-danger" : "h-4 w-4"}
+              strokeWidth={1.9}
+            />
+          </button>
+        ) : null}
       </div>
 
       <div className="flex flex-1 flex-col p-3 pt-2.5 sm:p-4 sm:pt-3">
@@ -112,9 +147,9 @@ export function TarjetaProducto({
               {precioCatalogo(producto.precio_venta)}
             </span>
           )}
-          {disponibilidad ? (
+          {escasez ? (
             <Badge tone="danger" className="shrink-0 text-[0.65rem]">
-              {disponibilidad}
+              {escasez}
             </Badge>
           ) : null}
         </div>
@@ -137,6 +172,26 @@ export function TarjetaProducto({
             Código:{" "}
             <span className="font-mono text-ink">{codigo}</span>
           </p>
+        ) : null}
+
+        {onAgregar ? (
+          <button
+            type="button"
+            onClick={() => onAgregar(producto)}
+            className="focus-ring mt-3 inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-2 text-sm font-semibold text-ink transition hover:border-line-strong hover:bg-surface-2"
+          >
+            {cantidadEnCarrito > 0 ? (
+              <>
+                <ShoppingBag aria-hidden="true" className="h-4 w-4" strokeWidth={1.9} />
+                En el carrito · {cantidadEnCarrito}
+              </>
+            ) : (
+              <>
+                <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+                Agregar
+              </>
+            )}
+          </button>
         ) : null}
       </div>
     </article>

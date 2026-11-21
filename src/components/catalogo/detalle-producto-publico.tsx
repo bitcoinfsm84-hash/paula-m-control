@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, CreditCard, RefreshCw, Ruler, Truck } from "lucide-react";
 
 import { AccionesProducto } from "@/components/catalogo/acciones-producto";
+import { TarjetaProducto } from "@/components/catalogo/tarjeta-producto";
 import { ZoomImagenProducto } from "@/components/catalogo/zoom-imagen-producto";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -63,6 +64,8 @@ export interface DetalleProductoPublicoProps {
   producto: ProductoCatalogo;
   referido?: string | null;
   urlVolver: string;
+  /** E4: mismos productos de la categoría (con stock) para seguir mirando. */
+  relacionados?: ProductoCatalogo[];
 }
 
 export function DetalleProductoPublico({
@@ -70,6 +73,7 @@ export function DetalleProductoPublico({
   producto,
   referido,
   urlVolver,
+  relacionados = [],
 }: DetalleProductoPublicoProps) {
   const variantes = producto.variantes ?? [];
   const [colorSeleccionado, setColorSeleccionado] = useState<string | null>(
@@ -308,6 +312,24 @@ export function DetalleProductoPublico({
           </Link>
         </div>
       </div>
+
+      {/* E4: relacionados de la misma categoría, para seguir mirando. */}
+      {relacionados.length > 0 ? (
+        <section className="mt-10 border-t border-line pt-6">
+          <h2 className="eyebrow">También te puede interesar</h2>
+          <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
+            {relacionados.map((fila) => (
+              <li key={fila.id} className="min-w-0">
+                <TarjetaProducto
+                  negocio={negocio}
+                  producto={fila}
+                  referido={referido}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <Sheet
         open={guiaAbierta}

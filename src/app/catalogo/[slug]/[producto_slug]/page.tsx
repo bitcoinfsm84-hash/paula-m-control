@@ -14,10 +14,12 @@ import {
   esUuidProducto,
   normalizarReferido,
   precioCatalogo,
+  productosVisibles,
   urlCatalogo,
   urlProducto,
 } from "@/lib/catalogo";
-import { consultarProductoPublico } from "@/lib/catalogoNube";
+import { consultarCatalogoPublico, consultarProductoPublico } from "@/lib/catalogoNube";
+import { relacionadosDe } from "@/components/catalogo/carrito";
 
 /**
  * Ficha pública de un producto.
@@ -36,6 +38,7 @@ interface ProductoPageProps {
 }
 
 const leerProducto = cache(consultarProductoPublico);
+const leerCatalogo = cache(consultarCatalogoPublico);
 
 export async function generateMetadata({
   params,
@@ -114,6 +117,14 @@ export default async function ProductoPublicoPage({
     ? `${urlCatalogo(negocio.slug)}?ref=${encodeURIComponent(referido)}`
     : urlCatalogo(negocio.slug);
 
+  // E4: relacionados de la misma categoría (con stock real). Se reutiliza la
+  // lectura del catálogo por request; si falla, la ficha sigue funcionando.
+  const catalogo = await leerCatalogo(slug);
+  const relacionados =
+    catalogo.estado === "ok"
+      ? relacionadosDe(productosVisibles(catalogo.datos.productos), producto, 4)
+      : [];
+
   return (
     <TemaCatalogo tema={negocio.tema_catalogo}>
       <article className="pb-4 sm:pb-6">
@@ -140,6 +151,7 @@ export default async function ProductoPublicoPage({
         producto={producto}
         referido={referido}
         urlVolver={urlVolver}
+        relacionados={relacionados}
       />
 
       {consulta.vender === "1" ? (

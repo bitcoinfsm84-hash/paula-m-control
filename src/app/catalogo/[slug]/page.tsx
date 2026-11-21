@@ -134,6 +134,8 @@ export default async function CatalogoPublicoPage({
           negocio={negocio}
           productos={visibles}
           referido={referido}
+          vendedorTelefono={vendedor?.telefono ?? null}
+          vendedorNombre={vendedorNombre}
         />
       )}
       </div>

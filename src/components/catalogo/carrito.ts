@@ -1,0 +1,321 @@
+// Imports relativos con extensión `.ts`: este módulo se testea con node --test
+// (no resuelve el alias `@/`).
+import {
+  precioCatalogo,
+  preciosProducto,
+  type NegocioCatalogo,
+  type ProductoCatalogo,
+} from "../../lib/catalogo.ts";
+
+/**
+ * Carrito y consulta del catálogo público (Fase 51 / E3-E4).
+ *
+ * El catálogo NO vende ni cobra: arma una consulta con los productos elegidos y
+ * la manda por WhatsApp a la vendedora (o al negocio). Todo vive en memoria:
+ * no se guarda nada del carrito entre visitas para no mostrar precios viejos.
+ */
+
+export interface ItemCarrito {
+  producto: ProductoCatalogo;
+  cantidad: number;
+}
+
+/** Tope de productos distintos en el carrito (mantiene el mensaje corto). */
+export const MAX_ITEMS_CARRITO = 20;
+/** Tope por producto (además del stock real). */
+export const MAX_CANTIDAD_ITEM = 99;
+/** Texto de consulta obligatorio. */
+export const MIN_CONSULTA = 10;
+export const MAX_CONSULTA = 500;
+/** Favoritos guardados en el dispositivo. */
+export const MAX_FAVORITOS = 50;
+
+const CLAVE_FAVORITOS = "pm:catalogo:favoritos";
+
+/** Stock disponible de un producto (0 si el dato es inválido). */
+function stockDe(producto: ProductoCatalogo): number {
+  const stock = Number(producto.stock_actual);
+  if (!Number.isFinite(stock)) return 0;
+  return Math.max(0, Math.trunc(stock));
+}
+
+/** Tope real por ítem: stock y tope duro. */
+function topeItem(producto: ProductoCatalogo): number {
+  return Math.min(MAX_CANTIDAD_ITEM, stockDe(producto));
+}
+
+/** ¿El producto se puede agregar? (stock > 0) */
+export function sePuedeAgregar(producto: ProductoCatalogo): boolean {
+  return stockDe(producto) > 0;
+}
+
+/**
+ * Agrega un producto (o suma cantidad). Nunca supera stock ni topes.
+ * Devuelve la misma lista si no hubo cambios.
+ */
+export function agregarAlCarrito(
+  items: readonly ItemCarrito[],
+  producto: ProductoCatalogo,
+  cantidad = 1,
+): ItemCarrito[] {
+  if (!sePuedeAgregar(producto)) return [...items];
+
+  const suma = Math.max(1, Math.trunc(Number.isFinite(cantidad) ? cantidad : 1));
+  const existente = items.find((item) => item.producto.id === producto.id);
+
+  if (existente) {
+    const nueva = Math.min(topeItem(producto), existente.cantidad + suma);
+    if (nueva === existente.cantidad) return [...items];
+    return items.map((item) =>
+      item.producto.id === producto.id ? { ...item, cantidad: nueva } : item,
+    );
+  }
+
+  if (items.length >= MAX_ITEMS_CARRITO) return [...items];
+
+  return [...items, { producto, cantidad: Math.min(suma, topeItem(producto)) }];
+}
+
+/** Fija la cantidad de un ítem (1..stock); devuelve la lista sin cambios si no existe. */
+export function ajustarCantidad(
+  items: readonly ItemCarrito[],
+  productoId: string,
+  cantidad: number,
+): ItemCarrito[] {
+  return items.map((item) => {
+    if (item.producto.id !== productoId) return item;
+    const tope = topeItem(item.producto);
+    const pedida = Math.trunc(Number.isFinite(cantidad) ? cantidad : 1);
+    return { ...item, cantidad: Math.min(tope, Math.max(1, pedida)) };
+  });
+}
+
+/** Quita un producto del carrito. */
+export function quitarDelCarrito(
+  items: readonly ItemCarrito[],
+  productoId: string,
+): ItemCarrito[] {
+  return items.filter((item) => item.producto.id !== productoId);
+}
+
+export interface ResumenCarrito {
+  /** Productos distintos. */
+  items: number;
+  /** Suma de cantidades. */
+  unidades: number;
+  /** Total a precio de contado vigente (con oferta si corresponde). */
+  total: number;
+}
+
+/** Totales del carrito (contado vigente). */
+export function resumenCarrito(items: readonly ItemCarrito[]): ResumenCarrito {
+  let unidades = 0;
+  let total = 0;
+
+  for (const item of items) {
+    const cantidad = Math.max(0, Math.trunc(Number(item.cantidad) || 0));
+    if (cantidad === 0) continue;
+    unidades += cantidad;
+    total += preciosProducto(item.producto).contadoVigente * cantidad;
+  }
+
+  return {
+    items: items.filter((item) => item.cantidad > 0).length,
+    unidades,
+    total: Math.round(total * 100) / 100,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Consulta obligatoria                                                       */
+/* -------------------------------------------------------------------------- */
+
+export type ValidacionConsulta =
+  | { ok: true; texto: string }
+  | { ok: false; error: string };
+
+/**
+ * Valida el texto de la consulta.
+ *
+ * Obligatorio (mín. 10), máx. 500, sin caracteres de control (se permite salto
+ * de línea) y sin espacios repetidos al principio/final.
+ */
+export function validarConsulta(texto: string | null | undefined): ValidacionConsulta {
+  const crudo = String(texto ?? "")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+
+  if (crudo.length < MIN_CONSULTA) {
+    return {
+      ok: false,
+      error: `Escribí tu consulta (al menos ${MIN_CONSULTA} caracteres).`,
+    };
+  }
+  if (crudo.length > MAX_CONSULTA) {
+    return { ok: false, error: `La consulta no puede superar los ${MAX_CONSULTA} caracteres.` };
+  }
+  return { ok: true, texto: crudo };
+}
+
+/**
+ * Mensaje estructurado para WhatsApp: saludo, lista con cantidades y subtotal,
+ * total, la consulta y el link del catálogo.
+ */
+export function mensajeConsultaCatalogo(opciones: {
+  items: readonly ItemCarrito[];
+  consulta: string;
+  negocio: Pick<NegocioCatalogo, "nombre_negocio" | "slug">;
+  vendedor?: { nombre?: string | null } | null;
+  url: string;
+}): string {
+  const { items, negocio, vendedor, url } = opciones;
+  const validacion = validarConsulta(opciones.consulta);
+  const consulta = validacion.ok ? validacion.texto : "";
+
+  const nombre = (vendedor?.nombre ?? "").trim() || (negocio.nombre_negocio ?? "").trim();
+  const saludo = nombre ? `¡Hola ${nombre}!` : "¡Hola!";
+
+  const lineas = items
+    .filter((item) => item.cantidad > 0)
+    .map((item) => {
+      const nombreProducto = String(item.producto.nombre ?? "").trim().slice(0, 80);
+      const precio = preciosProducto(item.producto);
+      const subtotal = precio.contadoVigente * item.cantidad;
+      const cuotas = precio.resumenCuotas ? ` (en cuotas ${precio.resumenCuotas})` : "";
+      return `• ${item.cantidad} × ${nombreProducto} — ${precioCatalogo(subtotal)}${cuotas}`;
+    });
+
+  const total = resumenCarrito(items).total;
+  const partes = [
+    `${saludo} Quiero hacer una consulta sobre estos productos del catálogo:`,
+    "",
+    ...lineas,
+    "",
+    `Total (contado): ${precioCatalogo(total)}`,
+  ];
+
+  if (consulta) {
+    partes.push("", `Mi consulta: «${consulta}»`);
+  }
+  if (url.trim()) {
+    partes.push("", `Link del catálogo: ${url.trim()}`);
+  }
+
+  return partes.join("\n");
+}
+
+/* -------------------------------------------------------------------------- */
+/* Escasez real, relacionados y favoritos                                     */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Aviso de escasez con stock real (nunca inventado).
+ *
+ * `null` cuando hay 4 o más unidades (no se muestra nada).
+ */
+export function textoEscasez(stock: number): string | null {
+  const unidades = Number.isFinite(stock) ? Math.max(0, Math.trunc(stock)) : 0;
+  if (unidades === 0) return null;
+  if (unidades === 1) return "¡Última unidad!";
+  if (unidades <= 3) return `¡Quedan ${unidades}!`;
+  return null;
+}
+
+/** Clave de categoría para comparar sin acentos ni mayúsculas. */
+function claveCategoria(valor: string | null | undefined): string {
+  return String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Productos relacionados: misma categoría, con stock, sin el actual.
+ *
+ * Ordena por precio de contado ascendente (opciones más accesibles primero) y
+ * corta en `limite`. Sin categoría o sin coincidencias, devuelve `[]`.
+ */
+export function relacionadosDe(
+  productos: readonly ProductoCatalogo[],
+  actual: ProductoCatalogo,
+  limite = 4,
+): ProductoCatalogo[] {
+  const categoria = claveCategoria(actual.categoria);
+  if (!categoria) return [];
+
+  const tope = Number.isFinite(limite) && limite > 0 ? Math.trunc(limite) : 4;
+
+  return productos
+    .filter(
+      (producto) =>
+        producto.id !== actual.id &&
+        stockDe(producto) > 0 &&
+        claveCategoria(producto.categoria) === categoria,
+    )
+    .sort(
+      (a, b) =>
+        preciosProducto(a).contadoVigente - preciosProducto(b).contadoVigente ||
+        String(a.nombre).localeCompare(String(b.nombre), "es"),
+    )
+    .slice(0, tope);
+}
+
+/** Normaliza la lista de favoritos (dedupe, ids válidos, tope). */
+export function normalizarFavoritos(valor: unknown): string[] {
+  if (!Array.isArray(valor)) return [];
+  const vistos = new Set<string>();
+  const ids: string[] = [];
+
+  for (const item of valor) {
+    if (typeof item !== "string") continue;
+    const id = item.trim();
+    if (!id || id.length > 100) continue;
+    if (vistos.has(id)) continue;
+    vistos.add(id);
+    ids.push(id);
+    if (ids.length >= MAX_FAVORITOS) break;
+  }
+
+  return ids;
+}
+
+/** Agrega o quita un id de favoritos. */
+export function alternarFavorito(
+  favoritos: readonly string[],
+  productoId: string,
+): string[] {
+  const id = String(productoId ?? "").trim();
+  if (!id) return [...favoritos];
+  return favoritos.includes(id)
+    ? favoritos.filter((favorito) => favorito !== id)
+    : normalizarFavoritos([id, ...favoritos]);
+}
+
+/** Lee los favoritos del dispositivo (nunca rompe si `localStorage` falla). */
+export function leerFavoritos(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    return normalizarFavoritos(
+      JSON.parse(window.localStorage.getItem(CLAVE_FAVORITOS) ?? "[]"),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/** Persiste los favoritos (silencioso si el navegador los bloquea). */
+export function guardarFavoritos(favoritos: readonly string[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      CLAVE_FAVORITOS,
+      JSON.stringify(normalizarFavoritos(favoritos)),
+    );
+  } catch {
+    /* modo privado / storage lleno: los favoritos quedan en memoria */
+  }
+}

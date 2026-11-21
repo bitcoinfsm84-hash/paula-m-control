@@ -1,0 +1,316 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Copy, MessageCircle, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
+import { useToast } from "@/components/ui/toast";
+import {
+  MAX_CONSULTA,
+  MIN_CONSULTA,
+  mensajeConsultaCatalogo,
+  resumenCarrito,
+  validarConsulta,
+  type ItemCarrito,
+} from "./carrito";
+import {
+  destinoWhatsapp,
+  linkWhatsapp,
+  preciosProducto,
+  type NegocioCatalogo,
+} from "@/lib/catalogo";
+import { formatMoney } from "@/lib/format";
+
+export interface CarritoConsultaProps {
+  open: boolean;
+  onClose: () => void;
+  items: ItemCarrito[];
+  onCantidad: (productoId: string, cantidad: number) => void;
+  onQuitar: (productoId: string) => void;
+  onVaciar: () => void;
+  negocio: NegocioCatalogo;
+  vendedorTelefono?: string | null;
+  vendedorNombre?: string | null;
+  referido?: string | null;
+}
+
+/** Copia al portapapeles con fallback silencioso. */
+async function copiar(texto: string): Promise<boolean> {
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    }
+  } catch {
+    /* sin permiso */
+  }
+  return false;
+}
+
+/**
+ * Carrito + consulta del catálogo público (Fase 51 / E3).
+ *
+ * El catálogo NO vende ni cobra: arma un mensaje estructurado y lo manda por
+ * WhatsApp a la vendedora (si el link trae su `?ref=`) o al negocio. La
+ * consulta escrita es obligatoria antes de habilitar el envío.
+ */
+export function CarritoConsulta({
+  open,
+  onClose,
+  items,
+  onCantidad,
+  onQuitar,
+  onVaciar,
+  negocio,
+  vendedorTelefono,
+  vendedorNombre,
+  referido,
+}: CarritoConsultaProps) {
+  const { toast } = useToast();
+  const [texto, setTexto] = useState("");
+  const [copiado, setCopiado] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setTexto("");
+      setCopiado(false);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!copiado) return;
+    const timer = window.setTimeout(() => setCopiado(false), 2200);
+    return () => window.clearTimeout(timer);
+  }, [copiado]);
+
+  const resumen = resumenCarrito(items);
+  const validacion = validarConsulta(texto);
+  const destino = destinoWhatsapp(
+    { telefono: negocio.telefono, nombre_negocio: negocio.nombre_negocio },
+    { telefono: vendedorTelefono, nombre: vendedorNombre },
+  );
+  const nombreDestino =
+    (vendedorNombre ?? "").trim() || (negocio.nombre_negocio ?? "").trim() || "el negocio";
+
+  const url =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/catalogo/${encodeURIComponent(negocio.slug)}${
+          referido ? `?ref=${encodeURIComponent(referido)}` : ""
+        }`
+      : `/catalogo/${encodeURIComponent(negocio.slug)}`;
+
+  const mensaje = validacion.ok
+    ? mensajeConsultaCatalogo({
+        items,
+        consulta: validacion.texto,
+        negocio,
+        vendedor: { nombre: vendedorNombre },
+        url,
+      })
+    : "";
+  const whatsapp = validacion.ok && destino ? linkWhatsapp(destino.telefono, mensaje) : null;
+
+  const enviarCopiando = async () => {
+    const ok = await copiar(mensaje);
+    if (ok) {
+      setCopiado(true);
+      toast({
+        title: "Consulta copiada",
+        description: "Pegala en WhatsApp y enviála.",
+        tone: "success",
+      });
+    } else {
+      toast({
+        title: "No pudimos copiar",
+        description: "Seleccioná el texto del mensaje y copialo a mano.",
+        tone: "error",
+      });
+    }
+  };
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Tu consulta"
+      description="Revisá los productos y escribinos qué necesitás."
+    >
+      <div className="space-y-4">
+        {items.length === 0 ? (
+          <p className="text-sm text-ink-2">Todavía no agregaste productos.</p>
+        ) : (
+          <ul className="space-y-2">
+            {items.map((item) => {
+              const { contadoVigente, resumenCuotas } = preciosProducto(item.producto);
+              return (
+                <li
+                  key={item.producto.id}
+                  className="rounded-lg border border-line p-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-ink">
+                        {item.producto.nombre}
+                      </p>
+                      <p className="text-sm text-ink-2 tabular">
+                        {formatMoney(contadoVigente)}
+                        {resumenCuotas ? ` · ${resumenCuotas}` : ""}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onQuitar(item.producto.id)}
+                      aria-label={`Quitar ${item.producto.nombre}`}
+                      className="focus-ring inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-3 transition hover:bg-surface-2 hover:text-danger"
+                    >
+                      <Trash2 aria-hidden="true" className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1">
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        onClick={() => onCantidad(item.producto.id, item.cantidad - 1)}
+                        disabled={item.cantidad <= 1}
+                        aria-label={`Quitar una unidad de ${item.producto.nombre}`}
+                      >
+                        <Minus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                      </Button>
+                      <span className="tabular w-10 text-center font-semibold text-ink">
+                        {item.cantidad}
+                      </span>
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        onClick={() => onCantidad(item.producto.id, item.cantidad + 1)}
+                        disabled={item.cantidad >= item.producto.stock_actual}
+                        aria-label={`Agregar una unidad de ${item.producto.nombre}`}
+                      >
+                        <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                      </Button>
+                    </div>
+                    <span className="tabular font-semibold text-ink">
+                      {formatMoney(contadoVigente * item.cantidad)}
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {items.length > 0 ? (
+          <div className="flex items-baseline justify-between gap-3 rounded-md border border-line bg-surface-2/50 px-3 py-2.5">
+            <span className="text-sm text-ink-2">
+              {resumen.items} producto{resumen.items === 1 ? "" : "s"} ·{" "}
+              {resumen.unidades} unidad{resumen.unidades === 1 ? "" : "es"}
+            </span>
+            <span className="amount text-h2 text-ink tabular">
+              {formatMoney(resumen.total)}
+            </span>
+          </div>
+        ) : null}
+
+        <div className="space-y-1.5">
+          <label htmlFor="consulta-texto" className="text-sm font-medium text-ink-2">
+            Tu consulta <span className="text-danger">*</span>
+          </label>
+          <textarea
+            id="consulta-texto"
+            value={texto}
+            onChange={(evento) => setTexto(evento.target.value)}
+            maxLength={MAX_CONSULTA}
+            rows={4}
+            placeholder="Ej. ¿Hacen envío a Rosario? ¿Qué colores tenés?"
+            className="focus-ring w-full resize-y rounded-md border border-line bg-surface px-3 py-2.5 text-body text-ink placeholder:text-ink-3"
+          />
+          <div className="flex items-center justify-between gap-2 text-xs text-ink-3">
+            <span>
+              Mínimo {MIN_CONSULTA} caracteres · máximo {MAX_CONSULTA}
+            </span>
+            <span className="tabular">
+              {texto.trim().length}/{MAX_CONSULTA}
+            </span>
+          </div>
+          {!validacion.ok && texto.length > 0 ? (
+            <p role="alert" className="text-sm font-medium text-danger">
+              {validacion.error}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2.5 text-sm text-ink-2">
+          <p className="font-semibold text-ink">El catálogo no vende ni cobra</p>
+          <p className="mt-1">
+            Esto es una consulta: coordinás el pago y la entrega por WhatsApp con{" "}
+            <span className="font-semibold text-ink">{nombreDestino}</span>.
+          </p>
+        </div>
+
+        <div className="space-y-2">
+          {whatsapp ? (
+            <a
+              href={whatsapp}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`focus-ring inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-md bg-accent px-4 text-[1.0625rem] font-semibold text-surface transition hover:opacity-90 ${
+                validacion.ok ? "" : "pointer-events-none opacity-50"
+              }`}
+              aria-disabled={!validacion.ok}
+              onClick={(evento) => {
+                if (!validacion.ok) evento.preventDefault();
+              }}
+            >
+              <MessageCircle aria-hidden="true" className="h-5 w-5" strokeWidth={1.9} />
+              Enviar consulta por WhatsApp
+            </a>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="primary"
+                size="lg"
+                fullWidth
+                onClick={() => void enviarCopiando()}
+                disabled={!validacion.ok}
+                iconLeft={
+                  copiado ? (
+                    <Copy aria-hidden="true" className="h-4 w-4" />
+                  ) : (
+                    <MessageCircle aria-hidden="true" className="h-4 w-4" />
+                  )
+                }
+              >
+                {copiado ? "¡Consulta copiada!" : "Copiar consulta"}
+              </Button>
+              <p className="text-center text-xs text-ink-3">
+                El negocio no tiene teléfono cargado: copiá la consulta y enviala a mano.
+              </p>
+            </>
+          )}
+
+          <div className="flex items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onVaciar}
+              disabled={items.length === 0}
+              className="gap-1.5 text-danger"
+            >
+              <Trash2 aria-hidden="true" className="h-4 w-4" />
+              Vaciar carrito
+            </Button>
+            <span className="inline-flex items-center gap-1.5 text-xs text-ink-3">
+              <ShoppingBag aria-hidden="true" className="h-3.5 w-3.5" />
+              Carrito de este dispositivo
+            </span>
+          </div>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
