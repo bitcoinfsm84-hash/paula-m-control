@@ -5,6 +5,8 @@ import {
   AlertTriangle,
   ChevronDown,
   Copy,
+  Eye,
+  EyeOff,
   Globe,
   LoaderCircle,
   MessageCircle,
@@ -32,15 +34,17 @@ import { textoResumenCatalogo } from "@/components/productos/resumenCatalogo";
 import { ImportExportProductos } from "@/components/productos/import-export-productos";
 import { MasAcciones } from "@/components/productos/mas-acciones";
 import { ReemplazarFotoProducto } from "@/components/productos/reemplazar-foto-producto";
+import { OcultarProductoModal } from "@/components/productos/ocultar-producto";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import {
+  actualizarVisibilidadProducto,
   crearProductoLocal,
   eliminarProductoLocal,
   useProductos,
 } from "@/hooks/useData";
 import { sincronizarAhora } from "@/db/syncEngine";
 import { CATEGORIAS_PRODUCTO } from "@/lib/constants";
-import { construirCopiaProducto } from "@/lib/producto";
+import { construirCopiaProducto, estadoVisibilidad, etiquetaVisibilidad } from "@/lib/producto";
 import {
   compararCategoriaNombre,
   linkWhatsappCompartir,
@@ -91,6 +95,8 @@ export default function ProductosPage() {
   const [aperturas, setAperturas] = useState(0);
   const [enEdicion, setEnEdicion] = useState<Producto | null>(null);
   const [aEliminar, setAEliminar] = useState<Producto | null>(null);
+  /** Fase 56: producto al que se le está cambiando la visibilidad. */
+  const [aOcultar, setAOcultar] = useState<Producto | null>(null);
   const [eliminando, setEliminando] = useState(false);
   /** Producto cuya copia se está creando (spinner en su tarjeta). */
   const [duplicandoId, setDuplicandoId] = useState<string | null>(null);
@@ -168,6 +174,33 @@ export default function ProductosPage() {
       });
     } finally {
       setDuplicandoId(null);
+    }
+  };
+
+  // Fase 56: ocultar/mostrar en el catálogo sin borrar ni tocar stock.
+  const guardarVisibilidad = async (oculto: boolean, hasta: string | null) => {
+    if (!aOcultar) return;
+    const objetivo = aOcultar;
+    try {
+      await actualizarVisibilidadProducto(objetivo.id, oculto, hasta);
+      toast({
+        title: oculto ? "Producto oculto" : "Producto visible",
+        description: oculto
+          ? hasta
+            ? `Vuelve al catálogo el ${hasta.split("-").reverse().join("/")}.`
+            : "No aparece en el catálogo hasta que lo muestres."
+          : "Ya se muestra en el catálogo público.",
+        tone: "success",
+      });
+      setAOcultar(null);
+    } catch (fallo) {
+      toast({
+        title: "No pudimos cambiar la visibilidad",
+        description:
+          fallo instanceof Error ? fallo.message : "Probá de nuevo en unos segundos.",
+        tone: "error",
+      });
+      throw fallo;
     }
   };
 
@@ -599,6 +632,10 @@ export default function ProductosPage() {
                 : null;
             // Fase 42: plan propio del producto (N x $M) o el total si es legado.
             const { resumenCuotas } = preciosProducto(producto);
+            // Fase 56: visibilidad pública (oculto / oculto hasta / visible).
+            const visibilidad = estadoVisibilidad(producto);
+            const etiquetaOculto =
+              visibilidad === "oculto" ? etiquetaVisibilidad(producto) : null;
 
             return (
               <li key={producto.id} className="min-w-0">
@@ -628,6 +665,16 @@ export default function ProductosPage() {
                             </span>
                           ) : null}
                         </p>
+                        {etiquetaOculto ? (
+                          <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[10px] font-semibold text-paper">
+                            <EyeOff
+                              className="h-3 w-3"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            {etiquetaOculto}
+                          </p>
+                        ) : null}
                         {etiquetas.length > 0 || oferta ? (
                           <div className="flex flex-wrap gap-1">
                             {etiquetas.includes("nuevo") ? (
@@ -733,6 +780,35 @@ export default function ProductosPage() {
                         </Button>
                         {editarProductos ? (
                           <>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => setAOcultar(producto)}
+                              aria-label={
+                                visibilidad === "oculto"
+                                  ? `Mostrar ${producto.nombre} en el catálogo`
+                                  : `Ocultar ${producto.nombre} del catálogo`
+                              }
+                              title={
+                                visibilidad === "oculto"
+                                  ? "Mostrar en el catálogo"
+                                  : "Ocultar del catálogo"
+                              }
+                            >
+                              {visibilidad === "oculto" ? (
+                                <EyeOff
+                                  className="h-4 w-4"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Eye
+                                  className="h-4 w-4"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </Button>
                             <ReemplazarFotoProducto
                               producto={producto}
                               negocioId={negocio.id}
@@ -803,6 +879,12 @@ export default function ProductosPage() {
           onClose={cerrarModal}
         />
       ) : null}
+
+      <OcultarProductoModal
+        producto={aOcultar}
+        onClose={() => setAOcultar(null)}
+        onGuardar={guardarVisibilidad}
+      />
 
       <ConfirmDialog
         open={Boolean(aEliminar)}

@@ -1295,6 +1295,45 @@ export async function actualizarProductoLocal(
   });
 }
 
+/**
+ * Fase 56: oculta o vuelve a mostrar un producto en el catálogo público.
+ *
+ * `ocultoHasta` es `YYYY-MM-DD` (null = indefinido). No toca stock, precios ni
+ * ventas: solo la visibilidad pública.
+ */
+export async function actualizarVisibilidadProducto(
+  productoId: string,
+  oculto: boolean,
+  ocultoHasta: string | null,
+): Promise<Producto> {
+  return db.transaction("rw", [db.productos, db.sync_queue], async () => {
+    const actual = await db.productos.get(productoId);
+    if (!actual) throw new Error("Producto no encontrado.");
+
+    const hasta =
+      oculto && typeof ocultoHasta === "string" && /^\d{4}-\d{2}-\d{2}$/.test(ocultoHasta)
+        ? ocultoHasta
+        : null;
+
+    const actualizado: Producto = {
+      ...actual,
+      oculto,
+      oculto_hasta: oculto ? hasta : null,
+      updated_at: new Date().toISOString(),
+    };
+
+    await db.productos.put(actualizado);
+    await encolarOperacion(
+      "productos",
+      "UPDATE",
+      productoId,
+      productoSinCostoParaCola(actualizado),
+    );
+    intentarSincronizarEnSegundoPlano();
+    return actualizado;
+  });
+}
+
 export async function crearVentaACreditoLocal(params: {
   clienteId: string;
   items: Array<{

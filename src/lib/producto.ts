@@ -32,6 +32,68 @@ export function codigoEnUso(
 }
 
 /* -------------------------------------------------------------------------- */
+/* Visibilidad pública (Fase 56)                                              */
+/* -------------------------------------------------------------------------- */
+
+export type VisibilidadProducto = "visible" | "oculto" | "vencido";
+
+/** Fecha local en formato `YYYY-MM-DD` (la que usa la base para `date`). */
+export function fechaHoyLocal(ahora: Date = new Date()): string {
+  const anio = ahora.getFullYear();
+  const mes = String(ahora.getMonth() + 1).padStart(2, "0");
+  const dia = String(ahora.getDate()).padStart(2, "0");
+  return `${anio}-${mes}-${dia}`;
+}
+
+/**
+ * Estado de visibilidad de un producto en el catálogo.
+ *
+ * - `oculto=false` (o ausente) → `visible`.
+ * - `oculto=true` sin fecha (o con fecha inválida) → `oculto` indefinido.
+ * - `oculto=true` con `oculto_hasta` futura → `oculto`.
+ * - `oculto=true` con `oculto_hasta` vencida → `vencido` (se muestra otra vez).
+ *
+ * `hoy` es local (`YYYY-MM-DD`); comparar strings ISO es seguro.
+ */
+export function estadoVisibilidad(
+  producto: { oculto?: boolean | null; oculto_hasta?: string | null } | null | undefined,
+  hoy: string = fechaHoyLocal(),
+): VisibilidadProducto {
+  if (!producto?.oculto) return "visible";
+
+  const hasta = String(producto.oculto_hasta ?? "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(hasta)) return "oculto";
+
+  return hasta > hoy ? "oculto" : "vencido";
+}
+
+/** ¿Se muestra en el catálogo hoy? */
+export function estaVisible(
+  producto: { oculto?: boolean | null; oculto_hasta?: string | null } | null | undefined,
+  hoy: string = fechaHoyLocal(),
+): boolean {
+  return estadoVisibilidad(producto, hoy) === "visible";
+}
+
+/**
+ * Etiqueta corta para la lista de productos: `null` si está visible.
+ * `Oculto` (indefinido) u `Oculto hasta dd/mm`.
+ */
+export function etiquetaVisibilidad(
+  producto: { oculto?: boolean | null; oculto_hasta?: string | null } | null | undefined,
+  hoy: string = fechaHoyLocal(),
+): string | null {
+  if (estadoVisibilidad(producto, hoy) === "visible") return null;
+
+  const hasta = String(producto?.oculto_hasta ?? "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(hasta)) return "Oculto";
+  if (estadoVisibilidad(producto, hoy) === "vencido") return null;
+
+  const [anio, mes, dia] = hasta.split("-");
+  return `Oculto hasta ${dia}/${mes}`;
+}
+
+/* -------------------------------------------------------------------------- */
 /* SKU automático (Fase 53 / F3)                                              */
 /* -------------------------------------------------------------------------- */
 

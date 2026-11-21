@@ -40,6 +40,7 @@ Resultado esperado: **exit code 0** en cada paso. La matriz RLS imprime
 | `265_negocio_envios.sql` | Fase 52: `negocios.envios_texto` (texto de envíos configurable), default en la RPC, CHECK de longitud y permisos de `anon`. |
 | `270_catalogo_vendedor.sql` | Fase 54: `catalogo_vendedor_json` devuelve `{nombre, telefono, rol}` sólo para miembros activos; roles admin/empleado/revendedor y casos nulos. |
 | `275_ventas_origen_ref.sql` | Fase 55: `ventas.origen_ref` (atribución interna por link), trigger que exige miembro activo del negocio y regresión de comisiones (empleada ≠ revendedora). |
+| `280_productos_ocultos.sql` | Fase 56: `productos.oculto` / `oculto_hasta`, filtro en las 3 RPC públicas, vencimiento automático y stock intacto. |
 
 ## Fase A — Founders / Lifetime (`240_founders_lifetime.sql`)
 
@@ -157,6 +158,19 @@ idempotencia). Resultado esperado:
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase55-ventas-origen-ref.sql -Name pr
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase55-ventas-origen-ref.sql -Name pr # idempotencia
 .\.pgtest\pg.ps1 exec -File supabase\tests\local\275_ventas_origen_ref.sql -Name pr
+```
+
+## Fase 56 — Productos ocultos (`280_productos_ocultos.sql`)
+
+Requiere la cadena hasta la Fase 55, más `fase56-productos-ocultos.sql` (dos
+veces, para comprobar idempotencia). Resultado esperado:
+`PRODUCTOS OCULTOS (FASE 56): 14 verificaciones, TODO OK`.
+
+```powershell
+# ... misma cadena que arriba hasta fase55 ...
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase56-productos-ocultos.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase56-productos-ocultos.sql -Name pr # idempotencia
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\280_productos_ocultos.sql -Name pr
 ```
 
 ## Los 3 modos del backfill (script automático)

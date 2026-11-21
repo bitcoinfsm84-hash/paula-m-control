@@ -85,6 +85,12 @@ export interface ProductoCatalogo {
   etiquetas?: string[];
   /** Guía de talles libre (Fase 34). */
   guia_talles?: string | null;
+  /**
+   * Fase 56: la RPC pública ya no devuelve productos ocultos; si llegan (base
+   * sin migrar o datos viejos), `productosVisibles` los descarta igual.
+   */
+  oculto?: boolean;
+  oculto_hasta?: string | null;
   stock_actual: number;
   imagen_url: string | null;
 }
@@ -751,13 +757,38 @@ export function filtrarPorPromocion(
 
 
 /** Solo productos publicables: stock > 0 (además del filtro de la RPC). */
+/** Fecha local `YYYY-MM-DD` (misma semántica que la Fase 56). */
+function hoyLocal(ahora: Date = new Date()): string {
+  const anio = ahora.getFullYear();
+  const mes = String(ahora.getMonth() + 1).padStart(2, "0");
+  const dia = String(ahora.getDate()).padStart(2, "0");
+  return `${anio}-${mes}-${dia}`;
+}
+
+/**
+ * Fase 56: el producto se muestra si no está oculto, o si su vencimiento pasó.
+ * Se replica acá (sin importar `lib/producto`) para mantener este módulo
+ * autocontenido, que es lo que usan los tests con node --test.
+ */
+function visibleEnCatalogo(
+  producto: Pick<ProductoCatalogo, "oculto" | "oculto_hasta">,
+  hoy: string = hoyLocal(),
+): boolean {
+  if (!producto?.oculto) return true;
+  const hasta = String(producto.oculto_hasta ?? "").slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(hasta) && hasta <= hoy;
+}
+
 export function productosVisibles(
   productos: readonly ProductoCatalogo[],
 ): ProductoCatalogo[] {
   return ordenarProductosCatalogo(
     productos.filter(
       (producto) =>
-        Number.isFinite(producto.stock_actual) && producto.stock_actual > 0,
+        Number.isFinite(producto.stock_actual) &&
+        producto.stock_actual > 0 &&
+        // Fase 56: defensa extra si la base todavía no filtró los ocultos.
+        visibleEnCatalogo(producto),
     ),
   );
 }

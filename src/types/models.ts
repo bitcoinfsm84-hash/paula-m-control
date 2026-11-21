@@ -132,6 +132,10 @@ export interface Producto {
   guia_talles?: string | null;
   stock_actual: number;
   imagen_url: string | null;
+  /** Fase 56: si es true, no aparece en el catálogo público. */
+  oculto?: boolean;
+  /** Fase 56: fecha hasta la que queda oculto (NULL = indefinido). */
+  oculto_hasta?: string | null;
   activo: boolean;
   created_at: string;
   updated_at?: string;
