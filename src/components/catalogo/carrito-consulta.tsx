@@ -32,6 +32,8 @@ export interface CarritoConsultaProps {
   negocio: NegocioCatalogo;
   vendedorTelefono?: string | null;
   vendedorNombre?: string | null;
+  /** Fase 54: referencia interna ("Link de: …") cuando compartió una empleada. */
+  referenciaInterna?: string | null;
   referido?: string | null;
 }
 
@@ -65,6 +67,7 @@ export function CarritoConsulta({
   negocio,
   vendedorTelefono,
   vendedorNombre,
+  referenciaInterna,
   referido,
 }: CarritoConsultaProps) {
   const { toast } = useToast();
@@ -106,6 +109,7 @@ export function CarritoConsulta({
         consulta: validacion.texto,
         negocio,
         vendedor: { nombre: vendedorNombre },
+        referenciaInterna,
         url,
       })
     : "";

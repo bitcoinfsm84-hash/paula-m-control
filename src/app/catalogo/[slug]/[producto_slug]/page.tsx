@@ -12,6 +12,7 @@ import { imagenParaCompartir } from "@/components/catalogo/helpers";
 import {
   descripcionProducto,
   esUuidProducto,
+  esVendedorPublico,
   limpiarNombreVendedor,
   normalizarReferido,
   precioCatalogo,
@@ -120,8 +121,11 @@ export default async function ProductoPublicoPage({
     : urlCatalogo(negocio.slug);
 
   // F1: nombre de la vendedora para "Te recomendó…" (nunca un UUID crudo).
+  // Fase 54: sólo la revendedora es pública; una empleada no se muestra.
   const vendedor = referido ? await obtenerDatosVendedor(negocio.slug, referido) : null;
-  const vendedorNombre = limpiarNombreVendedor(vendedor?.nombre);
+  const vendedorNombre = esVendedorPublico(vendedor?.rol)
+    ? limpiarNombreVendedor(vendedor?.nombre)
+    : null;
 
   // E4: relacionados de la misma categoría (con stock real). Se reutiliza la
   // lectura del catálogo por request; si falla, la ficha sigue funcionando.

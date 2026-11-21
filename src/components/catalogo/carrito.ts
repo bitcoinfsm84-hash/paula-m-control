@@ -168,6 +168,8 @@ export function mensajeConsultaCatalogo(opciones: {
   consulta: string;
   negocio: Pick<NegocioCatalogo, "nombre_negocio" | "slug">;
   vendedor?: { nombre?: string | null } | null;
+  /** Fase 54: nombre de la empleada que compartió el link (referencia interna). */
+  referenciaInterna?: string | null;
   url: string;
 }): string {
   const { items, negocio, vendedor, url } = opciones;
@@ -199,6 +201,12 @@ export function mensajeConsultaCatalogo(opciones: {
   if (consulta) {
     partes.push("", `Mi consulta: «${consulta}»`);
   }
+
+  const interna = String(opciones.referenciaInterna ?? "").trim();
+  if (interna) {
+    partes.push("", `Link de: ${interna}`);
+  }
+
   if (url.trim()) {
     partes.push("", `Link del catálogo: ${url.trim()}`);
   }

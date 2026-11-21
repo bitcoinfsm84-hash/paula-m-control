@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 
 import {
   destinoWhatsapp,
+  esVendedorPublico,
   limpiarNombreVendedor,
+  mensajeCompraProducto,
+  referenciaInternaDe,
   referidoParaCompartir,
 } from "../src/lib/catalogo.ts";
 
@@ -94,4 +97,52 @@ test("la dueña no se atribuye y sin usuario no hay ref", () => {
   assert.equal(referidoParaCompartir("revendedor", null), null);
   assert.equal(referidoParaCompartir(null, "u-4"), null);
   assert.equal(referidoParaCompartir("empleado", "   "), null);
+});
+
+/* -------------------------------------------------------------------------- */
+/* Fase 54 — vendedor público vs referencia interna                           */
+/* -------------------------------------------------------------------------- */
+
+test("sólo la revendedora es vendedora pública", () => {
+  assert.equal(esVendedorPublico("revendedor"), true);
+  assert.equal(esVendedorPublico("empleado"), false);
+  assert.equal(esVendedorPublico("admin"), false);
+  assert.equal(esVendedorPublico(null), false);
+  assert.equal(esVendedorPublico(undefined), false);
+});
+
+test("la empleada deja referencia interna; la revendedora no", () => {
+  assert.equal(referenciaInternaDe("empleado", "Lucía"), "Lucía");
+  assert.equal(referenciaInternaDe("admin", "Paula"), "Paula");
+  assert.equal(referenciaInternaDe("revendedor", "Lucía"), null);
+  assert.equal(referenciaInternaDe("empleado", "   "), null);
+  assert.equal(referenciaInternaDe("empleado", null), null);
+});
+
+test("el mensaje de compra agrega 'Link de' cuando hay referencia interna", () => {
+  const mensaje = mensajeCompraProducto(
+    "Zapatillas",
+    "CALZ-001",
+    1000,
+    "https://app/catalogo/x/y",
+    null,
+    null,
+    null,
+    null,
+    "Lucía",
+  );
+
+  assert.match(mensaje, /Link de: Lucía\.$/);
+  // No se muestra como vendedora pública (sin saludo personalizado).
+  assert.match(mensaje, /^¡Hola!/);
+});
+
+test("sin referencia interna el mensaje queda igual que siempre", () => {
+  const mensaje = mensajeCompraProducto(
+    "Zapatillas",
+    "CALZ-001",
+    1000,
+    "https://app/catalogo/x/y",
+  );
+  assert.doesNotMatch(mensaje, /Link de:/);
 });

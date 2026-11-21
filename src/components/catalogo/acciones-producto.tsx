@@ -6,10 +6,12 @@ import { Check, Copy, MessageCircle } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   destinoWhatsapp,
+  esVendedorPublico,
   limpiarNombreVendedor,
   linkWhatsapp,
   mensajeCompraProducto,
   preciosProducto,
+  referenciaInternaDe,
   urlAbsoluta,
   urlProducto,
   type NegocioCatalogo,
@@ -124,15 +126,20 @@ export function AccionesProducto({
     referido,
   );
   const referidoVisible = esRefVendedor(referido)
-    ? vendedor?.nombre ?? null
+    ? esVendedorPublico(vendedor?.rol)
+      ? limpiarNombreVendedor(vendedor?.nombre)
+      : null
     : referido;
   const rutaVenta = `${rutaCanonica}${rutaCanonica.includes("?") ? "&" : "?"}vender=1`;
   const url = origen ? urlAbsoluta(rutaVenta, origen) : rutaVenta;
   // El mensaje usa el precio que ve la clienta: la oferta si está vigente.
   const { contadoVigente, resumenCuotas } = preciosProducto(producto);
-  // Fase 51 / E1: una sola regla de destino (vendedora → negocio → copiar).
-  const destino = destinoWhatsapp(negocio, vendedor);
-  const nombreVendedor = limpiarNombreVendedor(vendedor?.nombre);
+  // Fase 54: sólo la revendedora se muestra como vendedora pública; una
+  // empleada dirige el WhatsApp al negocio y deja la referencia interna.
+  const publico = esVendedorPublico(vendedor?.rol);
+  const destino = destinoWhatsapp(negocio, publico ? vendedor : null);
+  const nombreVendedor = publico ? limpiarNombreVendedor(vendedor?.nombre) : null;
+  const referenciaInterna = referenciaInternaDe(vendedor?.rol, vendedor?.nombre);
   const mensaje = mensajeCompraProducto(
     producto.nombre,
     producto.codigo,
@@ -142,6 +149,7 @@ export function AccionesProducto({
     colorSeleccionado,
     nombreVendedor,
     resumenCuotas,
+    referenciaInterna,
   );
   const whatsapp = destino ? linkWhatsapp(destino.telefono, mensaje) : null;
 

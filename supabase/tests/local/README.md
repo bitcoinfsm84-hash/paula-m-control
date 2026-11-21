@@ -38,6 +38,7 @@ Resultado esperado: **exit code 0** en cada paso. La matriz RLS imprime
 | `250_precio_cuotas.sql` | Fases 41 + 42: `precio_cuotas` + `cantidad_cuotas` (plan `N x $M`) y catálogo público con 15 claves, sin exponer el costo. |
 | `260_gastos_proveedores.sql` | Fase 47: `public.gastos` (pagos a proveedores), CHECKs, RLS sólo admin, empleada rechazada (42501) y soft delete. |
 | `265_negocio_envios.sql` | Fase 52: `negocios.envios_texto` (texto de envíos configurable), default en la RPC, CHECK de longitud y permisos de `anon`. |
+| `270_catalogo_vendedor.sql` | Fase 54: `catalogo_vendedor_json` devuelve `{nombre, telefono, rol}` sólo para miembros activos; roles admin/empleado/revendedor y casos nulos. |
 
 ## Fase A — Founders / Lifetime (`240_founders_lifetime.sql`)
 
@@ -125,6 +126,19 @@ para comprobar idempotencia). Resultado esperado:
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase52-negocio-envios.sql -Name pr
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase52-negocio-envios.sql -Name pr # idempotencia
 .\.pgtest\pg.ps1 exec -File supabase\tests\local\265_negocio_envios.sql -Name pr
+```
+
+## Fase 54 — Rol del vendedor de un link (`270_catalogo_vendedor.sql`)
+
+Requiere la cadena hasta la Fase 52, más `fase54-vendedor-rol.sql` (dos veces,
+para comprobar idempotencia). Resultado esperado:
+`ROL DEL VENDEDOR (FASE 54): 11 verificaciones, TODO OK`.
+
+```powershell
+# ... misma cadena que arriba hasta fase52 ...
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase54-vendedor-rol.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase54-vendedor-rol.sql -Name pr # idempotencia
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\270_catalogo_vendedor.sql -Name pr
 ```
 
 ## Los 3 modos del backfill (script automático)

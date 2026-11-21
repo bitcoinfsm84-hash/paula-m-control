@@ -177,6 +177,21 @@ test("sin vendedora saluda al negocio y sin consulta no inventa el bloque", () =
   assert.doesNotMatch(mensaje, /Link del catálogo/);
 });
 
+test("la consulta agrega la referencia interna de la empleada", () => {
+  const items = agregarAlCarrito([], producto());
+  const mensaje = mensajeConsultaCatalogo({
+    items,
+    consulta: "¿Hacen envíos?",
+    negocio: { nombre_negocio: "Paula M Control", slug: "paula-m-control" },
+    referenciaInterna: "Lucía",
+    url: "https://app/catalogo/paula-m-control",
+  });
+
+  assert.match(mensaje, /\nLink de: Lucía/);
+  // No saluda a la empleada: el mensaje va al negocio.
+  assert.match(mensaje, /^¡Hola Paula M Control!/);
+});
+
 /* -------------------------------------------------------------------------- */
 /* Escasez                                                                    */
 /* -------------------------------------------------------------------------- */

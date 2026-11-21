@@ -12,10 +12,12 @@ import {
   imagenParaCompartir,
 } from "@/components/catalogo/helpers";
 import {
+  esVendedorPublico,
   limpiarNombreVendedor,
   linkWhatsappNegocio,
   normalizarReferido,
   productosVisibles,
+  referenciaInternaDe,
   urlCatalogo,
 } from "@/lib/catalogo";
 import { consultarCatalogoPublico } from "@/lib/catalogoNube";
@@ -115,8 +117,14 @@ export default async function CatalogoPublicoPage({
 
   // Fase 51 / E1: si el link vino de una vendedora, se muestra su nombre en el
   // encabezado. La RPC valida que sea miembro activo del negocio; si no, null.
+  // Fase 54: sólo la revendedora es pública; una empleada deja referencia
+  // interna y el WhatsApp va al negocio.
   const vendedor = referido ? await obtenerDatosVendedor(negocio.slug, referido) : null;
-  const vendedorNombre = limpiarNombreVendedor(vendedor?.nombre);
+  const vendedorPublico = esVendedorPublico(vendedor?.rol);
+  const vendedorNombre = vendedorPublico
+    ? limpiarNombreVendedor(vendedor?.nombre)
+    : null;
+  const referenciaInterna = referenciaInternaDe(vendedor?.rol, vendedor?.nombre);
 
   return (
     <TemaCatalogo tema={negocio.tema_catalogo}>
@@ -134,8 +142,9 @@ export default async function CatalogoPublicoPage({
           negocio={negocio}
           productos={visibles}
           referido={referido}
-          vendedorTelefono={vendedor?.telefono ?? null}
+          vendedorTelefono={vendedorPublico ? vendedor?.telefono ?? null : null}
           vendedorNombre={vendedorNombre}
+          referenciaInterna={referenciaInterna}
         />
       )}
       </div>

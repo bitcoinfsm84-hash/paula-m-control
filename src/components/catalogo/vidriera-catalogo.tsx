@@ -37,6 +37,8 @@ export interface VidrieraCatalogoProps {
   vendedorTelefono?: string | null;
   /** Nombre de la vendedora del `?ref=` (ya saneado en el servidor). */
   vendedorNombre?: string | null;
+  /** Fase 54: referencia interna cuando el link lo compartió una empleada. */
+  referenciaInterna?: string | null;
 }
 
 /**
@@ -56,6 +58,7 @@ export function VidrieraCatalogo({
   referido,
   vendedorTelefono,
   vendedorNombre,
+  referenciaInterna,
 }: VidrieraCatalogoProps) {
   const visibles = useMemo(() => productosVisibles(productos), [productos]);
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
@@ -436,6 +439,7 @@ export function VidrieraCatalogo({
         negocio={negocio}
         vendedorTelefono={vendedorTelefono}
         vendedorNombre={vendedorNombre}
+        referenciaInterna={referenciaInterna}
         referido={referido}
       />
     </section>

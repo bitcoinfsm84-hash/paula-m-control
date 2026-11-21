@@ -317,6 +317,29 @@ export function referidoParaCompartir(
   return null;
 }
 
+/**
+ * ¿El rol se muestra públicamente como vendedor del catálogo?
+ *
+ * Sólo la revendedora atiende y cobra: las empleadas rotan y no comisionan, así
+ * que su link manda al negocio y no expone su nombre (Fase 54).
+ */
+export function esVendedorPublico(rol: string | null | undefined): boolean {
+  return rol === "revendedor";
+}
+
+/**
+ * Referencia interna para el negocio: nombre de la empleada que compartió el
+ * link. Se agrega al mensaje ("Link de: …") pero no se muestra como vendedora.
+ */
+export function referenciaInternaDe(
+  rol: string | null | undefined,
+  nombre: string | null | undefined,
+): string | null {
+  const limpio = limpiarNombreVendedor(nombre);
+  if (!limpio) return null;
+  return esVendedorPublico(rol) ? null : limpio;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Texto de envíos y atribución visible (Fase 52 / F1)                        */
 /* -------------------------------------------------------------------------- */
@@ -409,6 +432,7 @@ export function mensajeCompraProducto(
   color?: string | null,
   vendedorNombre?: string | null,
   resumenCuotas?: string | null,
+  referenciaInterna?: string | null,
 ): string {
   const nombre = nombreProducto.trim();
   const sku = (codigo ?? "").trim();
@@ -430,7 +454,11 @@ export function mensajeCompraProducto(
     ? `¡Hola ${vendedorNombre.trim()}!`
     : "¡Hola!";
   const mensaje = base.replace(/^¡Hola! /, `${saludo} `);
-  return ref ? `${mensaje} Me lo recomendó ${ref}.` : mensaje;
+  const atribuido = ref ? `${mensaje} Me lo recomendó ${ref}.` : mensaje;
+
+  // Fase 54: referencia interna para el negocio (link compartido por empleada).
+  const interna = limpiarNombreVendedor(referenciaInterna);
+  return interna ? `${atribuido} Link de: ${interna}.` : atribuido;
 }
 
 /** Link de WhatsApp para cerrar la compra desde la ficha pública. */
@@ -444,6 +472,7 @@ export function linkWhatsappCompraProducto(
   color?: string | null,
   vendedorNombre?: string | null,
   resumenCuotas?: string | null,
+  referenciaInterna?: string | null,
 ): string | null {
   return linkWhatsapp(
     telefono,
@@ -456,6 +485,7 @@ export function linkWhatsappCompraProducto(
       color,
       vendedorNombre,
       resumenCuotas,
+      referenciaInterna,
     ),
   );
 }
