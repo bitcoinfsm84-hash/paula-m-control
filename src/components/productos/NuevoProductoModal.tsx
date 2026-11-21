@@ -28,7 +28,13 @@ import {
   type EtiquetaProducto,
 } from "@/lib/catalogo";
 import { formatMoney } from "@/lib/format";
-import { codigoAutomatico, codigoEnUso, normalizarCodigo, tieneFotoProducto } from "@/lib/producto";
+import {
+  codigoAutomatico,
+  codigoEnUso,
+  estadoFotoProducto,
+  normalizarCodigo,
+  type EstadoFoto,
+} from "@/lib/producto";
 import { combosConProducto } from "@/lib/combosNube";
 import {
   MAX_FOTOS_PRODUCTO,
@@ -112,9 +118,27 @@ export function NuevoProductoModal({
     normalizarGaleria(producto?.imagenes, producto?.imagen_url),
   );
   const imagenUrl = imagenes[0] ?? "";
+  // Fase 63: semáforo interno. Manual gana; automático usa foto + timestamp.
+  const [fotoEstado, setFotoEstado] = useState<EstadoFoto | null>(
+    () => producto?.foto_estado ?? null,
+  );
+  const [fotoActualizadaEn, setFotoActualizadaEn] = useState<string | null>(
+    () => producto?.foto_actualizada_en ?? null,
+  );
+  const estadoFoto = estadoFotoProducto({
+    imagenes,
+    imagen_url: imagenUrl,
+    foto_estado: fotoEstado,
+    foto_actualizada_en: fotoActualizadaEn,
+  });
 
   useEffect(() => {
     setImagenes(normalizarGaleria(producto?.imagenes, producto?.imagen_url));
+  }, [producto?.id]);
+
+  useEffect(() => {
+    setFotoEstado(producto?.foto_estado ?? null);
+    setFotoActualizadaEn(producto?.foto_actualizada_en ?? null);
   }, [producto?.id]);
   const [variantesTexto, setVariantesTexto] = useState(
     (producto?.variantes ?? []).map((variante) => variante.color).join(", "),
@@ -260,6 +284,8 @@ export function NuevoProductoModal({
       }
 
       if (subidas > 0) {
+        // Verde automático: la foto se subió/cambió desde este dispositivo.
+        setFotoActualizadaEn(new Date().toISOString());
         toast({
           title:
             subidas === 1 ? "Foto agregada" : `${subidas} fotos agregadas`,
@@ -401,6 +427,8 @@ export function NuevoProductoModal({
       stock_actual: stockNumero,
       imagen_url: imagenUrl.trim() || null,
       imagenes,
+      foto_estado: fotoEstado,
+      foto_actualizada_en: fotoActualizadaEn,
     };
 
     try {
@@ -507,18 +535,20 @@ export function NuevoProductoModal({
               La primera es la principal. Se muestran en el catálogo público y
               en la ficha. Si no subís ninguna, mostramos las iniciales.
             </p>
-            {tieneFotoProducto({ imagenes }) ? (
+            {estadoFoto.estado === "verde" ? (
               <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 rounded-full bg-emerald-500"
-                />
-                Foto cargada
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-500" />
+                {estadoFoto.manual ? "Verde · aprobado" : "Verde · foto al día"}
               </p>
-            ) : (
+            ) : estadoFoto.estado === "amarillo" ? (
               <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber">
                 <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber" />
-                Falta foto
+                Amarillo · foto previa para revisar
+              </p>
+            ) : (
+              <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-danger">
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-danger" />
+                Rojo · {estadoFoto.motivo === "manual" ? "revisión urgente" : "sin foto"}
               </p>
             )}
           </div>
@@ -583,7 +613,14 @@ export function NuevoProductoModal({
                 ) : null}
                 <button
                   type="button"
-                  onClick={() => setImagenes(quitarFoto(imagenes, indice))}
+                  onClick={() => {
+                    const restantes = quitarFoto(imagenes, indice);
+                    setImagenes(restantes);
+                    if (restantes.length === 0) {
+                      setFotoActualizadaEn(null);
+                      if (fotoEstado === "verde") setFotoEstado(null);
+                    }
+                  }}
                   disabled={ocupado}
                   title="Quitar foto"
                   aria-label="Quitar foto"
@@ -601,6 +638,75 @@ export function NuevoProductoModal({
             Llegaste al máximo de {MAX_FOTOS_PRODUCTO} fotos.
           </p>
         ) : null}
+
+        <div className="rounded-md border border-line bg-surface-2/40 px-3 py-2">
+          <p className="text-xs font-semibold text-ink-2">
+            Semáforo de fotos (interno)
+          </p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setFotoEstado(null)}
+              aria-pressed={fotoEstado === null}
+              className={
+                fotoEstado === null
+                  ? "focus-ring inline-flex items-center gap-1 rounded-full border border-accent bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-accent"
+                  : "focus-ring inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-2 hover:border-line-strong"
+              }
+            >
+              Automático
+            </button>
+            <button
+              type="button"
+              onClick={() => setFotoEstado("rojo")}
+              aria-pressed={fotoEstado === "rojo"}
+              className={
+                fotoEstado === "rojo"
+                  ? "focus-ring inline-flex items-center gap-1 rounded-full border border-danger bg-danger-soft px-2.5 py-1 text-[11px] font-semibold text-danger"
+                  : "focus-ring inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-2 hover:border-line-strong"
+              }
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-danger" aria-hidden="true" />
+              Rojo
+            </button>
+            <button
+              type="button"
+              onClick={() => setFotoEstado("amarillo")}
+              aria-pressed={fotoEstado === "amarillo"}
+              className={
+                fotoEstado === "amarillo"
+                  ? "focus-ring inline-flex items-center gap-1 rounded-full border border-amber bg-amber-soft px-2.5 py-1 text-[11px] font-semibold text-amber"
+                  : "focus-ring inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-2 hover:border-line-strong"
+              }
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-amber" aria-hidden="true" />
+              Amarillo
+            </button>
+            <button
+              type="button"
+              onClick={() => setFotoEstado("verde")}
+              disabled={imagenes.length === 0}
+              title={
+                imagenes.length === 0
+                  ? "Subí al menos una foto para marcarlo verde"
+                  : undefined
+              }
+              aria-pressed={fotoEstado === "verde"}
+              className={
+                fotoEstado === "verde"
+                  ? "focus-ring inline-flex items-center gap-1 rounded-full border border-emerald-400 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700"
+                  : "focus-ring inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-2 hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-50"
+              }
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+              Verde
+            </button>
+          </div>
+          <p className="mt-1 text-[11px] text-ink-3">
+            El manual gana sobre el automático. Este semáforo no se muestra en
+            el catálogo público.
+          </p>
+        </div>
 
         <Field label="Nombre del producto" htmlFor="producto-nombre" required>
           <Input

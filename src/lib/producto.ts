@@ -200,6 +200,66 @@ export function productosSinFoto<
 }
 
 /* -------------------------------------------------------------------------- */
+/* Semáforo interno de fotos (Fase 63)                                        */
+/* -------------------------------------------------------------------------- */
+
+export type EstadoFoto = "rojo" | "amarillo" | "verde";
+export type MotivoEstadoFoto =
+  | "sin_foto"
+  | "foto_previa"
+  | "foto_actualizada"
+  | "manual";
+
+export interface ResultadoEstadoFoto {
+  estado: EstadoFoto;
+  motivo: MotivoEstadoFoto;
+  manual: boolean;
+}
+
+export interface ProductoConSemaforoFoto {
+  imagen_url?: string | null;
+  imagenes?: string[] | null;
+  foto_estado?: EstadoFoto | null;
+  foto_actualizada_en?: string | null;
+}
+
+/**
+ * Estado del semáforo de fotos (sólo editor interno):
+ * - manual rojo/amarillo/verde gana siempre;
+ * - sin foto → rojo;
+ * - foto con `foto_actualizada_en` → verde;
+ * - foto previa sin timestamp → amarillo.
+ */
+export function estadoFotoProducto(
+  producto: ProductoConSemaforoFoto | null | undefined,
+): ResultadoEstadoFoto {
+  const manual = producto?.foto_estado;
+  if (manual === "rojo" || manual === "amarillo" || manual === "verde") {
+    return { estado: manual, motivo: "manual", manual: true };
+  }
+  if (!tieneFotoProducto(producto)) {
+    return { estado: "rojo", motivo: "sin_foto", manual: false };
+  }
+  if (String(producto?.foto_actualizada_en ?? "").trim()) {
+    return { estado: "verde", motivo: "foto_actualizada", manual: false };
+  }
+  return { estado: "amarillo", motivo: "foto_previa", manual: false };
+}
+
+export type FiltroFoto = "todas" | "sin_foto" | "revisar";
+
+/** Filtro del editor interno: rojo (sin foto/urgente) o todo lo no verde. */
+export function filtrarProductosPorFoto<
+  T extends ProductoConSemaforoFoto,
+>(productos: readonly T[], filtro: FiltroFoto): T[] {
+  if (filtro === "todas") return [...productos];
+  return productos.filter((producto) => {
+    const { estado } = estadoFotoProducto(producto);
+    return filtro === "sin_foto" ? estado === "rojo" : estado !== "verde";
+  });
+}
+
+/* -------------------------------------------------------------------------- */
 /* SKU automático (Fase 53 / F3)                                              */
 /* -------------------------------------------------------------------------- */
 

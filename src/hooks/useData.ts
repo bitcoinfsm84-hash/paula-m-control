@@ -152,6 +152,9 @@ export interface ProductoInput {
   imagen_url?: string | null;
   /** Fase 62: galería de hasta 10 fotos (la principal en primera posición). */
   imagenes?: string[];
+  /** Fase 63: semáforo interno de fotos (null = automático). */
+  foto_estado?: "rojo" | "amarillo" | "verde" | null;
+  foto_actualizada_en?: string | null;
 }
 
 export interface ClienteInput {
@@ -1237,6 +1240,8 @@ export function crearProductoLocal(
       stock_actual: productoData.stock_actual,
       imagen_url: productoData.imagen_url ?? null,
       imagenes: productoData.imagenes ?? [],
+      foto_estado: productoData.foto_estado ?? null,
+      foto_actualizada_en: productoData.foto_actualizada_en ?? null,
       activo: true,
       created_at: ahora,
       updated_at: ahora,
@@ -1296,6 +1301,14 @@ export async function actualizarProductoLocal(
       stock_actual: datos.stock_actual,
       imagen_url: datos.imagen_url ?? (datos.imagenes?.[0] ?? null),
       imagenes: datos.imagenes ?? actual.imagenes ?? [],
+      foto_estado:
+        datos.foto_estado === undefined
+          ? (actual.foto_estado ?? null)
+          : datos.foto_estado,
+      foto_actualizada_en:
+        datos.foto_actualizada_en === undefined
+          ? (actual.foto_actualizada_en ?? null)
+          : datos.foto_actualizada_en,
       updated_at: new Date().toISOString(),
     };
     await db.productos.put(actualizado);

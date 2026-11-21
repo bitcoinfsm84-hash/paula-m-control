@@ -52,9 +52,9 @@ import { sincronizarAhora } from "@/db/syncEngine";
 import { CATEGORIAS_PRODUCTO } from "@/lib/constants";
 import { construirCopiaProducto, estadoVisibilidad, etiquetaVisibilidad } from "@/lib/producto";
 import {
+  estadoFotoProducto,
+  filtrarProductosPorFoto,
   problemasProducto,
-  productosSinFoto,
-  tieneFotoProducto,
 } from "@/lib/producto";
 import { combosConProducto } from "@/lib/combosNube";
 import {
@@ -121,6 +121,8 @@ export default function ProductosPage() {
   const [soloStockBajo, setSoloStockBajo] = useState(false);
   // Editor interno: mostrar sólo los que todavía no tienen foto.
   const [soloSinFoto, setSoloSinFoto] = useState(false);
+  // Fase 63: revisar todo lo que no está en verde (rojo + amarillo).
+  const [soloRevisarFotos, setSoloRevisarFotos] = useState(false);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [aperturas, setAperturas] = useState(0);
   const [enEdicion, setEnEdicion] = useState<Producto | null>(null);
@@ -148,14 +150,30 @@ export default function ProductosPage() {
           producto.categoria.toLowerCase().includes(termino);
         const coincideCategoria = categoria === TODAS || producto.categoria === categoria;
         const coincideStock = !soloStockBajo || producto.stock_actual <= 3;
-        const coincideFoto = !soloSinFoto || !tieneFotoProducto(producto);
-        return coincideTexto && coincideCategoria && coincideStock && coincideFoto;
+        const estadoFoto = estadoFotoProducto(producto).estado;
+        const coincideFoto = !soloSinFoto || estadoFoto === "rojo";
+        const coincideRevision = !soloRevisarFotos || estadoFoto !== "verde";
+        return (
+          coincideTexto &&
+          coincideCategoria &&
+          coincideStock &&
+          coincideFoto &&
+          coincideRevision
+        );
       })
       .sort((a, b) => {
         if (orden === "categoria") return compararCategoriaNombre(a, b);
         return a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" });
       });
-  }, [productos, busqueda, categoria, orden, soloStockBajo, soloSinFoto]);
+  }, [
+    productos,
+    busqueda,
+    categoria,
+    orden,
+    soloStockBajo,
+    soloSinFoto,
+    soloRevisarFotos,
+  ]);
 
   const abrirNuevo = () => {
     // Defensa en profundidad: la UI ya oculta el botón, pero un handler
@@ -205,7 +223,11 @@ export default function ProductosPage() {
     [productos],
   );
   const sinFotoCount = useMemo(
-    () => productosSinFoto(productos).length,
+    () => filtrarProductosPorFoto(productos, "sin_foto").length,
+    [productos],
+  );
+  const revisarCount = useMemo(
+    () => filtrarProductosPorFoto(productos, "revisar").length,
     [productos],
   );
 
@@ -704,10 +726,14 @@ export default function ProductosPage() {
           <button
             type="button"
             aria-pressed={soloSinFoto}
-            onClick={() => setSoloSinFoto((valor) => !valor)}
+            onClick={() => {
+              setSoloSinFoto((valor) => !valor);
+              setSoloRevisarFotos(false);
+            }}
+            title="Productos en rojo: sin foto o marcados para revisión urgente"
             className={
               soloSinFoto
-                ? "focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-sm border border-amber bg-amber-soft px-3 py-1.5 text-sm font-semibold text-amber"
+                ? "focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-sm border border-danger bg-danger-soft px-3 py-1.5 text-sm font-semibold text-danger"
                 : "focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-sm border border-line bg-surface px-3 py-1.5 text-sm font-semibold text-ink-2 transition hover:bg-surface-2"
             }
           >
@@ -717,17 +743,47 @@ export default function ProductosPage() {
               aria-hidden="true"
               className={
                 soloSinFoto
-                  ? "tabular rounded-full bg-amber/20 px-1.5 text-[11px] font-semibold"
+                  ? "tabular rounded-full bg-danger/10 px-1.5 text-[11px] font-semibold"
                   : "tabular rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold text-ink-3"
               }
             >
               {sinFotoCount}
             </span>
           </button>
-          {soloSinFoto ? (
+          <button
+            type="button"
+            aria-pressed={soloRevisarFotos}
+            onClick={() => {
+              setSoloRevisarFotos((valor) => !valor);
+              setSoloSinFoto(false);
+            }}
+            title="Rojos y amarillos: fotos para revisar (no verdes)"
+            className={
+              soloRevisarFotos
+                ? "focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-sm border border-amber bg-amber-soft px-3 py-1.5 text-sm font-semibold text-amber"
+                : "focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-sm border border-line bg-surface px-3 py-1.5 text-sm font-semibold text-ink-2 transition hover:bg-surface-2"
+            }
+          >
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+            Revisar fotos
+            <span
+              aria-hidden="true"
+              className={
+                soloRevisarFotos
+                  ? "tabular rounded-full bg-amber/20 px-1.5 text-[11px] font-semibold"
+                  : "tabular rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold text-ink-3"
+              }
+            >
+              {revisarCount}
+            </span>
+          </button>
+          {soloSinFoto || soloRevisarFotos ? (
             <button
               type="button"
-              onClick={() => setSoloSinFoto(false)}
+              onClick={() => {
+                setSoloSinFoto(false);
+                setSoloRevisarFotos(false);
+              }}
               className="focus-ring rounded-sm px-2 py-1 text-xs font-semibold text-accent hover:underline"
             >
               Ver todos
@@ -766,6 +822,7 @@ export default function ProductosPage() {
                   setCategoria(TODAS);
                   setSoloStockBajo(false);
                   setSoloSinFoto(false);
+                  setSoloRevisarFotos(false);
                 }}
               >
                 Limpiar filtros
@@ -791,6 +848,7 @@ export default function ProductosPage() {
             const { resumenCuotas } = preciosProducto(producto);
             // Fase 56: visibilidad pública (oculto / oculto hasta / visible).
             const visibilidad = estadoVisibilidad(producto);
+            const estadoFoto = estadoFotoProducto(producto);
             const etiquetaOculto =
               visibilidad === "oculto" ? etiquetaVisibilidad(producto) : null;
 
@@ -825,21 +883,32 @@ export default function ProductosPage() {
                             </span>
                           ) : null}
                         </p>
-                        {tieneFotoProducto(producto) ? (
+                        {estadoFoto.estado === "verde" ? (
                           <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700">
                             <span
                               aria-hidden="true"
                               className="h-2 w-2 rounded-full bg-emerald-500"
                             />
-                            Foto cargada
+                            {estadoFoto.manual ? "Verde · aprobado" : "Verde · foto al día"}
                           </p>
-                        ) : (
+                        ) : estadoFoto.estado === "amarillo" ? (
                           <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-amber">
                             <span
                               aria-hidden="true"
                               className="h-2 w-2 rounded-full bg-amber"
                             />
-                            Falta foto
+                            Amarillo · foto previa
+                          </p>
+                        ) : (
+                          <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-danger">
+                            <span
+                              aria-hidden="true"
+                              className="h-2 w-2 rounded-full bg-danger"
+                            />
+                            Rojo ·{" "}
+                            {estadoFoto.motivo === "manual"
+                              ? "revisión urgente"
+                              : "sin foto"}
                           </p>
                         )}
                         {etiquetaOculto ? (

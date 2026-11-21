@@ -134,6 +134,10 @@ export interface Producto {
   imagen_url: string | null;
   /** Fase 62: galería de hasta 10 fotos (la principal sigue en `imagen_url`). */
   imagenes?: string[] | null;
+  /** Fase 63: semáforo interno de fotos (null = automático). */
+  foto_estado?: "rojo" | "amarillo" | "verde" | null;
+  /** Fase 63: cuándo se subió/cambió la foto (para el verde automático). */
+  foto_actualizada_en?: string | null;
   /** Fase 56: si es true, no aparece en el catálogo público. */
   oculto?: boolean;
   /** Fase 56: fecha hasta la que queda oculto (NULL = indefinido). */
