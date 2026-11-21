@@ -14,6 +14,8 @@ const SANO = {
   oculto: false,
   oculto_hasta: null,
   imagen_url: "https://x/foto.jpg",
+  cantidad_cuotas: 6,
+  precio_cuotas: 7200,
 };
 
 test("un producto sano no tiene problemas", () => {
@@ -56,4 +58,33 @@ test("tolera null y valores inválidos", () => {
   assert.ok(claves.includes("sin_categoria"));
   assert.ok(claves.includes("stock_0"));
   assert.ok(claves.includes("sin_imagen"));
+  assert.ok(claves.includes("sin_cuotas"));
+});
+
+test("detecta plan de cuotas faltante o incompleto", () => {
+  const sinCantidad = problemasProducto({
+    ...SANO,
+    cantidad_cuotas: null,
+  }).map((p) => p.clave);
+  assert.ok(sinCantidad.includes("sin_cuotas"));
+
+  const sinMonto = problemasProducto({
+    ...SANO,
+    precio_cuotas: 0,
+  }).map((p) => p.clave);
+  assert.ok(sinMonto.includes("sin_cuotas"));
+
+  const cantidadFueraDeRango = problemasProducto({
+    ...SANO,
+    cantidad_cuotas: 60,
+  }).map((p) => p.clave);
+  assert.ok(cantidadFueraDeRango.includes("sin_cuotas"));
+});
+
+test("detecta un plan de cuotas menor al contado", () => {
+  const claves = problemasProducto({
+    ...SANO,
+    precio_cuotas: 900,
+  }).map((p) => p.clave);
+  assert.deepEqual(claves, ["cuotas_invalidas"]);
 });

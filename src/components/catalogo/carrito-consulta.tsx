@@ -19,6 +19,7 @@ import {
   destinoWhatsapp,
   linkWhatsapp,
   preciosProducto,
+  urlVenta,
   type NegocioCatalogo,
 } from "@/lib/catalogo";
 import { formatMoney } from "@/lib/format";
@@ -109,6 +110,17 @@ export function CarritoConsulta({
         }`
       : `/catalogo/${encodeURIComponent(negocio.slug)}`;
 
+  // B3: link directo con los productos y el plan para cargar la venta.
+  const linkVenta = urlVenta({
+    items: items
+      .filter((item) => item.cantidad > 0)
+      .map((item) => ({
+        productoId: item.producto.id,
+        cantidad: item.cantidad,
+      })),
+    referido,
+  });
+
   const mensaje = validacion.ok
     ? mensajeConsultaCatalogo({
         items,
@@ -118,6 +130,7 @@ export function CarritoConsulta({
         referenciaInterna,
         modalidad,
         url,
+        urlVenta: linkVenta,
       })
     : "";
   const whatsapp = validacion.ok && destino ? linkWhatsapp(destino.telefono, mensaje) : null;

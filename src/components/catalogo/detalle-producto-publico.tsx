@@ -11,6 +11,7 @@ import { CompartirPlaca } from "@/components/catalogo/compartir-placa";
 import { alternarFavorito, guardarFavoritos, leerFavoritos } from "@/components/catalogo/carrito";
 import { leerIntereses } from "@/components/catalogo/intereses";
 import { registrarFavoritoPublico } from "@/lib/favoritosNube";
+import { problemasProducto } from "@/lib/producto";
 import { SugerenciaDiscreta } from "@/components/catalogo/sugerencia-discreta";
 import { sugerenciasDe } from "@/components/catalogo/sugerencias";
 import { TarjetaProducto } from "@/components/catalogo/tarjeta-producto";
@@ -108,6 +109,11 @@ export function DetalleProductoPublico({
   );
   const [guiaAbierta, setGuiaAbierta] = useState(false);
   const [placaAbierta, setPlacaAbierta] = useState(false);
+  // B1b: si el plan de cuotas está incompleto no se genera la placa.
+  const cuotasIncompletas = problemasProducto(producto).some(
+    (problema) =>
+      problema.clave === "sin_cuotas" || problema.clave === "cuotas_invalidas",
+  );
   // P2: carrito y favoritos compartidos con la vidriera.
   const carrito = useCarritoCatalogo(negocio.id, productos);
   const [favoritos, setFavoritos] = useState<string[]>([]);
@@ -370,10 +376,22 @@ export function DetalleProductoPublico({
             size="md"
             fullWidth
             onClick={() => setPlacaAbierta(true)}
+            disabled={cuotasIncompletas}
+            title={
+              cuotasIncompletas
+                ? "Completá el plan de cuotas para generar la placa."
+                : undefined
+            }
             iconLeft={<Share2 className="h-4 w-4" aria-hidden="true" />}
           >
             Placa para Historias / Feed
           </Button>
+          {cuotasIncompletas ? (
+            <p className="text-center text-xs font-medium text-amber">
+              Para generar la placa, el producto necesita cantidad de cuotas y
+              monto por cuota.
+            </p>
+          ) : null}
 
           <CompartirPlaca
             open={placaAbierta}

@@ -176,6 +176,75 @@ export function urlCombo(
   return consulta ? `${base}?${consulta}` : base;
 }
 
+/**
+ * Link directo para cargar la venta (B3): `/ventas/nueva?...`.
+ *
+ * - Un producto: `producto_id` (+ `cantidad` si es > 1).
+ * - Varios: `items=<id>:<qty>,…` (máximo 20, UUIDs y cantidades 1..99).
+ * - Conserva `?ref=` (atribución) y agrega `cuotas`/`monto` si vienen juntos.
+ * - Nunca agrega `vender=1`.
+ */
+export function urlVenta(opciones: {
+  productoId?: string | null;
+  items?: ReadonlyArray<{ productoId: string; cantidad: number }>;
+  referido?: string | null;
+  cuotas?: number | null;
+  monto?: number | null;
+}): string {
+  const uuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  const items = (opciones.items ?? [])
+    .map((item) => ({
+      productoId: String(item.productoId ?? "").trim(),
+      cantidad: Math.trunc(Number(item.cantidad)),
+    }))
+    .filter(
+      (item) =>
+        uuid.test(item.productoId) &&
+        Number.isInteger(item.cantidad) &&
+        item.cantidad >= 1 &&
+        item.cantidad <= 99,
+    )
+    .slice(0, 20);
+
+  const params = new URLSearchParams();
+
+  if (items.length > 1) {
+    params.set(
+      "items",
+      items.map((item) => `${item.productoId}:${item.cantidad}`).join(","),
+    );
+  } else if (items.length === 1) {
+    params.set("producto_id", items[0].productoId);
+    if (items[0].cantidad > 1) {
+      params.set("cantidad", String(items[0].cantidad));
+    }
+  } else {
+    const producto = String(opciones.productoId ?? "").trim();
+    if (uuid.test(producto)) params.set("producto_id", producto);
+  }
+
+  const ref = normalizarReferido(opciones.referido);
+  if (ref) params.set("ref", ref);
+
+  const cuotas = Math.trunc(Number(opciones.cuotas));
+  const monto = Number(opciones.monto);
+  if (
+    Number.isInteger(cuotas) &&
+    cuotas >= 1 &&
+    cuotas <= 48 &&
+    Number.isFinite(monto) &&
+    monto > 0
+  ) {
+    params.set("cuotas", String(cuotas));
+    params.set("monto", String(Math.round(monto)));
+  }
+
+  const consulta = params.toString();
+  return `/ventas/nueva${consulta ? `?${consulta}` : ""}`;
+}
+
 /** ¿El segmento de producto es un UUID viejo (para redirigir a su slug)? */export function esUuidProducto(valor: string | null | undefined): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
     (valor ?? "").trim(),
@@ -474,6 +543,7 @@ export function mensajeCompraProducto(
   vendedorNombre?: string | null,
   resumenCuotas?: string | null,
   referenciaInterna?: string | null,
+  urlVentaLink?: string | null,
 ): string {
   const nombre = nombreProducto.trim();
   const sku = (codigo ?? "").trim();
@@ -499,7 +569,11 @@ export function mensajeCompraProducto(
 
   // Fase 54: referencia interna para el negocio (link compartido por empleada).
   const interna = limpiarNombreVendedor(referenciaInterna);
-  return interna ? `${atribuido} Link de: ${interna}.` : atribuido;
+  const conInterna = interna ? `${atribuido} Link de: ${interna}.` : atribuido;
+
+  // B3: link directo para que la dueña/revendedora cargue la venta.
+  const venta = String(urlVentaLink ?? "").trim();
+  return venta ? `${conInterna}\n\nPara cargar la venta: ${venta}` : conInterna;
 }
 
 /** Link de WhatsApp para cerrar la compra desde la ficha pública. */
@@ -514,6 +588,7 @@ export function linkWhatsappCompraProducto(
   vendedorNombre?: string | null,
   resumenCuotas?: string | null,
   referenciaInterna?: string | null,
+  urlVentaLink?: string | null,
 ): string | null {
   return linkWhatsapp(
     telefono,
@@ -527,6 +602,7 @@ export function linkWhatsappCompraProducto(
       vendedorNombre,
       resumenCuotas,
       referenciaInterna,
+      urlVentaLink,
     ),
   );
 }

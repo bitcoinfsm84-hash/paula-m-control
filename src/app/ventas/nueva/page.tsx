@@ -104,6 +104,11 @@ export default function NuevaVentaPage() {
   const searchParams = useSearchParams();
   const productoIdUrl = searchParams.get("producto_id");
   const clienteIdUrl = searchParams.get("cliente_id");
+  // B3: precarga de varios productos, cantidad y plan acordado.
+  const itemsUrl = searchParams.get("items");
+  const cantidadUrl = Math.trunc(Number(searchParams.get("cantidad")));
+  const cuotasUrl = Math.trunc(Number(searchParams.get("cuotas")));
+  const montoUrl = Number(searchParams.get("monto"));
   // Fase 55: link que originó la venta (sólo se guarda si es un uuid válido).
   const refUrl = searchParams.get("ref");
   const origenRef = esUuid(refUrl) ? refUrl!.trim() : null;
@@ -147,6 +152,9 @@ export default function NuevaVentaPage() {
   const [interes, setInteres] = useState("0");
   const [frecuencia, setFrecuencia] = useState<FrecuenciaCuota>("semanal");
   const [cantidadCuotas, setCantidadCuotas] = useState(4);
+  // B3: plan acordado a mano (9/10/12 cuotas con un valor por cuota distinto).
+  const [planManual, setPlanManual] = useState(false);
+  const [montoManual, setMontoManual] = useState("");
   // E5: aplicar el plan N×M que la clienta vio en el catálogo.
   const [usarPlan, setUsarPlan] = useState(false);
   const [saltarDomingos, setSaltarDomingos] = useState(true);
@@ -170,64 +178,107 @@ export default function NuevaVentaPage() {
     [productos],
   );
 
-  // Fase 33: deep link desde el catálogo. Precarga una sola vez el producto
-  // y, si viene, el cliente. No pisa un carrito que ya exista.
+  // Fase 33 / B3: deep link desde el catálogo. Precarga una sola vez los
+  // productos (uno o varios) y, si viene, el cliente. No pisa un carrito
+  // que ya exista.
+  const itemsUrlPrecarga = useMemo(() => {
+    if (!itemsUrl) return [] as Array<{ productoId: string; cantidad: number }>;
+    return itemsUrl
+      .split(",")
+      .slice(0, 20)
+      .map((parte) => {
+        const [id, cantidadCruda] = parte.split(":");
+        return {
+          productoId: (id ?? "").trim(),
+          cantidad: Math.trunc(Number(cantidadCruda)),
+        };
+      })
+      .filter(
+        (item) =>
+          esUuid(item.productoId) &&
+          item.cantidad >= 1 &&
+          item.cantidad <= 99,
+      );
+  }, [itemsUrl]);
+
   useEffect(() => {
     if (precargaHecha.current) return;
 
-    if (!productoIdUrl && !clienteIdUrl) {
+    if (!productoIdUrl && !clienteIdUrl && itemsUrlPrecarga.length === 0) {
       precargaHecha.current = true;
       return;
     }
     if (cargandoProductos || cargandoClientes) return;
 
-    const producto = productoIdUrl
-      ? productos.find((fila) => fila.id === productoIdUrl)
-      : null;
     const clienteValido = clienteIdUrl
       ? clientes.find((fila) => fila.id === clienteIdUrl)
       : null;
 
     if (clienteValido) setClienteId(clienteValido.id);
 
-    if (producto) {
-      if (producto.stock_actual > 0) {
-        setItems((previos) =>
-          previos.some((item) => item.productoId === producto.id)
-            ? previos
-            : [
-                ...previos,
-                {
-                  productoId: producto.id,
-                  nombre: producto.nombre,
-                  // E5: lo que la clienta vio en el catálogo (oferta si hay).
-                  precioUnitario: precioParaVenta(producto),
-                  cantidad: 1,
-                },
-              ],
-        );
-        toast({
-          title: "Producto precargado",
-          description: `${producto.nombre} ya está en el carrito.`,
-          tone: "success",
-        });
-      } else {
-        toast({
-          title: "Producto sin stock",
-          description: "No se agregó al carrito porque no tiene unidades.",
-          tone: "error",
-        });
-      }
-    } else if (productoIdUrl) {
+    // B3: items=<id>:<qty>,… o producto_id (+cantidad).
+    const pedidos =
+      itemsUrlPrecarga.length > 0
+        ? itemsUrlPrecarga
+        : productoIdUrl
+          ? [{ productoId: productoIdUrl, cantidad: cantidadUrl > 0 ? cantidadUrl : 1 }]
+          : [];
+
+    const nuevos: ItemCarrito[] = [];
+    for (const pedido of pedidos) {
+      const producto = productos.find((fila) => fila.id === pedido.productoId);
+      if (!producto || producto.stock_actual <= 0) continue;
+      nuevos.push({
+        productoId: producto.id,
+        nombre: producto.nombre,
+        // E5: lo que la clienta vio en el catálogo (oferta si hay).
+        precioUnitario: precioParaVenta(producto),
+        cantidad: Math.min(
+          Math.max(1, pedido.cantidad),
+          producto.stock_actual,
+          99,
+        ),
+      });
+    }
+
+    if (nuevos.length > 0) {
+      setItems((previos) => (previos.length > 0 ? previos : nuevos));
+      toast({
+        title:
+          nuevos.length === 1 ? "Producto precargado" : "Productos precargados",
+        description:
+          nuevos.length === 1
+            ? `${nuevos[0].nombre} ya está en el carrito.`
+            : `${nuevos.length} productos ya están en el carrito.`,
+        tone: "success",
+      });
+    } else if (pedidos.length > 0) {
       toast({
         title: "No encontramos el producto",
-        description: "Puede haber sido dado de baja o no pertenece a tu catálogo.",
+        description:
+          "Puede estar sin stock, dado de baja o no pertenecer a tu catálogo.",
         tone: "error",
       });
     }
 
-    if (clienteValido && producto) setPaso(2);
-    else if (clienteValido && !productoIdUrl) setPaso(2);
+    // B3: si el link trae un plan acordado, se precarga editable.
+    if (
+      !esPrestamo &&
+      cuotasUrl >= 1 &&
+      cuotasUrl <= 48 &&
+      Number.isFinite(montoUrl) &&
+      montoUrl > 0
+    ) {
+      setPlanManual(true);
+      setCantidadCuotas(clampCuotas(cuotasUrl));
+      setMontoManual(String(Math.round(montoUrl)));
+      setUsarPlan(false);
+    } else if (nuevos.length === 1 && nuevos[0].cantidad === 1) {
+      const producto = productos.find((fila) => fila.id === nuevos[0].productoId);
+      if (producto && planParaVenta(producto)) setUsarPlan(true);
+    }
+
+    if (clienteValido || nuevos.length > 0) setPaso(2);
     precargaHecha.current = true;
   }, [
     cargandoClientes,
@@ -237,6 +288,11 @@ export default function NuevaVentaPage() {
     productoIdUrl,
     productos,
     toast,
+    itemsUrlPrecarga,
+    cantidadUrl,
+    cuotasUrl,
+    montoUrl,
+    esPrestamo,
   ]);
 
   const subtotalProductos = useMemo(
@@ -260,7 +316,8 @@ export default function NuevaVentaPage() {
     return producto ? planParaVenta(producto) : null;
   }, [esPrestamo, items, productos]);
 
-  const planActivo = Boolean(usarPlan && planProducto);
+  const planActivo = Boolean(usarPlan && planProducto && !planManual);
+  const montoManualNumero = numeroDe(montoManual);
 
   // Si cambia el carrito y el plan deja de aplicar, se desactiva solo.
   useEffect(() => {
@@ -268,12 +325,24 @@ export default function NuevaVentaPage() {
   }, [planProducto]);
 
   const total = useMemo(() => {
+    if (planManual && montoManualNumero > 0) {
+      return Math.round(montoManualNumero * cantidadCuotas);
+    }
     if (planActivo && planProducto) return planProducto.total;
     return base <= 0 ? 0 : Math.round(base * (1 + interesNumero / 100));
-  }, [base, interesNumero, planActivo, planProducto]);
+  }, [
+    base,
+    interesNumero,
+    planActivo,
+    planManual,
+    montoManualNumero,
+    cantidadCuotas,
+    planProducto,
+  ]);
 
   // Con el plan aplicado mandan sus cuotas (N), no el selector manual.
-  const cuotasDelPlan = planActivo && planProducto ? planProducto.cantidad : cantidadCuotas;
+  const cuotasDelPlan =
+    planActivo && planProducto ? planProducto.cantidad : cantidadCuotas;
 
   const cuotas = useMemo(
     () =>
@@ -1249,6 +1318,52 @@ export default function NuevaVentaPage() {
                       <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                     </Button>
                   </div>
+                </div>
+
+                <div className="rounded-md border border-line px-3 py-3">
+                  <label className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-semibold text-ink">
+                      Acordar otro valor por cuota
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={planManual}
+                      onChange={(evento) => {
+                        const activo = evento.target.checked;
+                        setPlanManual(activo);
+                        if (activo) setUsarPlan(false);
+                      }}
+                      className="h-4 w-4 accent-accent"
+                      aria-label="Acordar otro valor por cuota"
+                    />
+                  </label>
+                  {planManual ? (
+                    <div className="mt-2 space-y-1">
+                      <Field
+                        label="Valor de cada cuota"
+                        htmlFor="venta-monto-manual"
+                      >
+                        <Input
+                          id="venta-monto-manual"
+                          inputMode="decimal"
+                          value={montoManual}
+                          onChange={(evento) =>
+                            setMontoManual(evento.target.value)
+                          }
+                          placeholder={
+                            montoCuotaReferencia > 0
+                              ? formatMoney(montoCuotaReferencia)
+                              : "Ej. 15000"
+                          }
+                        />
+                      </Field>
+                      <p className="text-xs text-ink-3">
+                        Total en cuotas: {formatMoney(total)} ·{" "}
+                        {cantidadCuotas} cuota
+                        {cantidadCuotas === 1 ? "" : "s"}
+                      </p>
+                    </div>
+                  ) : null}
                 </div>
 
                 <div className="flex items-center justify-between gap-3 rounded-md border border-line px-3 py-3">

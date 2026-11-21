@@ -14,6 +14,7 @@ import {
   urlCatalogo,
   urlAbsoluta,
   urlCombo,
+  urlVenta,
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
@@ -108,6 +109,12 @@ export function ComboPublicoModal({
 
   const pct = combo.descuento_pct;
   const total = useMemo(() => totalCombo(lineas, pct), [lineas, pct]);
+  // B1b: avisar si algún ítem base no tiene plan de cuotas completo.
+  const itemsSinCuotas = combo.items.filter((item) => {
+    const n = Number(item.cantidad_cuotas);
+    const monto = Number(item.precio_cuotas);
+    return !(Number.isInteger(n) && n >= 1 && n <= 48 && monto > 0);
+  });
   // A6: sin líneas no hay nada que consultar.
   const valido = lineas.length > 0;
 
@@ -146,6 +153,17 @@ export function ComboPublicoModal({
       ? urlAbsoluta(rutaCatalogo, window.location.origin)
       : rutaCatalogo;
 
+  // B3: link directo para cargar la venta con los productos del combo.
+  const linkVenta = urlVenta({
+    items: lineas
+      .filter((linea) => linea.cantidad > 0)
+      .map((linea) => ({
+        productoId: linea.producto.id,
+        cantidad: linea.cantidad,
+      })),
+    referido,
+  });
+
   const mensaje = mensajeCombo({
     combo,
     lineas,
@@ -153,6 +171,7 @@ export function ComboPublicoModal({
     vendedor: { nombre: vendedorNombre },
     referenciaInterna,
     url,
+    urlVenta: linkVenta,
   });
   const whatsapp = destino ? linkWhatsapp(destino.telefono, mensaje) : null;
 
@@ -189,6 +208,15 @@ export function ComboPublicoModal({
       <div className="space-y-4">
         {combo.descripcion ? (
           <p className="text-sm text-ink-2">{combo.descripcion}</p>
+        ) : null}
+
+        {itemsSinCuotas.length > 0 ? (
+          <p className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-xs font-medium text-amber">
+            {itemsSinCuotas.length} producto
+            {itemsSinCuotas.length === 1 ? "" : "s"} del combo no tiene
+            {itemsSinCuotas.length === 1 ? "" : "n"} el plan de cuotas completo.
+            Completalo para mostrar sus cuotas.
+          </p>
         ) : null}
 
         <div className="space-y-1.5">

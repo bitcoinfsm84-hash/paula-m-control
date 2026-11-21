@@ -8,8 +8,7 @@ import { SinPermiso } from "@/components/auth/SinPermiso";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { formatDateTime } from "@/lib/format";
-import { formatearUsd } from "@/lib/suscripcion";
+import { formatDateTime, formatMoney } from "@/lib/format";
 import {
   listarMisLiquidaciones,
   obtenerMiRendimiento,
@@ -73,23 +72,23 @@ export default function RendimientoPage() {
         <MetricCard
           icon={TrendingUp}
           label="Ventas totales"
-          value={formatearUsd(rendimiento?.ventasTotales ?? 0)}
+          value={formatMoney(rendimiento?.ventasTotales ?? 0)}
         />
         <MetricCard
           icon={Coins}
           label="Mi comisión"
-          value={formatearUsd(rendimiento?.comision ?? 0)}
+          value={formatMoney(rendimiento?.comision ?? 0)}
           detail={`${rendimiento?.porcentajeComision ?? 0}% acordado`}
         />
         <MetricCard
           icon={Banknote}
           label="Monto a transferir a Paula"
-          value={formatearUsd(rendimiento?.montoATransferir ?? 0)}
+          value={formatMoney(rendimiento?.montoATransferir ?? 0)}
         />
         <MetricCard
           icon={HandCoins}
           label="Saldo pendiente de transferir"
-          value={formatearUsd(rendimiento?.saldoPendiente ?? 0)}
+          value={formatMoney(rendimiento?.saldoPendiente ?? 0)}
           accent
         />
       </div>
@@ -130,7 +129,7 @@ export default function RendimientoPage() {
                     <tr key={fila.id}>
                       <td className="px-3 py-3 text-ink-2">{formatDateTime(fila.fecha)}</td>
                       <td className="px-3 py-3 font-semibold text-ink tabular">
-                        {formatearUsd(fila.montoPagadoADuena)}
+                        {formatMoney(fila.montoPagadoADuena)}
                       </td>
                       <td className="px-3 py-3 text-ink-2">{fila.notas ?? "—"}</td>
                     </tr>

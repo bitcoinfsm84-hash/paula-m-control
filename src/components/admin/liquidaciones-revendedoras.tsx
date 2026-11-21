@@ -8,8 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
-import { formatDateShort } from "@/lib/format";
-import { formatearUsd } from "@/lib/suscripcion";
+import { formatDateShort, formatMoney } from "@/lib/format";
 import {
   listarRendimientoRevendedoras,
   registrarLiquidacion,
@@ -73,7 +72,7 @@ export function LiquidacionesRevendedoras() {
     }
     toast({
       title: "Transferencia registrada",
-      description: `${seleccionada.nombre}: ${formatearUsd(valor)}`,
+      description: `${seleccionada.nombre}: ${formatMoney(valor)}`,
       tone: "success",
     });
     setSeleccionada(null);
@@ -139,16 +138,16 @@ export function LiquidacionesRevendedoras() {
                         {fila.email ?? fila.revendedoraId}
                       </p>
                     </td>
-                    <td className="px-3 py-3 tabular">{formatearUsd(fila.ventasTotales)}</td>
+                    <td className="px-3 py-3 tabular">{formatMoney(fila.ventasTotales)}</td>
                     <td className="px-3 py-3 tabular">
-                      {formatearUsd(fila.comision)}
+                      {formatMoney(fila.comision)}
                       <span className="block text-xs text-ink-3">
                         {fila.porcentajeComision}%
                       </span>
                     </td>
-                    <td className="px-3 py-3 tabular">{formatearUsd(fila.montoATransferir)}</td>
+                    <td className="px-3 py-3 tabular">{formatMoney(fila.montoATransferir)}</td>
                     <td className="px-3 py-3 font-semibold text-ink tabular">
-                      {formatearUsd(fila.saldoPendiente)}
+                      {formatMoney(fila.saldoPendiente)}
                     </td>
                     <td className="px-3 py-3 text-right">
                       <Button
@@ -182,7 +181,7 @@ export function LiquidacionesRevendedoras() {
         <div className="space-y-4">
           <div className="rounded-lg border border-line bg-surface-2/50 px-3 py-2 text-sm">
             Saldo pendiente actual:{" "}
-            <strong>{formatearUsd(seleccionada?.saldoPendiente ?? 0)}</strong>
+            <strong>{formatMoney(seleccionada?.saldoPendiente ?? 0)}</strong>
           </div>
           <Field label="Monto transferido" htmlFor="liquidacion-monto" required>
             <Input

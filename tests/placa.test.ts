@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   dimensionesPlaca,
   envolverTexto,
+  layoutPlaca,
   nombreArchivoPlaca,
 } from "../src/lib/placa.ts";
 
@@ -48,4 +49,29 @@ test("nombreArchivoPlaca es seguro y conserva el formato", () => {
     "placa-oferta-feed.png",
   );
   assert.equal(nombreArchivoPlaca("", "feed"), "placa-catalogo-feed.png");
+});
+
+test("el layout de placa reserva el pie y entra en los dos formatos", () => {
+  for (const formato of ["historia", "feed"] as const) {
+    const layout = layoutPlaca(formato);
+    assert.equal(layout.cabe, true, `${formato}: el contenido entra`);
+    assert.ok(
+      layout.yMaxContenido <= layout.yPie - 16,
+      `${formato}: no pisa el pie`,
+    );
+    assert.ok(layout.yPie < layout.alto, `${formato}: pie dentro del lienzo`);
+    assert.ok(
+      layout.yFoto + layout.altoFoto < layout.yTexto,
+      `${formato}: la foto termina antes del texto`,
+    );
+  }
+});
+
+test("Feed achica la foto y limita el detalle a una línea", () => {
+  const feed = layoutPlaca("feed");
+  const historia = layoutPlaca("historia");
+  assert.equal(feed.altoFoto, 460);
+  assert.equal(feed.maxLineasDetalle, 1);
+  assert.equal(historia.maxLineasDetalle, 2);
+  assert.ok(historia.altoFoto > feed.altoFoto);
 });

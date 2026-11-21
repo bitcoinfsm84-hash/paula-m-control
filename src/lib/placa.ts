@@ -129,13 +129,80 @@ function iniciales(nombre: string): string {
     .join("");
 }
 
+/**
+ * Layout de la placa (función pura): reserva el pie y calcula si el contenido
+ * entra. En Feed la foto es más baja y el detalle va en 1 línea para que las
+ * cuotas no pisen el pie ni se salgan del lienzo (B1b).
+ */
+export interface LayoutPlaca {
+  ancho: number;
+  alto: number;
+  margen: number;
+  yFoto: number;
+  altoFoto: number;
+  yTexto: number;
+  fuenteNombre: number;
+  lineaNombre: number;
+  fuentePrecio: number;
+  avancePrecio: number;
+  fuenteDetalle: number;
+  lineaDetalle: number;
+  maxLineasDetalle: number;
+  yPie: number;
+  yMaxContenido: number;
+  cabe: boolean;
+}
+
+export function layoutPlaca(formato: FormatoPlaca): LayoutPlaca {
+  const { ancho, alto } = dimensionesPlaca(formato);
+  const esHistoria = formato === "historia";
+  const margen = 80;
+  const yFoto = 190;
+  const altoFoto = esHistoria ? 980 : 460;
+  const yTexto = yFoto + altoFoto + (esHistoria ? 60 : 50);
+  const fuenteNombre = esHistoria ? 62 : 54;
+  const lineaNombre = esHistoria ? 72 : 60;
+  const fuentePrecio = esHistoria ? 58 : 50;
+  const avancePrecio = esHistoria ? 74 : 60;
+  const fuenteDetalle = esHistoria ? 34 : 30;
+  const lineaDetalle = esHistoria ? 42 : 34;
+  const maxLineasDetalle = esHistoria ? 2 : 1;
+  const yPie = alto - margen - 60;
+  const yMaxContenido =
+    yTexto +
+    lineaNombre * 2 +
+    8 +
+    avancePrecio +
+    lineaDetalle * maxLineasDetalle;
+
+  return {
+    ancho,
+    alto,
+    margen,
+    yFoto,
+    altoFoto,
+    yTexto,
+    fuenteNombre,
+    lineaNombre,
+    fuentePrecio,
+    avancePrecio,
+    fuenteDetalle,
+    lineaDetalle,
+    maxLineasDetalle,
+    yPie,
+    yMaxContenido,
+    cabe: yMaxContenido <= yPie - 16,
+  };
+}
+
 function dibujarPlaca(
   datos: DatosPlaca,
   formato: FormatoPlaca,
   imagen: HTMLImageElement | null,
 ): HTMLCanvasElement | null {
   if (typeof document === "undefined") return null;
-  const { ancho, alto } = dimensionesPlaca(formato);
+  const layout = layoutPlaca(formato);
+  const { ancho, alto, margen } = layout;
   const canvas = document.createElement("canvas");
   canvas.width = ancho;
   canvas.height = alto;
@@ -145,9 +212,7 @@ function dibujarPlaca(
   ctx.fillStyle = COLORES.papel;
   ctx.fillRect(0, 0, ancho, alto);
 
-  const margen = 80;
   const anchoUtil = ancho - margen * 2;
-  const esHistoria = formato === "historia";
 
   // Marca
   ctx.fillStyle = COLORES.tinta;
@@ -164,8 +229,8 @@ function dibujarPlaca(
   );
 
   // Foto (o monograma de respaldo)
-  const altoFoto = esHistoria ? 980 : 560;
-  const yFoto = 190;
+  const yFoto = layout.yFoto;
+  const altoFoto = layout.altoFoto;
   ctx.save();
   ctx.beginPath();
   if (typeof ctx.roundRect === "function") {
@@ -202,10 +267,10 @@ function dibujarPlaca(
   ctx.restore();
 
   // Texto
-  let y = yFoto + altoFoto + 60;
+  let y = layout.yTexto;
   ctx.textBaseline = "top";
   ctx.fillStyle = COLORES.tinta;
-  ctx.font = "700 62px Georgia, serif";
+  ctx.font = `700 ${layout.fuenteNombre}px Georgia, serif`;
 
   const lineas = envolverTexto(
     datos.nombre,
@@ -215,32 +280,32 @@ function dibujarPlaca(
   );
   for (const linea of lineas) {
     ctx.fillText(linea, margen, y);
-    y += 72;
+    y += layout.lineaNombre;
   }
 
   y += 8;
   ctx.fillStyle = COLORES.acento;
-  ctx.font = "700 58px Arial, sans-serif";
+  ctx.font = `700 ${layout.fuentePrecio}px Arial, sans-serif`;
   ctx.fillText(String(datos.precio ?? ""), margen, y);
-  y += 74;
+  y += layout.avancePrecio;
 
   if (datos.detalle) {
     ctx.fillStyle = COLORES.tinta2;
-    ctx.font = "500 34px Arial, sans-serif";
+    ctx.font = `500 ${layout.fuenteDetalle}px Arial, sans-serif`;
     const lineasDetalle = envolverTexto(
       datos.detalle,
       anchoUtil,
       (texto) => ctx.measureText(texto).width,
-      2,
+      layout.maxLineasDetalle,
     );
     for (const linea of lineasDetalle) {
       ctx.fillText(linea, margen, y);
-      y += 42;
+      y += layout.lineaDetalle;
     }
   }
 
-  // Pie
-  const yPie = alto - margen - 60;
+  // Pie (siempre reservado por el layout)
+  const yPie = layout.yPie;
   ctx.fillStyle = COLORES.tinta;
   ctx.font = "600 34px Arial, sans-serif";
   ctx.fillText(String(datos.cta ?? "Consultá por WhatsApp"), margen, yPie);

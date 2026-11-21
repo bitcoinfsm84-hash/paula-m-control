@@ -205,6 +205,8 @@ export function mensajeConsultaCatalogo(opciones: {
   /** Fase 57: modalidad consultada (contado o plan en cuotas). */
   modalidad?: ModalidadCarrito;
   url: string;
+  /** B3: link directo para que la dueña/revendedora cargue la venta. */
+  urlVenta?: string | null;
 }): string {
   const { items, negocio, vendedor, url } = opciones;
   const validacion = validarConsulta(opciones.consulta);
@@ -254,6 +256,11 @@ export function mensajeConsultaCatalogo(opciones: {
 
   if (url.trim()) {
     partes.push("", `Link del catálogo: ${url.trim()}`);
+  }
+
+  const venta = String(opciones.urlVenta ?? "").trim();
+  if (venta) {
+    partes.push("", `Para cargar la venta: ${venta}`);
   }
 
   return partes.join("\n");

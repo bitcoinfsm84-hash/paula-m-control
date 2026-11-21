@@ -113,7 +113,7 @@ export function NuevoProductoModal({
   const [precioOferta, setPrecioOferta] = useState(
     producto?.precio_oferta != null ? String(producto.precio_oferta) : "",
   );
-  // Fase 42: plan en cuotas = N x $M. Vacío en ambos = sólo contado (null).
+  // Bloque 3: plan en cuotas obligatorio = N x $M (se exige al guardar).
   const [cantidadCuotas, setCantidadCuotas] = useState(() => {
     if (producto?.cantidad_cuotas != null && producto.cantidad_cuotas > 0) {
       return String(producto.cantidad_cuotas);
@@ -141,7 +141,7 @@ export function NuevoProductoModal({
   const costoNumero = numeroDe(costo);
   const ventaNumero = numeroDe(precioVenta);
   const stockNumero = Math.floor(numeroDe(stock));
-  // Fase 42: plan N x $M. Los dos campos o ninguno.
+  // Bloque 3: plan N x $M; al guardar se validan los dos juntos.
   const cantidadNumero = Math.trunc(numeroDe(cantidadCuotas));
   const montoNumero = numeroDe(montoCuota);
   const tienePlan =
@@ -265,16 +265,16 @@ export function NuevoProductoModal({
       setError("El costo no puede ser negativo.");
       return;
     }
-    // Fase 42: plan en cuotas N x $M. Los dos campos o ninguno.
+    // Bloque 3: el plan de cuotas es obligatorio (contado + N + monto).
     const hayCantidad = cantidadCuotas.trim() !== "";
     const hayMonto = montoCuota.trim() !== "";
-    if (hayCantidad !== hayMonto) {
+    if (!hayCantidad || !hayMonto) {
       setError(
-        "Completá la cantidad de cuotas y el monto por cuota, o dejá los dos vacíos.",
+        "El plan de cuotas es obligatorio: completá la cantidad de cuotas y el monto de cada cuota.",
       );
       return;
     }
-    if (hayCantidad && hayMonto) {
+    {
       const cantidadCruda = Number(cantidadCuotas.trim().replace(",", "."));
       if (
         !Number.isFinite(cantidadCruda) ||
@@ -365,8 +365,8 @@ export function NuevoProductoModal({
         ? costoNumero
         : (producto?.precio_costo ?? 0),
       precio_venta: ventaNumero,
-      precio_cuotas: tienePlan ? totalCuotas : null,
-      cantidad_cuotas: tienePlan ? cantidadNumero : null,
+      precio_cuotas: totalCuotas,
+      cantidad_cuotas: cantidadNumero,
       stock_actual: stockNumero,
       imagen_url: imagenUrl.trim() || null,
     };

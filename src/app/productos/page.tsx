@@ -382,6 +382,23 @@ export default function ProductosPage() {
       return;
     }
 
+    // B1b: sin plan de cuotas completo no se comparte desde el panel.
+    if (
+      problemasProducto(producto).some(
+        (problema) =>
+          problema.clave === "sin_cuotas" ||
+          problema.clave === "cuotas_invalidas",
+      )
+    ) {
+      toast({
+        title: "Falta el plan de cuotas",
+        description:
+          "Completá cantidad de cuotas y monto por cuota antes de compartir. Podés hacerlo con Editar.",
+        tone: "error",
+      });
+      return;
+    }
+
     // (D7) La ficha pública resuelve por slug o por UUID (con redirect), así que
     // el link funciona en los dos casos. Si tampoco hay id, no hay link posible.
     const segmentoProducto = producto.slug?.trim() || producto.id?.trim();

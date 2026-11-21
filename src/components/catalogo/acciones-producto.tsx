@@ -15,6 +15,7 @@ import {
   referenciaInternaDe,
   urlAbsoluta,
   urlCompartirProducto,
+  urlVenta,
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
@@ -144,6 +145,11 @@ export function AccionesProducto({
   const destino = destinoWhatsapp(negocio, publico ? vendedor : null);
   const nombreVendedor = publico ? limpiarNombreVendedor(vendedor?.nombre) : null;
   const referenciaInterna = referenciaInternaDe(vendedor?.rol, vendedor?.nombre);
+  // B3: link directo para que la vendedora/dueña cargue la venta.
+  const linkVenta = urlVenta({
+    productoId: producto.id,
+    referido: referidoVisible,
+  });
   const mensaje = mensajeCompraProducto(
     producto.nombre,
     producto.codigo,
@@ -154,6 +160,7 @@ export function AccionesProducto({
     nombreVendedor,
     resumenCuotas,
     referenciaInterna,
+    linkVenta,
   );
   const whatsapp = destino ? linkWhatsapp(destino.telefono, mensaje) : null;
 

@@ -225,6 +225,8 @@ export function mensajeCombo(opciones: {
   vendedor?: { nombre?: string | null } | null;
   referenciaInterna?: string | null;
   url: string;
+  /** B3: link directo para que la dueña/revendedora cargue la venta. */
+  urlVenta?: string | null;
 }): string {
   const { combo, lineas, negocio, vendedor, url } = opciones;
   const nombre =
@@ -280,6 +282,11 @@ export function mensajeCombo(opciones: {
   }
   if (url.trim()) {
     partes.push("", `Link del catálogo: ${url.trim()}`);
+  }
+
+  const venta = String(opciones.urlVenta ?? "").trim();
+  if (venta) {
+    partes.push("", `Para cargar la venta: ${venta}`);
   }
 
   return partes.join("\n");
