@@ -7,6 +7,8 @@ import {
   CAIDA_FESTIVA_POINTER_EVENTS,
   CAIDA_FESTIVA_REDUCED_MOTION,
   CAIDA_FESTIVA_Z_INDEX,
+  PARTICULAS_CAIDA_FESTIVA,
+  seleccionarSimbolosCaida,
   debeMostrarCaidaFestiva,
   debeMostrarGrupoOcasion,
   descripcionAdornoOcasion,
@@ -174,16 +176,34 @@ test("la caída ambiental se activa con la ocasión y se limpia sin ella", () =>
 
 test("la caída varía símbolos por ocasión y no repite motivos", () => {
   const navidad = simbolosCaidaOcasion("navidad");
-  assert.ok(navidad.length >= 8);
+  assert.ok(navidad.length >= 20);
+  assert.ok(navidad.includes("cara-papa-noel"));
   assert.ok(navidad.includes("arbol"));
+  assert.ok(navidad.includes("pino"));
   assert.ok(navidad.includes("papa-noel"));
+  assert.ok(navidad.includes("reno"));
   assert.ok(navidad.includes("gorro"));
   assert.ok(navidad.includes("regalo"));
+  assert.ok(navidad.includes("regalos"));
   assert.ok(navidad.includes("muneco-nieve"));
   assert.ok(navidad.includes("copo"));
   assert.ok(navidad.includes("caramelo"));
   assert.ok(navidad.includes("bota"));
+  assert.ok(navidad.includes("galletita"));
+  assert.ok(navidad.includes("taza"));
+  assert.ok(navidad.includes("trineo"));
+  assert.ok(navidad.includes("moño"));
+  assert.ok(navidad.includes("manopla"));
   assert.equal(new Set(navidad).size, navidad.length);
+
+  const seleccion = seleccionarSimbolosCaida(
+    navidad,
+    PARTICULAS_CAIDA_FESTIVA.length,
+  );
+  assert.ok(seleccion.length >= 7);
+  assert.ok(seleccion.length <= 9);
+  assert.ok(seleccion.includes("cara-papa-noel"));
+  assert.equal(new Set(seleccion).size, seleccion.length);
 
   const madre = simbolosCaidaOcasion("dia-madre");
   assert.ok(madre.includes("corazon"));

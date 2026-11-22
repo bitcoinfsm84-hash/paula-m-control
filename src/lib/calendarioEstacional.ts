@@ -106,10 +106,11 @@ export const PARTICULAS_CAIDA_FESTIVA: readonly ParticulaCaidaFestiva[] = [
   { left: 76, top: 23, size: 22, duration: 40, delay: -34, drift: 7, giro: 3 },
   { left: 89, top: 71, size: 18, duration: 46, delay: -23, drift: -6, giro: -2 },
   { left: 34, top: 82, size: 21, duration: 50, delay: -37, drift: 8, giro: 4 },
+  { left: 52, top: 43, size: 19, duration: 44, delay: -16, drift: -7, giro: -3 },
 ];
 
 export const CAIDA_FESTIVA_LIMITES = {
-  maxParticulas: 7,
+  maxParticulas: 9,
   minTamano: 18,
   maxTamano: 24,
   maxGiro: 5,
@@ -120,9 +121,13 @@ export const CAIDA_FESTIVA_LIMITES = {
 /** Símbolos disponibles para la caída, según la ocasión. */
 export type SimboloFestivo =
   | "arbol"
+  | "pino"
+  | "cara-papa-noel"
   | "papa-noel"
+  | "reno"
   | "gorro"
   | "regalo"
+  | "regalos"
   | "muneco-nieve"
   | "copo"
   | "caramelo"
@@ -131,6 +136,11 @@ export type SimboloFestivo =
   | "esfera"
   | "campana"
   | "guirnalda"
+  | "galletita"
+  | "taza"
+  | "trineo"
+  | "moño"
+  | "manopla"
   | "corazon"
   | "flor"
   | "herramienta"
@@ -138,10 +148,14 @@ export type SimboloFestivo =
   | "estrella";
 
 const SIMBOLOS_NAVIDAD: readonly SimboloFestivo[] = [
+  "cara-papa-noel",
   "arbol",
+  "pino",
   "papa-noel",
+  "reno",
   "gorro",
   "regalo",
+  "regalos",
   "muneco-nieve",
   "copo",
   "caramelo",
@@ -150,7 +164,49 @@ const SIMBOLOS_NAVIDAD: readonly SimboloFestivo[] = [
   "esfera",
   "campana",
   "guirnalda",
+  "galletita",
+  "taza",
+  "trineo",
+  "moño",
+  "manopla",
+  "corazon",
+  "estrella",
 ];
+
+/**
+ * Elige una muestra estable y variada del repertorio para la cantidad de
+ * partículas visible. La carita de Papá Noel entra siempre en Navidad/Reyes,
+ * pero nunca se renderiza el repertorio completo a la vez.
+ */
+export function seleccionarSimbolosCaida(
+  disponibles: readonly SimboloFestivo[],
+  cantidad: number,
+): readonly SimboloFestivo[] {
+  const limite = Math.max(0, Math.trunc(cantidad));
+  if (limite === 0) return [];
+
+  const unicos = Array.from(new Set(disponibles));
+  if (unicos.length <= limite) return unicos;
+
+  const seleccion: SimboloFestivo[] = [];
+  const carita = unicos.find((simbolo) => simbolo === "cara-papa-noel");
+  if (carita) seleccion.push(carita);
+
+  const resto = unicos.filter((simbolo) => !seleccion.includes(simbolo));
+  const cupos = limite - seleccion.length;
+  const paso = resto.length / Math.max(1, cupos);
+  for (let indice = 0; indice < cupos; indice += 1) {
+    const elegido = resto[Math.floor(indice * paso) % resto.length];
+    if (elegido && !seleccion.includes(elegido)) seleccion.push(elegido);
+  }
+
+  for (const simbolo of resto) {
+    if (seleccion.length >= limite) break;
+    if (!seleccion.includes(simbolo)) seleccion.push(simbolo);
+  }
+
+  return seleccion.slice(0, limite);
+}
 
 export function simbolosCaidaOcasion(
   id: OcasionId | string | null | undefined,

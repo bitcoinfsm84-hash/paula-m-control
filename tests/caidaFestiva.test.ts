@@ -31,7 +31,9 @@ test("la capa ambiental se monta en body y no captura eventos", () => {
 
 test("la caída es liviana: pocas partículas, chicas y lentas", () => {
   assert.ok(PARTICULAS_CAIDA_FESTIVA.length <= CAIDA_FESTIVA_LIMITES.maxParticulas);
-  assert.ok(PARTICULAS_CAIDA_FESTIVA.length >= 6);
+  assert.ok(PARTICULAS_CAIDA_FESTIVA.length >= 7);
+  assert.ok(PARTICULAS_CAIDA_FESTIVA.length <= 9);
+  assert.ok(CAIDA_FESTIVA_LIMITES.maxParticulas <= 9);
   for (const particula of PARTICULAS_CAIDA_FESTIVA) {
     assert.ok(particula.size >= CAIDA_FESTIVA_LIMITES.minTamano);
     assert.ok(particula.size <= CAIDA_FESTIVA_LIMITES.maxTamano);

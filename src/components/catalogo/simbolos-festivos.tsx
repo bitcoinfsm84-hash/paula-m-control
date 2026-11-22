@@ -79,6 +79,130 @@ export function SimboloFestivo({
         </svg>
       );
 
+    case "pino":
+      return (
+        <svg {...props}>
+          <rect x="14.5" y="24" width="3" height="6" fill={TINTA} />
+          <path d="M16 3 7 15h5l-3 5h4l-2 4h10l-2-4h4l-3-5h5L16 3Z" fill={VERDE} />
+          <path d="M16 3 11.5 11h9L16 3Z" fill={VERDE_CLARO} />
+        </svg>
+      );
+
+    case "cara-papa-noel":
+      return (
+        <svg {...props}>
+          <circle cx="16" cy="19" r="10" fill={PIEL} />
+          <path d="M5 15c0-9 5-13 11-13s11 4 11 13H5Z" fill={ROJO} />
+          <rect x="4" y="13" width="24" height="5" rx="2.5" fill={CREMA} />
+          <circle cx="27" cy="8" r="4" fill={CREMA} />
+          <path d="M7 20c0 8 5 11 9 11s9-3 9-11c-3 3-5 4-9 4s-6-1-9-4Z" fill={CREMA} />
+          <path d="M10 18c1-2 3-2 4 0M18 18c1-2 3-2 4 0" stroke={TINTA} strokeWidth="1.4" strokeLinecap="round" fill="none" />
+          <circle cx="12.5" cy="20.5" r="1.3" fill={TINTA} />
+          <circle cx="19.5" cy="20.5" r="1.3" fill={TINTA} />
+          <circle cx="15.8" cy="23" r="1.6" fill="#d98b7c" />
+          <path d="M13.5 25c1.5 2 3.5 2 5 0" stroke={ROJO_OSCURO} strokeWidth="1.3" strokeLinecap="round" fill="none" />
+          <circle cx="9" cy="22" r="2" fill="#e8a99c" />
+          <circle cx="23" cy="22" r="2" fill="#e8a99c" />
+        </svg>
+      );
+
+    case "papa-noel":
+      return (
+        <svg {...props}>
+          <path d="M7 15c0-7 4-10 9-10s9 3 9 10H7Z" fill={ROJO} />
+          <rect x="6" y="13.5" width="20" height="4" rx="2" fill={CREMA} />
+          <circle cx="25" cy="9" r="3" fill={CREMA} />
+          <circle cx="16" cy="21" r="7" fill={PIEL} />
+          <path d="M10 22c0 5 3 7 6 7s6-2 6-7c-2 2-4 3-6 3s-4-1-6-3Z" fill={CREMA} />
+          <circle cx="13" cy="20" r="1" fill={TINTA} />
+          <circle cx="19" cy="20" r="1" fill={TINTA} />
+          <path d="M15.5 23h1c0 1-1 1-1 0Z" fill={ROJO} />
+          <circle cx="20.5" cy="22.5" r="1.5" fill="#e8a99c" />
+        </svg>
+      );
+
+    case "reno":
+      return (
+        <svg {...props}>
+          <path d="M9 9c-3-4-5-5-7-3M23 9c3-4 5-5 7-3M8 13C5 8 4 5 7 3M24 13c3-5 4-8 1-10" stroke={TINTA} strokeWidth="2" strokeLinecap="round" fill="none" />
+          <path d="M7 15c0-5 4-8 9-8s9 3 9 8v5c0 6-4 10-9 10s-9-4-9-10v-5Z" fill="#a86d43" />
+          <ellipse cx="9" cy="12" rx="3" ry="4" transform="rotate(-28 9 12)" fill="#8e5835" />
+          <ellipse cx="23" cy="12" rx="3" ry="4" transform="rotate(28 23 12)" fill="#8e5835" />
+          <ellipse cx="16" cy="24" rx="7" ry="5" fill="#d5a173" />
+          <circle cx="12.5" cy="17" r="1.4" fill={TINTA} />
+          <circle cx="19.5" cy="17" r="1.4" fill={TINTA} />
+          <circle cx="16" cy="23" r="2.6" fill={ROJO} />
+          <path d="M13 27c2 1 4 1 6 0" stroke={TINTA} strokeWidth="1.2" strokeLinecap="round" fill="none" />
+        </svg>
+      );
+
+    case "regalos":
+      return (
+        <svg {...props}>
+          <rect x="3" y="18" width="12" height="11" rx="1.5" fill={VERDE} />
+          <rect x="11" y="14" width="18" height="15" rx="1.5" fill={ROJO} />
+          <rect x="19" y="20" width="10" height="9" rx="1.5" fill={ORO} />
+          <path d="M11 18h18M20 14v15M7 18v11M24 20v9" stroke={CREMA} strokeWidth="1.8" />
+          <path d="M8 14c-3-3-5-1-4 1s4 2 4 2M16 14c3-3 5-1 4 1s-4 2-4 2" stroke={ROJO} strokeWidth="2" fill="none" strokeLinecap="round" />
+        </svg>
+      );
+
+    case "galletita":
+      return (
+        <svg {...props}>
+          <circle cx="16" cy="8" r="5" fill="#b97643" />
+          <path d="M11 14c-4 1-6 4-6 8v3h4v4h4v-3h6v3h4v-4h4v-3c0-4-2-7-6-8H11Z" fill="#b97643" />
+          <circle cx="14" cy="7" r="1" fill={TINTA} />
+          <circle cx="18" cy="7" r="1" fill={TINTA} />
+          <path d="M14 9c1 1 3 1 4 0" stroke={CREMA} strokeWidth="1.2" fill="none" strokeLinecap="round" />
+          <path d="M16 15v7M12 18h8" stroke={CREMA} strokeWidth="1.5" strokeLinecap="round" />
+          <circle cx="12" cy="25" r="1.2" fill="#8b4d2d" />
+          <circle cx="20" cy="25" r="1.2" fill="#8b4d2d" />
+        </svg>
+      );
+
+    case "taza":
+      return (
+        <svg {...props}>
+          <path d="M7 12h16v10c0 4-3 6-8 6s-8-2-8-6V12Z" fill={ROJO} />
+          <path d="M23 14h3c2 0 3 2 3 4s-1 4-3 4h-3" stroke={ROJO_OSCURO} strokeWidth="3" fill="none" />
+          <path d="M9 14h12v3H9z" fill={CREMA} />
+          <path d="M11 8c-2-2-2-4 0-5M16 8c-2-2-2-4 0-5M21 8c-2-2-2-4 0-5" stroke={CREMA} strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.8" />
+          <circle cx="15" cy="20" r="1" fill={CREMA} />
+        </svg>
+      );
+
+    case "trineo":
+      return (
+        <svg {...props}>
+          <path d="M5 22h19l3-7h-5l-2 4H8l-3 3Z" fill={ROJO} />
+          <path d="M8 19h15M7 25h18c3 0 4-2 4-5" stroke={ORO_OSCURO} strokeWidth="2" fill="none" strokeLinecap="round" />
+          <path d="M21 15V8h4l1 4" stroke={VERDE} strokeWidth="2" fill="none" />
+          <path d="M4 22c-2 0-3 2-2 4h5" stroke={ORO} strokeWidth="2" fill="none" strokeLinecap="round" />
+        </svg>
+      );
+
+    case "moño":
+      return (
+        <svg {...props}>
+          <path d="M16 14C11 8 4 9 4 15s7 7 12 2Z" fill={ROJO} />
+          <path d="M16 14c5-6 12-5 12 1s-7 7-12 2Z" fill={ROJO} />
+          <path d="M14 18 8 28l5-1 3-6M18 18l6 10-5-1-3-6" fill={ROJO_OSCURO} />
+          <rect x="13" y="13" width="6" height="7" rx="2" fill={ORO} />
+          <circle cx="16" cy="16.5" r="1.5" fill={CREMA} />
+        </svg>
+      );
+
+    case "manopla":
+      return (
+        <svg {...props}>
+          <path d="M10 27V14c0-2 2-4 4-4s4 2 4 4V6c0-2 2-3 3-3s3 1 3 3v9c2-2 5-1 5 1 0 2-2 3-4 3v4c0 3-3 5-7 5h-4c-2 0-4-1-4-1Z" fill={VERDE} />
+          <path d="M10 13h8v5h-8z" fill={CREMA} />
+          <path d="M9 25c3 2 8 2 12 0" stroke={ROJO} strokeWidth="2" strokeLinecap="round" fill="none" />
+          <circle cx="16" cy="15.5" r="1.2" fill={ROJO} />
+        </svg>
+      );
+
     case "gorro":
       return (
         <svg {...props}>

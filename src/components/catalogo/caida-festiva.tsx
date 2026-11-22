@@ -9,6 +9,7 @@ import {
   CAIDA_FESTIVA_Z_INDEX,
   PARTICULAS_CAIDA_FESTIVA,
   debeMostrarCaidaFestiva,
+  seleccionarSimbolosCaida,
   simbolosCaidaOcasion,
   type OcasionEstacional,
 } from "@/lib/calendarioEstacional";
@@ -29,7 +30,10 @@ export function CaidaFestiva({
   }, []);
 
   if (!montado || !debeMostrarCaidaFestiva(ocasion) || !ocasion) return null;
-  const simbolos = simbolosCaidaOcasion(ocasion.id);
+  const simbolos = seleccionarSimbolosCaida(
+    simbolosCaidaOcasion(ocasion.id),
+    PARTICULAS_CAIDA_FESTIVA.length,
+  );
 
   const capa = (
     <div
