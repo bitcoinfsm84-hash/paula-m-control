@@ -54,7 +54,7 @@ function FooterLegal() {
           rel="noopener noreferrer"
           className="text-xs text-ink-3 transition-colors hover:text-ink hover:underline"
         >
-          Creado por @Jacinto.cards
+          creado por @jacinto.cards
         </a>
       </p>
     </footer>

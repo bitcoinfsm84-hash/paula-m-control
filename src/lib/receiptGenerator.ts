@@ -19,6 +19,7 @@ import {
   identidadDeAcceso,
   inicialesNegocio as inicialesDe,
 } from "@/lib/identidadNegocio";
+import { MARCA_AGUA } from "@/lib/marcaAgua";
 
 /** Identidad del negocio activo (Fase 5), si hay sesión resuelta. */
 function identidadDelNegocio() {
@@ -293,7 +294,7 @@ function deduplicarProductos(producto?: string): string {
 }
 
 /** Construye SOLO el fragmento visible del comprobante (sin html/head/body). */
-function crearHTML(data: ReciboData & { tipo: TipoComprobante }): string {
+export function crearHTML(data: ReciboData & { tipo: TipoComprobante }): string {
   const paleta = leerPaletaRecibo();
   const FONDO = paleta.fondo;
   const BLANCO = paleta.tarjeta;
@@ -566,7 +567,7 @@ function crearHTML(data: ReciboData & { tipo: TipoComprobante }): string {
         ${negocioTelefono ? `<div style="color:${DORADO};margin-bottom:2px;">${negocioTelefono}</div>` : ""}
         ${negocioEmail ? `<div>${negocioEmail}</div>` : ""}
         ${negocioDireccion ? `<div>${negocioDireccion}</div>` : ""}
-        <div style="margin-top:8px;font-size:10px;color:${GRIS_CLARO};opacity:0.75;letter-spacing:0.04em;">Creado por @Jacinto.cards</div>
+        <div style="margin-top:8px;font-size:10px;color:${GRIS_CLARO};opacity:0.75;letter-spacing:0.04em;">${MARCA_AGUA}</div>
       </div>
     </div>`;
 

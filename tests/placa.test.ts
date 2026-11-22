@@ -27,7 +27,7 @@ test("las dimensiones son 1080×1920 y 1080×1080", () => {
 });
 
 test("la placa lleva firma de autoría y la insignia sólo con ocasión", () => {
-  assert.equal(FIRMA_PLACA, "creado por jacinto.cars @jacinto.cars");
+  assert.equal(FIRMA_PLACA, "creado por @jacinto.cards");
   assert.equal(textoFirmaPlaca(), FIRMA_PLACA);
   assert.equal(
     textoInsigniaPlaca({

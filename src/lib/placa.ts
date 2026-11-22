@@ -10,6 +10,7 @@
 export type FormatoPlaca = "historia" | "feed";
 
 import type { MotivoOcasion } from "./calendarioEstacional.ts";
+import { MARCA_AGUA } from "./marcaAgua.ts";
 
 export interface DatosPlaca {
   tipo: "producto" | "combo";
@@ -37,7 +38,7 @@ export interface DatosPlaca {
   ocasion?: { etiqueta: string; motivo: MotivoOcasion } | null;
 }
 
-export const FIRMA_PLACA = "creado por jacinto.cars @jacinto.cars";
+export const FIRMA_PLACA = MARCA_AGUA;
 
 export function textoFirmaPlaca(): string {
   return FIRMA_PLACA;
@@ -287,67 +288,120 @@ function dibujarMotivoPlaca(
   y: number,
   tamano: number,
 ): void {
+  const ROJO = "#b54a42";
+  const VERDE = "#2f6b4f";
+  const ORO = "#e3b956";
+  const CREMA = "#fff8e8";
   ctx.save();
-  ctx.strokeStyle = COLORES.acento;
-  ctx.fillStyle = COLORES.acento;
-  ctx.lineWidth = 2;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
 
   if (motivo === "madre") {
+    ctx.fillStyle = ROJO;
     ctx.beginPath();
-    ctx.moveTo(x + tamano / 2, y + tamano - 2);
+    ctx.moveTo(x + tamano / 2, y + tamano);
     ctx.bezierCurveTo(
-      x - 2,
-      y + tamano / 2,
-      x + 4,
-      y,
+      x - 3,
+      y + tamano * 0.55,
+      x + 2,
+      y - 1,
       x + tamano / 2,
-      y + 5,
+      y + tamano * 0.25,
     );
     ctx.bezierCurveTo(
-      x + tamano - 4,
-      y,
-      x + tamano + 2,
-      y + tamano / 2,
+      x + tamano - 2,
+      y - 1,
+      x + tamano + 3,
+      y + tamano * 0.55,
       x + tamano / 2,
-      y + tamano - 2,
+      y + tamano,
     );
-    ctx.stroke();
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = ORO;
+    ctx.beginPath();
+    ctx.arc(x + tamano * 0.72, y + tamano * 0.24, tamano * 0.16, 0, Math.PI * 2);
+    ctx.fill();
   } else if (motivo === "padre") {
+    ctx.fillStyle = VERDE;
     ctx.beginPath();
-    ctx.moveTo(x + 2, y + tamano - 2);
-    ctx.lineTo(x + tamano - 2, y + 2);
+    ctx.arc(x + tamano / 2, y + tamano / 2, tamano / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = ORO;
+    ctx.lineWidth = Math.max(2, tamano * 0.13);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x + tamano * 0.24, y + tamano * 0.82);
+    ctx.lineTo(x + tamano * 0.72, y + tamano * 0.3);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(x + tamano - 3, y + 3, 4, 0, Math.PI * 2);
+    ctx.arc(x + tamano * 0.76, y + tamano * 0.24, tamano * 0.2, 0, Math.PI * 2);
     ctx.stroke();
-  } else if (motivo === "nino" || motivo === "generico") {
-    const cx = x + tamano / 2;
-    const cy = y + tamano / 2;
+    ctx.fillStyle = ROJO;
+    ctx.beginPath();
+    ctx.arc(x + tamano * 0.74, y + tamano * 0.74, tamano * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (motivo === "nino") {
+    ctx.fillStyle = ROJO;
+    ctx.beginPath();
+    ctx.moveTo(x + tamano / 2, y);
+    ctx.lineTo(x + tamano, y + tamano * 0.78);
+    ctx.lineTo(x, y + tamano * 0.78);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = ORO;
+    ctx.beginPath();
+    ctx.moveTo(x + tamano / 2, y + tamano * 0.12);
+    ctx.lineTo(x + tamano * 0.7, y + tamano * 0.55);
+    ctx.lineTo(x + tamano * 0.3, y + tamano * 0.55);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = VERDE;
+    ctx.fillRect(x, y + tamano * 0.78, tamano, tamano * 0.16);
+    ctx.fillStyle = ORO;
+    ctx.beginPath();
+    ctx.arc(x + tamano / 2, y, tamano * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (motivo === "generico") {
+    ctx.fillStyle = ORO;
     ctx.beginPath();
     for (let punto = 0; punto < 10; punto += 1) {
       const radio = punto % 2 === 0 ? tamano / 2 : tamano / 5;
       const angulo = -Math.PI / 2 + (punto * Math.PI) / 5;
-      const px = cx + Math.cos(angulo) * radio;
-      const py = cy + Math.sin(angulo) * radio;
+      const px = x + tamano / 2 + Math.cos(angulo) * radio;
+      const py = y + tamano / 2 + Math.sin(angulo) * radio;
       if (punto === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
     ctx.closePath();
     ctx.fill();
-  } else {
-    ctx.strokeRect(x + 2, y + 4, tamano - 4, tamano - 6);
+    ctx.fillStyle = CREMA;
     ctx.beginPath();
-    ctx.moveTo(x + tamano / 2, y + 4);
-    ctx.lineTo(x + tamano / 2, y + tamano - 2);
-    ctx.moveTo(x + 2, y + tamano / 2 + 1);
-    ctx.lineTo(x + tamano - 2, y + tamano / 2 + 1);
+    ctx.arc(x + tamano / 2, y + tamano / 2, tamano * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Navidad / Reyes: cajita con moño, colores cálidos y ribete dorado.
+    ctx.fillStyle = ROJO;
+    ctx.fillRect(x + 1, y + tamano * 0.4, tamano - 2, tamano * 0.58);
+    ctx.fillStyle = "#8f3530";
+    ctx.fillRect(x, y + tamano * 0.3, tamano, tamano * 0.2);
+    ctx.fillStyle = ORO;
+    ctx.fillRect(x + tamano * 0.44, y + tamano * 0.28, tamano * 0.12, tamano * 0.7);
+    ctx.strokeStyle = VERDE;
+    ctx.lineWidth = Math.max(2, tamano * 0.1);
+    ctx.beginPath();
+    ctx.arc(x + tamano * 0.37, y + tamano * 0.2, tamano * 0.18, 0, Math.PI * 2);
+    ctx.arc(x + tamano * 0.63, y + tamano * 0.2, tamano * 0.18, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.fillStyle = ORO;
+    ctx.beginPath();
+    ctx.arc(x + tamano * 0.5, y + tamano * 0.2, tamano * 0.07, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = CREMA;
+    ctx.beginPath();
+    ctx.arc(x + tamano * 0.2, y + tamano * 0.12, tamano * 0.04, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }
-
 function dibujarInsigniaPlaca(
   ctx: CanvasRenderingContext2D,
   datos: DatosPlaca,
@@ -356,16 +410,16 @@ function dibujarInsigniaPlaca(
   const etiqueta = textoInsigniaPlaca(datos);
   if (!etiqueta || !datos.ocasion) return;
 
-  const alto = 36;
-  const icono = 14;
+  const alto = 42;
+  const icono = 20;
   const padding = 12;
-  const separacion = 7;
+  const separacion = 8;
   ctx.save();
-  ctx.font = "600 22px Arial, sans-serif";
+  ctx.font = "700 22px Arial, sans-serif";
   const anchoTexto = ctx.measureText(etiqueta).width;
   const ancho = padding * 2 + icono + separacion + anchoTexto;
   const x = layout.ancho - layout.margen - ancho;
-  const y = layout.ySubtitulo - 2;
+  const y = layout.ySubtitulo - 4;
 
   ctx.beginPath();
   if (typeof ctx.roundRect === "function") {
@@ -373,9 +427,9 @@ function dibujarInsigniaPlaca(
   } else {
     ctx.rect(x, y, ancho, alto);
   }
-  ctx.fillStyle = "#efe9dd";
+  ctx.fillStyle = "#fff8e8";
   ctx.fill();
-  ctx.strokeStyle = COLORES.linea;
+  ctx.strokeStyle = "#d7c39a";
   ctx.lineWidth = 2;
   ctx.stroke();
 
