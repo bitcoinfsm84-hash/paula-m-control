@@ -50,6 +50,7 @@ Resultado esperado: **exit code 0** en cada paso. La matriz RLS imprime
 | `330_semaforo_fotos.sql` | Fase 63: columnas del semáforo de fotos, constraint y no exposición pública. |
 | `340_guardar_combo_sondeos.sql` | Fase 64: `guardar_combo` atómico y sondeos (crear/votar/cerrar). |
 | `350_moneda_ars_saas.sql` | Fase 65: planes, saldos y movimientos SaaS convertidos a ARS (idempotente). |
+| `360_gestion_duenia.sql` | Fase 66: proveedores, presupuestos con seña y pagos parciales; permisos. |
 ## Fase A — Founders / Lifetime (`240_founders_lifetime.sql`)
 
 Requiere la Fase 24 (`fase24-tools-saas.sql`) aplicada antes. Secuencia completa:
@@ -283,6 +284,19 @@ veces, para comprobar idempotencia). Resultado esperado:
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase65-moneda-ars-saas.sql -Name pr
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase65-moneda-ars-saas.sql -Name pr # idempotencia
 .\.pgtest\pg.ps1 exec -File supabase\tests\local\350_moneda_ars_saas.sql -Name pr
+```
+
+## Fase 66 — Gestión de la dueña (`360_gestion_duenia.sql`)
+
+Requiere la cadena hasta la Fase 65, más `fase66-gestion-duenia.sql` (dos
+veces, para comprobar idempotencia). Resultado esperado:
+`GESTIÓN DE LA DUEÑA (FASE 66): 7 verificaciones, TODO OK`.
+
+```powershell
+# ... misma cadena que arriba hasta fase65 ...
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase66-gestion-duenia.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase66-gestion-duenia.sql -Name pr # idempotencia
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\360_gestion_duenia.sql -Name pr
 ```
 
 ## Los 3 modos del backfill (script automático)
