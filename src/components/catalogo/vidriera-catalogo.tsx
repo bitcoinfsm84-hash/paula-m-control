@@ -15,7 +15,7 @@ import {
   type ProductoCatalogo,
 } from "@/lib/catalogo";
 import { formatMoney, todayISO } from "@/lib/format";
-import { ocasionActiva, productosDeOcasion } from "@/lib/calendarioEstacional";
+import { debeMostrarGrupoOcasion, ocasionActiva, agruparProductosOcasion, motivoOcasion, productosDeOcasion } from "@/lib/calendarioEstacional";
 import { avisoCatalogo, priorizarCatalogo, temporadaDeFecha } from "@/lib/temporadasCatalogo";
 import {
   alternarFavorito,
@@ -225,6 +225,19 @@ export function VidrieraCatalogo({
     ocasion: contextoCatalogo.ocasion,
     temporada: contextoCatalogo.temporada,
   });
+  const filtroManual = Boolean(
+    busqueda.trim() ||
+      categoria ||
+      filtroRapido ||
+      soloGuardados ||
+      categoriasInteres.length > 0 ||
+      palabrasClaveInteres.length > 0,
+  );
+  const grupoOcasion = useMemo(() => {
+    if (!contextoCatalogo.ocasion || !sinFiltroExplicito) return null;
+    return agruparProductosOcasion(visibles, contextoCatalogo.ocasion);
+  }, [visibles, contextoCatalogo.ocasion, sinFiltroExplicito]);
+  const avisoVisible = aviso?.tipo === "temporada" ? aviso : null;
 
   const filtrados = useMemo(() => {
     const baseCatalogo = ocasionSeleccionada
@@ -256,6 +269,18 @@ export function VidrieraCatalogo({
     contextoCatalogo,
     ocasionSeleccionada,
   ]);
+
+  const productosGrupoOcasion = ocasionSeleccionada
+    ? filtrados
+    : grupoOcasion?.grupo ?? [];
+  const productosResto = ocasionSeleccionada
+    ? []
+    : grupoOcasion?.resto ?? [];
+  const mostrarGrupoOcasion = debeMostrarGrupoOcasion({
+    hayFiltroManual: filtroManual,
+    hayOcasion: Boolean(ocasionSeleccionada || contextoCatalogo.ocasion),
+    cantidad: productosGrupoOcasion.length,
+  });
 
   // F3a: búsqueda sin resultados (sólo texto, sin filtros de categoría/etiqueta).
   const resultadosBusqueda = useMemo(
@@ -324,6 +349,21 @@ export function VidrieraCatalogo({
   };
 
   /** Buscar o elegir categoría invalida atajos que podían dejar la grilla vacía. */
+  const verTodosOcasion = () => {
+    if (!contextoCatalogo.ocasion) return;
+    setOcasionFiltro(contextoCatalogo.ocasion.id);
+    irASeccion(SECCIONES_CATALOGO.productos);
+  };
+
+  const verCatalogoCompleto = () => {
+    setOcasionFiltro(null);
+    if (typeof window !== "undefined") {
+      const destino = new URL(window.location.href);
+      destino.searchParams.delete("ocasion");
+      window.history.replaceState({}, "", destino.toString());
+    }
+  };
+
   const cambiarBusqueda = (valor: string) => {
     setBusqueda(valor);
     setFiltroRapido(null);
@@ -357,7 +397,10 @@ export function VidrieraCatalogo({
     });
   };
 
-  const tarjetaProducto = (producto: ProductoCatalogo) => (
+  const tarjetaProducto = (
+    producto: ProductoCatalogo,
+    enOcasion = false,
+  ) => (
     <li key={producto.id} className="min-w-0">
       <TarjetaProducto
         negocio={negocio}
@@ -366,6 +409,17 @@ export function VidrieraCatalogo({
         onAgregar={agregar}
         onRestar={(producto) => restar(producto.id)}
         onQuitar={(producto) => quitar(producto.id)}
+        insigniaOcasion={
+          enOcasion && (ocasionSeleccionada ?? contextoCatalogo.ocasion)
+            ? {
+                etiqueta: (ocasionSeleccionada ?? contextoCatalogo.ocasion)!
+                  .etiqueta,
+                motivo: motivoOcasion(
+                  (ocasionSeleccionada ?? contextoCatalogo.ocasion)!.id,
+                ),
+              }
+            : null
+        }
         cantidadEnCarrito={
           carrito.find((item) => item.producto.id === producto.id)?.cantidad ?? 0
         }
@@ -400,87 +454,24 @@ export function VidrieraCatalogo({
         referido={referido}
       />
 
-      {ocasionSeleccionada ? (
-        <div className="mt-3 rounded-xl border border-accent/35 bg-accent-soft/30 px-3 py-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-start gap-2">
-              <Sparkles
-                aria-hidden="true"
-                className="mt-0.5 h-4 w-4 shrink-0 text-accent"
-              />
-              <div className="min-w-0">
-                <p className="eyebrow text-[9px]">Viendo una ocasión</p>
-                <h2 className="font-display text-base font-semibold text-ink">
-                  {ocasionSeleccionada.etiqueta}
-                </h2>
-                <p className="mt-0.5 text-xs text-ink-2">
-                  {ocasionSeleccionada.diasRestantes === 0
-                    ? "Es hoy."
-                    : `Faltan ${ocasionSeleccionada.diasRestantes} día${
-                        ocasionSeleccionada.diasRestantes === 1 ? "" : "s"
-                      }.`}{" "}
-                  {filtrados.length} opci
-                  {filtrados.length === 1 ? "ón" : "ones"} real
-                  {filtrados.length === 1 ? "" : "es"} de este catálogo.
-                </p>
-              </div>
+      {avisoVisible ? (
+        <div className="mt-3 rounded-xl border border-line bg-surface-2/40 px-3 py-3">
+          <div className="flex items-start gap-2">
+            <Sparkles
+              aria-hidden="true"
+              className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-ink">
+                {avisoVisible.etiqueta}
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-ink-2">
+                {avisoVisible.detalle}
+              </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setOcasionFiltro(null);
-                if (typeof window !== "undefined") {
-                  const destino = new URL(window.location.href);
-                  destino.searchParams.delete("ocasion");
-                  window.history.replaceState({}, "", destino.toString());
-                }
-              }}
-              className="focus-ring shrink-0 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink-2 hover:bg-surface-2"
-            >
-              Ver todo
-            </button>
-          </div>
-        </div>
-      ) : aviso ? (
-        <div
-          className={`mt-3 rounded-xl border px-3 py-3 ${
-            aviso.tipo === "festiva"
-              ? "border-accent/35 bg-accent-soft/30"
-              : "border-line bg-surface-2/40"
-          }`}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-start gap-2">
-              <Sparkles
-                aria-hidden="true"
-                className="mt-0.5 h-4 w-4 shrink-0 text-accent"
-              />
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-ink">
-                  {aviso.etiqueta}
-                </p>
-                <p className="mt-0.5 text-xs leading-relaxed text-ink-2">
-                  {aviso.detalle}
-                </p>
-              </div>
-            </div>
-            {aviso.tipo === "festiva" && contextoCatalogo.ocasion ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setOcasionFiltro(contextoCatalogo.ocasion?.id ?? null);
-                  irASeccion(SECCIONES_CATALOGO.productos);
-                }}
-                className="focus-ring inline-flex shrink-0 items-center gap-1 rounded-full border border-accent/40 bg-surface px-2.5 py-1.5 text-xs font-semibold text-accent hover:bg-accent-soft/50"
-              >
-                Ver todos
-                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-              </button>
-            ) : null}
           </div>
         </div>
       ) : null}
-
       {/* Accesos rápidos: separados de los filtros de productos. */}
       <div
         className="mt-3 flex flex-wrap items-center gap-2"
@@ -750,9 +741,83 @@ export function VidrieraCatalogo({
         </div>
       ) : null}
 
-      <ul id={SECCIONES_CATALOGO.productos} className="mt-3 grid scroll-mt-24 grid-cols-2 gap-x-2.5 gap-y-4 md:grid-cols-3 md:gap-x-3 md:gap-y-6 xl:grid-cols-4">
-        {filtrados.map(tarjetaProducto)}
-      </ul>
+      {mostrarGrupoOcasion ? (
+        <div className="mt-3 space-y-6">
+          <section
+            id={SECCIONES_CATALOGO.productos}
+            aria-label={`Opciones para ${(ocasionSeleccionada ?? contextoCatalogo.ocasion)?.etiqueta ?? "la ocasión"}`}
+            className="scroll-mt-24 rounded-2xl border border-accent/30 bg-accent-soft/25 p-3 sm:p-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="eyebrow text-[9px]">Selección de la ocasión</p>
+                <h2 className="mt-0.5 font-display text-lg font-semibold text-ink">
+                  {(ocasionSeleccionada ?? contextoCatalogo.ocasion)?.etiqueta}
+                </h2>
+                <p className="mt-0.5 text-xs text-ink-2">
+                  {(ocasionSeleccionada ?? contextoCatalogo.ocasion)
+                    ?.diasRestantes === 0
+                    ? "Es hoy."
+                    : `Faltan ${
+                        (ocasionSeleccionada ?? contextoCatalogo.ocasion)
+                          ?.diasRestantes ?? 0
+                      } día${
+                        (ocasionSeleccionada ?? contextoCatalogo.ocasion)
+                          ?.diasRestantes === 1
+                          ? ""
+                          : "s"
+                      }.`}{" "}
+                  {productosGrupoOcasion.length} opci
+                  {productosGrupoOcasion.length === 1 ? "ón" : "ones"} real
+                  {productosGrupoOcasion.length === 1 ? "" : "es"} de este
+                  catálogo.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={
+                  ocasionSeleccionada
+                    ? verCatalogoCompleto
+                    : verTodosOcasion
+                }
+                className="focus-ring inline-flex shrink-0 items-center gap-1 rounded-full border border-accent/40 bg-surface px-2.5 py-1.5 text-xs font-semibold text-accent hover:bg-accent-soft/50"
+              >
+                {ocasionSeleccionada ? "Ver todo" : "Ver todos"}
+                {!ocasionSeleccionada ? (
+                  <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                ) : null}
+              </button>
+            </div>
+            <ul className="mt-3 grid grid-cols-2 gap-x-2.5 gap-y-4 md:grid-cols-3 md:gap-x-3 md:gap-y-6 xl:grid-cols-4">
+              {(ocasionSeleccionada
+                ? productosGrupoOcasion
+                : productosGrupoOcasion.slice(0, 8)
+              ).map((producto) => tarjetaProducto(producto, true))}
+            </ul>
+          </section>
+
+          {productosResto.length > 0 ? (
+            <section aria-labelledby="resto-catalogo">
+              <h2 id="resto-catalogo" className="eyebrow">
+                Resto del catálogo
+              </h2>
+              <p className="mt-0.5 text-xs text-ink-3">
+                Todos los demás productos disponibles, sin perder nada.
+              </p>
+              <ul className="mt-3 grid grid-cols-2 gap-x-2.5 gap-y-4 md:grid-cols-3 md:gap-x-3 md:gap-y-6 xl:grid-cols-4">
+                {productosResto.map((producto) => tarjetaProducto(producto))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+      ) : (
+        <ul
+          id={SECCIONES_CATALOGO.productos}
+          className="mt-3 grid scroll-mt-24 grid-cols-2 gap-x-2.5 gap-y-4 md:grid-cols-3 md:gap-x-3 md:gap-y-6 xl:grid-cols-4"
+        >
+          {filtrados.map((producto) => tarjetaProducto(producto))}
+        </ul>
+      )}
 
       {filtrados.length === 0 ? (
         <div className="mt-6 flex flex-col items-center rounded-xl border border-line bg-surface px-6 py-10 text-center">

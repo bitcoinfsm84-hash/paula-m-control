@@ -1,7 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import {
+  Gift,
+  Heart,
+  Minus,
+  PartyPopper,
+  Plus,
+  ShoppingBag,
+  Sparkles,
+  Trash2,
+  Wrench,
+} from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import {
@@ -15,6 +25,7 @@ import {
 } from "@/lib/catalogo";
 import { textoEscasez } from "./carrito";
 import { ImagenProducto } from "./imagen-producto";
+import type { MotivoOcasion } from "@/lib/calendarioEstacional";
 
 export interface TarjetaProductoProps {
   negocio: NegocioCatalogo;
@@ -27,6 +38,11 @@ export interface TarjetaProductoProps {
   onRestar?: (producto: ProductoCatalogo) => void;
   /** Fase 73: quita el producto de la consulta. */
   onQuitar?: (producto: ProductoCatalogo) => void;
+  /** Fase 74: insignia sólo para tarjetas dentro del bloque de ocasión. */
+  insigniaOcasion?: {
+    etiqueta: string;
+    motivo: MotivoOcasion;
+  } | null;
   /** E3: unidades ya elegidas en el carrito. */
   cantidadEnCarrito?: number;
   /** E4: favoritos guardados en el dispositivo. */
@@ -50,6 +66,7 @@ export function TarjetaProducto({
   onAgregar,
   onRestar,
   onQuitar,
+  insigniaOcasion,
   cantidadEnCarrito = 0,
   favorito = false,
   guardados,
@@ -61,6 +78,15 @@ export function TarjetaProducto({
   // Fase 41: una sola regla para los dos precios (contado con oferta + cuotas).
   const { oferta } = preciosProducto(producto);
   const resumenCuotas = resumenCuotasCoherente(producto);
+  const IconoInsignia = insigniaOcasion
+    ? {
+        regalo: Gift,
+        madre: Heart,
+        padre: Wrench,
+        nino: PartyPopper,
+        generico: Sparkles,
+      }[insigniaOcasion.motivo]
+    : null;
 
   const badges = [
     etiquetas.includes("nuevo") && {
@@ -139,6 +165,17 @@ export function TarjetaProducto({
             {producto.nombre}
           </h3>
         </Link>
+
+        {insigniaOcasion && IconoInsignia ? (
+          <span className="mt-1 inline-flex w-fit max-w-full items-center gap-1 rounded-full bg-accent-soft/75 px-2 py-0.5 text-[10px] font-semibold leading-tight text-accent">
+            <IconoInsignia
+              aria-hidden="true"
+              className="h-3 w-3 shrink-0"
+              strokeWidth={1.9}
+            />
+            <span className="truncate">{insigniaOcasion.etiqueta}</span>
+          </span>
+        ) : null}
 
         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
           {oferta ? (

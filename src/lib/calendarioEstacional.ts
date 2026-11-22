@@ -32,6 +32,30 @@ export interface OcasionEstacional {
   palabrasClave: string[];
 }
 
+/** Motivo visual de la insignia, siempre ligado a la ocasión. */
+export type MotivoOcasion =
+  | "regalo"
+  | "madre"
+  | "padre"
+  | "nino"
+  | "generico";
+
+export function motivoOcasion(id: OcasionId | string): MotivoOcasion {
+  switch (id) {
+    case "navidad":
+    case "reyes":
+      return "regalo";
+    case "dia-madre":
+      return "madre";
+    case "dia-padre":
+      return "padre";
+    case "dia-nino":
+      return "nino";
+    default:
+      return "generico";
+  }
+}
+
 const OCASIONES: Array<{
   id: OcasionId;
   etiqueta: string;
@@ -249,6 +273,34 @@ export function productosDeOcasion(
           preciosProducto(b.producto).contadoVigente,
     )
     .map((fila) => fila.producto);
+}
+
+/**
+ * El bloque contenedor sólo se muestra sin filtros/búsqueda manual y con
+ * productos reales. Es la regla compartida por la UI y los tests.
+ */
+export function debeMostrarGrupoOcasion(datos: {
+  hayFiltroManual: boolean;
+  hayOcasion: boolean;
+  cantidad: number;
+}): boolean {
+  return !datos.hayFiltroManual && datos.hayOcasion && datos.cantidad > 0;
+}
+
+/**
+ * Arma el bloque de la ocasión y deja el resto intacto. Sólo separa; no
+ * elimina productos ni altera stock.
+ */
+export function agruparProductosOcasion(
+  productos: readonly ProductoCatalogo[],
+  ocasion: OcasionEstacional | null,
+): { grupo: ProductoCatalogo[]; resto: ProductoCatalogo[] } {
+  const grupo = productosDeOcasion(productos, ocasion);
+  const ids = new Set(grupo.map((producto) => producto.id));
+  return {
+    grupo,
+    resto: productos.filter((producto) => !ids.has(producto.id)),
+  };
 }
 
 /**

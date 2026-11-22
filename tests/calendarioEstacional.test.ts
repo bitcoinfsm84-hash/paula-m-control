@@ -2,7 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  agruparProductosOcasion,
   calendarioEstacional,
+  debeMostrarGrupoOcasion,
+  motivoOcasion,
   ocasionActiva,
   productosDeOcasion,
   productosParaOcasion,
@@ -105,4 +108,40 @@ test("Ver todos devuelve la ocasión completa, sin el tope de la ficha", () => {
   const todos = productosDeOcasion(productos, ocasion);
   assert.equal(todos.length, 7);
   assert.ok(todos.every((fila) => fila.categoria === "Perfumes"));
+});
+
+test("agrupar la ocasión deja el resto intacto y sin duplicados", () => {
+  const ocasion = ocasionActiva("2026-11-22");
+  const productos = [
+    producto({ id: "perfume", categoria: "Perfumes" }),
+    producto({ id: "remera", categoria: "Ropa" }),
+    producto({ id: "taladro", categoria: "Herramientas" }),
+  ];
+  const { grupo, resto } = agruparProductosOcasion(productos, ocasion);
+  assert.deepEqual(grupo.map((fila) => fila.id), ["perfume", "remera"]);
+  assert.deepEqual(resto.map((fila) => fila.id), ["taladro"]);
+  assert.equal(grupo.length + resto.length, productos.length);
+});
+
+test("la insignia se mapea por festividad y tiene fallback sobrio", () => {
+  assert.equal(motivoOcasion("navidad"), "regalo");
+  assert.equal(motivoOcasion("dia-madre"), "madre");
+  assert.equal(motivoOcasion("dia-padre"), "padre");
+  assert.equal(motivoOcasion("dia-nino"), "nino");
+  assert.equal(motivoOcasion("fin-de-anio"), "generico");
+});
+
+test("el contenedor festivo se oculta con búsqueda o filtro manual", () => {
+  assert.equal(
+    debeMostrarGrupoOcasion({ hayFiltroManual: false, hayOcasion: true, cantidad: 5 }),
+    true,
+  );
+  assert.equal(
+    debeMostrarGrupoOcasion({ hayFiltroManual: true, hayOcasion: true, cantidad: 5 }),
+    false,
+  );
+  assert.equal(
+    debeMostrarGrupoOcasion({ hayFiltroManual: false, hayOcasion: false, cantidad: 5 }),
+    false,
+  );
 });
