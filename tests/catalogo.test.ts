@@ -32,6 +32,7 @@ import {
   precioCatalogo,
   precioCuota,
   preciosProducto,
+  resumenCuotasCoherente,
   productosVisibles,
   textoCuotas,
   urlAbsoluta,
@@ -729,4 +730,44 @@ test("compartir producto desde la app incluye el plan cuando existe", () => {
   );
   assert.match(conCuotas, /Contado/);
   assert.match(conCuotas, /en cuotas 3 x /);
+});
+
+test("resumenCuotasCoherente oculta planes incompletos o inválidos", () => {
+  assert.equal(
+    resumenCuotasCoherente({
+      precio_venta: 300000,
+      precio_cuotas: 300000,
+      cantidad_cuotas: 3,
+    }),
+    `3 x ${precioCatalogo(100000)}`,
+  );
+  // Total sin cantidad (legado) no se muestra como si fuera un plan.
+  assert.equal(
+    resumenCuotasCoherente({ precio_venta: 90000, precio_cuotas: 120000 }),
+    null,
+  );
+  assert.equal(
+    resumenCuotasCoherente({
+      precio_venta: 0,
+      precio_cuotas: 120000,
+      cantidad_cuotas: 3,
+    }),
+    null,
+  );
+  assert.equal(
+    resumenCuotasCoherente({
+      precio_venta: 1000,
+      precio_cuotas: 0,
+      cantidad_cuotas: 3,
+    }),
+    null,
+  );
+  assert.equal(
+    resumenCuotasCoherente({
+      precio_venta: 1000,
+      precio_cuotas: 3000,
+      cantidad_cuotas: 0,
+    }),
+    null,
+  );
 });

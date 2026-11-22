@@ -30,6 +30,7 @@ export function InteresesComprador({
   onVerInteres,
   onVerTodo,
   abiertoInicial = false,
+  onCerrar,
 }: {
   /** Categorías disponibles en la vidriera. */
   categorias: string[];
@@ -39,6 +40,8 @@ export function InteresesComprador({
   onVerTodo: () => void;
   /** En una hoja/modal conviene arrancar con el formulario visible. */
   abiertoInicial?: boolean;
+  /** Si se abre en una hoja, cerrarla después de guardar. */
+  onCerrar?: () => void;
 }) {
   const { toast } = useToast();
   const [intereses, setIntereses] = useState<Intereses>(interesesVacios());
@@ -74,7 +77,8 @@ export function InteresesComprador({
       description: "Quedan sólo en este dispositivo. No pedimos email ni teléfono.",
       tone: "success",
     });
-    setAbierto(false);
+    if (onCerrar) onCerrar();
+    else setAbierto(false);
   };
 
   const limpiar = () => {

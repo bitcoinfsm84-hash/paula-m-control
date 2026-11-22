@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Heart, Plus, ShoppingBag } from "lucide-reac
 import {
   precioCatalogo,
   preciosProducto,
+  resumenCuotasCoherente,
   urlProducto,
   type NegocioCatalogo,
   type ProductoCatalogo,
@@ -30,6 +31,7 @@ export function BannerDestacados({
   cantidadEnCarrito,
   esFavorito,
   onFavorito,
+  onActivoChange,
 }: {
   negocio: NegocioCatalogo;
   productos: ProductoCatalogo[];
@@ -38,6 +40,7 @@ export function BannerDestacados({
   cantidadEnCarrito?: (producto: ProductoCatalogo) => number;
   esFavorito?: (producto: ProductoCatalogo) => boolean;
   onFavorito?: (producto: ProductoCatalogo) => void;
+  onActivoChange?: (productoId: string | null) => void;
 }) {
   const destacados = useMemo(
     () => destacadosDe(productos, Math.max(1, productos.length)),
@@ -76,9 +79,14 @@ export function BannerDestacados({
     return () => window.clearInterval(timer);
   }, [pausado, reducirMovimiento, total]);
 
+  useEffect(() => {
+    if (producto) onActivoChange?.(producto.id);
+  }, [producto, onActivoChange]);
+
   if (!producto) return null;
 
-  const { oferta, resumenCuotas } = preciosProducto(producto);
+  const { oferta } = preciosProducto(producto);
+  const resumenCuotas = resumenCuotasCoherente(producto);
   const imagen =
     urlImagenVisible(producto.imagen_url) ??
     urlImagenVisible(producto.imagenes?.[0]) ??
@@ -89,21 +97,21 @@ export function BannerDestacados({
   return (
     <section
       aria-label="Producto destacado"
-      className="mt-3 w-full max-w-xl"
+      className="mt-3 w-full max-w-lg"
       onPointerEnter={() => setPausado(true)}
       onPointerLeave={() => setPausado(false)}
       onFocusCapture={() => setPausado(true)}
       onBlurCapture={() => setPausado(false)}
     >
       <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
-        <div className="flex gap-2.5 p-2.5 sm:gap-3 sm:p-3">
+        <div className="flex gap-2 p-2 sm:gap-2.5">
           <Link
             href={urlProducto(
               negocio.slug,
               producto.slug ?? producto.id,
               referido,
             )}
-            className="focus-ring relative block aspect-square w-24 shrink-0 overflow-hidden rounded-lg border border-line bg-surface-2 sm:w-36"
+            className="focus-ring relative block aspect-square w-20 shrink-0 overflow-hidden rounded-lg bg-surface-2 sm:w-28"
             aria-label={`Ver ${producto.nombre}`}
           >
             {imagen ? (
@@ -154,7 +162,7 @@ export function BannerDestacados({
               )}
               className="focus-ring min-w-0"
             >
-              <h2 className="line-clamp-2 font-display text-base font-semibold leading-snug text-ink sm:text-lg">
+              <h2 className="line-clamp-2 font-display text-sm font-semibold leading-snug text-ink sm:text-base">
                 {producto.nombre}
               </h2>
             </Link>
@@ -165,12 +173,12 @@ export function BannerDestacados({
                   <span className="text-xs text-ink-3 line-through">
                     {precioCatalogo(producto.precio_venta)}
                   </span>
-                  <span className="amount text-xl font-bold leading-none text-danger">
+                  <span className="amount text-lg font-bold leading-none text-danger">
                     {precioCatalogo(oferta)}
                   </span>
                 </>
               ) : (
-                <span className="amount text-xl font-bold leading-none text-ink">
+                <span className="amount text-lg font-bold leading-none text-ink">
                   {precioCatalogo(producto.precio_venta)}
                 </span>
               )}
@@ -186,7 +194,7 @@ export function BannerDestacados({
                 <button
                   type="button"
                   onClick={() => onAgregar(producto)}
-                  className="focus-ring inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs font-semibold text-ink transition hover:border-line-strong hover:bg-surface-2 sm:flex-none"
+                  className="focus-ring inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs font-semibold text-ink transition hover:border-line-strong hover:bg-surface-2 sm:flex-none"
                 >
                   {enConsulta > 0 ? (
                     <>
@@ -216,33 +224,16 @@ export function BannerDestacados({
         </div>
 
         {total > 1 ? (
-          <div className="flex items-center justify-between border-t border-line px-2 py-1.5">
+          <div className="flex items-center justify-between border-t border-line px-2 py-1">
+            <span className="text-[10px] font-medium tabular text-ink-3">
+              {activo + 1} / {total}
+            </span>
             <div className="flex items-center gap-0.5">
-              {destacados.map((fila, posicion) => (
-                <button
-                  key={fila.id}
-                  type="button"
-                  onClick={() => irA(posicion)}
-                  aria-label={`Ver destacado ${posicion + 1}`}
-                  aria-current={posicion === activo}
-                  className="inline-flex h-9 w-6 items-center justify-center"
-                >
-                  <span
-                    className={
-                      posicion === activo
-                        ? "block h-1.5 w-4 rounded-full bg-ink"
-                        : "block h-1.5 w-1.5 rounded-full bg-line-strong"
-                    }
-                  />
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => irA(activo - 1)}
                 aria-label="Destacado anterior"
-                className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink"
+                className="focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink"
               >
                 <ChevronLeft aria-hidden="true" className="h-4 w-4" />
               </button>
@@ -250,7 +241,7 @@ export function BannerDestacados({
                 type="button"
                 onClick={() => irA(activo + 1)}
                 aria-label="Destacado siguiente"
-                className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink"
+                className="focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink"
               >
                 <ChevronRight aria-hidden="true" className="h-4 w-4" />
               </button>

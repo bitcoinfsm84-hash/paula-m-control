@@ -124,6 +124,7 @@ export function VidrieraCatalogo({
   const [comboAbierto, setComboAbierto] = useState<ComboCatalogo | null>(null);
   const [combosAbiertos, setCombosAbiertos] = useState(false);
   const [interesesAbiertos, setInteresesAbiertos] = useState(false);
+  const [destacadoActivoId, setDestacadoActivoId] = useState<string | null>(null);
   const router = useRouter();
 
   // F2: `?combo=<slug>` abre el combo directo (una sola vez, con datos listos).
@@ -323,12 +324,14 @@ export function VidrieraCatalogo({
         }
         esFavorito={(producto) => favoritosSet.has(producto.id)}
         onFavorito={alternar}
+        onActivoChange={setDestacadoActivoId}
       />
 
       <BloqueOfertasTesteo
         negocio={negocio}
         productos={visibles}
         referido={referido}
+        excluirProductoId={destacadoActivoId}
         sondeoPregunta={sondeo?.pregunta ?? null}
         onVerOfertas={() => {
           setCategoria(null);
@@ -739,6 +742,7 @@ export function VidrieraCatalogo({
         <InteresesComprador
           key={interesesAbiertos ? "abierto" : "cerrado"}
           abiertoInicial
+          onCerrar={() => setInteresesAbiertos(false)}
           categorias={categorias}
           onVerInteres={(elegidas) => {
             setCategoriasInteres(elegidas);

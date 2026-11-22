@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   precioCatalogo,
   preciosProducto,
+  resumenCuotasCoherente,
   textoCuotas,
   urlProducto,
   type NegocioCatalogo,
@@ -52,7 +53,8 @@ export function TarjetaProducto({
   const guardadosNumero = Math.trunc(Number(guardados));
   const etiquetas = producto.etiquetas ?? [];
   // Fase 41: una sola regla para los dos precios (contado con oferta + cuotas).
-  const { oferta, resumenCuotas } = preciosProducto(producto);
+  const { oferta } = preciosProducto(producto);
+  const resumenCuotas = resumenCuotasCoherente(producto);
 
   const badges = [
     etiquetas.includes("nuevo") && {

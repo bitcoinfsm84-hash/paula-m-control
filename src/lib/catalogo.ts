@@ -1042,6 +1042,27 @@ export function preciosProducto(
   };
 }
 
+/**
+ * Cuotas que se pueden mostrar sin mentir: hace falta precio de contado válido,
+ * total del plan, cantidad de cuotas y valor de cuota coherentes.
+ */
+export function resumenCuotasCoherente(
+  producto: Parameters<typeof preciosProducto>[0],
+): string | null {
+  const precios = preciosProducto(producto);
+  if (
+    precios.contado <= 0 ||
+    precios.cuotas == null ||
+    precios.cantidadCuotas == null ||
+    precios.cantidadCuotas < 1 ||
+    precios.cantidadCuotas > 48 ||
+    precios.valorCuota <= 0
+  ) {
+    return null;
+  }
+  return precios.resumenCuotas;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Puente catálogo → venta (Fase 51 / E5)                                     */
 /* -------------------------------------------------------------------------- */

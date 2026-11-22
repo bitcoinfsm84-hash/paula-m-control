@@ -12,6 +12,7 @@ import {
 import { initials } from "@/lib/format";
 import { urlImagenVisible } from "./helpers";
 import { ImagenConRespaldo } from "./imagen-con-respaldo";
+import { seleccionarOfertasTesteo } from "./ofertasTesteo";
 
 /**
  * Segundo bloque de la columna izquierda: ofertas o productos para testear
@@ -21,6 +22,7 @@ export function BloqueOfertasTesteo({
   negocio,
   productos,
   referido,
+  excluirProductoId,
   sondeoPregunta,
   onVerOfertas,
   onVerSondeo,
@@ -28,36 +30,19 @@ export function BloqueOfertasTesteo({
   negocio: NegocioCatalogo;
   productos: readonly ProductoCatalogo[];
   referido?: string | null;
+  /** Producto que ya está visible en el banner de destacados. */
+  excluirProductoId?: string | null;
   sondeoPregunta?: string | null;
   onVerOfertas: () => void;
   onVerSondeo: () => void;
 }) {
-  const ofertas = productos
-    .filter((producto) => {
-      const oferta = Number(producto.precio_oferta ?? 0);
-      return oferta > 0 && oferta < Number(producto.precio_venta);
-    })
-    .slice(0, 2);
-
-  const testeo =
-    ofertas.length > 0
-      ? []
-      : productos
-          .filter((producto) => {
-            const etiquetas = (producto.etiquetas ?? []).map((etiqueta) =>
-              etiqueta.toLowerCase(),
-            );
-            return (
-              etiquetas.some(
-                (etiqueta) =>
-                  etiqueta.includes("nuevo") || etiqueta.includes("temporada"),
-              ) || Number(producto.stock_actual) <= 3
-            );
-          })
-          .slice(0, 2);
-
-  const items = ofertas.length > 0 ? ofertas : testeo;
-  const titulo = ofertas.length > 0 ? "Ofertas" : "Para probar";
+  const seleccion = seleccionarOfertasTesteo(
+    productos,
+    excluirProductoId,
+    2,
+  );
+  const items = seleccion?.items ?? [];
+  const titulo = seleccion?.titulo ?? "Para probar";
   const tieneSondeo = Boolean(sondeoPregunta?.trim());
 
   if (items.length === 0 && !tieneSondeo) return null;
@@ -65,13 +50,13 @@ export function BloqueOfertasTesteo({
   return (
     <section
       aria-label="Ofertas y productos para probar"
-      className="mt-2 w-full max-w-xl rounded-xl border border-line bg-surface p-3 shadow-sm"
+      className="mt-2 w-full max-w-xl rounded-xl border border-line bg-surface p-2.5 shadow-sm"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="eyebrow text-[9px]">{titulo}</p>
           <p className="mt-0.5 text-xs text-ink-3">
-            {ofertas.length > 0
+            {titulo === "Ofertas"
               ? "Precios especiales por tiempo limitado."
               : "Ideas para medir interés antes de reponer."}
           </p>
@@ -108,9 +93,9 @@ export function BloqueOfertasTesteo({
                     producto.slug ?? producto.id,
                     referido,
                   )}
-                  className="focus-ring flex items-center gap-2 py-1.5"
+                  className="focus-ring flex items-center gap-2 py-1"
                 >
-                  <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface-2">
+                  <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-surface-2">
                     {imagen ? (
                       <ImagenConRespaldo
                         src={imagen}
