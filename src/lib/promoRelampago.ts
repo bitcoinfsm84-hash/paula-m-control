@@ -35,6 +35,11 @@ export function puedeGestionarPromo(esAdmin: boolean): boolean {
   return esAdmin === true;
 }
 
+/** Con promo activa el destacado comparte fila; sin promo muestra dos. */
+export function cantidadDestacadosVisibles(promoActiva: boolean): 1 | 2 {
+  return promoActiva ? 1 : 2;
+}
+
 export function fechaFinPromo(
   dias: number,
   ahora: number = Date.now(),

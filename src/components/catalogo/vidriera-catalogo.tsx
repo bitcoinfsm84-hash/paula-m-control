@@ -51,7 +51,7 @@ import { CarruselDestacados } from "./carrusel-destacados";
 import { PromoRelampago } from "./promo-relampago";
 import { BloqueTesteo } from "./bloque-testeo";
 import { ID_BUSCADOR_CATALOGO, PLACEHOLDER_BUSQUEDA_CATALOGO, SECCIONES_CATALOGO, comportamientoScroll } from "./navegacion";
-import type { PromoPublica } from "@/lib/promoRelampago";
+import { cantidadDestacadosVisibles, type PromoPublica } from "@/lib/promoRelampago";
 
 export interface VidrieraCatalogoProps {
   negocio: NegocioCatalogo;
@@ -110,6 +110,13 @@ export function VidrieraCatalogo({
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
   const [categoria, setCategoria] = useState<string | null>(null);
   const [filtroRapido, setFiltroRapido] = useState<FiltroPromocion | null>(null);
+  const [promoVisible, setPromoVisible] = useState(
+    Boolean(promo && (promo.producto.stock_actual ?? 0) > 0),
+  );
+
+  useEffect(() => {
+    setPromoVisible(Boolean(promo && (promo.producto.stock_actual ?? 0) > 0));
+  }, [promo]);
   const [busqueda, setBusqueda] = useState("");
   const [menuCategorias, setMenuCategorias] = useState(false);
   const menuCategoriasRef = useRef<HTMLDivElement>(null);
@@ -449,29 +456,40 @@ export function VidrieraCatalogo({
         ocasion={contextoCatalogo.ocasion}
       />
 
-      <div className="flex w-full max-w-[20rem] flex-col gap-3 sm:max-w-sm">
+      <div
+        className={
+          promoVisible
+            ? "grid w-full grid-cols-2 items-start gap-3 sm:max-w-2xl"
+            : "flex w-full flex-col gap-3 sm:max-w-sm"
+        }
+      >
         <CarruselDestacados
           negocio={negocio}
           productos={visibles}
           referido={referido}
+          cantidadVisible={cantidadDestacadosVisibles(promoVisible)}
           esFavorito={(producto) => favoritosSet.has(producto.id)}
           onFavorito={alternar}
           onActivoChange={setDestacadoActivoId}
         />
 
-        <PromoRelampago
-          negocio={negocio}
-          promo={promo}
-          referido={referido}
-          cantidadEnCarrito={
-            promo
-              ? carrito.find((item) => item.producto.id === promo.producto.id)
-                  ?.cantidad ?? 0
-              : 0
-          }
-          onAgregar={agregar}
-          onRestar={(producto) => restar(producto.id)}
-        />
+        {promoVisible ? (
+          <PromoRelampago
+            negocio={negocio}
+            promo={promo}
+            referido={referido}
+            compacto
+            cantidadEnCarrito={
+              promo
+                ? carrito.find((item) => item.producto.id === promo.producto.id)
+                    ?.cantidad ?? 0
+                : 0
+            }
+            onAgregar={agregar}
+            onRestar={(producto) => restar(producto.id)}
+            onCerrar={() => setPromoVisible(false)}
+          />
+        ) : null}
       </div>
 
       <BloqueTesteo

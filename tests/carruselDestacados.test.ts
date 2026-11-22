@@ -35,7 +35,7 @@ test("el carrusel tiene flechas accesibles, indicador y rotación pausable", () 
   assert.match(carrusel, /aria-label="Destacado siguiente"/);
   assert.match(carrusel, /setInterval/);
   assert.match(carrusel, /prefers-reduced-motion/);
-  assert.match(carrusel, /activo \+ 1\}\/\{total/);
+  assert.match(carrusel, /indiceNormalizado \+ 1\}\/\{total/);
 });
 
 test("el bloque destacado muestra sólo título, sin precio ni CTA redundante", () => {

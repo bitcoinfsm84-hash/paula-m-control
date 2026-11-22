@@ -10,6 +10,7 @@ import {
   type ProductoCatalogo,
 } from "@/lib/catalogo";
 import { initials } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import {
   anteriorDestacado,
   destacadosDe,
@@ -20,16 +21,17 @@ import { urlImagenVisible } from "./helpers";
 import { ImagenConRespaldo } from "./imagen-con-respaldo";
 
 /**
- * Cuadro compacto de destacados para la esquina superior izquierda.
+ * Cuadro compacto de destacados.
  *
- * Un solo producto por vez: etiqueta, foto completa y título. Sin precio ni
- * botón redundante; rota despacio, se pausa al tocar/interactuar y respeta
- * prefers-reduced-motion.
+ * - Con promo activa: un producto a la izquierda.
+ * - Sin promo: dos productos lado a lado en el ancho completo del bloque.
+ * Etiqueta, foto completa y título; nunca precio, cuotas ni CTA redundante.
  */
 export function CarruselDestacados({
   negocio,
   productos,
   referido,
+  cantidadVisible = 1,
   esFavorito,
   onFavorito,
   onActivoChange,
@@ -37,6 +39,8 @@ export function CarruselDestacados({
   negocio: NegocioCatalogo;
   productos: ProductoCatalogo[];
   referido?: string | null;
+  /** 2 cuando no hay promo activa; 1 cuando la promo ocupa la otra mitad. */
+  cantidadVisible?: number;
   esFavorito?: (producto: ProductoCatalogo) => boolean;
   onFavorito?: (producto: ProductoCatalogo) => void;
   onActivoChange?: (productoId: string | null) => void;
@@ -51,8 +55,15 @@ export function CarruselDestacados({
   const [reducirMovimiento, setReducirMovimiento] = useState(false);
 
   const total = destacados.length;
-  const activo = Math.min(indice, Math.max(0, total - 1));
-  const producto = destacados[activo];
+  const cantidad = Math.min(
+    2,
+    Math.max(1, Math.trunc(Number.isFinite(cantidadVisible) ? cantidadVisible : 1)),
+  );
+  const indiceNormalizado = total > 0 ? ((indice % total) + total) % total : 0;
+  const visibles = Array.from(
+    { length: Math.min(cantidad, total) },
+    (_, offset) => destacados[(indiceNormalizado + offset) % total],
+  ).filter(Boolean);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -64,39 +75,29 @@ export function CarruselDestacados({
   }, []);
 
   useEffect(() => {
-    if (total <= 1 || pausado || pausadoManual || reducirMovimiento) return;
+    if (total <= visibles.length || pausado || pausadoManual || reducirMovimiento) {
+      return;
+    }
     const timer = window.setInterval(() => {
       setIndice((actual) => siguienteDestacado(actual, total));
     }, 6500);
     return () => window.clearInterval(timer);
-  }, [pausado, pausadoManual, reducirMovimiento, total]);
+  }, [pausado, pausadoManual, reducirMovimiento, total, visibles.length]);
 
   useEffect(() => {
-    if (producto) onActivoChange?.(producto.id);
-  }, [producto, onActivoChange]);
+    if (visibles[0]) onActivoChange?.(visibles[0].id);
+  }, [onActivoChange, visibles[0]?.id]);
 
   const irA = useCallback(
     (destino: number) => {
       if (total === 0) return;
       setPausadoManual(true);
-      setIndice(destino);
+      setIndice(((destino % total) + total) % total);
     },
     [total],
   );
 
-  if (!producto) return null;
-
-  const etiqueta = etiquetaDestacado(producto);
-  const imagen =
-    urlImagenVisible(producto.imagen_url) ??
-    urlImagenVisible(producto.imagenes?.[0]) ??
-    "";
-  const favorito = esFavorito?.(producto) ?? false;
-  const href = urlProducto(
-    negocio.slug,
-    producto.slug ?? producto.id,
-    referido,
-  );
+  if (total === 0) return null;
 
   return (
     <section
@@ -110,85 +111,108 @@ export function CarruselDestacados({
       onFocusCapture={() => setPausado(true)}
       onBlurCapture={() => setPausado(false)}
     >
-      <div className="relative">
-        <Link
-          href={href}
-          className="marco-foto-vertical focus-ring relative block aspect-[4/5] overflow-hidden rounded-xl border border-line bg-surface p-0"
-          aria-label={`Ver ${producto.nombre}`}
-        >
-          {imagen ? (
-            <ImagenConRespaldo
-              src={imagen}
-              alt={producto.nombre}
-              respaldo={initials(producto.nombre) || "PM"}
-              loading="lazy"
-              className="h-full w-full object-cover"
-              respaldoClassName="flex h-full w-full items-center justify-center font-display text-3xl font-semibold text-ink-3"
-            />
-          ) : (
-            <span className="flex h-full w-full items-center justify-center font-display text-3xl font-semibold text-ink-3">
-              {initials(producto.nombre) || "PM"}
-            </span>
-          )}
-        </Link>
+      <div className={cn("grid gap-2", visibles.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
+        {visibles.map((producto) => {
+          if (!producto) return null;
+          const etiqueta = etiquetaDestacado(producto);
+          const imagen =
+            urlImagenVisible(producto.imagen_url) ??
+            urlImagenVisible(producto.imagenes?.[0]) ??
+            "";
+          const favorito = esFavorito?.(producto) ?? false;
+          const href = urlProducto(
+            negocio.slug,
+            producto.slug ?? producto.id,
+            referido,
+          );
 
-        <span className="pointer-events-none absolute left-2 top-2 z-20 max-w-[calc(100%-4rem)] truncate rounded-full bg-surface/90 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.08em] text-ink shadow-sm">
-          {etiqueta}
-        </span>
+          return (
+            <article key={producto.id} className="min-w-0">
+              <div className="relative m-1 mb-0">
+                <Link
+                  href={href}
+                  className="marco-foto-vertical focus-ring relative block aspect-[4/5] overflow-hidden rounded-xl border border-line bg-surface"
+                  aria-label={`Ver ${producto.nombre}`}
+                >
+                  {imagen ? (
+                    <ImagenConRespaldo
+                      src={imagen}
+                      alt={producto.nombre}
+                      respaldo={initials(producto.nombre) || "PM"}
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                      respaldoClassName="flex h-full w-full items-center justify-center font-display text-3xl font-semibold text-ink-3"
+                    />
+                  ) : (
+                    <span className="flex h-full w-full items-center justify-center font-display text-3xl font-semibold text-ink-3">
+                      {initials(producto.nombre) || "PM"}
+                    </span>
+                  )}
+                </Link>
 
-        {onFavorito ? (
-          <button
-            type="button"
-            onClick={() => {
-              setPausadoManual(true);
-              onFavorito(producto);
-            }}
-            aria-pressed={favorito}
-            aria-label={
-              favorito
-                ? `Quitar ${producto.nombre} de guardados`
-                : `Guardar ${producto.nombre} para después`
-            }
-            className="focus-ring absolute right-2 top-2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface/90 text-ink-2 shadow-sm transition hover:text-ink"
-          >
-            <Heart
-              aria-hidden="true"
-              className={favorito ? "h-4 w-4 fill-danger text-danger" : "h-4 w-4"}
-              strokeWidth={1.9}
-            />
-          </button>
-        ) : null}
-      </div>
+                <span className="pointer-events-none absolute left-1.5 top-1.5 z-20 max-w-[calc(100%-2.75rem)] truncate rounded-full bg-surface/90 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.08em] text-ink shadow-sm">
+                  {etiqueta}
+                </span>
 
-      <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-        <Link href={href} className="focus-ring min-w-0">
-          <h2 className="line-clamp-2 font-display text-sm font-semibold leading-snug text-ink">
-            {producto.nombre}
-          </h2>
-        </Link>
-        <span className="shrink-0 text-[10px] font-medium tabular text-ink-3">
-          {activo + 1}/{total}
-        </span>
+                {onFavorito ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPausadoManual(true);
+                      onFavorito(producto);
+                    }}
+                    aria-pressed={favorito}
+                    aria-label={
+                      favorito
+                        ? `Quitar ${producto.nombre} de guardados`
+                        : `Guardar ${producto.nombre} para después`
+                    }
+                    className="focus-ring absolute right-1.5 top-1.5 z-20 inline-flex h-8 w-8 items-center justify-center rounded-full bg-surface/90 text-ink-2 shadow-sm transition hover:text-ink"
+                  >
+                    <Heart
+                      aria-hidden="true"
+                      className={
+                        favorito ? "h-4 w-4 fill-danger text-danger" : "h-4 w-4"
+                      }
+                      strokeWidth={1.9}
+                    />
+                  </button>
+                ) : null}
+              </div>
+
+              <Link href={href} className="focus-ring mx-2 mb-2 mt-1.5 block min-w-0">
+                <h2 className="line-clamp-2 font-display text-sm font-semibold leading-snug text-ink">
+                  {producto.nombre}
+                </h2>
+              </Link>
+            </article>
+          );
+        })}
       </div>
 
       {total > 1 ? (
-        <div className="flex items-center justify-end gap-0.5 border-t border-line px-2 py-1">
-          <button
-            type="button"
-            onClick={() => irA(anteriorDestacado(activo, total))}
-            aria-label="Destacado anterior"
-            className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition hover:bg-surface-2 hover:text-ink"
-          >
-            <ChevronLeft aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
-          </button>
-          <button
-            type="button"
-            onClick={() => irA(siguienteDestacado(activo, total))}
-            aria-label="Destacado siguiente"
-            className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition hover:bg-surface-2 hover:text-ink"
-          >
-            <ChevronRight aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
-          </button>
+        <div className="flex items-center justify-between border-t border-line px-2 py-1">
+          <span className="text-[10px] font-medium tabular text-ink-3">
+            {indiceNormalizado + 1}/{total}
+          </span>
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => irA(anteriorDestacado(indiceNormalizado, total))}
+              aria-label="Destacado anterior"
+              className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition hover:bg-surface-2 hover:text-ink"
+            >
+              <ChevronLeft aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+            </button>
+            <button
+              type="button"
+              onClick={() => irA(siguienteDestacado(indiceNormalizado, total))}
+              aria-label="Destacado siguiente"
+              className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition hover:bg-surface-2 hover:text-ink"
+            >
+              <ChevronRight aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+            </button>
+          </div>
         </div>
       ) : null}
     </section>

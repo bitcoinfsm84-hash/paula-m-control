@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Clock3, Flame } from "lucide-react";
 
@@ -32,6 +32,8 @@ export function PromoRelampago({
   cantidadEnCarrito = 0,
   onAgregar,
   onRestar,
+  compacto = false,
+  onCerrar,
 }: {
   negocio: NegocioCatalogo;
   promo: PromoPublica | null | undefined;
@@ -39,8 +41,12 @@ export function PromoRelampago({
   cantidadEnCarrito?: number;
   onAgregar?: (producto: ProductoCatalogo) => void;
   onRestar?: (producto: ProductoCatalogo) => void;
+  /** Variante vertical para compartir la fila con Destacados en móvil. */
+  compacto?: boolean;
+  onCerrar?: () => void;
 }) {
   const [ahora, setAhora] = useState<number | null>(null);
+  const avisoCierre = useRef(false);
 
   useEffect(() => {
     setAhora(Date.now());
@@ -53,6 +59,12 @@ export function PromoRelampago({
     if (!promo || ahora == null) return null;
     return cuentaRegresiva(promo.terminaEn, ahora);
   }, [ahora, promo]);
+
+  useEffect(() => {
+    if (!cuenta?.vencida || avisoCierre.current) return;
+    avisoCierre.current = true;
+    onCerrar?.();
+  }, [cuenta?.vencida, onCerrar]);
 
   if (!promo || !producto || (producto.stock_actual ?? 0) <= 0) return null;
   if (cuenta?.vencida) return null;
@@ -72,7 +84,13 @@ export function PromoRelampago({
       aria-labelledby="promo-relampago"
       className="mt-0 overflow-hidden rounded-xl border border-amber/40 bg-surface shadow-sm"
     >
-      <div className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] gap-3 p-3 sm:grid-cols-[minmax(0,12rem)_1fr] sm:gap-4 sm:p-4">
+      <div
+        className={
+          compacto
+            ? "flex flex-col gap-2 p-2"
+            : "grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] gap-3 p-3 sm:grid-cols-[minmax(0,12rem)_1fr] sm:gap-4 sm:p-4"
+        }
+      >
         <Link
           href={href}
           className="marco-foto-vertical focus-ring relative block h-fit self-start overflow-hidden rounded-xl border border-line bg-surface"
@@ -172,7 +190,7 @@ export function PromoRelampago({
                 cantidad={cantidadEnCarrito}
                 onAgregar={onAgregar}
                 onRestar={onRestar}
-                className="min-w-[10.5rem]"
+                className={compacto ? "w-full" : "min-w-[10.5rem]"}
               />
             ) : null}
             <Link
