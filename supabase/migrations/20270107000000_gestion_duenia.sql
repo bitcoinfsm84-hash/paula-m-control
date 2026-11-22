@@ -100,9 +100,13 @@ create policy pagos_write_admin on public.presupuesto_pagos
     for all using (public.es_admin_negocio(negocio_id))
     with check (public.es_admin_negocio(negocio_id));
 
-grant select, insert, update, delete on public.proveedores to authenticated;
-grant select, insert, update, delete on public.presupuestos_inversion to authenticated;
-grant select, insert, update, delete on public.presupuesto_pagos to authenticated;
+-- Lectura para el panel; las altas/ediciones pasan por las RPC (validación).
+-- Sólo se permite borrar presupuestos/proveedores desde la UI de la dueña.
+revoke insert, update, delete on public.proveedores,
+    public.presupuestos_inversion, public.presupuesto_pagos from authenticated;
+grant select on public.proveedores, public.presupuestos_inversion,
+    public.presupuesto_pagos to authenticated;
+grant delete on public.proveedores, public.presupuestos_inversion to authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 3. Proveedores
@@ -195,6 +199,7 @@ declare
     v_total  numeric := coalesce(p_monto_total, 0);
     v_sena   numeric := greatest(0, coalesce(p_sena, 0));
     v_estado text := coalesce(nullif(btrim(p_estado), ''), 'activo');
+    v_pagado numeric := 0;
 begin
     if v_self is null then
         raise exception 'Iniciá sesión.' using errcode = '42501';
@@ -242,6 +247,14 @@ begin
             );
         end if;
     else
+        select coalesce(sum(monto), 0) into v_pagado
+          from public.presupuesto_pagos
+         where presupuesto_id = p_id;
+
+        if v_total < v_pagado then
+            raise exception 'El monto total no puede ser menor a lo ya pagado.' using errcode = '22023';
+        end if;
+
         update public.presupuestos_inversion
            set nombre = v_nombre,
                descripcion = nullif(btrim(coalesce(p_descripcion, '')), ''),

@@ -73,6 +73,17 @@ begin
     end;
     perform pg_temp.ok(v_error, 'rechaza un pago que supera el saldo');
 
+    begin
+        perform public.guardar_presupuesto(
+            v_pres, v_neg, 'Departamento Caballito', null,
+            1000000, 0, v_prov, 'Depósito propio', 'activo'
+        );
+        v_error := false;
+    exception when others then
+        v_error := true;
+    end;
+    perform pg_temp.ok(v_error, 'no baja el total por debajo de lo pagado');
+
     perform set_config('request.jwt.claims',
         json_build_object('sub', v_emp, 'role', 'authenticated')::text, true);
     begin
@@ -84,6 +95,19 @@ begin
         v_error := true;
     end;
     perform pg_temp.ok(v_error, 'una empleada no crea presupuestos');
+
+    perform set_config('request.jwt.claims',
+        json_build_object('sub', v_emp, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    begin
+        insert into public.proveedores (negocio_id, nombre)
+        values (v_neg, 'Proveedor pirata');
+        v_error := false;
+    exception when others then
+        v_error := true;
+    end;
+    execute 'reset role';
+    perform pg_temp.ok(v_error, 'una empleada no escribe tablas directo');
 
     perform set_config('request.jwt.claims',
         json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);

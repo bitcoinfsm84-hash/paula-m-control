@@ -1,6 +1,7 @@
 "use client";
 
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { mensajeErrorInvocacionSoporte } from "@/lib/soporteErrores";
 
 /**
  * Impersonación de soporte (lado cliente).
@@ -143,7 +144,12 @@ export async function iniciarImpersonacion(
       } catch {
         /* sin detalle */
       }
-      return { ok: false, error: detalle ?? error.message };
+      const estadoHttp = (error as { context?: { status?: number } }).context
+        ?.status;
+      return {
+        ok: false,
+        error: mensajeErrorInvocacionSoporte(error.message, estadoHttp, detalle),
+      };
     }
 
     const respuesta = (data ?? {}) as RespuestaFuncion;
@@ -295,7 +301,12 @@ export async function iniciarImpersonacionConCodigo(
       } catch {
         /* sin detalle */
       }
-      return { ok: false, error: detalle ?? error.message };
+      const estadoHttp = (error as { context?: { status?: number } }).context
+        ?.status;
+      return {
+        ok: false,
+        error: mensajeErrorInvocacionSoporte(error.message, estadoHttp, detalle),
+      };
     }
 
     const respuesta = (data ?? {}) as RespuestaFuncion;
