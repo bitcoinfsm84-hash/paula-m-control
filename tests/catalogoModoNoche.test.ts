@@ -1,0 +1,83 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const css = readFileSync(
+  new URL("../src/app/globals.css", import.meta.url),
+  "utf8",
+);
+
+function bloqueDark(): string {
+  const inicio = css.indexOf(".dark {");
+  assert.ok(inicio >= 0, "falta el bloque .dark");
+  const fin = css.indexOf("\n  }", inicio);
+  assert.ok(fin > inicio, "bloque .dark incompleto");
+  return css.slice(inicio, fin);
+}
+
+function rgb(bloque: string, nombre: string): [number, number, number] {
+  const match = bloque.match(
+    new RegExp(`--${nombre}:\\s*(\\d+)\\s+(\\d+)\\s+(\\d+)`),
+  );
+  assert.ok(match, `falta el token --${nombre}`);
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+function luminancia([r, g, b]: [number, number, number]): number {
+  const canal = (valor: number) => {
+    const normalizado = valor / 255;
+    return normalizado <= 0.03928
+      ? normalizado / 12.92
+      : ((normalizado + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * canal(r) + 0.7152 * canal(g) + 0.0722 * canal(b);
+}
+
+function contraste(
+  primero: [number, number, number],
+  segundo: [number, number, number],
+): number {
+  const a = luminancia(primero);
+  const b = luminancia(segundo);
+  const claro = Math.max(a, b);
+  const oscuro = Math.min(a, b);
+  return (claro + 0.05) / (oscuro + 0.05);
+}
+
+test("el modo noche define fondos de body y tarjetas, no blanco fijo", () => {
+  assert.match(
+    css,
+    /body:has\(\[data-catalogo-tema\]\[data-catalogo-modo="noche"\]\)\s*\{[\s\S]*?background-color:\s*rgb\(var\(--paper\)\)/,
+  );
+  assert.match(
+    css,
+    /\.catalogo-tema\.dark \.catalogo-card,[\s\S]*?background-color:\s*rgb\(var\(--surface\)\)/,
+  );
+  assert.match(
+    css,
+    /body:has\(\[data-catalogo-modo="noche"\]\) \.catalogo-card\s*\{[\s\S]*?background-color:\s*rgb\(var\(--surface\)\)/,
+  );
+});
+
+test("los textos del modo noche superan contraste AA sobre la superficie", () => {
+  const bloque = bloqueDark();
+  const superficie = rgb(bloque, "surface");
+  for (const token of ["ink", "ink-2", "ink-3", "danger"] as const) {
+    const ratio = contraste(rgb(bloque, token), superficie);
+    assert.ok(
+      ratio >= 4.5,
+      `--${token} sólo llega a ${ratio.toFixed(2)}:1 sobre --surface`,
+    );
+  }
+});
+
+test("las cinco paletas del catálogo tienen tokens nocturnos explícitos", () => {
+  for (const tema of ["libreta", "noir", "tinta", "rose", "bosque"]) {
+    assert.match(
+      css,
+      new RegExp(
+        `body:has\\(\\[data-catalogo-tema="${tema}"\\]\\[data-catalogo-modo="noche"\\]\\)\\s*\\{[\\s\\S]*?--paper:`,
+      ),
+    );
+  }
+});
