@@ -34,7 +34,7 @@ import { sincronizarAhora } from "@/db/syncEngine";
 import { formatDateTime } from "@/lib/format";
 import {
   etiquetaEstadoSuscripcion,
-  formatearUsd,
+  formatearArs,
   textoDiasRestantes,
 } from "@/lib/suscripcion";
 import { getSupabaseSessionConTiempo } from "@/lib/supabase/client";
@@ -233,13 +233,13 @@ export default function CuentaPage() {
                 <p className="text-sm text-ink-2">
                   Saldo{" "}
                   <span className="amount tabular text-h2 text-ink">
-                    {formatearUsd(saldo)}
+                    {formatearArs(saldo)}
                   </span>
                 </p>
               </div>
               <p className="text-sm text-ink-3">
                 Plan {plan?.nombre ?? suscripcion.plan.nombre} ·{" "}
-                {formatearUsd(plan?.precioUsd ?? suscripcion.plan.precioUsd)}
+                {formatearArs(plan?.precioUsd ?? suscripcion.plan.precioUsd)}
                 /mes
               </p>
             </>

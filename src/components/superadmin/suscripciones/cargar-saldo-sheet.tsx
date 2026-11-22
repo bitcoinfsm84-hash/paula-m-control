@@ -6,7 +6,7 @@ import { AlertTriangle, Crown, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
-import { formatearUsd } from "@/lib/suscripcion";
+import { formatearArs } from "@/lib/suscripcion";
 import {
   cargarSaldoNegocio,
   type NegocioAdmin,
@@ -15,11 +15,11 @@ import {
 import {
   mensajeErrorSaldo,
   validarComprobante,
-  validarMontoUsd,
+  validarMontoArs,
 } from "./panelHelpers";
 
 /**
- * Hoja "Cargar saldo": monto en USD (> 0) y comprobante opcional.
+ * Hoja "Cargar saldo": monto en ARS (> 0) y comprobante opcional.
  *
  * La RPC suma el saldo y extiende el vencimiento 30 días. Al volver ok, el
  * panel refresca la lista y arma el recibo de pago.
@@ -67,7 +67,7 @@ export function CargarSaldoSheet({
       return;
     }
 
-    const montoValidado = validarMontoUsd(monto);
+    const montoValidado = validarMontoArs(monto);
     if (!montoValidado.ok) {
       setError(montoValidado.error ?? "Revisá el monto.");
       return;
@@ -111,7 +111,7 @@ export function CargarSaldoSheet({
       title="Cargar saldo"
       description={
         negocio
-          ? `${negocio.nombreNegocio} · saldo actual ${formatearUsd(
+          ? `${negocio.nombreNegocio} · saldo actual ${formatearArs(
               negocio.suscripcion.saldoDisponible,
             )}`
           : undefined
@@ -152,7 +152,7 @@ export function CargarSaldoSheet({
           </p>
         ) : null}
         <Field
-          label="Monto en USD"
+          label="Monto en ARS"
           htmlFor="saldo-monto"
           required
           hint="Se suma al saldo prepago y extiende el vencimiento 30 días."

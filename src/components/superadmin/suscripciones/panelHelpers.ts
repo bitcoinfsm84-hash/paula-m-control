@@ -2,7 +2,7 @@
 // (no resuelve el alias `@/`).
 import { formatDateShort } from "../../../lib/format.ts";
 import {
-  formatearUsd,
+  formatearArs,
   MENSAJE_FOUNDER_NO_RECARGA,
 } from "../../../lib/suscripcion.ts";
 
@@ -157,13 +157,13 @@ export interface MontoValidado {
   error?: string;
 }
 
-/** Valida el monto de una carga de saldo: USD > 0, redondeado a centavos. */
-export function validarMontoUsd(
+/** Valida el monto de una carga de saldo: ARS > 0, redondeado a centavos. */
+export function validarMontoArs(
   valor: string | number | null | undefined,
 ): MontoValidado {
   const monto = parsearMontoUsd(valor);
   if (!Number.isFinite(monto)) {
-    return { ok: false, monto: 0, error: "Escribí un monto en dólares." };
+    return { ok: false, monto: 0, error: "Escribí un monto en pesos." };
   }
   if (monto <= 0) {
     return {
@@ -382,8 +382,8 @@ export interface DatosMensajeRecibo {
 /** Texto que acompaña la imagen del recibo en WhatsApp. */
 export function mensajeReciboPago(datos: DatosMensajeRecibo): string {
   const partes = [
-    `¡Hola! Recibimos el pago de ${formatearUsd(datos.monto)} de ${datos.negocioNombre.trim()}.`,
-    `Saldo disponible: ${formatearUsd(datos.saldoDisponible)}.`,
+    `¡Hola! Recibimos el pago de ${formatearArs(datos.monto)} de ${datos.negocioNombre.trim()}.`,
+    `Saldo disponible: ${formatearArs(datos.saldoDisponible)}.`,
   ];
 
   if (datos.fechaVencimiento) {

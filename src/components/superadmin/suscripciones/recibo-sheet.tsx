@@ -12,7 +12,7 @@ import {
   descargarBlob,
 } from "@/lib/captura";
 import { formatDateShort, formatDateTime } from "@/lib/format";
-import { formatearUsd, type PlanSuscripcion } from "@/lib/suscripcion";
+import { formatearArs, type PlanSuscripcion } from "@/lib/suscripcion";
 import type { NegocioAdmin } from "@/lib/suscripcionNube";
 import {
   mensajeReciboPago,
@@ -320,7 +320,7 @@ export function ReciboSheet({ recibo, onClose }: ReciboSheetProps) {
                     fontFamily: "var(--receipt-display)",
                   }}
                 >
-                  {formatearUsd(recibo.monto)}
+                  {formatearArs(recibo.monto)}
                 </p>
               </div>
 
@@ -339,7 +339,7 @@ export function ReciboSheet({ recibo, onClose }: ReciboSheetProps) {
                       fontFamily: "var(--receipt-display)",
                     }}
                   >
-                    {formatearUsd(recibo.saldoDisponible)}
+                    {formatearArs(recibo.saldoDisponible)}
                   </p>
                 </div>
                 <div>

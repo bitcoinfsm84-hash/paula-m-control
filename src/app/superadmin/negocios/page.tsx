@@ -27,7 +27,7 @@ import {
   type FiltroNegocios,
 } from "@/components/superadmin/suscripciones/panelHelpers";
 import { formatDateShort } from "@/lib/format";
-import { formatearUsd } from "@/lib/suscripcion";
+import { formatearArs } from "@/lib/suscripcion";
 import {
   listarNegociosAdmin,
   marcarFounder,
@@ -426,7 +426,7 @@ export default function NegociosPage() {
                   <p className="mt-1 text-sm font-semibold text-ink">
                     {negocio.suscripcion.esLifetime
                       ? "Sin cargo"
-                      : formatearUsd(negocio.suscripcion.saldoDisponible)}
+                      : formatearArs(negocio.suscripcion.saldoDisponible)}
                   </p>
                 </div>
                 <div>

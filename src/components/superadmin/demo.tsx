@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import type { MetricasSaas } from "@/lib/metricasNube";
 
 export const DEMO_METRICAS: MetricasSaas = {
-  mrrUsd: 4500,
+  mrrUsd: 4_500_000,
   negociosTotal: 60,
   negociosActivos: 50,
   negociosTrial: 10,
@@ -16,9 +16,9 @@ export const DEMO_METRICAS: MetricasSaas = {
   clientesTotal: 890,
   productosTotal: 320,
   planes: [
-    { nombre: "Emprendedor", precioUsd: 7, negocios: 25, mrrUsd: 1750 },
-    { nombre: "Equipo", precioUsd: 15, negocios: 20, mrrUsd: 3000 },
-    { nombre: "Mayorista", precioUsd: 29, negocios: 5, mrrUsd: 1450 },
+    { nombre: "Emprendedor", precioUsd: 7000, negocios: 25, mrrUsd: 1_750_000 },
+    { nombre: "Equipo", precioUsd: 15000, negocios: 20, mrrUsd: 3_000_000 },
+    { nombre: "Mayorista", precioUsd: 29000, negocios: 5, mrrUsd: 1_450_000 },
   ],
 };
 

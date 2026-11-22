@@ -15,7 +15,7 @@ import {
   textoMotivoBloqueo,
   textoUso,
   validarComprobante,
-  validarMontoUsd,
+  validarMontoArs,
   validarPlanFormulario,
   type NegocioBuscable,
   type NegocioFiltrable,
@@ -96,22 +96,22 @@ test("parsearMontoUsd acepta coma, punto y símbolos de dólar", () => {
   assert.ok(Number.isNaN(parsearMontoUsd(null)));
 });
 
-test("validarMontoUsd exige un monto en dólares mayor a 0", () => {
-  assert.deepEqual(validarMontoUsd("15"), { ok: true, monto: 15 });
-  assert.deepEqual(validarMontoUsd("15,999"), { ok: true, monto: 16 });
+test("validarMontoArs exige un monto en pesos mayor a 0", () => {
+  assert.deepEqual(validarMontoArs("15"), { ok: true, monto: 15 });
+  assert.deepEqual(validarMontoArs("15,999"), { ok: true, monto: 16 });
 
-  const vacio = validarMontoUsd("");
+  const vacio = validarMontoArs("");
   assert.equal(vacio.ok, false);
   assert.match(vacio.error ?? "", /monto/i);
 
-  const cero = validarMontoUsd("0");
+  const cero = validarMontoArs("0");
   assert.equal(cero.ok, false);
   assert.match(cero.error ?? "", /mayor a 0/);
 
-  const negativo = validarMontoUsd("-5");
+  const negativo = validarMontoArs("-5");
   assert.equal(negativo.ok, false);
 
-  const texto = validarMontoUsd("diez");
+  const texto = validarMontoArs("diez");
   assert.equal(texto.ok, false);
 });
 
@@ -253,7 +253,8 @@ test("mensajeReciboPago arma el texto de WhatsApp con negocio, monto y saldo", (
   });
 
   assert.match(texto, /Couture Boutique/);
-  assert.match(texto, /US\$/);
+  assert.match(texto, /\$/);
+  assert.doesNotMatch(texto, /US\$/);
   assert.match(texto, /Saldo disponible/);
   assert.match(texto, /Próximo vencimiento/);
   assert.match(texto, /Emprendedor/);

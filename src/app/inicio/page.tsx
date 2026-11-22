@@ -86,7 +86,7 @@ const PLANES: readonly Plan[] = [
   {
     nombre: "Emprendedor",
     para: "Para arrancar sola",
-    precio: "US$ 7",
+    precio: "$ 7.000",
     bullets: [
       "1 local con tu catálogo público",
       "Hasta 1 empleada",
@@ -97,7 +97,7 @@ const PLANES: readonly Plan[] = [
   {
     nombre: "Equipo",
     para: "Para el local con equipo",
-    precio: "US$ 19",
+    precio: "$ 15.000",
     bullets: [
       "Hasta 3 empleadas",
       "Hasta 2 revendedoras",
@@ -109,7 +109,7 @@ const PLANES: readonly Plan[] = [
   {
     nombre: "Mayorista",
     para: "Para vender al por mayor",
-    precio: "US$ 39",
+    precio: "$ 30.000",
     bullets: [
       "Hasta 8 empleadas",
       "Hasta 5 revendedoras",

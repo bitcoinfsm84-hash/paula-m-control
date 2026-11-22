@@ -5,7 +5,7 @@ import {
   evaluarSuscripcion,
   estaVencida,
   etiquetaEstadoSuscripcion,
-  formatearUsd,
+  formatearArs,
   mensajeBloqueo,
   mensajeLimitePlan,
   puedeInvitarRol,
@@ -160,11 +160,16 @@ test("textos de bloqueo, límites y estado", () => {
   assert.equal(textoDiasRestantes(0, true), "Vencida");
 });
 
-test("formatea precios en dólares", () => {
-  const siete = formatearUsd(7);
+test("formatea precios en pesos argentinos", () => {
+  const siete = formatearArs(7);
   assert.ok(siete.includes("7"), siete);
-  assert.ok(/US\$|USD/.test(siete), siete);
-  assert.ok(formatearUsd(12.5).includes("12,5"));
+  assert.ok(siete.includes("$"), siete);
+  assert.ok(!siete.includes("US$"), siete);
+  assert.ok(!siete.includes("USD"), siete);
+  assert.ok(formatearArs(12.5).includes("12,5"));
+  // Planes en ARS: 7.000 / 15.000.
+  assert.ok(formatearArs(7000).includes("7.000"));
+  assert.ok(formatearArs(15000).includes("15.000"));
 });
 
 test("el cache offline se reconstruye y recalcula el vencimiento", () => {

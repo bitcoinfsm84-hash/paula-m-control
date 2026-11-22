@@ -18,6 +18,7 @@ export type RolLimitado = "empleado" | "revendedor";
 export interface PlanSuscripcion {
   id: string;
   nombre: string;
+  /** Importe en ARS (la RPC conserva el nombre histórico `precio_usd`). */
   precioUsd: number;
   limiteEmpleados: number;
   limiteRevendedores: number;
@@ -256,17 +257,17 @@ export function textoDiasRestantes(
   return `${total} días restantes`;
 }
 
-/** Precio en dólares para planes y saldo (US$ 7 / US$ 12,50). */
-export function formatearUsd(monto: number): string {
+/** Precio en pesos argentinos para planes y saldo (ARS). */
+export function formatearArs(monto: number): string {
   const valor = Number.isFinite(monto) ? monto : 0;
   try {
     return new Intl.NumberFormat("es-AR", {
       style: "currency",
-      currency: "USD",
+      currency: "ARS",
       minimumFractionDigits: 0,
       maximumFractionDigits: 2,
     }).format(valor);
   } catch {
-    return `US$ ${valor}`;
+    return `$ ${valor}`;
   }
 }

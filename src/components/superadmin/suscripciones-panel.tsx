@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section";
 import { useToast } from "@/components/ui/toast";
 import { formatDateShort } from "@/lib/format";
-import { formatearUsd, type PlanSuscripcion } from "@/lib/suscripcion";
+import { formatearArs, type PlanSuscripcion } from "@/lib/suscripcion";
 import {
   listarNegociosAdmin,
   listarPlanes,
@@ -25,7 +25,7 @@ import { MetricasSaas } from "./metricas-saas";
  * Panel de Suscripciones y billetera (Fase 4) para el superadmin.
  *
  * Tres bloques:
- * 1. Planes (CRUD con precio en USD y límites).
+ * 1. Planes (CRUD con precio en ARS y límites).
  * 2. Negocios (dueño, plan, estado, saldo, uso + buscador).
  * 3. Carga de saldo prepago con recibo para mandar por WhatsApp.
  *
@@ -160,7 +160,7 @@ export function SuscripcionesPanel() {
 
     toast({
       title: "Saldo cargado",
-      description: `${formatearUsd(monto)} acreditados · nuevo saldo ${formatearUsd(
+      description: `${formatearArs(monto)} acreditados · nuevo saldo ${formatearArs(
         saldo,
       )}${vencimiento ? ` · vence ${formatDateShort(vencimiento)}` : ""}.`,
       tone: "success",
@@ -173,7 +173,7 @@ export function SuscripcionesPanel() {
     <section className="space-y-4">
       <SectionHeading
         title="Suscripciones y billetera"
-        hint="Planes en USD, estado de cada negocio y cargas de saldo prepago. El recibo se comparte por WhatsApp con el dueño."
+        hint="Planes en ARS, estado de cada negocio y cargas de saldo prepago. El recibo se comparte por WhatsApp con el dueño."
         action={
           <Button
             variant="outline"

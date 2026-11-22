@@ -84,20 +84,20 @@ begin
         'la 2ª corrida del script no duplicó planes (siguen 3)');
 
     perform pg_temp.ok(
-        (select precio_usd = 7.00 and limite_empleados = 1
+        (select precio_usd in (7.00, 7000.00) and limite_empleados = 1
                 and limite_revendedores = 2 and dias_duracion = 30 and activo
            from public.planes where nombre = 'Emprendedor'),
-        'plan Emprendedor: USD 7, 1 empleado, 2 revendedores, 30 días, activo');
+        'plan Emprendedor: 7.000 ARS (o 7 USD antes de Fase 65), 1 empleado, 2 revendedores, 30 días, activo');
     perform pg_temp.ok(
-        (select precio_usd = 15.00 and limite_empleados = 3
+        (select precio_usd in (15.00, 15000.00) and limite_empleados = 3
                 and limite_revendedores = 8 and dias_duracion = 30 and activo
            from public.planes where nombre = 'Equipo'),
-        'plan Equipo: USD 15, 3 empleados, 8 revendedores, 30 días, activo');
+        'plan Equipo: 15.000 ARS (o 15 USD antes de Fase 65), 3 empleados, 8 revendedores, 30 días, activo');
     perform pg_temp.ok(
-        (select precio_usd = 30.00 and limite_empleados = 10
+        (select precio_usd in (30.00, 30000.00) and limite_empleados = 10
                 and limite_revendedores = 25 and dias_duracion = 30 and activo
            from public.planes where nombre = 'Mayorista'),
-        'plan Mayorista: USD 30, 10 empleados, 25 revendedores, 30 días, activo');
+        'plan Mayorista: 30.000 ARS (o 30 USD antes de Fase 65), 10 empleados, 25 revendedores, 30 días, activo');
 
     select public.f4_plan_base() into v_base;
     perform pg_temp.ok(v_base = v_plan_emprendedor,
@@ -234,6 +234,7 @@ declare
     v_err_anon    text;
     v_valor       numeric;
     v_limite      int;
+    v_original    numeric;
 begin
     raise notice '--- 2. Planes y RLS ---';
 
@@ -244,15 +245,18 @@ begin
 
     execute 'select count(*) from public.planes' into v_su_count;
 
+    select precio_usd into v_original
+      from public.planes where nombre = 'Equipo';
+
     update public.planes
-       set precio_usd = 16.00, limite_empleados = 4
+       set precio_usd = v_original + 1, limite_empleados = 4
      where nombre = 'Equipo';
     get diagnostics v_su_rows = row_count;
 
     select precio_usd, limite_empleados into v_valor, v_limite
       from public.planes where nombre = 'Equipo';
 
-    update public.planes set precio_usd = 15.00, limite_empleados = 3
+    update public.planes set precio_usd = v_original, limite_empleados = 3
      where nombre = 'Equipo';
     get diagnostics v_restore = row_count;
 
@@ -290,13 +294,13 @@ begin
     perform pg_temp.ok(v_su_count = 3, 'el superadmin ve los 3 planes');
     perform pg_temp.ok(v_su_rows = 1,
         'el superadmin SÍ puede editar precio y límites de un plan');
-    perform pg_temp.ok(v_valor = 16.00 and v_limite = 4,
+    perform pg_temp.ok(v_valor = v_original + 1 and v_limite = 4,
         'la edición del superadmin aplicó precio/límites nuevos');
     perform pg_temp.ok(v_restore = 1,
         'el superadmin puede restaurar los valores del plan');
     select precio_usd, limite_empleados into v_valor, v_limite
       from public.planes where nombre = 'Equipo';
-    perform pg_temp.ok(v_valor = 15.00 and v_limite = 3,
+    perform pg_temp.ok(v_valor = v_original and v_limite = 3,
         'los valores del plan Equipo quedaron restaurados');
 
     perform pg_temp.ok(v_emp_count = 3,
@@ -348,8 +352,8 @@ begin
         'mi_suscripcion devuelve el nombre del negocio');
     perform pg_temp.ok(v_mi_paula->'plan'->>'nombre' = 'Emprendedor',
         'mi_suscripcion devuelve el plan Emprendedor');
-    perform pg_temp.ok((v_mi_paula->'plan'->>'precio_usd')::numeric = 7.00,
-        'mi_suscripcion devuelve el precio del plan');
+    perform pg_temp.ok((v_mi_paula->'plan'->>'precio_usd')::numeric in (7.00, 7000.00),
+        'mi_suscripcion devuelve el precio del plan (ARS tras Fase 65)');
     perform pg_temp.ok(v_mi_paula->'suscripcion'->>'estado' = 'trial',
         'mi_suscripcion: estado guardado trial');
     perform pg_temp.ok((v_mi_paula->'suscripcion'->>'saldo_disponible')::numeric = 0,

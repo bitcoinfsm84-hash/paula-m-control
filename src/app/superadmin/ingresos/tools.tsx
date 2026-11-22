@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { generarCupon } from "@/lib/cuponesNube";
-import { formatearUsd } from "@/lib/suscripcion";
+import { formatearArs } from "@/lib/suscripcion";
 import {
   listarNegociosAdmin,
   type NegocioAdmin,
@@ -96,7 +96,7 @@ export function CuponesPanel() {
               onChange={(evento) => setDias(evento.target.value)}
             />
           </Field>
-          <Field label="Saldo (USD)" htmlFor="cupon-monto">
+          <Field label="Saldo (ARS)" htmlFor="cupon-monto">
             <Input
               id="cupon-monto"
               type="number"

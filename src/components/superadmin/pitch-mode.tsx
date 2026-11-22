@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, X } from "lucide-react";
 
-import { formatearUsd } from "@/lib/suscripcion";
+import { formatearArs } from "@/lib/suscripcion";
 import { DEMO_METRICAS, useSuperadminDemo } from "@/components/superadmin/demo";
 import { calcularUnitEconomics } from "@/lib/saasMetricas";
 import {
@@ -129,14 +129,14 @@ export function PitchMode({ open, onClose }: PitchModeProps) {
           <div className="mt-14 grid gap-x-8 gap-y-10 border-t border-white/15 pt-10 sm:grid-cols-2 lg:grid-cols-5">
             <PitchNumber
               label="MRR"
-              value={formatearUsd(unit.mrrUsd)}
+              value={formatearArs(unit.mrrUsd)}
               hint="Ingreso recurrente mensual"
               loading={cargandoVista}
               featured
             />
             <PitchNumber
               label="ARR"
-              value={formatearUsd(unit.arrUsd)}
+              value={formatearArs(unit.arrUsd)}
               hint="Proyección anual"
               loading={cargandoVista}
             />
@@ -148,8 +148,8 @@ export function PitchMode({ open, onClose }: PitchModeProps) {
             />
             <PitchNumber
               label="LTV"
-              value={formatearUsd(unit.ltvUsd)}
-              hint={`Ticket ${formatearUsd(unit.ticketPromedioUsd)} · ${unit.mesesRetencion.toFixed(0)} meses`}
+              value={formatearArs(unit.ltvUsd)}
+              hint={`Ticket ${formatearArs(unit.ticketPromedioUsd)} · ${unit.mesesRetencion.toFixed(0)} meses`}
               loading={cargandoVista}
             />
             <PitchNumber

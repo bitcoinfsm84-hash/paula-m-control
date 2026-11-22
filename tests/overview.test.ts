@@ -38,8 +38,8 @@ test("conversión trial y variación se calculan sin dividir por cero", () => {
 });
 
 test("los importes del eje se abrevian", () => {
-  assert.equal(importeCompacto(0), "US$ 0");
-  assert.equal(importeCompacto(950), "US$ 950");
-  assert.equal(importeCompacto(4500), "US$ 5k");
-  assert.equal(importeCompacto(1_200_000), "US$ 1.2M");
+  assert.equal(importeCompacto(0), "$ 0");
+  assert.equal(importeCompacto(950), "$ 950");
+  assert.equal(importeCompacto(4500), "$ 5k");
+  assert.equal(importeCompacto(1_200_000), "$ 1.2M");
 });

@@ -6,7 +6,7 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
-import { formatearUsd } from "@/lib/suscripcion";
+import { formatearArs } from "@/lib/suscripcion";
 import {
   obtenerMetricasSaas,
   type MetricasSaas as MetricasSaasData,
@@ -299,7 +299,7 @@ function BarrasPlanes({
               </span>
               <span className="tabular text-sm font-semibold text-paper">
                 {usaMrr
-                  ? formatearUsd(plan.mrrUsd)
+                  ? formatearArs(plan.mrrUsd)
                   : formatearEntero(plan.negocios)}
               </span>
             </div>
@@ -333,7 +333,7 @@ function Contenido({ metricas }: { metricas: MetricasSaasData }) {
             MRR
           </dt>
           <dd className="tabular mt-1.5 font-display text-[clamp(1.5rem,3vw,2rem)] font-semibold leading-none text-accent-soft">
-            {formatearUsd(metricas.mrrUsd)}
+            {formatearArs(metricas.mrrUsd)}
           </dd>
           <dd className="mt-1.5 text-xs text-paper/60">
             Ingreso recurrente mensual

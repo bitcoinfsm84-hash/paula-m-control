@@ -12,7 +12,7 @@ import { ListSkeleton } from "@/components/ui/skeleton";
 import { formatDateShort } from "@/lib/format";
 import {
   etiquetaEstadoSuscripcion,
-  formatearUsd,
+  formatearArs,
   textoDiasRestantes,
   type EstadoSuscripcion,
 } from "@/lib/suscripcion";
@@ -196,7 +196,7 @@ export function NegociosCard({
                               {plan
                                 ? sus.esLifetime
                                   ? `${plan.nombre} · sin cargo`
-                                  : `${plan.nombre} · ${formatearUsd(plan.precioUsd)}/mes`
+                                  : `${plan.nombre} · ${formatearArs(plan.precioUsd)}/mes`
                                 : "Sin plan"}
                             </dd>
                           </div>
@@ -205,7 +205,7 @@ export function NegociosCard({
                             <dd className="font-medium text-ink tabular">
                               {sus.esLifetime
                                 ? "Sin cargo"
-                                : formatearUsd(sus.saldoDisponible)}
+                                : formatearArs(sus.saldoDisponible)}
                             </dd>
                           </div>
                           <div>

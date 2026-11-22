@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { formatearUsd, type PlanSuscripcion } from "@/lib/suscripcion";
+import { formatearArs, type PlanSuscripcion } from "@/lib/suscripcion";
 import { actualizarPlan, crearPlan } from "@/lib/suscripcionNube";
 import { AvisoErrorCarga, AvisoSqlFase4 } from "./avisos";
 import { mensajeErrorPlan, validarPlanFormulario } from "./panelHelpers";
@@ -17,7 +17,7 @@ import { mensajeErrorPlan, validarPlanFormulario } from "./panelHelpers";
 /**
  * Bloque "Planes" del panel de suscripciones: alta, edición y pausa.
  *
- * El precio es mensual en USD y los límites nunca pueden ser negativos: la
+ * El precio es mensual en ARS y los límites nunca pueden ser negativos: la
  * validación se hace acá (mensaje claro) y la base vuelve a validar.
  */
 
@@ -33,7 +33,7 @@ interface FormularioPlan {
 const FORM_VACIO: FormularioPlan = {
   id: null,
   nombre: "",
-  precioUsd: "7",
+  precioUsd: "7000",
   limiteEmpleados: "1",
   limiteRevendedores: "2",
   diasDuracion: "30",
@@ -127,7 +127,7 @@ export function PlanesCard({
 
     toast({
       title: formulario.id ? "Plan actualizado" : "Plan creado",
-      description: `${validado.plan.nombre} · ${formatearUsd(validado.plan.precioUsd)}/mes`,
+      description: `${validado.plan.nombre} · ${formatearArs(validado.plan.precioUsd)}/mes`,
       tone: "success",
     });
     setFormulario(null);
@@ -169,7 +169,7 @@ export function PlanesCard({
           <div className="min-w-0">
             <h2 className="font-display text-h2 text-ink">Planes</h2>
             <p className="mt-0.5 text-sm text-ink-3">
-              Precio mensual en USD, límites de equipo y duración de cada plan.
+              Precio mensual en ARS, límites de equipo y duración de cada plan.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -238,7 +238,7 @@ export function PlanesCard({
                     />
                   </Field>
 
-                  <Field label="Precio mensual (USD)" htmlFor="plan-precio">
+                  <Field label="Precio mensual (ARS)" htmlFor="plan-precio">
                     <Input
                       id="plan-precio"
                       type="number"
@@ -362,7 +362,7 @@ export function PlanesCard({
                         </div>
                         <p className="text-sm text-ink-2">
                           <span className="font-semibold text-ink">
-                            {formatearUsd(plan.precioUsd)}
+                            {formatearArs(plan.precioUsd)}
                           </span>{" "}
                           / mes · {plan.diasDuracion} días
                         </p>

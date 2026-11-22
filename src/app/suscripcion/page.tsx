@@ -39,7 +39,7 @@ import {
 import {
   esLicenciaFounder,
   etiquetaEstadoSuscripcion,
-  formatearUsd,
+  formatearArs,
   mensajeBloqueo,
   textoDiasRestantes,
 } from "@/lib/suscripcion";
@@ -139,7 +139,7 @@ export default function SuscripcionPage() {
       title: "Código canjeado",
       description: `Sumamos ${resultado.diasAgregados ?? 0} días${
         resultado.montoAgregado
-          ? ` y ${formatearUsd(resultado.montoAgregado)} de saldo`
+          ? ` y ${formatearArs(resultado.montoAgregado)} de saldo`
           : ""
       }.`,
       tone: "success",
@@ -374,7 +374,7 @@ export default function SuscripcionPage() {
                 <>
                   <div className="flex flex-wrap items-end gap-x-1.5 gap-y-0.5">
                     <span className="amount text-[2.5rem] text-ink">
-                      {formatearUsd(planActual.precioUsd)}
+                      {formatearArs(planActual.precioUsd)}
                     </span>
                     <span className="pb-1 text-sm text-ink-3">/mes</span>
                   </div>
@@ -443,7 +443,7 @@ export default function SuscripcionPage() {
                 <div className="min-w-0">
                   <p className="eyebrow">{esFounder ? "Licencia" : "Saldo a favor"}</p>
                   <p className="amount mt-1 text-[2.5rem] text-ink">
-                    {esFounder ? "Gratis" : formatearUsd(saldo)}
+                    {esFounder ? "Gratis" : formatearArs(saldo)}
                   </p>
                 </div>
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 text-accent">
@@ -639,7 +639,7 @@ export default function SuscripcionPage() {
         <div className="space-y-4">
           {planActual ? (
             <p className="text-sm text-ink-2">
-              Plan {planActual.nombre} · {formatearUsd(planActual.precioUsd)}
+              Plan {planActual.nombre} · {formatearArs(planActual.precioUsd)}
               /mes.
             </p>
           ) : null}

@@ -35,7 +35,7 @@ const ETIQUETAS_MES = [
  */
 export function construirSerieMrr(mrrUsd: number, meses = 12): SerieMrr {
   const total = Math.max(3, Math.min(24, Math.trunc(meses)));
-  const base = mrrUsd > 0 ? mrrUsd : 3200;
+  const base = mrrUsd > 0 ? mrrUsd : 3_200_000;
   const demo = mrrUsd <= 0;
 
   const puntos: PuntoMrr[] = [];
@@ -81,10 +81,10 @@ export function conversionTrial(
   return Math.round((Math.max(0, activos) / denominador) * 100);
 }
 
-/** Abrevia importes para el eje Y del gráfico. */
+/** Abrevia importes (ARS) para el eje Y del gráfico. */
 export function importeCompacto(valor: number): string {
-  if (!Number.isFinite(valor) || valor <= 0) return "US$ 0";
-  if (valor >= 1_000_000) return `US$ ${(valor / 1_000_000).toFixed(1)}M`;
-  if (valor >= 1_000) return `US$ ${Math.round(valor / 1000)}k`;
-  return `US$ ${Math.round(valor)}`;
+  if (!Number.isFinite(valor) || valor <= 0) return "$ 0";
+  if (valor >= 1_000_000) return `$ ${(valor / 1_000_000).toFixed(1)}M`;
+  if (valor >= 1_000) return `$ ${Math.round(valor / 1000)}k`;
+  return `$ ${Math.round(valor)}`;
 }

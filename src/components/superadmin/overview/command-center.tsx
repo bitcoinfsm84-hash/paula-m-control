@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { formatearUsd } from "@/lib/suscripcion";
+import { formatearArs } from "@/lib/suscripcion";
 import { calcularUnitEconomics } from "@/lib/saasMetricas";
 import { ActividadEnVivo } from "./actividad-en-vivo";
 import { DEMO_METRICAS, useSuperadminDemo } from "@/components/superadmin/demo";
@@ -256,7 +256,7 @@ function MrrChart({ puntos }: { puntos: readonly PuntoMrr[] }) {
               r="8"
               fill="transparent"
             >
-              <title>{`${punto.etiqueta}: ${formatearUsd(punto.valor)}`}</title>
+              <title>{`${punto.etiqueta}: ${formatearArs(punto.valor)}`}</title>
             </circle>
             {indice % 2 === 0 || indice === puntos.length - 1 ? (
               <text
@@ -409,7 +409,7 @@ export function CommandCenter() {
       <section aria-label="Indicadores principales" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Kpi
           etiqueta="MRR"
-          valor={formatearUsd(mrr)}
+          valor={formatearArs(mrr)}
           detalle="Ingreso recurrente sin Founders"
           icono={TrendingUp}
           oscuro
@@ -435,7 +435,7 @@ export function CommandCenter() {
         />
         <Kpi
           etiqueta="Cobrado del mes"
-          valor={formatearUsd(mrr)}
+          valor={formatearArs(mrr)}
           detalle="según planes activos (sin Founders)"
           icono={Banknote}
         />
@@ -450,7 +450,7 @@ export function CommandCenter() {
             ARR
           </p>
           <p className="tabular mt-1 font-display text-2xl text-ink">
-            {formatearUsd(unit.arrUsd)}
+            {formatearArs(unit.arrUsd)}
           </p>
           <p className="mt-1 text-xs text-ink-3">MRR × 12 meses</p>
         </div>
@@ -488,10 +488,10 @@ export function CommandCenter() {
                   : "text-ink",
             )}
           >
-            {formatearUsd(unit.ltvUsd)}
+            {formatearArs(unit.ltvUsd)}
           </p>
           <p className="mt-1 text-xs text-ink-3">
-            ticket {formatearUsd(unit.ticketPromedioUsd)} × {unit.mesesRetencion.toFixed(0)} meses
+            ticket {formatearArs(unit.ticketPromedioUsd)} × {unit.mesesRetencion.toFixed(0)} meses
           </p>
         </div>
 
@@ -504,7 +504,7 @@ export function CommandCenter() {
           </label>
           <div className="relative mt-1">
             <span className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-sm text-ink-3">
-              US$
+              $
             </span>
             <input
               id="cac-inversor"
