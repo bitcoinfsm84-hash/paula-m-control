@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, Heart, Layers, Search, SearchX, ShoppingBag, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown, Heart, Layers, Search, SearchX, ShoppingBag, SlidersHorizontal, Sparkles, X } from "lucide-react";
 
 import {
   categoriasCatalogo,
@@ -41,6 +41,7 @@ import type { ProductoFavorito } from "@/lib/favoritosNube";
 import type { ComboCatalogo } from "@/lib/combos";
 import { TarjetaProducto } from "./tarjeta-producto";
 import { BannerDestacados } from "./banner-destacados";
+import { BloqueOfertasTesteo } from "./bloque-ofertas-testeo";
 import { SECCIONES_CATALOGO, comportamientoScroll } from "./navegacion";
 
 export interface VidrieraCatalogoProps {
@@ -94,6 +95,7 @@ export function VidrieraCatalogo({
   const [busqueda, setBusqueda] = useState("");
   const [menuCategorias, setMenuCategorias] = useState(false);
   const menuCategoriasRef = useRef<HTMLDivElement>(null);
+  const filtrosRef = useRef<HTMLDetailsElement>(null);
 
   // E3/P2: carrito compartido con la ficha (sessionStorage + rehidratación).
   const {
@@ -262,6 +264,26 @@ export function VidrieraCatalogo({
     setCategoriasInteres([]);
   };
 
+  /** Buscar o elegir categoría invalida atajos que podían dejar la grilla vacía. */
+  const cambiarBusqueda = (valor: string) => {
+    setBusqueda(valor);
+    setFiltroRapido(null);
+    setSoloGuardados(false);
+    setCategoriasInteres([]);
+  };
+
+  const elegirCategoria = (nombre: string | null) => {
+    setCategoria(nombre);
+    setFiltroRapido(null);
+    setSoloGuardados(false);
+    setCategoriasInteres([]);
+    setMenuCategorias(false);
+  };
+
+  const cerrarFiltros = () => {
+    if (filtrosRef.current) filtrosRef.current.open = false;
+  };
+
   const irASeccion = (id: string) => {
     document.getElementById(id)?.scrollIntoView({
       behavior: comportamientoScroll(
@@ -303,6 +325,20 @@ export function VidrieraCatalogo({
         onFavorito={alternar}
       />
 
+      <BloqueOfertasTesteo
+        negocio={negocio}
+        productos={visibles}
+        referido={referido}
+        sondeoPregunta={sondeo?.pregunta ?? null}
+        onVerOfertas={() => {
+          setCategoria(null);
+          setSoloGuardados(false);
+          setFiltroRapido("ofertas");
+          irASeccion(SECCIONES_CATALOGO.productos);
+        }}
+        onVerSondeo={() => irASeccion(SECCIONES_CATALOGO.sondeo)}
+      />
+
       <TiraFavoritos
         negocio={negocio}
         productos={favoritosTop}
@@ -340,85 +376,99 @@ export function VidrieraCatalogo({
         </button>
       </div>
 
-      {/* Filtros: sólo etiquetas con productos (sin chips 0 ni "Todas" redundante). */}
+      {/* Filtros en desplegable: no ocupan una fila permanente. */}
       {filtrosDisponibles.length > 0 ||
       favoritos.length > 0 ||
       filtroRapido ? (
-      <div className="mt-3" role="group" aria-label="Filtros de productos">
-        <p className="eyebrow text-[9px]">Filtrar</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          {filtroRapido ? (
-            <button
-              type="button"
-              onClick={() => setFiltroRapido(null)}
-              className="focus-ring inline-flex min-h-[40px] items-center rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
-            >
-              Todas
-            </button>
-          ) : null}
+        <details ref={filtrosRef} className="relative mt-3">
+          <summary className="focus-ring inline-flex min-h-[40px] cursor-pointer list-none items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink [&::-webkit-details-marker]:hidden">
+            <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />
+            Filtros
+            {filtroRapido || soloGuardados ? (
+              <span className="rounded-full bg-ink px-1.5 text-[10px] font-semibold text-paper">
+                {(filtroRapido ? 1 : 0) + (soloGuardados ? 1 : 0)}
+              </span>
+            ) : null}
+            <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
+          </summary>
 
-          {filtrosVisibles(conteos, filtroRapido).map((filtro) => {
-            const activo = filtroRapido === filtro.valor;
-            return (
-              <button
-                key={filtro.etiqueta}
-                type="button"
-                aria-pressed={activo}
-                onClick={() => setFiltroRapido(filtro.valor)}
-                className={
-                  activo
-                    ? "focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-accent bg-accent px-2.5 text-xs font-semibold text-surface"
-                    : "focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
-                }
-              >
-                {filtro.etiqueta}
-                {filtro.cantidad > 1 ? (
-                  <span
-                    aria-hidden="true"
+          <div className="absolute left-0 z-30 mt-1 w-[min(22rem,calc(100vw-2rem))] rounded-lg border border-line bg-surface p-2 shadow-sheet">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtros de productos">
+              {filtroRapido ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFiltroRapido(null);
+                    cerrarFiltros();
+                  }}
+                  className="focus-ring inline-flex min-h-[36px] items-center rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink-2"
+                >
+                  Todas
+                </button>
+              ) : null}
+
+              {filtrosVisibles(conteos, filtroRapido).map((filtro) => {
+                const activo = filtroRapido === filtro.valor;
+                return (
+                  <button
+                    key={filtro.etiqueta}
+                    type="button"
+                    aria-pressed={activo}
+                    onClick={() => {
+                      setFiltroRapido(filtro.valor);
+                      cerrarFiltros();
+                    }}
                     className={
                       activo
-                        ? "tabular rounded-full bg-surface/25 px-1.5 text-[11px] font-semibold"
-                        : "tabular rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold text-ink-3"
+                        ? "focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-accent bg-accent px-2.5 text-xs font-semibold text-surface"
+                        : "focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
                     }
                   >
-                    {filtro.cantidad}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+                    {filtro.etiqueta}
+                    {filtro.cantidad > 1 ? (
+                      <span
+                        aria-hidden="true"
+                        className={
+                          activo
+                            ? "tabular rounded-full bg-surface/25 px-1.5 text-[10px] font-semibold"
+                            : "tabular rounded-full bg-surface-2 px-1.5 text-[10px] font-semibold text-ink-3"
+                        }
+                      >
+                        {filtro.cantidad}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
 
-          {favoritos.length > 0 ? (
-            <button
-              type="button"
-              aria-pressed={soloGuardados}
-              onClick={() => setSoloGuardados((valor) => !valor)}
-              className={
-                soloGuardados
-                  ? "focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-danger bg-danger px-2.5 text-xs font-semibold text-surface"
-                  : "focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
-              }
-            >
-              <Heart
-                aria-hidden="true"
-                className={soloGuardados ? "h-4 w-4 fill-current" : "h-4 w-4"}
-                strokeWidth={1.9}
-              />
-              Guardados
-              <span
-                aria-hidden="true"
-                className={
-                  soloGuardados
-                    ? "tabular rounded-full bg-surface/25 px-1.5 text-[11px] font-semibold"
-                    : "tabular rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold text-ink-3"
-                }
-              >
-                {favoritos.length}
-              </span>
-            </button>
-          ) : null}
-        </div>
-      </div>
+              {favoritos.length > 0 ? (
+                <button
+                  type="button"
+                  aria-pressed={soloGuardados}
+                  onClick={() => {
+                    setSoloGuardados((valor) => !valor);
+                    cerrarFiltros();
+                  }}
+                  className={
+                    soloGuardados
+                      ? "focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-danger bg-danger px-2.5 text-xs font-semibold text-surface"
+                      : "focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
+                  }
+                >
+                  <Heart
+                    aria-hidden="true"
+                    className={soloGuardados ? "h-4 w-4 fill-current" : "h-4 w-4"}
+                    strokeWidth={1.9}
+                  />
+                  Guardados
+                  <span className="tabular rounded-full bg-surface-2 px-1.5 text-[10px] font-semibold text-ink-3">
+                    {favoritos.length}
+                  </span>
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </details>
       ) : null}
 
       <div className="mt-3 flex items-center justify-between gap-3 border-b border-line pb-1.5">
@@ -453,7 +503,7 @@ export function VidrieraCatalogo({
             type="search"
             value={busqueda}
             maxLength={80}
-            onChange={(evento) => setBusqueda(evento.target.value)}
+            onChange={(evento) => cambiarBusqueda(evento.target.value)}
             placeholder="Buscar por nombre, SKU o categoría..."
             aria-label="Buscar productos por nombre, SKU o categoría"
             className="focus-ring min-h-[44px] w-full rounded-full border border-line bg-surface py-2 pl-10 pr-11 text-sm text-ink shadow-sm placeholder:text-ink-3"
@@ -461,7 +511,7 @@ export function VidrieraCatalogo({
           {busqueda ? (
             <button
               type="button"
-              onClick={() => setBusqueda("")}
+              onClick={() => cambiarBusqueda("")}
               aria-label="Limpiar búsqueda"
               className="focus-ring absolute right-0.5 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-ink-3 transition hover:bg-surface-2 hover:text-ink"
             >
@@ -506,10 +556,7 @@ export function VidrieraCatalogo({
               type="button"
               role="option"
               aria-selected={categoria === null}
-              onClick={() => {
-                setCategoria(null);
-                setMenuCategorias(false);
-              }}
+              onClick={() => elegirCategoria(null)}
               className="focus-ring flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-ink transition-colors hover:bg-surface-2"
             >
               Todas las categorías
@@ -524,10 +571,7 @@ export function VidrieraCatalogo({
                 type="button"
                 role="option"
                 aria-selected={categoria === nombre}
-                onClick={() => {
-                  setCategoria(nombre);
-                  setMenuCategorias(false);
-                }}
+                onClick={() => elegirCategoria(nombre)}
                 className="focus-ring flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-ink transition-colors hover:bg-surface-2"
               >
                 <span className="truncate">{nombre}</span>
@@ -596,7 +640,9 @@ export function VidrieraCatalogo({
       ) : null}
 
       {/* Sondeo al final del recorrido: no corta la grilla. */}
-      {sondeo ? <SondeoDemanda sondeo={sondeo} /> : null}
+      <div id={SECCIONES_CATALOGO.sondeo} className="scroll-mt-24">
+        {sondeo ? <SondeoDemanda sondeo={sondeo} /> : null}
+      </div>
 
       <BotonSubir tieneCarrito={carrito.length > 0} />
 
@@ -651,7 +697,7 @@ export function VidrieraCatalogo({
             );
             return;
           }
-          if (elegida.categoria) setCategoria(elegida.categoria);
+          if (elegida.categoria) elegirCategoria(elegida.categoria);
         }}
       />
 

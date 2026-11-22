@@ -8,7 +8,12 @@ import {
 
 test("los accesos rápidos apuntan a secciones existentes y únicas", () => {
   const ids = Object.values(SECCIONES_CATALOGO);
-  assert.deepEqual(ids, ["combos", "intereses-comprador", "productos"]);
+  assert.deepEqual(ids, [
+    "combos",
+    "intereses-comprador",
+    "productos",
+    "sondeo",
+  ]);
   assert.equal(new Set(ids).size, ids.length);
 });
 

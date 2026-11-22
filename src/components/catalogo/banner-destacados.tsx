@@ -78,7 +78,7 @@ export function BannerDestacados({
 
   if (!producto) return null;
 
-  const { oferta } = preciosProducto(producto);
+  const { oferta, resumenCuotas } = preciosProducto(producto);
   const imagen =
     urlImagenVisible(producto.imagen_url) ??
     urlImagenVisible(producto.imagenes?.[0]) ??
@@ -175,6 +175,11 @@ export function BannerDestacados({
                 </span>
               )}
             </div>
+            {resumenCuotas ? (
+              <p className="mt-0.5 text-[11px] leading-tight text-ink-2">
+                En cuotas: {resumenCuotas}
+              </p>
+            ) : null}
 
             <div className="mt-auto flex items-center gap-2 pt-2">
               {onAgregar ? (

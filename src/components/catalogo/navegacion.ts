@@ -9,6 +9,7 @@ export const SECCIONES_CATALOGO = {
   combos: "combos",
   intereses: "intereses-comprador",
   productos: "productos",
+  sondeo: "sondeo",
 } as const;
 
 export type ComportamientoScroll = "auto" | "smooth";
