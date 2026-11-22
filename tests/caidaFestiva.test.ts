@@ -25,11 +25,14 @@ test("la caída es liviana: pocas partículas, chicas y lentas", () => {
   assert.ok(PARTICULAS_CAIDA_FESTIVA.length <= CAIDA_FESTIVA_LIMITES.maxParticulas);
   assert.ok(PARTICULAS_CAIDA_FESTIVA.length >= 6);
   for (const particula of PARTICULAS_CAIDA_FESTIVA) {
+    assert.ok(particula.size >= CAIDA_FESTIVA_LIMITES.minTamano);
     assert.ok(particula.size <= CAIDA_FESTIVA_LIMITES.maxTamano);
     assert.ok(Math.abs(particula.giro) <= CAIDA_FESTIVA_LIMITES.maxGiro);
     assert.ok(particula.duration >= CAIDA_FESTIVA_LIMITES.minDuracion);
     assert.ok(Math.abs(particula.drift) <= CAIDA_FESTIVA_LIMITES.maxDrift);
   }
+  assert.match(css, /12%\s*\{\s*opacity:\s*0\.26;/);
+  assert.match(css, /80%\s*\{\s*opacity:\s*0\.2;/);
   assert.doesNotMatch(
     css,
     /\.caida-festiva\s*\{[^}]*\bfilter:/,
@@ -46,5 +49,9 @@ test("reduced-motion apaga la animación de la caída", () => {
   assert.match(
     css,
     /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.caida-festiva\s*\{[\s\S]*?animation:\s*none\s*!important/,
+  );
+  assert.match(
+    css,
+    /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.caida-festiva\s*\{[\s\S]*?opacity:\s*0\.12/,
   );
 });
