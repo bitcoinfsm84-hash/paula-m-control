@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import {
   agruparProductosOcasion,
   calendarioEstacional,
+  debeMostrarCaidaFestiva,
   debeMostrarGrupoOcasion,
+  descripcionAdornoOcasion,
   motivoOcasion,
   ocasionActiva,
   productoPerteneceAOcasion,
@@ -153,10 +155,17 @@ test("un producto pertenece a la ocasión sólo si aplica y está activa", () =>
 
 test("la insignia se mapea por festividad y tiene fallback sobrio", () => {
   assert.equal(motivoOcasion("navidad"), "regalo");
+  assert.match(descripcionAdornoOcasion("regalo"), /regalo/i);
   assert.equal(motivoOcasion("dia-madre"), "madre");
   assert.equal(motivoOcasion("dia-padre"), "padre");
   assert.equal(motivoOcasion("dia-nino"), "nino");
   assert.equal(motivoOcasion("fin-de-anio"), "generico");
+});
+
+test("la caída ambiental se activa con la ocasión y se limpia sin ella", () => {
+  assert.equal(debeMostrarCaidaFestiva(ocasionActiva("2026-11-22")), true);
+  assert.equal(debeMostrarCaidaFestiva(null), false);
+  assert.equal(debeMostrarCaidaFestiva(undefined), false);
 });
 
 test("el contenedor festivo se oculta con búsqueda o filtro manual", () => {

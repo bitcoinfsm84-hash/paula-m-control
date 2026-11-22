@@ -4,8 +4,14 @@ import type { MotivoOcasion } from "@/lib/calendarioEstacional";
  * Adorno festivo dibujado en SVG, nítido a cualquier tamaño.
  * No usa animaciones: acompaña al producto sin distraer.
  */
-function Adorno({ motivo }: { motivo: MotivoOcasion }) {
-  const clase = "h-6 w-6 shrink-0";
+export function Adorno({
+  motivo,
+  className = "h-6 w-6 shrink-0",
+}: {
+  motivo: MotivoOcasion;
+  className?: string;
+}) {
+  const clase = className;
 
   if (motivo === "madre") {
     return (
@@ -68,18 +74,37 @@ function Adorno({ motivo }: { motivo: MotivoOcasion }) {
     );
   }
 
-  // Navidad / Reyes: caja de regalo con moño.
+  // Navidad / Reyes: caja de regalo con moño, no un gorro.
   return (
-    <svg viewBox="0 0 32 32" className={clase} aria-hidden="true">
+    <svg
+      viewBox="0 0 32 32"
+      className={clase}
+      aria-hidden="true"
+      shapeRendering="geometricPrecision"
+    >
+      <title>Caja de regalo con moño navideño</title>
+      <ellipse
+        cx="11.2"
+        cy="7.6"
+        rx="5.2"
+        ry="3.1"
+        transform="rotate(-24 11.2 7.6)"
+        fill="#2f6b4f"
+      />
+      <ellipse
+        cx="20.8"
+        cy="7.6"
+        rx="5.2"
+        ry="3.1"
+        transform="rotate(24 20.8 7.6)"
+        fill="#2f6b4f"
+      />
       <rect x="4" y="13" width="24" height="16" rx="2.5" fill="#b54a42" />
       <rect x="3" y="9" width="26" height="6" rx="2" fill="#8f3530" />
       <rect x="14" y="9" width="4" height="20" fill="#e3b956" />
-      <path
-        d="M16 9C10 2 5 5 7 9c1 2 5 1 9 0Zm0 0c6-7 11-4 9 0-1 2-5 1-9 0Z"
-        fill="#2f6b4f"
-      />
-      <circle cx="16" cy="8" r="2" fill="#e3b956" />
-      <path d="M25 4.5v3M23.5 6h3" stroke="#fff8e8" strokeWidth="1.3" strokeLinecap="round" />
+      <rect x="4" y="18.5" width="24" height="2.2" fill="#e3b956" />
+      <circle cx="16" cy="9" r="2.2" fill="#e3b956" />
+      <path d="M25 4.2v3M23.5 5.7h3" stroke="#fff8e8" strokeWidth="1.3" strokeLinecap="round" />
     </svg>
   );
 }

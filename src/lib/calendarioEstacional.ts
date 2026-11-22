@@ -56,6 +56,29 @@ export function motivoOcasion(id: OcasionId | string): MotivoOcasion {
   }
 }
 
+/** Descripción del adorno, compartida por la UI y los tests. */
+export function descripcionAdornoOcasion(motivo: MotivoOcasion): string {
+  switch (motivo) {
+    case "regalo":
+      return "Caja de regalo con moño navideño";
+    case "madre":
+      return "Corazón con flor";
+    case "padre":
+      return "Herramienta dorada";
+    case "nino":
+      return "Gorro de fiesta con estrella";
+    default:
+      return "Estrella festiva";
+  }
+}
+
+/** La caída ambiental sólo existe mientras haya una ocasión activa. */
+export function debeMostrarCaidaFestiva(
+  ocasion: OcasionEstacional | null | undefined,
+): boolean {
+  return Boolean(ocasion);
+}
+
 const OCASIONES: Array<{
   id: OcasionId;
   etiqueta: string;

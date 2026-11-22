@@ -34,6 +34,7 @@ import { ComboPublicoModal } from "./combo-publico";
 import { CombosPublicos } from "./combos-publicos";
 import { BotonSubir } from "./boton-subir";
 import { BotonBuscarRapido } from "./boton-buscar-rapido";
+import { CaidaFestiva } from "./caida-festiva";
 import { SondeoDemanda } from "./sondeo-demanda";
 import { Sheet } from "@/components/ui/sheet";
 import { TiraFavoritos } from "./tira-favoritos";
@@ -431,7 +432,12 @@ export function VidrieraCatalogo({
   );
 
   return (
-    <section aria-labelledby="vidriera" className="mt-3 sm:mt-4">
+    <section
+      aria-labelledby="vidriera"
+      className="relative isolate mt-3 sm:mt-4"
+    >
+      <CaidaFestiva ocasion={contextoCatalogo.ocasion} />
+
       <BannerDestacados
         negocio={negocio}
         productos={visibles}
