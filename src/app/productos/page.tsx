@@ -40,6 +40,7 @@ import { MasAcciones } from "@/components/productos/mas-acciones";
 import { ReemplazarFotoProducto } from "@/components/productos/reemplazar-foto-producto";
 import { OcultarProductoModal } from "@/components/productos/ocultar-producto";
 import { RevisarCatalogo } from "@/components/productos/revisar-catalogo";
+import { PromoRelampagoEditor } from "@/components/productos/promo-relampago-editor";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { usePerfilCompleto } from "@/hooks/usePerfilCompleto";
 import {
@@ -628,6 +629,14 @@ export default function ProductosPage() {
           </MasAcciones>
         </div>
       </header>
+
+      {esAdmin && negocio.id ? (
+        <PromoRelampagoEditor
+          negocioId={negocio.id}
+          productos={productos}
+          esAdmin={esAdmin}
+        />
+      ) : null}
 
       {!isLoading && lowStockCount > 0 ? (
         <div className="flex items-start gap-2 rounded-md border border-amber/40 bg-amber-soft/60 px-3 py-2.5 text-sm text-amber">

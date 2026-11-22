@@ -47,8 +47,10 @@ import type { ProductoFavorito } from "@/lib/favoritosNube";
 import type { ComboCatalogo } from "@/lib/combos";
 import { TarjetaProducto } from "./tarjeta-producto";
 import { BannerDestacados } from "./banner-destacados";
+import { PromoRelampago } from "./promo-relampago";
 import { BloqueTesteo } from "./bloque-testeo";
 import { ID_BUSCADOR_CATALOGO, PLACEHOLDER_BUSQUEDA_CATALOGO, SECCIONES_CATALOGO, comportamientoScroll } from "./navegacion";
+import type { PromoPublica } from "@/lib/promoRelampago";
 
 export interface VidrieraCatalogoProps {
   negocio: NegocioCatalogo;
@@ -73,6 +75,8 @@ export interface VidrieraCatalogoProps {
   sondeo?: SondeoPublico | null;
   /** Fase 69: testeo orgánico activo (opcional). */
   testeo?: TesteoPublico | null;
+  /** Fase 73: promo relámpago del segundo cuadro (opcional). */
+  promo?: PromoPublica | null;
 }
 
 /**
@@ -99,6 +103,7 @@ export function VidrieraCatalogo({
   ocasionInicial = null,
   sondeo,
   testeo,
+  promo,
 }: VidrieraCatalogoProps) {
   const visibles = useMemo(() => productosVisibles(productos), [productos]);
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
@@ -445,6 +450,19 @@ export function VidrieraCatalogo({
         esFavorito={(producto) => favoritosSet.has(producto.id)}
         onFavorito={alternar}
         onActivoChange={setDestacadoActivoId}
+      />
+
+      <PromoRelampago
+        negocio={negocio}
+        promo={promo}
+        referido={referido}
+        cantidadEnCarrito={
+          promo
+            ? carrito.find((item) => item.producto.id === promo.producto.id)
+                ?.cantidad ?? 0
+            : 0
+        }
+        onAgregar={agregar}
       />
 
       <BloqueTesteo
