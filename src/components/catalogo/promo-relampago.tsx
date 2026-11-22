@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Clock3, Flame, ShoppingBag } from "lucide-react";
+import { ArrowRight, Clock3, Flame } from "lucide-react";
+
+import { ControlCantidadConsulta } from "./control-cantidad-consulta";
 
 import {
   precioCatalogo,
@@ -29,12 +31,14 @@ export function PromoRelampago({
   referido,
   cantidadEnCarrito = 0,
   onAgregar,
+  onRestar,
 }: {
   negocio: NegocioCatalogo;
   promo: PromoPublica | null | undefined;
   referido?: string | null;
   cantidadEnCarrito?: number;
   onAgregar?: (producto: ProductoCatalogo) => void;
+  onRestar?: (producto: ProductoCatalogo) => void;
 }) {
   const [ahora, setAhora] = useState<number | null>(null);
 
@@ -161,21 +165,14 @@ export function PromoRelampago({
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {onAgregar ? (
-              <button
-                type="button"
-                onClick={() => onAgregar(producto)}
-                className="focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 text-xs font-semibold text-ink transition hover:border-ink-3 hover:bg-surface-2"
-              >
-                <ShoppingBag
-                  aria-hidden="true"
-                  className="h-4 w-4"
-                  strokeWidth={1.9}
-                />
-                {cantidadEnCarrito > 0
-                  ? `En la consulta · ${cantidadEnCarrito}`
-                  : "Agregar"}
-              </button>
+            {onAgregar && onRestar ? (
+              <ControlCantidadConsulta
+                producto={producto}
+                cantidad={cantidadEnCarrito}
+                onAgregar={onAgregar}
+                onRestar={onRestar}
+                className="min-w-[10.5rem]"
+              />
             ) : null}
             <Link
               href={href}

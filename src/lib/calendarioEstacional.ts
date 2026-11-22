@@ -99,14 +99,14 @@ export interface ParticulaCaidaFestiva {
 
 /** Pocas partículas, chicas, lentas y con giro mínimo. */
 export const PARTICULAS_CAIDA_FESTIVA: readonly ParticulaCaidaFestiva[] = [
-  { left: 6, top: 9, size: 20, duration: 42, delay: -4, drift: 8, giro: 4 },
-  { left: 23, top: 29, size: 18, duration: 48, delay: -19, drift: -7, giro: -3 },
-  { left: 41, top: 15, size: 24, duration: 45, delay: -28, drift: 9, giro: 5 },
-  { left: 59, top: 56, size: 19, duration: 52, delay: -11, drift: -8, giro: -4 },
-  { left: 76, top: 23, size: 22, duration: 40, delay: -34, drift: 7, giro: 3 },
-  { left: 89, top: 71, size: 18, duration: 46, delay: -23, drift: -6, giro: -2 },
-  { left: 34, top: 82, size: 21, duration: 50, delay: -37, drift: 8, giro: 4 },
-  { left: 52, top: 43, size: 19, duration: 44, delay: -16, drift: -7, giro: -3 },
+  { left: 6, top: 4, size: 20, duration: 46, delay: -2, drift: 8, giro: 4 },
+  { left: 23, top: 18, size: 18, duration: 52, delay: -18, drift: -7, giro: -3 },
+  { left: 41, top: 33, size: 24, duration: 44, delay: -33, drift: 9, giro: 5 },
+  { left: 59, top: 48, size: 19, duration: 50, delay: -12, drift: -8, giro: -4 },
+  { left: 76, top: 63, size: 22, duration: 54, delay: -27, drift: 7, giro: 3 },
+  { left: 89, top: 78, size: 18, duration: 48, delay: -40, drift: -6, giro: -2 },
+  { left: 31, top: 88, size: 21, duration: 42, delay: -6, drift: 8, giro: 4 },
+  { left: 68, top: 12, size: 19, duration: 56, delay: -23, drift: -7, giro: -3 },
 ];
 
 export const CAIDA_FESTIVA_LIMITES = {

@@ -40,7 +40,7 @@ export function CaidaFestiva({
       aria-hidden="true"
       data-caida-festiva="true"
       data-caida-montaje="body"
-      className="pointer-events-none fixed inset-0 select-none overflow-hidden"
+      className="caida-festiva-capa pointer-events-none fixed inset-y-0 select-none overflow-hidden"
       style={{
         zIndex: CAIDA_FESTIVA_Z_INDEX,
         pointerEvents: CAIDA_FESTIVA_POINTER_EVENTS,

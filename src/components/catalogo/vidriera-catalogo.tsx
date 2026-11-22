@@ -463,6 +463,7 @@ export function VidrieraCatalogo({
             : 0
         }
         onAgregar={agregar}
+        onRestar={(producto) => restar(producto.id)}
       />
 
       <BloqueTesteo

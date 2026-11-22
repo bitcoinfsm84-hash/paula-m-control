@@ -3,13 +3,12 @@
 import Link from "next/link";
 import {
   Heart,
-  Minus,
   Plus,
   ShoppingBag,
-  Trash2,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { ControlCantidadConsulta } from "./control-cantidad-consulta";
 import {
   precioCatalogo,
   preciosProducto,
@@ -198,39 +197,14 @@ export function TarjetaProducto({
         ) : null}
 
         {onAgregar ? (
-          cantidadEnCarrito > 0 && (onRestar || onQuitar) ? (
-            <div className="mt-auto flex min-h-[44px] items-stretch gap-1">
-              {onRestar ? (
-                <button
-                  type="button"
-                  onClick={() => onRestar(producto)}
-                  aria-label={`Restar una unidad de ${producto.nombre}`}
-                  title="Restar una unidad"
-                  className="focus-ring inline-flex w-10 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-2 transition hover:border-line-strong hover:bg-surface-2"
-                >
-                  <Minus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
-                </button>
-              ) : null}
-              <span className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-md border border-line bg-surface-2/60 px-1 text-center">
-                <span className="text-[10px] font-medium leading-tight text-ink-3">
-                  En la consulta
-                </span>
-                <span className="tabular text-xs font-bold leading-tight text-ink">
-                  {cantidadEnCarrito}
-                </span>
-              </span>
-              {onQuitar ? (
-                <button
-                  type="button"
-                  onClick={() => onQuitar(producto)}
-                  aria-label={`Quitar ${producto.nombre} de la consulta`}
-                  title="Quitar de la consulta"
-                  className="focus-ring inline-flex w-10 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-3 transition hover:border-danger/40 hover:bg-danger-soft/30 hover:text-danger"
-                >
-                  <Trash2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.9} />
-                </button>
-              ) : null}
-            </div>
+          onRestar ? (
+            <ControlCantidadConsulta
+              producto={producto}
+              cantidad={cantidadEnCarrito}
+              onAgregar={onAgregar}
+              onRestar={onRestar}
+              className="mt-auto"
+            />
           ) : (
             <button
               type="button"

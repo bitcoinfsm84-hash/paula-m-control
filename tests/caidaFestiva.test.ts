@@ -55,6 +55,23 @@ test("la caída es liviana: pocas partículas, chicas y lentas", () => {
   );
 });
 
+test("la caída escalona posiciones y fases sin tramos largos vacíos", () => {
+  const tops = PARTICULAS_CAIDA_FESTIVA.map((particula) => particula.top).sort(
+    (a, b) => a - b,
+  );
+  const huecos = tops.slice(1).map((top, indice) => top - tops[indice]);
+  assert.ok(Math.max(...huecos) <= 25);
+  assert.equal(
+    new Set(PARTICULAS_CAIDA_FESTIVA.map((particula) => particula.delay)).size,
+    PARTICULAS_CAIDA_FESTIVA.length,
+  );
+  assert.match(
+    css,
+    /\.caida-festiva-capa\s*\{[\s\S]*?left:\s*50%;[\s\S]*?width:\s*min\(100vw,\s*75rem\)/,
+  );
+  assert.match(componente, /caida-festiva-capa/);
+});
+
 test("reduced-motion apaga la animación de la caída", () => {
   assert.match(
     css,
