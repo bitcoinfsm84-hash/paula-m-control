@@ -26,6 +26,32 @@ function normalizarEtiqueta(valor: string): string {
     .toLowerCase();
 }
 
+/** Etiqueta breve del estado comercial de un producto destacado. */
+export function etiquetaDestacado(
+  producto: Pick<ProductoCatalogo, "etiquetas" | "precio_oferta" | "precio_venta">,
+): string {
+  const etiquetas = (producto.etiquetas ?? []).map((etiqueta) =>
+    normalizarEtiqueta(etiqueta),
+  );
+  const oferta = Number(producto.precio_oferta ?? 0);
+  if (
+    (oferta > 0 && oferta < Number(producto.precio_venta)) ||
+    etiquetas.some((etiqueta) => etiqueta.includes("oferta"))
+  ) {
+    return "Oferta";
+  }
+  if (etiquetas.some((etiqueta) => etiqueta.includes("temporada"))) {
+    return "Nueva temporada";
+  }
+  if (etiquetas.some((etiqueta) => etiqueta.includes("vendido"))) {
+    return "Más vendido";
+  }
+  if (etiquetas.some((etiqueta) => etiqueta.includes("nuevo"))) {
+    return "Nuevo";
+  }
+  return "Destacado";
+}
+
 /** Peso de un producto según su mejor etiqueta (9 = no es destacado). */
 export function pesoDestacado(
   producto: Pick<ProductoCatalogo, "etiquetas">,

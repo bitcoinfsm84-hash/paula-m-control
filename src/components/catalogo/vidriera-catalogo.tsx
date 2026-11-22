@@ -34,6 +34,7 @@ import { SondeoDemanda } from "./sondeo-demanda";
 import { Sheet } from "@/components/ui/sheet";
 import { TiraFavoritos } from "./tira-favoritos";
 import type { SondeoPublico } from "@/lib/sondeos";
+import type { TesteoPublico } from "@/lib/testeosNube";
 import { registrarFavoritoPublico, favoritoYaContadoEnEsteDispositivo } from "@/lib/favoritosNube";
 import { contarFavoritos } from "@/lib/favoritosContador";
 import { registrarBusquedaPublica } from "@/lib/radarNube";
@@ -41,7 +42,7 @@ import type { ProductoFavorito } from "@/lib/favoritosNube";
 import type { ComboCatalogo } from "@/lib/combos";
 import { TarjetaProducto } from "./tarjeta-producto";
 import { BannerDestacados } from "./banner-destacados";
-import { BloqueOfertasTesteo } from "./bloque-ofertas-testeo";
+import { BloqueTesteo } from "./bloque-testeo";
 import { SECCIONES_CATALOGO, comportamientoScroll } from "./navegacion";
 
 export interface VidrieraCatalogoProps {
@@ -63,6 +64,8 @@ export interface VidrieraCatalogoProps {
   comboInicial?: string | null;
   /** F3b: sondeo de demanda activo (opcional). */
   sondeo?: SondeoPublico | null;
+  /** Fase 69: testeo orgánico activo (opcional). */
+  testeo?: TesteoPublico | null;
 }
 
 /**
@@ -87,6 +90,7 @@ export function VidrieraCatalogo({
   favoritosTop = [],
   comboInicial,
   sondeo,
+  testeo,
 }: VidrieraCatalogoProps) {
   const visibles = useMemo(() => productosVisibles(productos), [productos]);
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
@@ -318,28 +322,16 @@ export function VidrieraCatalogo({
         negocio={negocio}
         productos={visibles}
         referido={referido}
-        onAgregar={agregar}
-        cantidadEnCarrito={(producto) =>
-          carrito.find((item) => item.producto.id === producto.id)?.cantidad ?? 0
-        }
         esFavorito={(producto) => favoritosSet.has(producto.id)}
         onFavorito={alternar}
         onActivoChange={setDestacadoActivoId}
       />
 
-      <BloqueOfertasTesteo
+      <BloqueTesteo
         negocio={negocio}
-        productos={visibles}
-        referido={referido}
+        testeo={testeo ?? null}
         excluirProductoId={destacadoActivoId}
-        sondeoPregunta={sondeo?.pregunta ?? null}
-        onVerOfertas={() => {
-          setCategoria(null);
-          setSoloGuardados(false);
-          setFiltroRapido("ofertas");
-          irASeccion(SECCIONES_CATALOGO.productos);
-        }}
-        onVerSondeo={() => irASeccion(SECCIONES_CATALOGO.sondeo)}
+        referido={referido}
       />
 
       <TiraFavoritos

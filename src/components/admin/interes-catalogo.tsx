@@ -30,6 +30,7 @@ import {
   consultarSondeoActivo,
   guardarSondeo,
 } from "@/lib/sondeosNube";
+import { TesteoAdminCard } from "./testeo-admin";
 
 /**
  * Fase 60: "Lo más guardado en el catálogo".
@@ -429,6 +430,8 @@ export function InteresCatalogo() {
             </div>
           </Card>
         ) : null}
+
+        <TesteoAdminCard />
 
         <Card>
           <div className="space-y-3 p-4">

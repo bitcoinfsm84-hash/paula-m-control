@@ -53,6 +53,7 @@ Resultado esperado: **exit code 0** en cada paso. La matriz RLS imprime
 | `360_gestion_duenia.sql` | Fase 66: proveedores, presupuestos con seña y pagos parciales; permisos. |
 | `370_soporte_seguridad.sql` | Fase 67: sin lectura directa de `solicitudes_soporte`; sólo RPCs. |
 | `380_seguridad_antiabuso.sql` | Fase 68: RLS de inversiones, intentos de soporte y dedupe de votos. |
+| `390_testeo_productos.sql` | Fase 69: testeo privado, reacciones, mensajes 140, anti-abuso y métricas por negocio. |
 ## Fase A — Founders / Lifetime (`240_founders_lifetime.sql`)
 
 Requiere la Fase 24 (`fase24-tools-saas.sql`) aplicada antes. Secuencia completa:

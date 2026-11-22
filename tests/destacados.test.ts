@@ -5,6 +5,7 @@ import {
   MAX_DESTACADOS,
   destacadosDe,
   esDestacado,
+  etiquetaDestacado,
   pesoDestacado,
 } from "../src/components/catalogo/carrusel.ts";
 import type { ProductoCatalogo } from "../src/lib/catalogo.ts";
@@ -66,4 +67,24 @@ test("destacadosDe ordena por prioridad de etiqueta", () => {
     destacadosDe([nuevo, sinEtiqueta, oferta, vendido]).map((fila) => fila.id),
     ["vendido", "oferta", "nuevo"],
   );
+});
+
+test("etiquetaDestacado usa una etiqueta corta y comercial", () => {
+  assert.equal(
+    etiquetaDestacado(producto({ etiquetas: ["oferta"] })),
+    "Oferta",
+  );
+  assert.equal(
+    etiquetaDestacado(producto({ precio_oferta: 800 })),
+    "Oferta",
+  );
+  assert.equal(
+    etiquetaDestacado(producto({ etiquetas: ["nueva temporada"] })),
+    "Nueva temporada",
+  );
+  assert.equal(
+    etiquetaDestacado(producto({ etiquetas: ["más vendido"] })),
+    "Más vendido",
+  );
+  assert.equal(etiquetaDestacado(producto()), "Destacado");
 });

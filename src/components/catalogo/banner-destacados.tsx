@@ -2,18 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Heart, Plus, ShoppingBag } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
 
 import {
-  precioCatalogo,
-  preciosProducto,
-  resumenCuotasCoherente,
   urlProducto,
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
 import { initials } from "@/lib/format";
-import { destacadosDe } from "./carrusel";
+import { destacadosDe, etiquetaDestacado } from "./carrusel";
 import { urlImagenVisible } from "./helpers";
 import { ImagenConRespaldo } from "./imagen-con-respaldo";
 
@@ -27,8 +24,6 @@ export function BannerDestacados({
   negocio,
   productos,
   referido,
-  onAgregar,
-  cantidadEnCarrito,
   esFavorito,
   onFavorito,
   onActivoChange,
@@ -36,8 +31,6 @@ export function BannerDestacados({
   negocio: NegocioCatalogo;
   productos: ProductoCatalogo[];
   referido?: string | null;
-  onAgregar?: (producto: ProductoCatalogo) => void;
-  cantidadEnCarrito?: (producto: ProductoCatalogo) => number;
   esFavorito?: (producto: ProductoCatalogo) => boolean;
   onFavorito?: (producto: ProductoCatalogo) => void;
   onActivoChange?: (productoId: string | null) => void;
@@ -85,14 +78,12 @@ export function BannerDestacados({
 
   if (!producto) return null;
 
-  const { oferta } = preciosProducto(producto);
-  const resumenCuotas = resumenCuotasCoherente(producto);
+  const etiqueta = etiquetaDestacado(producto);
   const imagen =
     urlImagenVisible(producto.imagen_url) ??
     urlImagenVisible(producto.imagenes?.[0]) ??
     "";
   const favorito = esFavorito?.(producto) ?? false;
-  const enConsulta = cantidadEnCarrito?.(producto) ?? 0;
 
   return (
     <section
@@ -132,7 +123,7 @@ export function BannerDestacados({
 
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex items-start justify-between gap-1">
-              <p className="eyebrow text-[9px]">Destacado</p>
+              <p className="eyebrow text-[9px]">{etiqueta}</p>
               {onFavorito ? (
                 <button
                   type="button"
@@ -167,59 +158,16 @@ export function BannerDestacados({
               </h2>
             </Link>
 
-            <div className="mt-1 flex flex-wrap items-baseline gap-1.5">
-              {oferta ? (
-                <>
-                  <span className="text-xs text-ink-3 line-through">
-                    {precioCatalogo(producto.precio_venta)}
-                  </span>
-                  <span className="amount text-lg font-bold leading-none text-danger">
-                    {precioCatalogo(oferta)}
-                  </span>
-                </>
-              ) : (
-                <span className="amount text-lg font-bold leading-none text-ink">
-                  {precioCatalogo(producto.precio_venta)}
-                </span>
+            <Link
+              href={urlProducto(
+                negocio.slug,
+                producto.slug ?? producto.id,
+                referido,
               )}
-            </div>
-            {resumenCuotas ? (
-              <p className="mt-0.5 text-[11px] leading-tight text-ink-2">
-                En cuotas: {resumenCuotas}
-              </p>
-            ) : null}
-
-            <div className="mt-auto flex items-center gap-2 pt-2">
-              {onAgregar ? (
-                <button
-                  type="button"
-                  onClick={() => onAgregar(producto)}
-                  className="focus-ring inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs font-semibold text-ink transition hover:border-line-strong hover:bg-surface-2 sm:flex-none"
-                >
-                  {enConsulta > 0 ? (
-                    <>
-                      <ShoppingBag aria-hidden="true" className="h-4 w-4" strokeWidth={1.9} />
-                      En la consulta · {enConsulta}
-                    </>
-                  ) : (
-                    <>
-                      <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
-                      Agregar
-                    </>
-                  )}
-                </button>
-              ) : null}
-              <Link
-                href={urlProducto(
-                  negocio.slug,
-                  producto.slug ?? producto.id,
-                  referido,
-                )}
-                className="focus-ring rounded-md px-1.5 py-1 text-xs font-semibold text-accent hover:underline"
-              >
-                Ver
-              </Link>
-            </div>
+              className="focus-ring mt-auto inline-flex min-h-[36px] w-fit items-center rounded-md border border-line bg-surface px-2.5 text-xs font-semibold text-ink transition hover:border-line-strong hover:bg-surface-2"
+            >
+              Ver producto
+            </Link>
           </div>
         </div>
 

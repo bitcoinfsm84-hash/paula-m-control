@@ -24,6 +24,7 @@ import { consultarCatalogoPublico } from "@/lib/catalogoNube";
 import { consultarCombosPublicos } from "@/lib/combosNube";
 import { consultarFavoritosTop } from "@/lib/favoritosNube";
 import { consultarSondeoActivo } from "@/lib/sondeosNube";
+import { consultarTesteoActivo } from "@/lib/testeosNube";
 import { obtenerDatosVendedor } from "@/lib/vendedoresNube";
 
 /**
@@ -150,6 +151,10 @@ export default async function CatalogoPublicoPage({
   const sondeoPublico = await consultarSondeoActivo(negocio.slug);
   const sondeo = sondeoPublico.estado === "ok" ? sondeoPublico.sondeo : null;
 
+  // Fase 69: testeo orgánico de productos (si no está desplegado, no rompe).
+  const testeoPublico = await consultarTesteoActivo(negocio.slug);
+  const testeo = testeoPublico.estado === "ok" ? testeoPublico.testeo : null;
+
   // Fase 60: tira de "lo más guardado" (vacía si la migración no está).
   const favoritosPublicos = await consultarFavoritosTop(negocio.slug);
   const favoritosTop =
@@ -178,6 +183,7 @@ export default async function CatalogoPublicoPage({
           favoritosTop={favoritosTop}
           comboInicial={comboInicial}
           sondeo={sondeo}
+          testeo={testeo}
         />
       )}
       </div>
