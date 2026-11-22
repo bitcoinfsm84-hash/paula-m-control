@@ -51,7 +51,6 @@ export function CarruselDestacados({
   );
   const [indice, setIndice] = useState(0);
   const [pausado, setPausado] = useState(false);
-  const [pausadoManual, setPausadoManual] = useState(false);
   const [reducirMovimiento, setReducirMovimiento] = useState(false);
 
   const total = destacados.length;
@@ -75,14 +74,12 @@ export function CarruselDestacados({
   }, []);
 
   useEffect(() => {
-    if (total <= visibles.length || pausado || pausadoManual || reducirMovimiento) {
-      return;
-    }
+    if (total <= visibles.length || pausado || reducirMovimiento) return;
     const timer = window.setInterval(() => {
       setIndice((actual) => siguienteDestacado(actual, total));
     }, 6500);
     return () => window.clearInterval(timer);
-  }, [pausado, pausadoManual, reducirMovimiento, total, visibles.length]);
+  }, [pausado, reducirMovimiento, total, visibles.length]);
 
   useEffect(() => {
     if (visibles[0]) onActivoChange?.(visibles[0].id);
@@ -91,7 +88,6 @@ export function CarruselDestacados({
   const irA = useCallback(
     (destino: number) => {
       if (total === 0) return;
-      setPausadoManual(true);
       setIndice(((destino % total) + total) % total);
     },
     [total],
@@ -103,15 +99,26 @@ export function CarruselDestacados({
     <section
       aria-label="Productos destacados"
       aria-roledescription="carrusel"
-      className="w-full overflow-hidden rounded-xl border border-line bg-surface shadow-sm"
+      className={cn(
+        "w-full overflow-hidden rounded-xl border border-line bg-surface shadow-sm",
+        cantidad === 1 && "flex h-full min-h-0 flex-col",
+      )}
       onPointerEnter={() => setPausado(true)}
       onPointerLeave={() => setPausado(false)}
-      onPointerDown={() => setPausadoManual(true)}
-      onTouchStart={() => setPausadoManual(true)}
+      onPointerDown={() => setPausado(true)}
+      onPointerUp={() => setPausado(false)}
+      onTouchStart={() => setPausado(true)}
+      onTouchEnd={() => setPausado(false)}
       onFocusCapture={() => setPausado(true)}
       onBlurCapture={() => setPausado(false)}
     >
-      <div className={cn("grid gap-2", visibles.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
+      <div
+        className={cn(
+          "grid gap-2",
+          visibles.length > 1 ? "grid-cols-2" : "grid-cols-1",
+          cantidad === 1 && "min-h-0 flex-1",
+        )}
+      >
         {visibles.map((producto) => {
           if (!producto) return null;
           const etiqueta = etiquetaDestacado(producto);
@@ -127,11 +134,14 @@ export function CarruselDestacados({
           );
 
           return (
-            <article key={producto.id} className="min-w-0">
-              <div className="relative m-1 mb-0">
+            <article key={producto.id} className={cn("min-w-0", cantidad === 1 && "flex min-h-0 flex-1 flex-col")}>
+              <div className={cn("relative m-1 mb-0", cantidad === 1 && "min-h-0 flex-1")}>
                 <Link
                   href={href}
-                  className="marco-foto-vertical focus-ring relative block aspect-[4/5] overflow-hidden rounded-xl border border-line bg-surface"
+                  className={cn(
+                    "marco-foto-vertical focus-ring relative block overflow-hidden rounded-xl border border-line bg-surface",
+                    cantidad === 1 ? "h-full" : "aspect-[4/5]",
+                  )}
                   aria-label={`Ver ${producto.nombre}`}
                 >
                   {imagen ? (
@@ -158,7 +168,6 @@ export function CarruselDestacados({
                   <button
                     type="button"
                     onClick={() => {
-                      setPausadoManual(true);
                       onFavorito(producto);
                     }}
                     aria-pressed={favorito}
@@ -180,7 +189,7 @@ export function CarruselDestacados({
                 ) : null}
               </div>
 
-              <Link href={href} className="focus-ring mx-2 mb-2 mt-1.5 block min-w-0">
+              <Link href={href} className="focus-ring mx-2 mb-2 mt-1.5 block min-w-0 shrink-0">
                 <h2 className="line-clamp-2 font-display text-sm font-semibold leading-snug text-ink">
                   {producto.nombre}
                 </h2>
@@ -191,14 +200,17 @@ export function CarruselDestacados({
       </div>
 
       {total > 1 ? (
-        <div className="flex items-center justify-between border-t border-line px-2 py-1">
+        <div className="flex shrink-0 items-center justify-between border-t border-line px-2 py-1">
           <span className="text-[10px] font-medium tabular text-ink-3">
             {indiceNormalizado + 1}/{total}
           </span>
           <div className="flex items-center gap-0.5">
             <button
               type="button"
-              onClick={() => irA(anteriorDestacado(indiceNormalizado, total))}
+              onClick={(evento) => {
+                irA(anteriorDestacado(indiceNormalizado, total));
+                evento.currentTarget.blur();
+              }}
               aria-label="Destacado anterior"
               className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition hover:bg-surface-2 hover:text-ink"
             >
@@ -206,7 +218,10 @@ export function CarruselDestacados({
             </button>
             <button
               type="button"
-              onClick={() => irA(siguienteDestacado(indiceNormalizado, total))}
+              onClick={(evento) => {
+                irA(siguienteDestacado(indiceNormalizado, total));
+                evento.currentTarget.blur();
+              }}
               aria-label="Destacado siguiente"
               className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition hover:bg-surface-2 hover:text-ink"
             >

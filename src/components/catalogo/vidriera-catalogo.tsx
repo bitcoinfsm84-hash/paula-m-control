@@ -459,7 +459,7 @@ export function VidrieraCatalogo({
       <div
         className={
           promoVisible
-            ? "grid w-full grid-cols-2 items-start gap-3 sm:max-w-2xl"
+            ? "grid h-[27rem] w-full grid-cols-2 items-stretch gap-3 sm:h-[28rem] sm:max-w-2xl"
             : "flex w-full flex-col gap-3 sm:max-w-sm"
         }
       >

@@ -22,9 +22,11 @@ const promo = readFileSync(
 
 test("con promo activa el destacado muestra 1 y comparte fila", () => {
   assert.equal(cantidadDestacadosVisibles(true), 1);
-  assert.match(vidriera, /grid w-full grid-cols-2 items-start gap-3/);
+  assert.match(vidriera, /grid h-\[27rem\] w-full grid-cols-2 items-stretch gap-3/);
   assert.match(vidriera, /cantidadDestacadosVisibles/);
   assert.match(vidriera, /compacto/);
+  assert.match(carrusel, /h-full/);
+  assert.match(promo, /h-full/);
 });
 
 test("sin promo el destacado ocupa el ancho y muestra 2 productos", () => {
@@ -38,7 +40,15 @@ test("la promo comparte fila y avisa al vencer para liberar el ancho", () => {
   assert.match(promo, /compacto/);
   assert.match(promo, /onCerrar/);
   assert.match(promo, /cuenta\?\.vencida/);
-  assert.match(promo, /flex flex-col/);
+  assert.match(promo, /flex[^"]*flex-col/);
+  assert.match(promo, /min-h-0/);
+});
+
+test("la rotación se pausa al interactuar y se reanuda al continuar", () => {
+  assert.match(carrusel, /onPointerUp/);
+  assert.match(carrusel, /onTouchEnd/);
+  assert.doesNotMatch(carrusel, /pausadoManual/);
+  assert.match(carrusel, /6,500|6500/);
 });
 
 test("el destacado conserva etiqueta superior, enlace y sólo título", () => {
