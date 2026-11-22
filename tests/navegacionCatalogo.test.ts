@@ -2,7 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  ACCION_BOTON_BUSCAR,
   ID_BUSCADOR_CATALOGO,
+  PLACEHOLDER_BUSQUEDA_CATALOGO,
   SECCIONES_CATALOGO,
   comportamientoScroll,
   destinoVolverCatalogo,
@@ -38,4 +40,9 @@ test("volver al catálogo usa el historial y cae al listado si no hay", () => {
     accion: "push",
     href: "/catalogo/x",
   });
+});
+
+test("el buscador usa el texto acordado y el botón abre intereses", () => {
+  assert.equal(PLACEHOLDER_BUSQUEDA_CATALOGO, "Buscar por nombre o categoría...");
+  assert.equal(ACCION_BOTON_BUSCAR, "abrir-intereses");
 });

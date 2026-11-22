@@ -119,6 +119,14 @@ const REGLAS: readonly ReglaIntencion[] = [
   },
 ];
 
+/** Atajos de ocasiones frecuentes que alimentan la detección inteligente. */
+export const OCASIONES_RAPIDAS = [
+  { etiqueta: "Cumpleaños", texto: "un regalo de cumpleaños" },
+  { etiqueta: "Ropa de niños", texto: "ropa para niños" },
+  { etiqueta: "Día de la Madre", texto: "un regalo para el Día de la Madre" },
+  { etiqueta: "Día del Padre", texto: "un regalo para el Día del Padre" },
+  { etiqueta: "Casa / deco", texto: "algo para la casa" },
+] as const;
 const STOPWORDS = new Set([
   "para",
   "por",

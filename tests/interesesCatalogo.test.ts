@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  OCASIONES_RAPIDAS,
   combinarCategorias,
   expandirIntencion,
   filtrarPorIntencion,
@@ -103,4 +104,12 @@ test("filtrarPorIntencion ordena categoría directa antes que palabra y no vací
     palabrasClave: ["zzzz"],
   });
   assert.equal(sinCoincidencias.length, PRODUCTOS.length);
+});
+
+test("las ocasiones rápidas incluyen cumpleaños, niños y Día de la Madre", () => {
+  const etiquetas = OCASIONES_RAPIDAS.map((ocasion) => ocasion.etiqueta);
+  assert.ok(etiquetas.includes("Cumpleaños"));
+  assert.ok(etiquetas.includes("Ropa de niños"));
+  assert.ok(etiquetas.includes("Día de la Madre"));
+  assert.ok(OCASIONES_RAPIDAS.every((ocasion) => ocasion.texto.trim().length > 0));
 });

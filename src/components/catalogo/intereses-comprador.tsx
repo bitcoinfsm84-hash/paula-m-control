@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Heart, Search, Trash2, X } from "lucide-react";
+import { ChevronDown, Heart, Search, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ import {
   type InteresesComprador as Intereses,
 } from "./intereses";
 import {
+  OCASIONES_RAPIDAS,
   combinarCategorias,
   expandirIntencion,
   type ProductoIntencion,
@@ -174,32 +175,63 @@ export function InteresesComprador({
       </div>
 
       {categorias.length > 0 ? (
-        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Categorías de interés">
-          {categorias.map((categoria) => {
-            const activa = elegidas.includes(categoria);
-            const tope = !activa && elegidas.length >= MAX_CATEGORIAS;
-            return (
-              <button
-                key={categoria}
-                type="button"
-                aria-pressed={activa}
-                disabled={tope}
-                onClick={() => alternarCategoria(categoria)}
-                title={tope ? `Máximo ${MAX_CATEGORIAS} categorías` : undefined}
-                className={
-                  activa
-                    ? "focus-ring rounded-full border border-accent bg-accent px-3 py-1.5 text-sm font-semibold text-surface"
-                    : tope
-                      ? "cursor-not-allowed rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-sm font-medium text-ink-3"
-                      : "focus-ring rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink-2 hover:border-line-strong"
-                }
-              >
-                {categoria}
-              </button>
-            );
-          })}
-        </div>
+        <details className="mt-3 rounded-lg border border-line bg-surface-2/30">
+          <summary className="focus-ring flex min-h-[40px] cursor-pointer list-none items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-ink-2 [&::-webkit-details-marker]:hidden">
+            <span>Categorías</span>
+            <span className="rounded-full bg-surface px-1.5 py-0.5 text-[10px] text-ink-3">
+              {elegidas.length > 0
+                ? `${elegidas.length} elegida${elegidas.length === 1 ? "" : "s"}`
+                : "Elegir"}
+            </span>
+            <ChevronDown aria-hidden="true" className="ml-auto h-3.5 w-3.5" />
+          </summary>
+          <div
+            className="flex flex-wrap gap-2 border-t border-line px-3 py-2"
+            role="group"
+            aria-label="Categorías de interés"
+          >
+            {categorias.map((categoria) => {
+              const activa = elegidas.includes(categoria);
+              const tope = !activa && elegidas.length >= MAX_CATEGORIAS;
+              return (
+                <button
+                  key={categoria}
+                  type="button"
+                  aria-pressed={activa}
+                  disabled={tope}
+                  onClick={() => alternarCategoria(categoria)}
+                  title={tope ? `Máximo ${MAX_CATEGORIAS} categorías` : undefined}
+                  className={
+                    activa
+                      ? "focus-ring rounded-full border border-accent bg-accent px-2.5 py-1 text-xs font-semibold text-surface"
+                      : tope
+                        ? "cursor-not-allowed rounded-full border border-line bg-surface-2/60 px-2.5 py-1 text-xs font-medium text-ink-3"
+                        : "focus-ring rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 hover:border-line-strong"
+                  }
+                >
+                  {categoria}
+                </button>
+              );
+            })}
+          </div>
+        </details>
       ) : null}
+
+      <div className="mt-3">
+        <p className="text-xs font-medium text-ink-2">Ocasiones rápidas</p>
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {OCASIONES_RAPIDAS.map((ocasion) => (
+            <button
+              key={ocasion.etiqueta}
+              type="button"
+              onClick={() => setTexto(ocasion.texto)}
+              className="focus-ring rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 hover:border-line-strong hover:text-ink"
+            >
+              {ocasion.etiqueta}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="mt-3">
         <label htmlFor="intereses-texto" className="sr-only">
@@ -265,11 +297,12 @@ export function InteresesComprador({
         </div>
       ) : null}
 
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-2">
         <Button
           type="button"
           variant="outline"
           size="sm"
+          className="w-full px-2 text-[13px]"
           onClick={guardar}
           disabled={!hayAlgo}
         >
@@ -279,6 +312,7 @@ export function InteresesComprador({
           type="button"
           variant="primary"
           size="sm"
+          className="w-full px-2 text-[13px]"
           onClick={() => {
             setAbierto(false);
             onVerInteres({
@@ -292,6 +326,8 @@ export function InteresesComprador({
         >
           Ver lo que me interesa
         </Button>
+      </div>
+      <div className="mt-1 flex items-center justify-between gap-2">
         <Button
           type="button"
           variant="ghost"

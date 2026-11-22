@@ -16,7 +16,7 @@ import {
 } from "@/lib/catalogo";
 import { formatMoney, todayISO } from "@/lib/format";
 import { ocasionActiva } from "@/lib/calendarioEstacional";
-import { priorizarCatalogo, temporadaDeFecha } from "@/lib/temporadasCatalogo";
+import { avisoCatalogo, priorizarCatalogo, temporadaDeFecha } from "@/lib/temporadasCatalogo";
 import {
   alternarFavorito,
   guardarFavoritos,
@@ -47,7 +47,7 @@ import type { ComboCatalogo } from "@/lib/combos";
 import { TarjetaProducto } from "./tarjeta-producto";
 import { BannerDestacados } from "./banner-destacados";
 import { BloqueTesteo } from "./bloque-testeo";
-import { ID_BUSCADOR_CATALOGO, SECCIONES_CATALOGO, comportamientoScroll } from "./navegacion";
+import { ID_BUSCADOR_CATALOGO, PLACEHOLDER_BUSQUEDA_CATALOGO, SECCIONES_CATALOGO, comportamientoScroll } from "./navegacion";
 
 export interface VidrieraCatalogoProps {
   negocio: NegocioCatalogo;
@@ -207,6 +207,11 @@ export function VidrieraCatalogo({
     !soloGuardados &&
     categoriasInteres.length === 0 &&
     palabrasClaveInteres.length === 0;
+  const aviso = avisoCatalogo({
+    sinFiltroExplicito,
+    ocasion: contextoCatalogo.ocasion,
+    temporada: contextoCatalogo.temporada,
+  });
 
   const filtrados = useMemo(() => {
     const baseCatalogo = sinFiltroExplicito
@@ -377,6 +382,26 @@ export function VidrieraCatalogo({
         referido={referido}
       />
 
+      {aviso ? (
+        <div
+          className={`mt-3 flex items-start gap-2 rounded-lg border px-3 py-2 ${
+            aviso.tipo === "festiva"
+              ? "border-accent/30 bg-accent-soft/30"
+              : "border-line bg-surface-2/40"
+          }`}
+        >
+          <Sparkles
+            aria-hidden="true"
+            className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+          />
+          <p className="min-w-0 text-xs leading-relaxed text-ink-2">
+            <strong className="font-semibold text-ink">{aviso.etiqueta}</strong>
+            <span className="text-ink-3"> · </span>
+            {aviso.detalle}
+          </p>
+        </div>
+      ) : null}
+
       {/* Accesos rápidos: separados de los filtros de productos. */}
       <div
         className="mt-3 flex flex-wrap items-center gap-2"
@@ -537,8 +562,8 @@ export function VidrieraCatalogo({
             value={busqueda}
             maxLength={80}
             onChange={(evento) => cambiarBusqueda(evento.target.value)}
-            placeholder="Buscar por nombre, SKU o categoría..."
-            aria-label="Buscar productos por nombre, SKU o categoría"
+            placeholder={PLACEHOLDER_BUSQUEDA_CATALOGO}
+            aria-label="Buscar productos por nombre o categoría"
             className="focus-ring min-h-[44px] w-full rounded-full border border-line bg-surface py-2 pl-10 pr-11 text-sm text-ink shadow-sm placeholder:text-ink-3"
           />
           {busqueda ? (
@@ -689,7 +714,10 @@ export function VidrieraCatalogo({
       </div>
 
       <BotonSubir tieneCarrito={carrito.length > 0} />
-      <BotonBuscarRapido tieneCarrito={carrito.length > 0} />
+      <BotonBuscarRapido
+        tieneCarrito={carrito.length > 0}
+        onBuscar={() => setInteresesAbiertos(true)}
+      />
 
       {/* E3: barra del carrito + consulta (el catálogo no vende ni cobra). */}
       {carrito.length > 0 ? (

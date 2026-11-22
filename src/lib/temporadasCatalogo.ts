@@ -137,6 +137,46 @@ function puntaje(
   return total;
 }
 
+export interface AvisoCatalogo {
+  tipo: "festiva" | "temporada";
+  etiqueta: string;
+  detalle: string;
+}
+
+/**
+ * Aviso compacto del catálogo. Se oculta si el visitante ya aplicó una
+ * búsqueda, categoría o filtro explícito: en ese caso manda su criterio.
+ */
+export function avisoCatalogo(datos: {
+  sinFiltroExplicito: boolean;
+  ocasion?: OcasionEstacional | null;
+  temporada?: TemporadaCatalogo | null;
+}): AvisoCatalogo | null {
+  if (!datos.sinFiltroExplicito) return null;
+
+  if (datos.ocasion) {
+    const dias = datos.ocasion.diasRestantes;
+    return {
+      tipo: "festiva",
+      etiqueta: datos.ocasion.etiqueta,
+      detalle:
+        dias === 0
+          ? "Es hoy. Priorizamos opciones reales para esta fecha."
+          : `Faltan ${dias} día${dias === 1 ? "" : "s"}. Priorizamos opciones reales para esta fecha.`,
+    };
+  }
+
+  if (datos.temporada) {
+    return {
+      tipo: "temporada",
+      etiqueta: `Temporada ${datos.temporada.etiqueta}`,
+      detalle: "Priorizamos opciones reales para estos días.",
+    };
+  }
+
+  return null;
+}
+
 /**
  * Orden base "vivo": intercala categorías en vez de dejar todos los productos
  * de un rubro juntos. La rotación cambia por día para no parecer una lista

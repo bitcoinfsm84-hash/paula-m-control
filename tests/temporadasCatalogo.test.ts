@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  avisoCatalogo,
   ordenBaseVivo,
   priorizarCatalogo,
   temporadaDeFecha,
@@ -89,5 +90,37 @@ test("el orden base intercala categorías y no repite productos", () => {
   assert.notDeepEqual(
     orden.map((fila) => fila.id),
     ["a1", "a2", "b1", "b2", "c1"],
+  );
+});
+
+test("el aviso muestra festividad sin filtros y temporada cuando no hay fiesta", () => {
+  const ocasion = ocasionActiva("2026-11-22");
+  const festivo = avisoCatalogo({
+    sinFiltroExplicito: true,
+    ocasion,
+    temporada: temporadaDeFecha("2026-11-22"),
+  });
+  assert.equal(festivo?.tipo, "festiva");
+  assert.equal(festivo?.etiqueta, "Navidad");
+  assert.match(festivo?.detalle ?? "", /33 días/);
+
+  const temporada = avisoCatalogo({
+    sinFiltroExplicito: true,
+    ocasion: null,
+    temporada: temporadaDeFecha("2026-11-22"),
+  });
+  assert.equal(temporada?.tipo, "temporada");
+  assert.equal(temporada?.etiqueta, "Temporada Primavera");
+});
+
+test("el aviso se oculta con búsqueda, categoría o filtro explícito", () => {
+  const ocasion = ocasionActiva("2026-11-22");
+  assert.equal(
+    avisoCatalogo({
+      sinFiltroExplicito: false,
+      ocasion,
+      temporada: temporadaDeFecha("2026-11-22"),
+    }),
+    null,
   );
 });
