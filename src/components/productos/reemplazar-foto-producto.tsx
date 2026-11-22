@@ -7,13 +7,20 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { actualizarProductoLocal } from "@/hooks/useData";
 import {
-  eliminarImagenProductoAnterior,
-  subirImagenProducto,
-} from "@/lib/storageProductos";
+  MAX_FOTOS_PRODUCTO,
+  agregarFoto,
+  normalizarGaleria,
+} from "@/lib/galeriaProducto";
+import { subirImagenProducto } from "@/lib/storageProductos";
 import type { Producto } from "@/types/models";
 
 const MAX_BYTES = 8 * 1024 * 1024;
 
+/**
+ * Acción de cámara de la tarjeta: agrega fotos a la galería sin borrar las
+ * existentes. La primera sigue siendo la principal y el semáforo queda verde
+ * porque la foto se acaba de subir.
+ */
 export function ReemplazarFotoProducto({
   producto,
   negocioId,
@@ -30,57 +37,93 @@ export function ReemplazarFotoProducto({
     input.current?.click();
   };
 
-  const reemplazar = async (evento: ChangeEvent<HTMLInputElement>) => {
-    const archivo = evento.target.files?.[0] ?? null;
+  const agregar = async (evento: ChangeEvent<HTMLInputElement>) => {
+    const archivos = Array.from(evento.target.files ?? []);
     evento.target.value = "";
-    if (!archivo) return;
+    if (archivos.length === 0) return;
 
-    if (!archivo.type.startsWith("image/")) {
-      toast({ title: "Elegí una imagen válida", tone: "error" });
-      return;
-    }
-    if (archivo.size > MAX_BYTES) {
-      toast({ title: "La foto supera los 8 MB", tone: "error" });
+    let galeria = normalizarGaleria(producto.imagenes, producto.imagen_url);
+    if (galeria.length >= MAX_FOTOS_PRODUCTO) {
+      toast({
+        title: "Llegaste al máximo",
+        description: `Un producto puede tener hasta ${MAX_FOTOS_PRODUCTO} fotos.`,
+        tone: "error",
+      });
       return;
     }
 
     setSubiendo(true);
+    let subidas = 0;
+    let guardadaLocal = false;
+
     try {
-      const subida = await subirImagenProducto(archivo, negocioId);
-      if (!subida.ok || !subida.url) {
-        toast({
-          title: "No pudimos reemplazar la foto",
-          description: subida.error,
-          tone: "error",
-        });
-        return;
+      for (const archivo of archivos) {
+        if (galeria.length >= MAX_FOTOS_PRODUCTO) break;
+        if (!archivo.type.startsWith("image/")) {
+          toast({
+            title: "Archivo no válido",
+            description: "Elegí una imagen JPG, PNG o WebP.",
+            tone: "error",
+          });
+          continue;
+        }
+        if (archivo.size > MAX_BYTES) {
+          toast({
+            title: "La foto es muy grande",
+            description: "Usá una imagen de hasta 8 MB.",
+            tone: "error",
+          });
+          continue;
+        }
+
+        const subida = await subirImagenProducto(archivo, negocioId);
+        if (!subida.ok || !subida.url) {
+          toast({
+            title: "No pudimos subir una foto",
+            description: subida.error ?? "Probá de nuevo en unos segundos.",
+            tone: "error",
+          });
+          continue;
+        }
+
+        galeria = agregarFoto(galeria, subida.url);
+        subidas += 1;
+        if (subida.local) guardadaLocal = true;
       }
 
-      const anterior = producto.imagen_url;
+      if (subidas === 0) return;
+
       await actualizarProductoLocal(producto.id, {
         nombre: producto.nombre,
         categoria: producto.categoria,
         codigo: producto.codigo ?? null,
         descripcion: producto.descripcion ?? null,
         variantes: producto.variantes ?? [],
+        etiquetas: producto.etiquetas ?? [],
+        precio_oferta: producto.precio_oferta ?? null,
+        guia_talles: producto.guia_talles ?? null,
         precio_costo: producto.precio_costo,
         precio_venta: producto.precio_venta,
+        precio_cuotas: producto.precio_cuotas ?? null,
+        cantidad_cuotas: producto.cantidad_cuotas ?? null,
         stock_actual: producto.stock_actual,
-        imagen_url: subida.url,
+        imagen_url: galeria[0] ?? null,
+        imagenes: galeria,
+        foto_estado: "verde",
+        foto_actualizada_en: new Date().toISOString(),
       });
 
-      if (!subida.local && anterior) {
-        void eliminarImagenProductoAnterior(anterior, negocioId);
-      }
-
       toast({
-        title: "Foto reemplazada",
-        description: "La nueva imagen ya está en el catálogo.",
-        tone: "success",
+        title:
+          subidas === 1 ? "Foto agregada" : `${subidas} fotos agregadas`,
+        description: guardadaLocal
+          ? "Se guardaron localmente; se subirán cuando configures Supabase."
+          : "La galería se actualizó y la principal sigue primero.",
+        tone: guardadaLocal ? "info" : "success",
       });
     } catch (error) {
       toast({
-        title: "No pudimos reemplazar la foto",
+        title: "No pudimos agregar las fotos",
         description:
           error instanceof Error ? error.message : "Probá de nuevo.",
         tone: "error",
@@ -97,8 +140,8 @@ export function ReemplazarFotoProducto({
         variant="ghost"
         onClick={elegir}
         loading={subiendo}
-        aria-label={`Reemplazar foto de ${producto.nombre}`}
-        title="Reemplazar foto"
+        aria-label={`Agregar fotos de ${producto.nombre}`}
+        title="Agregar fotos"
       >
         {subiendo ? (
           <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -110,8 +153,9 @@ export function ReemplazarFotoProducto({
         ref={input}
         type="file"
         accept="image/*"
-        onChange={(evento) => void reemplazar(evento)}
-        aria-label={`Subir nueva foto de ${producto.nombre}`}
+        multiple
+        onChange={(evento) => void agregar(evento)}
+        aria-label={`Agregar fotos de ${producto.nombre}`}
         className="sr-only"
         tabIndex={-1}
       />

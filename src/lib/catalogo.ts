@@ -652,20 +652,39 @@ export const ETIQUETAS_PRODUCTO = [
 
 export type EtiquetaProducto = (typeof ETIQUETAS_PRODUCTO)[number];
 
-export function normalizarEtiquetas(valor: unknown): EtiquetaProducto[] {
+/** Etiqueta libre: minúsculas, sin HTML, espacios simples y tope de 32. */
+export function normalizarEtiquetaComercial(valor: unknown): string | null {
+  const limpia = String(valor ?? "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+  if (limpia.length < 2 || limpia.length > 32) return null;
+  if (limpia === "nueva temporada") return "temporada";
+  if (limpia.includes("vendido")) return "mas_vendido";
+  return limpia;
+}
+
+/** Agrega una etiqueta libre sin duplicar ni perder las existentes. */
+export function agregarEtiquetaComercial(
+  actuales: readonly string[],
+  nueva: unknown,
+): string[] {
+  const limpia = normalizarEtiquetaComercial(nueva);
+  if (!limpia || actuales.includes(limpia)) return [...actuales];
+  return [...actuales, limpia];
+}
+
+export function normalizarEtiquetas(valor: unknown): string[] {
   if (!Array.isArray(valor)) return [];
   const vistas = new Set<string>();
-  const etiquetas: EtiquetaProducto[] = [];
+  const etiquetas: string[] = [];
   for (const item of valor) {
-    const cruda = String(item ?? "").trim().toLowerCase();
-    const etiqueta =
-      cruda.includes("vendido") ? "mas_vendido" : cruda;
-    if (
-      (ETIQUETAS_PRODUCTO as readonly string[]).includes(etiqueta) &&
-      !vistas.has(etiqueta)
-    ) {
+    const etiqueta = normalizarEtiquetaComercial(item);
+    if (etiqueta && !vistas.has(etiqueta)) {
       vistas.add(etiqueta);
-      etiquetas.push(etiqueta as EtiquetaProducto);
+      etiquetas.push(etiqueta);
     }
   }
   return etiquetas;

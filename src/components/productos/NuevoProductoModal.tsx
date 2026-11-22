@@ -7,7 +7,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
-import { AlertTriangle, Camera, Star, X } from "lucide-react";
+import { AlertTriangle, Camera, ChevronDown, Star, X } from "lucide-react";
 
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { Sheet } from "@/components/ui/sheet";
@@ -25,7 +25,8 @@ import { CATEGORIAS_PRODUCTO } from "@/lib/constants";
 import {
   CUOTAS_REFERENCIA,
   ETIQUETAS_PRODUCTO,
-  type EtiquetaProducto,
+  agregarEtiquetaComercial,
+  normalizarEtiquetas,
 } from "@/lib/catalogo";
 import { formatMoney } from "@/lib/format";
 import {
@@ -140,14 +141,34 @@ export function NuevoProductoModal({
     setFotoEstado(producto?.foto_estado ?? null);
     setFotoActualizadaEn(producto?.foto_actualizada_en ?? null);
   }, [producto?.id]);
+
   const [variantesTexto, setVariantesTexto] = useState(
     (producto?.variantes ?? []).map((variante) => variante.color).join(", "),
   );
-  const [etiquetas, setEtiquetas] = useState<EtiquetaProducto[]>(
-    (producto?.etiquetas ?? []).filter((etiqueta): etiqueta is EtiquetaProducto =>
-      (ETIQUETAS_PRODUCTO as readonly string[]).includes(etiqueta),
-    ),
+  const [etiquetas, setEtiquetas] = useState<string[]>(() =>
+    normalizarEtiquetas(producto?.etiquetas),
   );
+  const [nuevaEtiqueta, setNuevaEtiqueta] = useState("");
+  const [categoriasAbiertas, setCategoriasAbiertas] = useState(false);
+  const categoriasRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!categoriasAbiertas) return;
+    const alClic = (evento: MouseEvent) => {
+      if (!categoriasRef.current?.contains(evento.target as Node)) {
+        setCategoriasAbiertas(false);
+      }
+    };
+    const alEscape = (evento: KeyboardEvent) => {
+      if (evento.key === "Escape") setCategoriasAbiertas(false);
+    };
+    document.addEventListener("mousedown", alClic);
+    document.addEventListener("keydown", alEscape);
+    return () => {
+      document.removeEventListener("mousedown", alClic);
+      document.removeEventListener("keydown", alEscape);
+    };
+  }, [categoriasAbiertas]);
   const [precioOferta, setPrecioOferta] = useState(
     producto?.precio_oferta != null ? String(producto.precio_oferta) : "",
   );
@@ -306,6 +327,17 @@ export function NuevoProductoModal({
     }
   };
 
+  const agregarEtiqueta = () => {
+    const siguientes = agregarEtiquetaComercial(etiquetas, nuevaEtiqueta);
+    if (siguientes.length === etiquetas.length) {
+      setError("Escribí una etiqueta nueva de 2 a 32 caracteres.");
+      return;
+    }
+    setEtiquetas(siguientes);
+    setNuevaEtiqueta("");
+    setError("");
+  };
+
   const guardar = async (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
     if (ocupado) return;
@@ -367,6 +399,12 @@ export function NuevoProductoModal({
     }
 
     const codigoNormalizado = normalizarCodigo(codigo);
+    if (!codigoNormalizado) {
+      setError(
+        "El código (SKU) es obligatorio. Escribilo o usá el botón Generar.",
+      );
+      return;
+    }
     if (codigoEnUso(productos, codigoNormalizado, producto?.id)) {
       setError(
         `El código ${codigoNormalizado} ya lo usa otro producto.`,
@@ -723,7 +761,8 @@ export function NuevoProductoModal({
           <Field
             label="Código (SKU)"
             htmlFor="producto-codigo"
-            hint="Opcional y único en tu negocio."
+            hint="Obligatorio y único en tu negocio."
+            required
           >
             <div className="flex gap-2">
               <Input
@@ -734,6 +773,8 @@ export function NuevoProductoModal({
                 autoCapitalize="characters"
                 autoComplete="off"
                 spellCheck={false}
+                required
+                aria-required="true"
                 className="font-mono uppercase"
               />
               {/* F3: sugiere un SKU único a partir de categoría/nombre. */}
@@ -757,19 +798,67 @@ export function NuevoProductoModal({
             htmlFor="producto-categoria"
             hint="Elegí una de la lista o escribí una nueva."
           >
-            <Input
-              id="producto-categoria"
-              list="categorias-producto"
-              value={categoria}
-              onChange={(evento) => setCategoria(evento.target.value)}
-              placeholder="Ej. Ropa"
-              autoComplete="off"
-            />
-            <datalist id="categorias-producto">
-              {categorias.map((opcion) => (
-                <option key={opcion} value={opcion} />
-              ))}
-            </datalist>
+            <div ref={categoriasRef} className="relative">
+              <div className="flex gap-2">
+                <Input
+                  id="producto-categoria"
+                  value={categoria}
+                  onChange={(evento) => setCategoria(evento.target.value)}
+                  onFocus={() => setCategoriasAbiertas(true)}
+                  onKeyDown={(evento) => {
+                    if (evento.key === "Escape") setCategoriasAbiertas(false);
+                  }}
+                  placeholder="Ej. Ropa"
+                  autoComplete="off"
+                  role="combobox"
+                  aria-expanded={categoriasAbiertas}
+                  aria-controls="categorias-producto-lista"
+                  aria-autocomplete="list"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  aria-label="Mostrar todas las categorías"
+                  aria-expanded={categoriasAbiertas}
+                  aria-controls="categorias-producto-lista"
+                  onClick={() => setCategoriasAbiertas((valor) => !valor)}
+                  className="shrink-0"
+                >
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="h-4 w-4"
+                    strokeWidth={2}
+                  />
+                </Button>
+              </div>
+              {categoriasAbiertas ? (
+                <ul
+                  id="categorias-producto-lista"
+                  role="listbox"
+                  aria-label="Categorías disponibles"
+                  className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-50 max-h-56 overflow-y-auto rounded-md border border-line bg-surface p-1 shadow-xl"
+                >
+                  {categorias.map((opcion) => (
+                    <li key={opcion} role="option" aria-selected={categoria === opcion}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCategoria(opcion);
+                          setCategoriasAbiertas(false);
+                        }}
+                        className="focus-ring flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm text-ink hover:bg-surface-2"
+                      >
+                        <span className="truncate">{opcion}</span>
+                        {categoria === opcion ? (
+                          <span className="text-xs text-accent">Actual</span>
+                        ) : null}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
           </Field>
         </div>
 
@@ -953,6 +1042,72 @@ export function NuevoProductoModal({
                 </button>
               );
             })}
+          </div>
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-ink-2">
+              Etiquetas personalizadas
+            </p>
+            <div className="flex gap-2">
+              <Input
+                value={nuevaEtiqueta}
+                onChange={(evento) => setNuevaEtiqueta(evento.target.value)}
+                onKeyDown={(evento) => {
+                  if (evento.key === "Enter") {
+                    evento.preventDefault();
+                    agregarEtiqueta();
+                  }
+                }}
+                maxLength={32}
+                placeholder="Ej. edición limitada"
+                autoComplete="off"
+                aria-label="Nueva etiqueta comercial"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={agregarEtiqueta}
+                className="shrink-0"
+              >
+                Agregar
+              </Button>
+            </div>
+            {etiquetas.some(
+              (etiqueta) =>
+                !(ETIQUETAS_PRODUCTO as readonly string[]).includes(etiqueta),
+            ) ? (
+              <div className="flex flex-wrap gap-1.5">
+                {etiquetas
+                  .filter(
+                    (etiqueta) =>
+                      !(ETIQUETAS_PRODUCTO as readonly string[]).includes(
+                        etiqueta,
+                      ),
+                  )
+                  .map((etiqueta) => (
+                    <span
+                      key={etiqueta}
+                      className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-2 py-1 text-xs font-medium text-ink-2"
+                    >
+                      {etiqueta}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEtiquetas((actuales) =>
+                            actuales.filter((fila) => fila !== etiqueta),
+                          )
+                        }
+                        aria-label={`Quitar etiqueta ${etiqueta}`}
+                        className="focus-ring rounded-full text-ink-3 hover:text-danger"
+                      >
+                        <X aria-hidden="true" className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+              </div>
+            ) : null}
+            <p className="text-xs text-ink-3">
+              Se guardan y se muestran como sello en el catálogo y en destacados.
+            </p>
           </div>
           {etiquetas.includes("oferta") ? (
             <Field label="Precio de oferta" htmlFor="producto-oferta" required>

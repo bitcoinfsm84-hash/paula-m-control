@@ -188,3 +188,30 @@ export async function apagarPromo(
     };
   }
 }
+
+/** Borra la configuración completa: desaparece del editor y de la vidriera. */
+export async function eliminarPromo(
+  negocioId: string,
+): Promise<{ ok: boolean; noSql?: boolean; error?: string }> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, noSql: true, error: "Supabase no configurado." };
+
+  try {
+    const { error } = await cliente
+      .from("promociones_relampago")
+      .delete()
+      .eq("negocio_id", negocioId);
+
+    if (error) {
+      return esNoSql(error)
+        ? { ok: false, noSql: true, error: error.message }
+        : { ok: false, error: error.message };
+    }
+    return { ok: true };
+  } catch (fallo) {
+    return {
+      ok: false,
+      error: fallo instanceof Error ? fallo.message : "Error de red.",
+    };
+  }
+}

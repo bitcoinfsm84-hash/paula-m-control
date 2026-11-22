@@ -29,6 +29,10 @@ test("sólo los etiquetados son destacados", () => {
   assert.equal(esDestacado(producto({ etiquetas: ["más vendido"] })), true);
   assert.equal(esDestacado(producto({ etiquetas: ["oferta"] })), true);
   assert.equal(esDestacado(producto({ etiquetas: ["temporada"] })), true);
+  assert.equal(
+    esDestacado(producto({ etiquetas: ["edición limitada"] })),
+    true,
+  );
   // Sin stock no entra.
   assert.equal(esDestacado(producto({ etiquetas: ["nuevo"], stock_actual: 0 })), false);
 });
@@ -38,6 +42,10 @@ test("pesoDestacado prioriza más vendido sobre oferta y nuevo", () => {
   assert.equal(pesoDestacado(producto({ etiquetas: ["oferta"] })), 1);
   assert.equal(pesoDestacado(producto({ etiquetas: ["nuevo"] })), 2);
   assert.equal(pesoDestacado(producto({ etiquetas: ["temporada"] })), 3);
+  assert.equal(
+    pesoDestacado(producto({ etiquetas: ["edición limitada"] })),
+    4,
+  );
   assert.equal(pesoDestacado(producto()), 9);
   // Acentos y mayúsculas.
   assert.equal(pesoDestacado(producto({ etiquetas: ["MÁS VENDIDO"] })), 0);
@@ -87,4 +95,8 @@ test("etiquetaDestacado usa una etiqueta corta y comercial", () => {
     "Más vendido",
   );
   assert.equal(etiquetaDestacado(producto()), "Destacado");
+  assert.equal(
+    etiquetaDestacado(producto({ etiquetas: ["edición limitada"] })),
+    "edición limitada",
+  );
 });

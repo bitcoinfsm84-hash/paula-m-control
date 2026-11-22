@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Flame, ImageOff, Lock, Power, Save } from "lucide-react";
+import { Flame, ImageOff, Lock, Power, Save, Trash2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { precioCatalogo, preciosProducto } from "@/lib/catalogo";
 import { estaVisible } from "@/lib/producto";
 import {
   apagarPromo,
   consultarPromoAdmin,
+  eliminarPromo,
   guardarPromo,
 } from "@/lib/promoNube";
 import {
@@ -52,7 +54,10 @@ export function PromoRelampagoEditor({
   const { toast } = useToast();
   const [cargando, setCargando] = useState(true);
   const [noSql, setNoSql] = useState(false);
-  const [guardando, setGuardando] = useState<"publicar" | "apagar" | null>(null);
+  const [guardando, setGuardando] = useState<
+    "publicar" | "apagar" | "eliminar" | null
+  >(null);
+  const [confirmarEliminar, setConfirmarEliminar] = useState(false);
   const [productoId, setProductoId] = useState("");
   const [dias, setDias] = useState<number>(PROMO_DURACION_DEFAULT);
   const [mensaje, setMensaje] = useState("");
@@ -195,6 +200,31 @@ export function PromoRelampagoEditor({
     toast({
       title: "Promoción apagada",
       description: "Dejó de mostrarse en el catálogo.",
+      tone: "success",
+    });
+  };
+
+  const eliminar = async () => {
+    setGuardando("eliminar");
+    const resultado = await eliminarPromo(negocioId);
+    setGuardando(null);
+    setConfirmarEliminar(false);
+    if (resultado.noSql) {
+      setNoSql(true);
+      return;
+    }
+    if (!resultado.ok) {
+      setError(resultado.error ?? "No pudimos eliminar la promoción.");
+      return;
+    }
+    setActiva(false);
+    setVence(null);
+    setProductoId(elegibles[0]?.id ?? "");
+    setMensaje(mensajePromoSugerido(dias));
+    setMensajeAutomatico(true);
+    toast({
+      title: "Promoción eliminada",
+      description: "Ya no aparece en el editor ni en la vidriera.",
       tone: "success",
     });
   };
@@ -393,6 +423,18 @@ export function PromoRelampagoEditor({
               >
                 Apagar
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConfirmarEliminar(true)}
+                disabled={guardando !== null || cargando || (!activa && !vence)}
+                iconLeft={
+                  <Trash2 aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+                }
+                className="border-danger/30 text-danger hover:border-danger/50 hover:bg-danger-soft/30"
+              >
+                Eliminar
+              </Button>
               <span className="text-xs text-ink-3">
                 Se oculta sola al vencer, agotarse el stock o quedar oculto el
                 producto.
@@ -401,6 +443,17 @@ export function PromoRelampagoEditor({
           </>
         ) : null}
       </div>
+
+      <ConfirmDialog
+        open={confirmarEliminar}
+        title="¿Eliminar la promoción relámpago?"
+        description="Se borra la configuración del negocio. La vidriera dejará de mostrar este cuadro y no se puede deshacer."
+        confirmLabel="Eliminar promo"
+        tone="danger"
+        loading={guardando === "eliminar"}
+        onConfirm={() => void eliminar()}
+        onClose={() => setConfirmarEliminar(false)}
+      />
     </Card>
   );
 }

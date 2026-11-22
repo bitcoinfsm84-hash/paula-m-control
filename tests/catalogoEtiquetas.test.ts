@@ -1,7 +1,7 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import test from "node:test";
 
-import { normalizarEtiquetas } from "../src/lib/catalogo.ts";
+import { normalizarEtiquetas, agregarEtiquetaComercial } from "../src/lib/catalogo.ts";
 
 test("normaliza mas_vendido y sus variantes", () => {
   assert.deepEqual(
@@ -12,7 +12,7 @@ test("normaliza mas_vendido y sus variantes", () => {
       "Más vendido",
       "otra",
     ]),
-    ["mas_vendido"],
+    ["mas_vendido", "otra"],
   );
 });
 
@@ -20,5 +20,21 @@ test("conserva las etiquetas comerciales válidas", () => {
   assert.deepEqual(
     normalizarEtiquetas(["nuevo", "oferta", "temporada", "NUEVO"]),
     ["nuevo", "oferta", "temporada"],
+  );
+});
+
+test("crea etiquetas libres sin duplicar ni romper las existentes", () => {
+  assert.deepEqual(
+    agregarEtiquetaComercial(["nuevo"], "  Edición limitada  "),
+    ["nuevo", "edición limitada"],
+  );
+  assert.deepEqual(
+    agregarEtiquetaComercial(["nuevo", "edición limitada"], "Edición Limitada"),
+    ["nuevo", "edición limitada"],
+  );
+  assert.deepEqual(agregarEtiquetaComercial(["nuevo"], "<b></b>"), ["nuevo"]);
+  assert.deepEqual(
+    normalizarEtiquetas(["regalo corporativo", "REGALO CORPORATIVO"]),
+    ["regalo corporativo"],
   );
 });

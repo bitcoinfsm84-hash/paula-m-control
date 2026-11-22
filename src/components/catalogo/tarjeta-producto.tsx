@@ -15,6 +15,7 @@ import {
   resumenCuotasCoherente,
   textoCuotas,
   urlProducto,
+  ETIQUETAS_PRODUCTO,
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
@@ -71,6 +72,10 @@ export function TarjetaProducto({
   const escasez = textoEscasez(producto.stock_actual);
   const guardadosNumero = Math.trunc(Number(guardados));
   const etiquetas = producto.etiquetas ?? [];
+  const etiquetasPersonalizadas = etiquetas.filter(
+    (etiqueta) =>
+      !(ETIQUETAS_PRODUCTO as readonly string[]).includes(etiqueta),
+  );
   // Fase 41: una sola regla para los dos precios (contado con oferta + cuotas).
   const { oferta } = preciosProducto(producto);
   const resumenCuotas = resumenCuotasCoherente(producto);
@@ -92,6 +97,10 @@ export function TarjetaProducto({
       label: "🔥 MÁS VENDIDO",
       className: "bg-amber text-ink",
     },
+    ...etiquetasPersonalizadas.slice(0, 2).map((etiqueta) => ({
+      label: etiqueta,
+      className: "border border-line bg-surface-2 text-ink-2",
+    })),
   ].filter(Boolean) as Array<{ label: string; className: string }>;
 
   return (

@@ -37,6 +37,29 @@ function normalizarEtiqueta(valor: string): string {
     .toLowerCase();
 }
 
+const ETIQUETAS_BASE = new Set([
+  "nuevo",
+  "oferta",
+  "temporada",
+  "mas_vendido",
+]);
+
+function etiquetaPersonalizada(
+  producto: Pick<ProductoCatalogo, "etiquetas">,
+): string | null {
+  for (const etiqueta of producto.etiquetas ?? []) {
+    const normalizada = normalizarEtiqueta(etiqueta);
+    if (
+      normalizada &&
+      !ETIQUETAS_BASE.has(normalizada) &&
+      !normalizada.includes("vendido")
+    ) {
+      return String(etiqueta).trim();
+    }
+  }
+  return null;
+}
+
 /** Etiqueta breve del estado comercial de un producto destacado. */
 export function etiquetaDestacado(
   producto: Pick<ProductoCatalogo, "etiquetas" | "precio_oferta" | "precio_venta">,
@@ -60,7 +83,7 @@ export function etiquetaDestacado(
   if (etiquetas.some((etiqueta) => etiqueta.includes("nuevo"))) {
     return "Nuevo";
   }
-  return "Destacado";
+  return etiquetaPersonalizada(producto) ?? "Destacado";
 }
 
 /** Peso de un producto según su mejor etiqueta (9 = no es destacado). */
@@ -74,6 +97,7 @@ export function pesoDestacado(
       if (regla.clave.test(texto) && regla.peso < mejor) mejor = regla.peso;
     }
   }
+  if (mejor === 9 && etiquetaPersonalizada(producto)) mejor = 4;
   return mejor;
 }
 
