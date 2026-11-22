@@ -1,0 +1,231 @@
+import {
+  preciosProducto,
+  type ProductoCatalogo,
+} from "./catalogo.ts";
+
+/**
+ * Calendario comercial argentino mínimo, sin dependencias ni feriados
+ * inventados. Las fechas móviles se calculan por año:
+ * - Día de la Madre: tercer domingo de octubre.
+ * - Día del Padre: tercer domingo de junio.
+ * - Día del Niño: tercer domingo de agosto.
+ * - Navidad: 25 de diciembre.
+ *
+ * La ventana se abre N días antes del evento y se cierra el mismo día.
+ */
+
+export type OcasionId =
+  | "dia-madre"
+  | "dia-padre"
+  | "dia-nino"
+  | "navidad";
+
+export interface OcasionEstacional {
+  id: OcasionId;
+  etiqueta: string;
+  fecha: string;
+  inicioVentana: string;
+  diasRestantes: number;
+  categorias: string[];
+  palabrasClave: string[];
+}
+
+const OCASIONES: Array<{
+  id: OcasionId;
+  etiqueta: string;
+  categorias: string[];
+  palabrasClave: string[];
+  fecha: (anio: number) => Date;
+}> = [
+  {
+    id: "dia-madre",
+    etiqueta: "Día de la Madre",
+    categorias: [
+      "Perfumes",
+      "Accesorios",
+      "Ropa",
+      "Calzado",
+      "Blanquería",
+      "Bazar & Hogar",
+      "Hogar",
+      "Carteras",
+      "Pañuelos",
+      "Aros",
+      "Relojes",
+    ],
+    palabrasClave: ["perfume", "cartera", "pañuelo", "aros", "reloj", "regalo"],
+    fecha: (anio) => tercerDomingo(anio, 10),
+  },
+  {
+    id: "dia-padre",
+    etiqueta: "Día del Padre",
+    categorias: [
+      "Herramientas",
+      "Audio",
+      "Tecnología",
+      "Calzado",
+      "Ropa",
+      "Perfumes",
+      "Accesorios",
+    ],
+    palabrasClave: ["taladro", "herramienta", "auricular", "parlante", "reloj", "regalo"],
+    fecha: (anio) => tercerDomingo(anio, 6),
+  },
+  {
+    id: "dia-nino",
+    etiqueta: "Día del Niño",
+    categorias: ["Juguetes", "Luces", "Audio", "Accesorios", "Ropa", "Calzado"],
+    palabrasClave: ["juguete", "juego", "luz", "auricular", "mochila", "regalo"],
+    fecha: (anio) => tercerDomingo(anio, 8),
+  },
+  {
+    id: "navidad",
+    etiqueta: "Navidad",
+    categorias: [
+      "Perfumes",
+      "Accesorios",
+      "Ropa",
+      "Calzado",
+      "Bazar & Hogar",
+      "Hogar",
+      "Juguetes",
+      "Tecnología",
+    ],
+    palabrasClave: ["regalo", "navidad", "perfume", "cartera", "juguete", "reloj"],
+    fecha: (anio) => new Date(anio, 11, 25),
+  },
+];
+
+function tercerDomingo(anio: number, mes: number): Date {
+  const primero = new Date(anio, mes - 1, 1);
+  const primerDomingo = 1 + ((7 - primero.getDay()) % 7);
+  return new Date(anio, mes - 1, primerDomingo + 14);
+}
+
+function isoLocal(fecha: Date): string {
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+  const dia = String(fecha.getDate()).padStart(2, "0");
+  return `${anio}-${mes}-${dia}`;
+}
+
+function sumarDias(iso: string, dias: number): string {
+  const [anio, mes, dia] = iso.split("-").map(Number);
+  const fecha = new Date(anio, mes - 1, dia);
+  fecha.setDate(fecha.getDate() + dias);
+  return isoLocal(fecha);
+}
+
+function diasEntre(desde: string, hasta: string): number {
+  const a = new Date(`${desde}T00:00:00`);
+  const b = new Date(`${hasta}T00:00:00`);
+  return Math.max(0, Math.round((b.getTime() - a.getTime()) / 86_400_000));
+}
+
+export function calendarioEstacional(
+  anio: number,
+  ventanaDias = 30,
+): OcasionEstacional[] {
+  const ventana = Number.isFinite(ventanaDias) && ventanaDias > 0
+    ? Math.trunc(ventanaDias)
+    : 30;
+
+  return OCASIONES.map((ocasion) => {
+    const fecha = isoLocal(ocasion.fecha(anio));
+    return {
+      id: ocasion.id,
+      etiqueta: ocasion.etiqueta,
+      fecha,
+      inicioVentana: sumarDias(fecha, -ventana),
+      diasRestantes: 0,
+      categorias: ocasion.categorias,
+      palabrasClave: ocasion.palabrasClave,
+    };
+  }).sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+/**
+ * Devuelve la ocasión cuya ventana contiene `hoyISO`, o `null` si no hay
+ * campaña activa. No inventa carteles fuera de temporada.
+ */
+export function ocasionActiva(
+  hoyISO: string,
+  ventanaDias = 30,
+): OcasionEstacional | null {
+  const anio = Number(hoyISO.slice(0, 4));
+  if (!Number.isFinite(anio)) return null;
+
+  const candidatas = [
+    ...calendarioEstacional(anio - 1, ventanaDias),
+    ...calendarioEstacional(anio, ventanaDias),
+    ...calendarioEstacional(anio + 1, ventanaDias),
+  ]
+    .filter(
+      (ocasion) =>
+        hoyISO >= ocasion.inicioVentana && hoyISO <= ocasion.fecha,
+    )
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
+
+  const activa = candidatas[0];
+  if (!activa) return null;
+  return {
+    ...activa,
+    diasRestantes: diasEntre(hoyISO, activa.fecha),
+  };
+}
+
+function normalizar(valor: string | null | undefined): string {
+  return String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9ñ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function stock(producto: ProductoCatalogo): number {
+  return Math.max(0, Math.trunc(Number(producto.stock_actual ?? 0)));
+}
+
+/**
+ * Productos reales que encajan con la ocasión. Si no hay coincidencias, el
+ * bloque debe ocultarse (no se rellena con productos arbitrarios).
+ */
+export function productosParaOcasion(
+  productos: readonly ProductoCatalogo[],
+  ocasion: OcasionEstacional | null,
+  actualId?: string | null,
+  limite = 4,
+  excluir: readonly string[] = [],
+): ProductoCatalogo[] {
+  if (!ocasion) return [];
+  const tope = Number.isFinite(limite) && limite > 0 ? Math.trunc(limite) : 4;
+  const excluidos = new Set([actualId ?? "", ...excluir]);
+  const categorias = ocasion.categorias.map(normalizar);
+  const palabras = ocasion.palabrasClave.map(normalizar);
+
+  return productos
+    .filter((producto) => !excluidos.has(producto.id) && stock(producto) > 0)
+    .map((producto) => {
+      const categoria = normalizar(producto.categoria);
+      const nombre = normalizar(producto.nombre);
+      const tags = (producto.etiquetas ?? []).map(normalizar);
+      let puntaje = 0;
+      if (categorias.some((clave) => categoria === clave)) puntaje += 40;
+      else if (categorias.some((clave) => categoria.includes(clave))) puntaje += 24;
+      if (palabras.some((palabra) => nombre.includes(palabra))) puntaje += 20;
+      if (tags.some((tag) => tag.includes("regalo"))) puntaje += 8;
+      if (tags.some((tag) => tag.includes("oferta"))) puntaje += 4;
+      return { producto, puntaje };
+    })
+    .filter((fila) => fila.puntaje > 0)
+    .sort(
+      (a, b) =>
+        b.puntaje - a.puntaje ||
+        preciosProducto(a.producto).contadoVigente -
+          preciosProducto(b.producto).contadoVigente,
+    )
+    .slice(0, tope)
+    .map((fila) => fila.producto);
+}

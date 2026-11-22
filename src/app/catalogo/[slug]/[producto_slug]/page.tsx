@@ -24,7 +24,9 @@ import {
 import { consultarCatalogoPublico, consultarProductoPublico } from "@/lib/catalogoNube";
 import { consultarFavoritosTop } from "@/lib/favoritosNube";
 import { obtenerDatosVendedor } from "@/lib/vendedoresNube";
-import { relacionadosDe } from "@/components/catalogo/carrito";
+import { ideasParaRegalar, relacionadosAmpliadosDe } from "@/lib/descubrimiento";
+import { ocasionActiva, productosParaOcasion } from "@/lib/calendarioEstacional";
+import { todayISO } from "@/lib/format";
 
 /**
  * Ficha pública de un producto.
@@ -140,7 +142,22 @@ export default async function ProductoPublicoPage({
     catalogo.estado === "ok"
       ? productosVisibles(catalogo.datos.productos)
       : [];
-  const relacionados = relacionadosDe(productosCatalogo, producto, 4);
+  const relacionados = relacionadosAmpliadosDe(productosCatalogo, producto, 8);
+  const idsRelacionados = relacionados.map((fila) => fila.id);
+  const ideasRegalo = ideasParaRegalar(
+    productosCatalogo,
+    producto,
+    idsRelacionados,
+    4,
+  );
+  const ocasion = ocasionActiva(todayISO());
+  const ocasionProductos = productosParaOcasion(
+    productosCatalogo,
+    ocasion,
+    producto.id,
+    4,
+    [...idsRelacionados, ...ideasRegalo.map((fila) => fila.id)],
+  );
 
   // Bloque 4: total público de guardados para mostrarlo junto al corazón.
   const favoritosProducto = await consultarFavoritosTop(negocio.slug, 20, 1);
@@ -178,6 +195,9 @@ export default async function ProductoPublicoPage({
         referido={referido}
         urlVolver={urlVolver}
         relacionados={relacionados}
+        ideasRegalo={ideasRegalo}
+        ocasion={ocasion}
+        ocasionProductos={ocasionProductos}
         vendedorNombre={vendedorNombre}
         productos={productosCatalogo}
         vendedorTelefono={vendedorTelefono}

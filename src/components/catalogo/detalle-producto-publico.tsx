@@ -16,7 +16,8 @@ import { normalizarGaleria } from "@/lib/galeriaProducto";
 import { problemasProducto } from "@/lib/producto";
 import { SugerenciaDiscreta } from "@/components/catalogo/sugerencia-discreta";
 import { sugerenciasDe } from "@/components/catalogo/sugerencias";
-import { TarjetaProducto } from "@/components/catalogo/tarjeta-producto";
+import { MasParaDescubrir } from "@/components/catalogo/mas-para-descubrir";
+import type { OcasionEstacional } from "@/lib/calendarioEstacional";
 import { useCarritoCatalogo } from "@/components/catalogo/useCarritoCatalogo";
 import { ZoomImagenProducto } from "@/components/catalogo/zoom-imagen-producto";
 import { Badge } from "@/components/ui/badge";
@@ -84,6 +85,10 @@ export interface DetalleProductoPublicoProps {
   urlVolver: string;
   /** E4: mismos productos de la categoría (con stock) para seguir mirando. */
   relacionados?: ProductoCatalogo[];
+  /** Fase 72: ideas de regalo y campaña estacional. */
+  ideasRegalo?: ProductoCatalogo[];
+  ocasion?: OcasionEstacional | null;
+  ocasionProductos?: ProductoCatalogo[];
   /** F1: nombre saneado de la vendedora del `?ref=` (o `null`). */
   vendedorNombre?: string | null;
   /** P2: catálogo fresco para rehidratar el carrito compartido. */
@@ -102,6 +107,9 @@ export function DetalleProductoPublico({
   referido,
   urlVolver,
   relacionados = [],
+  ideasRegalo = [],
+  ocasion = null,
+  ocasionProductos = [],
   vendedorNombre,
   productos = [],
   vendedorTelefono,
@@ -526,30 +534,21 @@ export function DetalleProductoPublico({
         </div>
       </div>
 
-      {/* E4: relacionados de la misma categoría, para seguir mirando. */}
-      {relacionados.length > 0 ? (
-        <section className="mt-10 border-t border-line pt-6">
-          <h2 className="eyebrow">También te puede interesar</h2>
-          <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
-            {relacionados.map((fila) => (
-              <li key={fila.id} className="min-w-0">
-                <TarjetaProducto
-                  negocio={negocio}
-                  producto={fila}
-                  referido={referido}
-                  onAgregar={carrito.agregar}
-                  cantidadEnCarrito={
-                    carrito.items.find((item) => item.producto.id === fila.id)
-                      ?.cantidad ?? 0
-                  }
-                  favorito={favoritos.includes(fila.id)}
-                  onFavorito={alternarFav}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      <MasParaDescubrir
+        negocio={negocio}
+        relacionados={relacionados}
+        ideasRegalo={ideasRegalo}
+        ocasion={ocasion}
+        ocasionProductos={ocasionProductos}
+        referido={referido}
+        onAgregar={carrito.agregar}
+        cantidadEnCarrito={(fila) =>
+          carrito.items.find((item) => item.producto.id === fila.id)?.cantidad ??
+          0
+        }
+        favoritos={favoritos}
+        onFavorito={alternarFav}
+      />
 
       {/* P2: barra del carrito compartido + consulta. */}
       {carrito.items.length > 0 ? (
