@@ -40,7 +40,7 @@ import { registrarBusquedaPublica } from "@/lib/radarNube";
 import type { ProductoFavorito } from "@/lib/favoritosNube";
 import type { ComboCatalogo } from "@/lib/combos";
 import { TarjetaProducto } from "./tarjeta-producto";
-import { CarruselDestacados } from "./CarruselDestacados";
+import { BannerDestacados } from "./banner-destacados";
 import { SECCIONES_CATALOGO, comportamientoScroll } from "./navegacion";
 
 export interface VidrieraCatalogoProps {
@@ -291,7 +291,7 @@ export function VidrieraCatalogo({
 
   return (
     <section aria-labelledby="vidriera" className="mt-3 sm:mt-4">
-      <CarruselDestacados
+      <BannerDestacados
         negocio={negocio}
         productos={visibles}
         referido={referido}

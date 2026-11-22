@@ -50,7 +50,7 @@ export function ImagenProducto({
           alt={textoAlt}
           respaldo={respaldo}
           loading={lazy ? "lazy" : "eager"}
-          className="h-full w-full object-cover"
+          className="h-full w-full object-contain p-2"
           respaldoClassName="flex h-full w-full items-center justify-center font-display text-[clamp(1.75rem,6vw,2.75rem)] font-semibold leading-none text-ink-3"
         />
       ) : (

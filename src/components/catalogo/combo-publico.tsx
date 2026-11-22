@@ -353,7 +353,7 @@ export function ComboPublicoModal({
         </div>
 
         <div className="space-y-2">
-          <p className="text-sm font-medium text-ink-2">Sumar productos extra</p>
+          <p className="text-sm font-medium text-ink-2">Agregar productos extra</p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <div className="relative min-w-0 flex-1">
               <Search
@@ -364,7 +364,7 @@ export function ComboPublicoModal({
                 value={busqueda}
                 onChange={(evento) => setBusqueda(evento.target.value)}
                 placeholder="Buscar en el catálogo"
-                aria-label="Buscar producto para sumar al combo"
+                aria-label="Buscar producto para agregar al combo"
                 className="focus-ring h-10 w-full rounded-md border border-line bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-ink-3"
               />
             </div>
@@ -385,7 +385,7 @@ export function ComboPublicoModal({
           <ul className="max-h-48 space-y-1 overflow-y-auto">
             {disponibles.length === 0 ? (
               <li className="px-2 py-2 text-sm text-ink-3">
-                No hay productos para sumar con ese filtro.
+                No hay productos para agregar con ese filtro.
               </li>
             ) : (
               disponibles.slice(0, 25).map((producto) => {
@@ -421,7 +421,7 @@ export function ComboPublicoModal({
                     className="focus-ring inline-flex h-8 items-center gap-1 rounded-md border border-line bg-surface px-2 text-xs font-semibold text-ink hover:border-line-strong"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    Sumar
+                    Agregar
                   </button>
                 </li>
                 );

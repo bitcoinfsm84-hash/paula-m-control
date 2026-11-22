@@ -181,7 +181,7 @@ export function TarjetaProducto({
             ) : (
               <>
                 <Plus aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
-                Sumar
+                Agregar
               </>
             )}
           </button>
