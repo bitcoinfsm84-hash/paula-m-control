@@ -16,6 +16,8 @@ export function SondeoDemanda({ sondeo }: { sondeo: SondeoPublico }) {
   const [votado, setVotado] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState("");
+  // Honeypot: sólo un bot completa este campo oculto.
+  const [trampa, setTrampa] = useState("");
 
   useEffect(() => {
     if (votoYaEmitido(sondeo.id)) setVotado(true);
@@ -25,6 +27,7 @@ export function SondeoDemanda({ sondeo }: { sondeo: SondeoPublico }) {
 
   const votar = async (indice: number) => {
     if (votado || enviando) return;
+    if (trampa.trim()) return;
     setEnviando(true);
     setError("");
     const resultado = await votarSondeo(sondeo.id, indice);
@@ -55,6 +58,16 @@ export function SondeoDemanda({ sondeo }: { sondeo: SondeoPublico }) {
       </h2>
 
       <div className="mt-3 space-y-2">
+        <input
+          type="text"
+          name="sitio_web"
+          value={trampa}
+          onChange={(evento) => setTrampa(evento.target.value)}
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          className="hidden"
+        />
         {sondeo.opciones.map((opcion, indice) => {
           const votosOpcion = votos[indice] ?? 0;
           const porcentaje = porcentajeSondeo(votosOpcion, total);

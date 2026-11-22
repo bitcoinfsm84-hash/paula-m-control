@@ -33,6 +33,7 @@ declare
     v_pres  uuid;
     v_pag   numeric;
     v_error boolean;
+    v_count bigint;
 begin
     select id into v_neg from public.negocios where slug = 'paula-m-control';
 
@@ -83,6 +84,23 @@ begin
         v_error := true;
     end;
     perform pg_temp.ok(v_error, 'no baja el total por debajo de lo pagado');
+
+    -- Empleada: puede existir, pero RLS le devuelve 0 presupuestos/pagos.
+    perform set_config('request.jwt.claims',
+        json_build_object('sub', v_emp, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    select count(*) into v_count
+      from public.presupuestos_inversion
+     where negocio_id = v_neg;
+    execute 'reset role';
+    perform pg_temp.ok(v_count = 0, 'una empleada no lee presupuestos de inversión');
+
+    execute 'set local role authenticated';
+    select count(*) into v_count
+      from public.presupuesto_pagos
+     where negocio_id = v_neg;
+    execute 'reset role';
+    perform pg_temp.ok(v_count = 0, 'una empleada no lee pagos de inversión');
 
     perform set_config('request.jwt.claims',
         json_build_object('sub', v_emp, 'role', 'authenticated')::text, true);

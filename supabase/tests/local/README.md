@@ -52,6 +52,7 @@ Resultado esperado: **exit code 0** en cada paso. La matriz RLS imprime
 | `350_moneda_ars_saas.sql` | Fase 65: planes, saldos y movimientos SaaS convertidos a ARS (idempotente). |
 | `360_gestion_duenia.sql` | Fase 66: proveedores, presupuestos con seña y pagos parciales; permisos. |
 | `370_soporte_seguridad.sql` | Fase 67: sin lectura directa de `solicitudes_soporte`; sólo RPCs. |
+| `380_seguridad_antiabuso.sql` | Fase 68: RLS de inversiones, intentos de soporte y dedupe de votos. |
 ## Fase A — Founders / Lifetime (`240_founders_lifetime.sql`)
 
 Requiere la Fase 24 (`fase24-tools-saas.sql`) aplicada antes. Secuencia completa:
@@ -291,7 +292,7 @@ veces, para comprobar idempotencia). Resultado esperado:
 
 Requiere la cadena hasta la Fase 65, más `fase66-gestion-duenia.sql` (dos
 veces, para comprobar idempotencia). Resultado esperado:
-`GESTIÓN DE LA DUEÑA (FASE 66): 9 verificaciones, TODO OK`.
+`GESTIÓN DE LA DUEÑA (FASE 66): 11 verificaciones, TODO OK`.
 
 ```powershell
 # ... misma cadena que arriba hasta fase65 ...
@@ -308,6 +309,17 @@ Resultado esperado: `SEGURIDAD DE SOPORTE (FASE 67): 7 verificaciones, TODO OK`.
 ```powershell
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase67-soporte-seguridad.sql -Name pr
 .\.pgtest\pg.ps1 exec -File supabase\tests\local\370_soporte_seguridad.sql -Name pr
+```
+
+## Fase 68 — Seguridad y anti-abuso (`380_seguridad_antiabuso.sql`)
+
+Requiere la cadena hasta la Fase 67, más `fase68-seguridad-antiabuso.sql`.
+Resultado esperado:
+`SEGURIDAD Y ANTI-ABUSO (FASE 68): 7 verificaciones, TODO OK`.
+
+```powershell
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase68-seguridad-antiabuso.sql -Name pr
+.\.pgtest\pg.ps1 exec -File supabase\tests\local\380_seguridad_antiabuso.sql -Name pr
 ```
 
 ## Los 3 modos del backfill (script automático)

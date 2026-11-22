@@ -52,6 +52,24 @@ export async function consultarSondeoActivo(
 }
 
 const CLAVE_VOTO = "pm:sondeo:voto:";
+const CLAVE_DISPOSITIVO = "pm:sondeo:dispositivo";
+
+/** Clave local estable para que el servidor pueda deduplicar el voto. */
+export function claveDispositivoSondeo(): string {
+  if (typeof window === "undefined") return "servidor";
+  try {
+    const guardada = window.localStorage.getItem(CLAVE_DISPOSITIVO);
+    if (guardada) return guardada;
+    const nueva =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    window.localStorage.setItem(CLAVE_DISPOSITIVO, nueva);
+    return nueva;
+  } catch {
+    return "sin-storage";
+  }
+}
 
 export function votoYaEmitido(sondeoId: string): boolean {
   if (typeof window === "undefined") return true;
@@ -86,6 +104,7 @@ export async function votarSondeo(
     const { data, error } = await cliente.rpc("votar_sondeo", {
       p_sondeo_id: sondeoId,
       p_opcion: opcion,
+      p_clave: claveDispositivoSondeo(),
     });
     if (error) return { ok: false, error: error.message };
 

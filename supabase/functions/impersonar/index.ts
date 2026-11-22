@@ -164,7 +164,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const { data: solicitud, error: solicitudError } = await admin
     .from("solicitudes_soporte")
     .select(
-      "id, negocio_id, superadmin_id, motivo, codigo_6_digitos, tipo_acceso, estado, expira_en, usado_en",
+      "id, negocio_id, superadmin_id, motivo, codigo_6_digitos, tipo_acceso, estado, expira_en, usado_en, intentos_soporte",
     )
     .eq("id", solicitudId)
     .maybeSingle();
@@ -173,6 +173,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (!solicitud) return json({ error: "No encontramos la solicitud de soporte" }, 404);
   if (solicitud.superadmin_id !== actor.id) {
     return json({ error: "Esa solicitud no pertenece a tu usuario" }, 403);
+  }
+  if (Number(solicitud.intentos_soporte ?? 0) >= 5) {
+    return json(
+      {
+        error:
+          "Demasiados intentos con este código. Pedile a la dueña que genere uno nuevo.",
+      },
+      429,
+    );
   }
   if (solicitud.estado !== "aprobado") {
     return json({ error: "La dueña todavía no aprobó esta solicitud" }, 403);
@@ -188,7 +197,31 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return json({ error: "El código debe tener 6 dígitos" }, 400);
   }
   if (codigoLimpio !== String(solicitud.codigo_6_digitos ?? "").trim()) {
-    return json({ error: "Código de soporte incorrecto" }, 403);
+    const { data: intento, error: intentoError } = await admin.rpc(
+      "registrar_intento_soporte",
+      { p_solicitud_id: solicitudId },
+    );
+    if (intentoError) {
+      return json(
+        { error: `No pudimos registrar el intento: ${intentoError.message}` },
+        500,
+      );
+    }
+
+    const datosIntento = (intento ?? {}) as {
+      bloqueado?: boolean;
+      restantes?: number;
+    };
+    const bloqueado = datosIntento.bloqueado === true;
+    return json(
+      {
+        error: bloqueado
+          ? "Demasiados intentos con este código. Pedile a la dueña que genere uno nuevo."
+          : "Código de soporte incorrecto",
+        intentos_restantes: datosIntento.restantes ?? null,
+      },
+      bloqueado ? 429 : 403,
+    );
   }
 
   // Consumir el código UNA sola vez y de forma atómica antes de generar el

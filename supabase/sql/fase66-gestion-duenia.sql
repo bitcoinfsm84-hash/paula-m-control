@@ -67,7 +67,7 @@ create index if not exists idx_presupuesto_pagos_presupuesto
     on public.presupuesto_pagos (presupuesto_id, fecha);
 
 -- ----------------------------------------------------------------------------
--- 2. RLS: lectura admin/empleado, escritura sólo dueña
+-- 2. RLS: proveedores lectura del equipo; inversiones sólo dueña
 -- ----------------------------------------------------------------------------
 alter table public.proveedores enable row level security;
 alter table public.presupuestos_inversion enable row level security;
@@ -83,8 +83,9 @@ create policy proveedores_write_admin on public.proveedores
     with check (public.es_admin_negocio(negocio_id));
 
 drop policy if exists presupuestos_select_staff on public.presupuestos_inversion;
-create policy presupuestos_select_staff on public.presupuestos_inversion
-    for select using (public.rol_en_negocio(negocio_id) is not null);
+drop policy if exists presupuestos_select_admin on public.presupuestos_inversion;
+create policy presupuestos_select_admin on public.presupuestos_inversion
+    for select using (public.es_admin_negocio(negocio_id));
 
 drop policy if exists presupuestos_write_admin on public.presupuestos_inversion;
 create policy presupuestos_write_admin on public.presupuestos_inversion
@@ -92,8 +93,9 @@ create policy presupuestos_write_admin on public.presupuestos_inversion
     with check (public.es_admin_negocio(negocio_id));
 
 drop policy if exists pagos_select_staff on public.presupuesto_pagos;
-create policy pagos_select_staff on public.presupuesto_pagos
-    for select using (public.rol_en_negocio(negocio_id) is not null);
+drop policy if exists pagos_select_admin on public.presupuesto_pagos;
+create policy pagos_select_admin on public.presupuesto_pagos
+    for select using (public.es_admin_negocio(negocio_id));
 
 drop policy if exists pagos_write_admin on public.presupuesto_pagos;
 create policy pagos_write_admin on public.presupuesto_pagos
