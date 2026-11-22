@@ -1,21 +1,33 @@
 /**
  * Datos y versión de los documentos legales.
  *
- * EDITAR ANTES DE PUBLICAR: completá el domicilio legal, el CUIT (si
- * corresponde) y el correo de contacto reales. La versión se guarda junto a la
- * aceptación del usuario en Supabase.
+ * La versión se publica en la app y debe acompañar cualquier cambio de fondo
+ * en Términos, Privacidad, Cookies o Aviso Legal.
  */
 
-export const TERMINOS_VERSION = "2026-11-14";
+export const TERMINOS_VERSION = "2026-11-22";
+export const LEGAL_ACTUALIZADO = "22 de noviembre de 2026";
 
 export const TITULAR = {
-  nombre: "Paula M control",
-  producto: "Paula M control — Libreta de cobros",
-  email: "soporte@paulamcontrol.app",
-  domicilio: "Domicilio legal a completar por el titular",
-  cuit: "CUIT a completar por el titular",
+  nombre: "Franco S. Maldonado (Jacinto Cards)",
+  producto: "Paula M control",
+  email: "jacintocards@gmail.com",
+  instagram: "@jacinto.cards",
+  instagramUrl: "https://www.instagram.com/jacinto.cards",
+  domicilio: "Lima 766, Alta Gracia, Córdoba, Argentina",
+  cuil: "23-30772306-9",
   pais: "Argentina",
-  jurisdiccion: "Ciudad Autónoma de Buenos Aires, Argentina",
+  jurisdiccion: "Alta Gracia, Córdoba, Argentina",
 } as const;
 
-export const LEGAL_ACTUALIZADO = "14 de noviembre de 2026";
+export const PROVEEDORES = {
+  supabase: "Supabase",
+  vercel: "Vercel",
+} as const;
+
+/**
+ * Aviso que acompaña a los cuatro documentos. No convierte los textos en un
+ * dictamen jurídico: deja claro que son un borrador para revisión profesional.
+ */
+export const NOTA_LEGAL =
+  "Este documento es un borrador orientativo y no reemplaza asesoramiento legal profesional. Antes de publicarlo, revisá con un abogado los datos, la retención de información y el encuadre aplicable.";

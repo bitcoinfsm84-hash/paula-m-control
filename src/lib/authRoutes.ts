@@ -14,6 +14,8 @@ export const RUTAS_PUBLICAS: readonly string[] = [
   "/registro",
   "/terminos",
   "/aviso-legal",
+  "/privacidad",
+  "/cookies",
   "/offline.html",
   "/manifest.json",
   "/sw.js",

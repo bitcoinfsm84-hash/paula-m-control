@@ -52,6 +52,8 @@ export const RUTAS_UNIVERSALES: readonly string[] = [
   "/suscripcion",
   "/terminos",
   "/aviso-legal",
+  "/privacidad",
+  "/cookies",
 ];
 
 /** Normaliza una ruta: sin query ni hash, con barra inicial y sin barra final. */

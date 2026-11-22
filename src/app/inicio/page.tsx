@@ -469,6 +469,18 @@ export default function InicioPage() {
                 Términos
               </Link>
               <Link
+                href="/privacidad"
+                className="focus-ring inline-flex min-h-[44px] items-center rounded-md text-ink-2 hover:text-ink"
+              >
+                Privacidad
+              </Link>
+              <Link
+                href="/cookies"
+                className="focus-ring inline-flex min-h-[44px] items-center rounded-md text-ink-2 hover:text-ink"
+              >
+                Cookies
+              </Link>
+              <Link
                 href="/aviso-legal"
                 className="focus-ring inline-flex min-h-[44px] items-center rounded-md text-ink-2 hover:text-ink"
               >

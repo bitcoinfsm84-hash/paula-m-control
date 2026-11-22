@@ -543,13 +543,27 @@ export default function LoginPage() {
               className="font-semibold text-accent underline-offset-4 hover:underline"
             >
               Términos y condiciones
-            </Link>{" "}
-            y el{" "}
+            </Link>
+            , el{" "}
             <Link
-              href="/aviso-legal"
+              href="/privacidad"
               className="font-semibold text-accent underline-offset-4 hover:underline"
             >
-              Aviso legal y de privacidad
+              Aviso de privacidad
+            </Link>{" "}
+            y la{" "}
+            <Link
+              href="/cookies"
+              className="font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              Política de cookies
+            </Link>
+            .{" "}
+            <Link
+              href="/aviso-legal"
+              className="underline-offset-4 hover:underline"
+            >
+              Aviso legal
             </Link>
             .
           </p>

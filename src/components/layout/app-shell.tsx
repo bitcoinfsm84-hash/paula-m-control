@@ -27,13 +27,26 @@ export interface AppShellProps {
 function FooterLegal() {
   return (
     <footer className="mt-10 border-t border-line pt-4 text-center text-xs text-ink-3">
-      <Link href="/terminos" className="hover:text-ink hover:underline">
-        Términos y condiciones
-      </Link>
-      <span aria-hidden="true">{" · "}</span>
-      <Link href="/aviso-legal" className="hover:text-ink hover:underline">
-        Aviso legal y privacidad
-      </Link>
+      <nav
+        aria-label="Documentos legales"
+        className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1"
+      >
+        <Link href="/terminos" className="hover:text-ink hover:underline">
+          Términos y condiciones
+        </Link>
+        <span aria-hidden="true">·</span>
+        <Link href="/privacidad" className="hover:text-ink hover:underline">
+          Privacidad
+        </Link>
+        <span aria-hidden="true">·</span>
+        <Link href="/cookies" className="hover:text-ink hover:underline">
+          Cookies y almacenamiento
+        </Link>
+        <span aria-hidden="true">·</span>
+        <Link href="/aviso-legal" className="hover:text-ink hover:underline">
+          Aviso legal
+        </Link>
+      </nav>
       <p className="mt-2">
         <a
           href="https://www.instagram.com/jacinto.cards"

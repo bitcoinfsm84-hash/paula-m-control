@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal/legal-page";
-import { LEGAL_ACTUALIZADO, TERMINOS_VERSION, TITULAR } from "@/lib/legal";
+import {
+  LEGAL_ACTUALIZADO,
+  PROVEEDORES,
+  TERMINOS_VERSION,
+  TITULAR,
+} from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "Términos y condiciones — Paula M control",
   description:
-    "Condiciones de uso de Paula M control: cuentas por teléfono, datos, comprobantes, responsabilidad y baja del servicio.",
+    "Condiciones de uso de Paula M control: cuenta de Google, roles, catálogo, suscripción, soporte, datos y baja del servicio.",
 };
 
 export default function TerminosPage() {
@@ -17,49 +22,70 @@ export default function TerminosPage() {
       intro={
         <>
           <p>
-            Estos términos regulan el uso de <strong>{TITULAR.producto}</strong> (en
-            adelante, «la App»), operada por {TITULAR.nombre}. Al crear una cuenta o
-            usar la App aceptás estas condiciones.
+            Estos términos regulan el uso de <strong>{TITULAR.producto}</strong>,
+            nombre comercial de la plataforma operada por {TITULAR.nombre}. Al
+            ingresar con Google, crear una cuenta o usar la App aceptás estas
+            condiciones, el Aviso de Privacidad y la Política de Cookies y
+            Almacenamiento Local.
           </p>
-          <p className="text-xs text-ink-3">Versión de los términos: {TERMINOS_VERSION}.</p>
+          <p className="text-xs text-ink-3">
+            Versión de los términos: {TERMINOS_VERSION}.
+          </p>
         </>
       }
       secciones={[
         {
           titulo: "Aceptación",
           parrafos: [
-            "Al registrarte, ingresar o utilizar la App aceptás estos Términos y el Aviso legal y de privacidad. Si no estás de acuerdo, no uses el servicio.",
+            "Al registrarte, ingresar o utilizar la App aceptás estos Términos, el Aviso de Privacidad y la Política de Cookies y Almacenamiento Local. Si no estás de acuerdo, no uses el servicio.",
             "Si usás la App en nombre de un comercio, declarás tener facultades para aceptar estas condiciones por ese comercio.",
           ],
         },
         {
           titulo: "Descripción del servicio",
           parrafos: [
-            "La App es una libreta digital para registrar clientes, productos, ventas a crédito, cuotas, pagos, cierres de caja y comprobantes, y para enviarlos por WhatsApp.",
-            "La App funciona sin conexión y sincroniza con la nube cuando hay internet. Los comprobantes son informativos y no reemplazan comprobantes fiscales ni la documentación exigida por la normativa aplicable.",
+            "La App es una libreta digital y vidriera para registrar clientes, productos, ventas a crédito, cuotas, pagos, cierres de caja, comprobantes, combos, catálogo público, sondeos y testeos de productos. También permite compartir información por WhatsApp.",
+            "La App funciona de forma local-first y sincroniza con la nube cuando hay internet. No otorga créditos, no intermedia préstamos, no procesa pagos con tarjeta y no es una entidad financiera. Los comprobantes y estados de cuenta son informativos y no reemplazan comprobantes fiscales ni asesoramiento contable, impositivo o legal.",
+            `La plataforma se apoya en ${PROVEEDORES.supabase} para autenticación, base de datos, almacenamiento y funciones, y en ${PROVEEDORES.vercel} para el alojamiento del sitio.`,
           ],
         },
         {
-          titulo: "Registro y cuenta",
+          titulo: "Ingreso, cuenta y equipo",
           parrafos: [
-            "La cuenta se identifica con un número de teléfono y una contraseña. Debés usar un número propio y brindar datos veraces.",
-            "Sos responsable de mantener la confidencialidad de tu contraseña y de toda actividad realizada con tu cuenta. Avisanos de inmediato si detectás un uso no autorizado.",
-            "Cada cuenta accede únicamente a sus propios datos. No está permitido intentar acceder a datos de otras cuentas.",
+            "El ingreso se realiza con una cuenta de Google mediante Supabase Auth. No se crean contraseñas propias en la App. Debés usar una cuenta propia y brindar datos veraces.",
+            "La dueña del negocio es responsable de invitar y dar de baja a empleadas y revendedoras, de asignar permisos y de revisar el uso que se hace de la cuenta del negocio.",
+            "Sos responsable de mantener la seguridad de tu cuenta de Google, de tu dispositivo y de toda actividad realizada con tu cuenta. Avisanos de inmediato si detectás un uso no autorizado.",
           ],
         },
         {
-          titulo: "Uso permitido",
+          titulo: "Roles y soporte",
           parrafos: [
-            "Te comprometés a usar la App conforme a la ley y a no utilizarla para actividades ilícitas, fraudulentas, de acoso o que vulneren derechos de terceros.",
-            "No está permitido intentar vulnerar la seguridad, interferir con el servicio, extraer datos de otras cuentas ni automatizar accesos no autorizados.",
+            "La dueña administra el negocio. Empleadas y revendedoras acceden según el rol que les asigne la dueña. El superadmin no navega de forma permanente los datos de un negocio.",
+            "El acceso de soporte es excepcional: requiere una solicitud aprobada por la dueña, un código de un solo uso y una sesión temporal de hasta 15 minutos. Puede ser de lectura o de escritura y queda registrado en la auditoría visible para la dueña en “Registro de Accesos”.",
           ],
         },
         {
-          titulo: "Tus datos y respaldo",
+          titulo: "Planes, prueba y saldo",
           parrafos: [
-            "Los datos que cargás (clientes, ventas, pagos, productos) son tuyos. La App los guarda en el almacenamiento local del dispositivo y, si hay sesión, los sincroniza con la nube asociados a tu cuenta.",
-            "Cada cuenta utiliza un espacio local separado. Aun así, si compartís el dispositivo, cerrá sesión al terminar para proteger tu información.",
-            "Sos responsable de la exactitud de los datos y de contar con base legal para tratar los datos de tus clientes. Te recomendamos mantener respaldos y revisar la sincronización.",
+            "El período de prueba es de 45 días. Los planes Emprendedor, Equipo y Mayorista tienen límites de equipo y un precio mensual en pesos argentinos que se muestra en “Mi suscripción”.",
+            "El saldo prepago se carga por transferencia y se acredita contra comprobante. No hay débito automático ni cobro con tarjeta dentro de la App. La falta de saldo o el vencimiento pueden bloquear el uso, sin perjuicio de los derechos que correspondan.",
+            "Los precios, límites y condiciones pueden actualizarse. La versión vigente y el detalle aplicable se muestran en la App antes de contratar o recargar.",
+          ],
+        },
+        {
+          titulo: "Datos del negocio y de clientes",
+          parrafos: [
+            "Los datos que cargás (clientes, ventas, pagos, productos y demás información del negocio) son tuyos. La App los guarda en el almacenamiento local del dispositivo y, si hay sesión, los sincroniza con la nube asociados a tu cuenta.",
+            "Vos decidís qué datos de tus clientes cargar y sos responsable de informarles y de contar con base legal para tratarlos. La App los almacena y procesa por tu cuenta e instrucción, como proveedor técnico.",
+            "No cargues datos sensibles innecesarios ni datos de terceros sin autorización. Cada cuenta utiliza un espacio local separado; si compartís el dispositivo, cerrá sesión y borrá los datos locales al terminar.",
+          ],
+        },
+        {
+          titulo: "Catálogo público y contenido",
+          parrafos: [
+            "El catálogo puede abrirse sin cuenta. Permite ver productos y combos, armar una consulta, guardar favoritos, registrar intereses, votar sondeos y reaccionar o dejar mensajes privados en un testeo. No se realiza una venta ni un cobro dentro del catálogo.",
+            "Si publicás catálogo, combos, ofertas, sondeos o testeos, sos responsable de que la información sea exacta y lícita. No se permite publicar contenido ilegal, engañoso, discriminatorio, violento, spam, datos personales de terceros sin base legal, ni intentar vulnerar la seguridad, extraer datos o automatizar accesos.",
+            "Los mensajes de testeo son privados para la dueña del negocio y el soporte autorizado. No envíes datos sensibles por ese canal.",
           ],
         },
         {
@@ -70,32 +96,32 @@ export default function TerminosPage() {
           ],
         },
         {
-          titulo: "Disponibilidad y cambios",
+          titulo: "Disponibilidad y responsabilidad",
           parrafos: [
-            "La App se ofrece «tal como está». Podemos actualizar funciones, corregir errores o interrumpir el servicio por mantenimiento.",
-            "Podemos modificar estos términos. Los cambios relevantes se informarán en la App y la versión vigente quedará publicada en esta página.",
+            "La App se ofrece “tal como está”. Podemos actualizar funciones, corregir errores o interrumpir el servicio por mantenimiento. No garantizamos disponibilidad ininterrumpida ni recuperación total de datos.",
+            "La App es una herramienta de gestión. No brinda asesoramiento financiero, contable, fiscal ni legal. En la máxima medida permitida por la ley, el titular no responde por daños indirectos, lucro cesante o pérdida de datos derivados de un uso indebido, de fallas de internet, del dispositivo o de servicios de terceros.",
+            "Nada en estos términos limita derechos que la ley reconozca de forma imperativa a los consumidores.",
           ],
         },
         {
           titulo: "Propiedad intelectual",
           parrafos: [
             "El software, la marca, los textos y el diseño de la App pertenecen a su titular o se usan con licencia. No se concede ningún derecho sobre ellos más allá del uso normal del servicio.",
-            "Los datos que cargás siguen siendo tuyos; solo otorgás el permiso técnico necesario para almacenarlos y sincronizarlos.",
+            "Los datos que cargás siguen siendo tuyos; sólo otorgás el permiso técnico necesario para almacenarlos y sincronizarlos.",
           ],
         },
         {
-          titulo: "Limitación de responsabilidad",
+          titulo: "Baja y eliminación",
           parrafos: [
-            "La App es una herramienta de gestión. No brinda asesoramiento financiero, contable, fiscal ni legal.",
-            "En la máxima medida permitida por la ley, el titular no responde por daños indirectos, lucro cesante o pérdida de datos derivados de un uso indebido, de fallas de internet, del dispositivo o de servicios de terceros.",
-            "Nada en estos términos limita derechos que la ley reconozca de forma imperativa a los consumidores.",
+            `Podés dejar de usar la App y solicitar la baja y eliminación de tu cuenta escribiendo a ${TITULAR.email}.`,
+            "La baja no borra automáticamente la copia local del dispositivo. Para eliminarla, usá “Borrar datos del dispositivo” en Administración o limpiá los datos del sitio en el navegador. Esa acción puede eliminar información que no se haya sincronizado.",
+            "Podemos conservar información durante el plazo necesario para obligaciones legales, respaldos y resolución de controversias, y suspender cuentas que incumplan estos términos o representen un riesgo.",
           ],
         },
         {
-          titulo: "Baja y cancelación",
+          titulo: "Cambios",
           parrafos: [
-            "Podés dejar de usar la App en cualquier momento y solicitar la eliminación de tu cuenta y datos escribiendo al contacto indicado.",
-            "Podemos suspender cuentas que incumplan estos términos o que representen un riesgo para el servicio o para terceros.",
+            "Podemos modificar estos términos para reflejar cambios legales o técnicos. La versión vigente quedará publicada en esta página con su fecha. El uso posterior a un cambio relevante implica aceptación de la nueva versión.",
           ],
         },
         {
@@ -109,12 +135,15 @@ export default function TerminosPage() {
           parrafos: [
             <>
               Consultas sobre estos términos:{" "}
-              <a className="font-medium text-accent hover:underline" href={`mailto:${TITULAR.email}`}>
+              <a
+                className="font-medium text-accent hover:underline"
+                href={`mailto:${TITULAR.email}`}
+              >
                 {TITULAR.email}
               </a>
               .
             </>,
-            `Titular: ${TITULAR.nombre} — ${TITULAR.domicilio} — ${TITULAR.cuit}.`,
+            `Titular: ${TITULAR.nombre} — ${TITULAR.domicilio} — CUIL ${TITULAR.cuil}. Instagram: ${TITULAR.instagram}.`,
           ],
         },
       ]}

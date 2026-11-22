@@ -641,16 +641,19 @@ export default function PerfilPage() {
             <div>
               <h2 className="text-h3 text-ink">Privacidad y Seguridad de Datos</h2>
               <p className="mt-1 text-sm leading-relaxed text-ink-2">
-                Tus ventas, clientes y ganancias están encriptados. El
-                Superadministrador del sistema NO tiene acceso a tu contabilidad,
-                solo al estado de tu suscripción.
+                Tus datos se transmiten por HTTPS y se separan por negocio
+                mediante RLS. No usamos cifrado de extremo a extremo: la copia
+                local del dispositivo no está cifrada. La Bóveda de Contabilidad
+                agrega un PIN y, si lo activás, biometría local como control de
+                acceso, no como cifrado de la base.
               </p>
             </div>
           </div>
           <p className="flex items-center gap-2 rounded-md border border-accent/20 bg-accent-soft/40 px-3 py-2 text-xs text-ink-2">
             <ShieldCheck aria-hidden="true" className="h-4 w-4 shrink-0 text-accent" />
-            Tus datos financieros están aislados por negocio mediante RLS. El
-            soporte técnico solo puede ver el estado de la cuenta.
+            El superadmin no accede de forma permanente a tu contabilidad. Solo
+            puede abrir una sesión temporal de soporte con tu aprobación y un
+            código de un solo uso; dura 15 minutos y queda auditada.
           </p>
         </div>
       </Card>
@@ -665,8 +668,16 @@ export default function PerfilPage() {
           Términos
         </Link>{" "}
         ·{" "}
-        <Link href="/aviso-legal" className="underline">
+        <Link href="/privacidad" className="underline">
           Privacidad
+        </Link>{" "}
+        ·{" "}
+        <Link href="/cookies" className="underline">
+          Cookies
+        </Link>{" "}
+        ·{" "}
+        <Link href="/aviso-legal" className="underline">
+          Aviso legal
         </Link>
       </p>
     </div>

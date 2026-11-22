@@ -123,13 +123,13 @@ test("el superadmin solo entra a su panel; el resto no entra al panel", () => {
 
 test("perfil y legales están siempre permitidos", () => {
   for (const rol of ["admin", "empleado", "revendedor", "superadmin"] as const) {
-    for (const ruta of ["/perfil", "/cuenta", "/suscripcion", "/terminos", "/aviso-legal"]) {
+    for (const ruta of ["/perfil", "/cuenta", "/suscripcion", "/terminos", "/aviso-legal", "/privacidad", "/cookies"]) {
       assert.equal(rutaPermitida(rol, ruta), true, `${rol} en ${ruta}`);
     }
   }
 
   // Aun sin rol resuelto, perfil y legales no dependen de la membresía.
-  for (const ruta of ["/perfil", "/cuenta", "/suscripcion", "/terminos", "/aviso-legal"]) {
+  for (const ruta of ["/perfil", "/cuenta", "/suscripcion", "/terminos", "/aviso-legal", "/privacidad", "/cookies"]) {
     assert.equal(rutaPermitida(null, ruta), true, `sin rol en ${ruta}`);
   }
 
