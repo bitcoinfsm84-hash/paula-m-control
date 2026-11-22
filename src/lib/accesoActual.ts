@@ -1,4 +1,4 @@
-import { normalizarTemaCatalogo, type TemaCatalogo } from "./temaCatalogo.ts";
+import { normalizarModoCatalogo, normalizarTemaCatalogo, type TemaCatalogo, type ModoCatalogo } from "./temaCatalogo.ts";
 import type { RolEfectivo, RolNegocio } from "@/types/models";
 
 /**
@@ -46,6 +46,8 @@ export interface Acceso {
   logoUrl?: string | null;
   /** Tema visual del catálogo público (Fase 18). */
   temaCatalogo?: TemaCatalogo | null;
+  /** Fase 70: modo por defecto del catálogo (día/noche). */
+  modoCatalogo?: ModoCatalogo | null;
   /** Instagram configurado por el negocio (Fase 34). */
   instagramUrl?: string | null;
   /** Texto de envíos del catálogo (Fase 52). */
@@ -210,7 +212,8 @@ export function setAccesoActual(siguiente: Acceso | null): void {
       anterior.slug === siguiente.slug &&
       anterior.telefono === siguiente.telefono &&
       anterior.logoUrl === siguiente.logoUrl &&
-      anterior.temaCatalogo === siguiente.temaCatalogo)
+      anterior.temaCatalogo === siguiente.temaCatalogo &&
+      anterior.modoCatalogo === siguiente.modoCatalogo)
   ) {
     return;
   }
@@ -277,6 +280,7 @@ export function deserializarAcceso(valor: string | null | undefined): Acceso | n
           ? datos.logoUrl
           : null,
       temaCatalogo: normalizarTemaCatalogo(datos.temaCatalogo),
+      modoCatalogo: normalizarModoCatalogo(datos.modoCatalogo),
       activo: datos.activo !== false,
       fuente: "cache",
       consultadoEn:

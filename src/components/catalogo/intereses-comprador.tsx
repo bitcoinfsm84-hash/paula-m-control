@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Heart, Search, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,17 @@ import {
   normalizarIntereses,
   type InteresesComprador as Intereses,
 } from "./intereses";
+import {
+  combinarCategorias,
+  expandirIntencion,
+  type ProductoIntencion,
+} from "@/lib/interesesCatalogo";
+
+export interface SeleccionIntereses {
+  categorias: string[];
+  palabrasClave: string[];
+  etiqueta: string | null;
+}
 
 /**
  * Formulario opcional de intereses del comprador (Fase 58 / P4).
@@ -27,6 +38,7 @@ import {
  */
 export function InteresesComprador({
   categorias,
+  productos = [],
   onVerInteres,
   onVerTodo,
   abiertoInicial = false,
@@ -34,8 +46,10 @@ export function InteresesComprador({
 }: {
   /** Categorías disponibles en la vidriera. */
   categorias: string[];
-  /** Aplica el filtro con las categorías elegidas. */
-  onVerInteres: (categorias: string[]) => void;
+  /** Productos visibles, para el fallback de intención por nombre. */
+  productos?: ProductoIntencion[];
+  /** Aplica categorías + palabras clave inferidas. */
+  onVerInteres: (seleccion: SeleccionIntereses) => void;
   /** Quita el filtro y muestra todo el catálogo. */
   onVerTodo: () => void;
   /** En una hoja/modal conviene arrancar con el formulario visible. */
@@ -48,6 +62,21 @@ export function InteresesComprador({
   const [texto, setTexto] = useState("");
   const [elegidas, setElegidas] = useState<string[]>([]);
   const [abierto, setAbierto] = useState(abiertoInicial);
+  const [excluidas, setExcluidas] = useState<string[]>([]);
+
+  const expansion = useMemo(
+    () => expandirIntencion(texto, categorias, productos),
+    [texto, categorias, productos],
+  );
+
+  useEffect(() => {
+    setExcluidas([]);
+  }, [texto]);
+
+  const inferidas = expansion.categorias.filter(
+    (categoria) => !excluidas.includes(categoria),
+  );
+  const categoriasFinales = combinarCategorias(elegidas, inferidas);
 
   useEffect(() => {
     const guardados = leerIntereses();
@@ -188,6 +217,54 @@ export function InteresesComprador({
         </p>
       </div>
 
+      {texto.trim() ? (
+        <div className="mt-3 rounded-lg border border-accent/30 bg-accent-soft/35 px-3 py-2">
+          <p className="text-xs font-semibold text-ink">
+            {expansion.etiqueta
+              ? `Detectamos: ${expansion.etiqueta}`
+              : "Interpretamos tu búsqueda"}
+          </p>
+          {expansion.categorias.length > 0 ? (
+            <>
+              <p className="mt-0.5 text-[11px] text-ink-2">
+                Ideas disponibles en este catálogo. Podés sumar o quitar:
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {expansion.categorias.map((categoria) => {
+                  const excluida = excluidas.includes(categoria);
+                  return (
+                    <button
+                      key={categoria}
+                      type="button"
+                      aria-pressed={!excluida}
+                      onClick={() =>
+                        setExcluidas((actual) =>
+                          actual.includes(categoria)
+                            ? actual.filter((valor) => valor !== categoria)
+                            : [...actual, categoria],
+                        )
+                      }
+                      className={
+                        excluida
+                          ? "focus-ring rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-3 line-through"
+                          : "focus-ring rounded-full border border-accent bg-accent px-2.5 py-1 text-xs font-semibold text-surface"
+                      }
+                    >
+                      {categoria}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <p className="mt-0.5 text-[11px] text-ink-2">
+              No encontramos una categoría exacta. Probá con una frase más
+              simple o elegí una categoría de la lista.
+            </p>
+          )}
+        </div>
+      ) : null}
+
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           type="button"
@@ -204,9 +281,13 @@ export function InteresesComprador({
           size="sm"
           onClick={() => {
             setAbierto(false);
-            onVerInteres(elegidas);
+            onVerInteres({
+              categorias: categoriasFinales,
+              palabrasClave: expansion.palabrasClave,
+              etiqueta: expansion.etiqueta,
+            });
           }}
-          disabled={elegidas.length === 0}
+          disabled={!hayAlgo}
           iconLeft={<Search aria-hidden="true" className="h-4 w-4" />}
         >
           Ver lo que me interesa

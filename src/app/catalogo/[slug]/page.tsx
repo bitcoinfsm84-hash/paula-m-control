@@ -161,7 +161,7 @@ export default async function CatalogoPublicoPage({
     favoritosPublicos.estado === "ok" ? favoritosPublicos.productos : [];
 
   return (
-    <TemaCatalogo tema={negocio.tema_catalogo}>
+    <TemaCatalogo tema={negocio.tema_catalogo} modoInicial={negocio.modo_catalogo} slug={negocio.slug}>
       <div className="pb-4 sm:pb-6">
       <EncabezadoCatalogo
         negocio={negocio}

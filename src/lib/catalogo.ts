@@ -51,6 +51,8 @@ export interface NegocioCatalogo {
   logo_url: string | null;
   /** Tema visual fijado por el negocio para su catálogo público (Fase 18). */
   tema_catalogo?: string | null;
+  /** Modo día/noche por defecto del catálogo (Fase 70). */
+  modo_catalogo?: "dia" | "noche" | null;
   /** Instagram configurado por la dueña (Fase 34). */
   instagram_url?: string | null;
   /** Fase 52: texto de envíos editable (default si está vacío). */

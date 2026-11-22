@@ -22,8 +22,9 @@ import {
 } from "./carrito";
 import { CarritoConsulta } from "./carrito-consulta";
 import { useCarritoCatalogo } from "./useCarritoCatalogo";
-import { InteresesComprador } from "./intereses-comprador";
-import { filtrarPorIntereses, leerIntereses } from "./intereses";
+import { InteresesComprador, type SeleccionIntereses } from "./intereses-comprador";
+import { leerIntereses } from "./intereses";
+import { filtrarPorIntencion } from "@/lib/interesesCatalogo";
 import { conteosPorFiltro, filtrosVisibles, textoVacioFiltro } from "./filtros";
 import { SugerenciaDiscreta } from "./sugerencia-discreta";
 import { sugerenciasDe } from "./sugerencias";
@@ -122,6 +123,8 @@ export function VidrieraCatalogo({
   const [contadosLocales, setContadosLocales] = useState<Set<string>>(new Set());
   // P4: categorías elegidas en "¿Qué estás buscando?" (sólo en esta visita).
   const [categoriasInteres, setCategoriasInteres] = useState<string[]>([]);
+  const [palabrasClaveInteres, setPalabrasClaveInteres] = useState<string[]>([]);
+  const [etiquetaInteres, setEtiquetaInteres] = useState<string | null>(null);
   // P5c-bis: intereses guardados para la micro-sugerencia.
   const [interesesGuardados, setInteresesGuardados] = useState<string[]>([]);
   // Fase 58: combo abierto en el modal público.
@@ -190,7 +193,10 @@ export function VidrieraCatalogo({
       ? visibles.filter((producto) => favoritosSet.has(producto.id))
       : visibles;
     // P4: "Ver lo que me interesa" filtra por las categorías elegidas.
-    const porInteres = filtrarPorIntereses(base, { categorias: categoriasInteres });
+    const porInteres = filtrarPorIntencion(base, {
+      categorias: categoriasInteres,
+      palabrasClave: palabrasClaveInteres,
+    });
     return filtrarPorPromocion(
       filtrarCatalogo(porInteres, busqueda, categoria),
       filtroRapido,
@@ -203,6 +209,7 @@ export function VidrieraCatalogo({
     soloGuardados,
     favoritosSet,
     categoriasInteres,
+    palabrasClaveInteres,
   ]);
 
   // F3a: búsqueda sin resultados (sólo texto, sin filtros de categoría/etiqueta).
@@ -267,6 +274,8 @@ export function VidrieraCatalogo({
     setFiltroRapido(null);
     setSoloGuardados(false);
     setCategoriasInteres([]);
+    setPalabrasClaveInteres([]);
+    setEtiquetaInteres(null);
   };
 
   /** Buscar o elegir categoría invalida atajos que podían dejar la grilla vacía. */
@@ -275,6 +284,8 @@ export function VidrieraCatalogo({
     setFiltroRapido(null);
     setSoloGuardados(false);
     setCategoriasInteres([]);
+    setPalabrasClaveInteres([]);
+    setEtiquetaInteres(null);
   };
 
   const elegirCategoria = (nombre: string | null) => {
@@ -282,6 +293,8 @@ export function VidrieraCatalogo({
     setFiltroRapido(null);
     setSoloGuardados(false);
     setCategoriasInteres([]);
+    setPalabrasClaveInteres([]);
+    setEtiquetaInteres(null);
     setMenuCategorias(false);
   };
 
@@ -476,7 +489,7 @@ export function VidrieraCatalogo({
               ? `${visibles.length} productos`
               : `${filtrados.length} de ${visibles.length}`}
           </p>
-          {categoria || filtroRapido || soloGuardados || categoriasInteres.length > 0 ? (
+          {categoria || filtroRapido || soloGuardados || categoriasInteres.length > 0 || palabrasClaveInteres.length > 0 ? (
             <button
               type="button"
               onClick={limpiarFiltros}
@@ -579,17 +592,28 @@ export function VidrieraCatalogo({
         ) : null}
       </div>
 
-      {categoriasInteres.length > 0 ? (
+      {categoriasInteres.length > 0 || palabrasClaveInteres.length > 0 ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/40 bg-accent-soft/40 px-3 py-2 text-sm">
-          <span className="text-ink-2">
-            Mostrando lo que te interesa:{" "}
-            <span className="font-semibold text-ink">
-              {categoriasInteres.join(", ")}
-            </span>
+          <span className="min-w-0 text-ink-2">
+            Mostrando lo que te interesa
+            {etiquetaInteres ? `: ${etiquetaInteres}` : ""}
+            {categoriasInteres.length > 0 ? (
+              <span className="font-semibold text-ink">
+                {" · "}
+                {categoriasInteres.slice(0, 4).join(", ")}
+                {categoriasInteres.length > 4
+                  ? ` y ${categoriasInteres.length - 4} más`
+                  : ""}
+              </span>
+            ) : null}
           </span>
           <button
             type="button"
-            onClick={() => setCategoriasInteres([])}
+            onClick={() => {
+              setCategoriasInteres([]);
+              setPalabrasClaveInteres([]);
+              setEtiquetaInteres(null);
+            }}
             className="focus-ring rounded-md px-2 py-1 text-sm font-semibold text-accent hover:underline"
           >
             Ver todo el catálogo
@@ -729,21 +753,29 @@ export function VidrieraCatalogo({
         open={interesesAbiertos}
         onClose={() => setInteresesAbiertos(false)}
         title="¿Qué estás buscando?"
-        description="Elegí categorías y te mostramos lo que te interesa. Se guarda sólo en este dispositivo."
+        description="Elegí categorías o contanos una ocasión; te mostramos ideas reales del catálogo. Se guarda sólo en este dispositivo."
       >
         <InteresesComprador
           key={interesesAbiertos ? "abierto" : "cerrado"}
           abiertoInicial
           onCerrar={() => setInteresesAbiertos(false)}
           categorias={categorias}
-          onVerInteres={(elegidas) => {
-            setCategoriasInteres(elegidas);
+          productos={visibles.map((producto) => ({
+            nombre: producto.nombre,
+            categoria: producto.categoria,
+          }))}
+          onVerInteres={(seleccion: SeleccionIntereses) => {
+            setCategoriasInteres(seleccion.categorias);
+            setPalabrasClaveInteres(seleccion.palabrasClave);
+            setEtiquetaInteres(seleccion.etiqueta);
             setSoloGuardados(false);
             setInteresesAbiertos(false);
             irASeccion(SECCIONES_CATALOGO.productos);
           }}
           onVerTodo={() => {
             setCategoriasInteres([]);
+    setPalabrasClaveInteres([]);
+    setEtiquetaInteres(null);
             setInteresesAbiertos(false);
             irASeccion(SECCIONES_CATALOGO.productos);
           }}

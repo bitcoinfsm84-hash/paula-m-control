@@ -337,6 +337,34 @@
     --success-soft: 228 238 231;
   }
 
+  /*
+   * Modo día/noche del catálogo. El visitante puede pisar el modo por defecto
+   * del negocio sólo en su dispositivo. El modo día de la paleta Noir necesita
+   * una variante clara propia para no heredar el negro histórico de esa paleta.
+   */
+  body:has([data-catalogo-modo="dia"]) {
+    color-scheme: light;
+  }
+
+  body:has([data-catalogo-modo="noche"]) {
+    color-scheme: dark;
+  }
+
+  body:has([data-catalogo-tema="noir"][data-catalogo-modo="dia"]) {
+    color-scheme: light;
+    --paper: 239 237 231;
+    --surface: 250 248 243;
+    --surface-2: 230 226 216;
+    --ink: 20 19 18;
+    --ink-2: 78 73 64;
+    --ink-3: 120 113 100;
+    --line: 213 208 196;
+    --line-strong: 189 182 166;
+    --accent: 138 106 47;
+    --accent-ink: 104 78 30;
+    --accent-soft: 243 235 216;
+  }
+
   .catalogo-card {
     background-color: #ffffff;
   }

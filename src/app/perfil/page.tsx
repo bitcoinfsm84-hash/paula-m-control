@@ -24,8 +24,11 @@ import { BiometriaConfig } from "@/components/perfil/biometria-config";
 import { comprimirFoto } from "@/lib/imagen";
 import { initials } from "@/lib/format";
 import {
+  MODOS_CATALOGO,
+  MODO_CATALOGO_DEFAULT,
   TEMAS_CATALOGO,
   TEMA_CATALOGO_DEFAULT,
+  type ModoCatalogo,
   type TemaCatalogo,
 } from "@/lib/temaCatalogo";
 
@@ -47,6 +50,7 @@ interface FormularioPerfil {
   perfilFoto: string;
   logoNegocio: string;
   temaCatalogo: TemaCatalogo;
+  modoCatalogo: ModoCatalogo;
 }
 
 const VACIO: FormularioPerfil = {
@@ -61,6 +65,7 @@ const VACIO: FormularioPerfil = {
   perfilFoto: "",
   logoNegocio: "",
   temaCatalogo: TEMA_CATALOGO_DEFAULT,
+  modoCatalogo: MODO_CATALOGO_DEFAULT,
 };
 
 export default function PerfilPage() {
@@ -92,6 +97,7 @@ export default function PerfilPage() {
       perfilFoto: settings.perfilFoto,
       logoNegocio: "",
       temaCatalogo: negocio.temaCatalogo,
+      modoCatalogo: negocio.modoCatalogo,
     });
   }, [isLoading, settings]);
 
@@ -117,6 +123,7 @@ export default function PerfilPage() {
       enviosTexto: negocio.enviosTexto ?? actual.enviosTexto,
       logoNegocio: negocio.logoUrl ?? "",
       temaCatalogo: negocio.temaCatalogo,
+      modoCatalogo: negocio.modoCatalogo,
     }));
   }, [
     negocio.nombre,
@@ -124,6 +131,8 @@ export default function PerfilPage() {
     negocio.logoUrl,
     negocio.instagramUrl,
     negocio.enviosTexto,
+    negocio.temaCatalogo,
+    negocio.modoCatalogo,
   ]);
 
   const cambiar = (campo: keyof FormularioPerfil, valor: string) => {
@@ -194,6 +203,7 @@ export default function PerfilPage() {
           telefono: form.negocioTelefono.trim(),
           logoUrl: form.logoNegocio.trim(),
           temaCatalogo: form.temaCatalogo,
+          modoCatalogo: form.modoCatalogo,
           // F1: el Instagram estaba en el formulario pero no se guardaba.
           instagramUrl: form.instagramUrl.trim(),
           enviosTexto: form.enviosTexto.trim(),
@@ -572,6 +582,29 @@ export default function PerfilPage() {
                   className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
                 />
               </div>
+            </Field>
+
+            <Field
+              label="Modo por defecto del catálogo"
+              htmlFor="perfil-modo-catalogo"
+              hint="El catálogo abre en este modo. El visitante puede cambiarlo en su navegador sin alterar la configuración del negocio."
+            >
+              <select
+                id="perfil-modo-catalogo"
+                value={form.modoCatalogo}
+                onChange={(e) =>
+                  cambiar("modoCatalogo", e.target.value as ModoCatalogo)
+                }
+                disabled={!esAdmin}
+                aria-label="Modo por defecto del catálogo público"
+                className="focus-ring h-11 w-full appearance-none rounded-md border border-line bg-surface px-3 text-body text-ink transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {MODOS_CATALOGO.map((modo) => (
+                  <option key={modo.id} value={modo.id}>
+                    {modo.label}
+                  </option>
+                ))}
+              </select>
             </Field>
 
             <p className="text-xs text-ink-3">

@@ -1,4 +1,4 @@
-import type { TemaCatalogo } from "@/lib/temaCatalogo";
+import type { TemaCatalogo, ModoCatalogo } from "@/lib/temaCatalogo";
 import {
   esEmailValido,
   limpiarSlug,
@@ -586,6 +586,8 @@ export interface DatosNegocio {
   logoUrl?: string | null;
   /** Fase 18: tema forzado del catálogo público. */
   temaCatalogo?: TemaCatalogo;
+  /** Fase 70: modo día/noche por defecto del catálogo. */
+  modoCatalogo?: ModoCatalogo;
   /** Fase 34: Instagram del catálogo público. */
   instagramUrl?: string | null;
   /** Fase 52: texto de envíos del catálogo (default si está vacío). */
@@ -660,6 +662,9 @@ export async function actualizarNegocio(
   if (datos.temaCatalogo !== undefined) {
     parche.tema_catalogo = datos.temaCatalogo;
   }
+  if (datos.modoCatalogo !== undefined) {
+    parche.modo_catalogo = datos.modoCatalogo;
+  }
   if (datos.instagramUrl !== undefined) {
     parche.instagram_url = (datos.instagramUrl ?? "").trim() || null;
   }
@@ -688,6 +693,7 @@ export async function actualizarNegocio(
     const sinLogo = { ...parche };
     delete sinLogo.logo_url;
     delete sinLogo.tema_catalogo;
+    delete sinLogo.modo_catalogo;
     delete sinLogo.instagram_url;
     delete sinLogo.envios_texto;
     resultado = await guardar(sinLogo);

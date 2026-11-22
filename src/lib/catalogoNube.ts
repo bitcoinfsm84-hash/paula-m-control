@@ -12,7 +12,7 @@ import {
 } from "./catalogo.ts";
 import { getSupabasePublico } from "./supabase/publico.ts";
 import { normalizarGaleria } from "./galeriaProducto.ts";
-import { normalizarTemaCatalogo } from "./temaCatalogo.ts";
+import { normalizarModoCatalogo, normalizarTemaCatalogo } from "./temaCatalogo.ts";
 
 /**
  * Lectura del catálogo público contra las RPC de Supabase.
@@ -97,6 +97,7 @@ function parseNegocio(valor: unknown): NegocioCatalogo | null {
     telefono: texto(fila.telefono),
     logo_url: texto(fila.logo_url),
     tema_catalogo: normalizarTemaCatalogo(fila.tema_catalogo),
+    modo_catalogo: normalizarModoCatalogo(fila.modo_catalogo),
     instagram_url: texto(fila.instagram_url),
     envios_texto: texto(fila.envios_texto)?.slice(0, 120) ?? null,
   };

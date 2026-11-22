@@ -29,7 +29,7 @@ import {
   sincronizarAcceso,
 } from "@/lib/accesoNube";
 import { reclamarInvitacionPendiente } from "@/lib/negocioNube";
-import { normalizarTemaCatalogo, type TemaCatalogo } from "@/lib/temaCatalogo";
+import { normalizarModoCatalogo, normalizarTemaCatalogo, type ModoCatalogo, type TemaCatalogo } from "@/lib/temaCatalogo";
 import { normalizarModulos, type ModulosNegocio } from "@/lib/modulosNube";
 import { getSupabaseSessionConTiempo } from "@/lib/supabase/client";
 
@@ -76,6 +76,8 @@ export interface AccesoContextValue {
   telefono: string | null;
   /** Tema forzado del catálogo público (Fase 18). */
   temaCatalogo: TemaCatalogo;
+  /** Modo por defecto del catálogo (Fase 70). */
+  modoCatalogo: ModoCatalogo;
   userId: string | null;
   // Atajos de permisos, para no repetir `puedeVerBalance(acceso?.rol)`.
   esAdmin: boolean;
@@ -100,6 +102,7 @@ export interface NegocioAcceso {
   slug: string | null;
   logoUrl: string | null;
   temaCatalogo: TemaCatalogo;
+  modoCatalogo: ModoCatalogo;
   instagramUrl: string | null;
   enviosTexto: string | null;
   modulos: ModulosNegocio;
@@ -113,6 +116,7 @@ function negocioDe(acceso: Acceso | null): NegocioAcceso {
     slug: acceso?.slug ?? null,
     logoUrl: acceso?.logoUrl ?? null,
     temaCatalogo: normalizarTemaCatalogo(acceso?.temaCatalogo),
+    modoCatalogo: normalizarModoCatalogo(acceso?.modoCatalogo),
     instagramUrl: acceso?.instagramUrl ?? null,
     enviosTexto: acceso?.enviosTexto ?? null,
     modulos: normalizarModulos(acceso?.modulos),
@@ -147,6 +151,7 @@ function calcularValor(
     slug: acceso?.slug ?? null,
     telefono: acceso?.telefono ?? null,
     temaCatalogo: normalizarTemaCatalogo(acceso?.temaCatalogo),
+    modoCatalogo: normalizarModoCatalogo(acceso?.modoCatalogo),
     userId: acceso?.userId ?? null,
     esAdmin: esAdmin(rol),
     esEmpleado: esEmpleado(rol),

@@ -152,7 +152,7 @@ export default async function ProductoPublicoPage({
       : null;
 
   return (
-    <TemaCatalogo tema={negocio.tema_catalogo}>
+    <TemaCatalogo tema={negocio.tema_catalogo} modoInicial={negocio.modo_catalogo} slug={negocio.slug}>
       <article className="pb-4 sm:pb-6">
       <div className="mb-2">
         <VolverAlCatalogo fallbackHref={urlVolver} />

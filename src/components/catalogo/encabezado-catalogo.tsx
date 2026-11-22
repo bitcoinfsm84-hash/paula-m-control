@@ -5,6 +5,7 @@ import { linkWhatsappNegocio, type NegocioCatalogo } from "@/lib/catalogo";
 import { cn } from "@/lib/utils";
 import { LogoNegocio } from "./logo-negocio";
 import { textoProductos } from "./helpers";
+import { BotonModoCatalogo } from "./tema-catalogo";
 
 export interface EncabezadoCatalogoProps {
   negocio: NegocioCatalogo;
@@ -49,6 +50,7 @@ export function EncabezadoCatalogo({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
+          <BotonModoCatalogo />
           {instagram ? (
             <a
               href={instagram}

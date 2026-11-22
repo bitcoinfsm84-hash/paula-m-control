@@ -1,6 +1,6 @@
 import { db } from "@/db/dexie";
 import { leerSettings } from "@/lib/settingsLocal";
-import { normalizarTemaCatalogo } from "@/lib/temaCatalogo";
+import { normalizarModoCatalogo, normalizarTemaCatalogo } from "@/lib/temaCatalogo";
 import { normalizarModulos } from "@/lib/modulosNube";
 import {
   ACCESO_SETTINGS_KEY,
@@ -56,6 +56,8 @@ interface RelacionNegocio {
   logo_url?: string | null;
   /** Fase 18: tema forzado del catálogo público. */
   tema_catalogo?: string | null;
+  /** Fase 70: modo día/noche por defecto del catálogo. */
+  modo_catalogo?: string | null;
   /** Fase 24: feature flags por negocio. */
   modulos?: unknown;
   /** Fase 34: Instagram público. */
@@ -194,6 +196,8 @@ async function leerMembresia(
   // todavía no tiene esas columnas, la app debe seguir resolviendo el rol, así
   // que se reintenta con cada nivel de detalle hasta quedar en el mínimo.
   const completo =
+    "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modo_catalogo, modulos, instagram_url)";
+  const sinModo =
     "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modulos, instagram_url)";
   const sinTema =
     "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, modulos, instagram_url)";
@@ -202,6 +206,9 @@ async function leerMembresia(
   const minimo = "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio)";
 
   let resultado = await consultar(completo);
+  if (resultado.error && esColumnaInexistente(resultado.error)) {
+    resultado = await consultar(sinModo);
+  }
   if (resultado.error && esColumnaInexistente(resultado.error)) {
     resultado = await consultar(sinTema);
   }
@@ -331,6 +338,7 @@ function accesoDesdeMembresia(
         ? negocio.logo_url
         : null,
     temaCatalogo: normalizarTemaCatalogo(negocio?.tema_catalogo),
+    modoCatalogo: normalizarModoCatalogo(negocio?.modo_catalogo),
     instagramUrl:
       typeof negocio?.instagram_url === "string" && negocio.instagram_url
         ? negocio.instagram_url
