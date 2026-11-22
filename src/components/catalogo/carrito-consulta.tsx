@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Copy, MessageCircle, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { Copy, Gift, MessageCircle, Minus, Plus, ShoppingBag, Sparkles, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -23,6 +23,12 @@ import {
   type NegocioCatalogo,
 } from "@/lib/catalogo";
 import { formatMoney } from "@/lib/format";
+import { proponerComboNube } from "@/lib/combosNube";
+import {
+  DESCUENTO_COMBO_SUGERIDO,
+  nombrePropuestoCombo,
+  resumenPropuestaCombo,
+} from "@/lib/propuestasCombo";
 
 export interface CarritoConsultaProps {
   open: boolean;
@@ -80,11 +86,15 @@ export function CarritoConsulta({
   const { toast } = useToast();
   const [texto, setTexto] = useState("");
   const [copiado, setCopiado] = useState(false);
+  const [proponiendo, setProponiendo] = useState(false);
+  const [propuestaEnviada, setPropuestaEnviada] = useState(false);
 
   useEffect(() => {
     if (!open) {
       setTexto("");
       setCopiado(false);
+      setProponiendo(false);
+      setPropuestaEnviada(false);
     }
   }, [open]);
 
@@ -95,6 +105,7 @@ export function CarritoConsulta({
   }, [copiado]);
 
   const resumen = resumenCarrito(items, modalidad);
+  const propuestaResumen = resumenPropuestaCombo(items);
   const validacion = validarConsulta(texto);
   const destino = destinoWhatsapp(
     { telefono: negocio.telefono, nombre_negocio: negocio.nombre_negocio },
@@ -122,7 +133,7 @@ export function CarritoConsulta({
   });
 
   const mensaje = validacion.ok
-    ? mensajeConsultaCatalogo({
+    ? `${mensajeConsultaCatalogo({
         items,
         consulta: validacion.texto,
         negocio,
@@ -131,7 +142,11 @@ export function CarritoConsulta({
         modalidad,
         url,
         urlVenta: linkVenta,
-      })
+      })}${
+        items.length >= 2
+          ? `\n\nTambién quiero consultar por estos productos como combo (${DESCUENTO_COMBO_SUGERIDO}% sugerido a acordar).`
+          : ""
+      }`
     : "";
   const whatsapp = validacion.ok && destino ? linkWhatsapp(destino.telefono, mensaje) : null;
 
@@ -151,6 +166,39 @@ export function CarritoConsulta({
         tone: "error",
       });
     }
+  };
+
+  const proponerCombo = async () => {
+    if (items.length < 2 || proponiendo) return;
+    setProponiendo(true);
+    const nombre = nombrePropuestoCombo(items);
+    const resultado = await proponerComboNube({
+      slug: negocio.slug,
+      nombre,
+      items: items.map((item) => ({
+        productoId: item.producto.id,
+        cantidad: item.cantidad,
+      })),
+      descuentoPct: DESCUENTO_COMBO_SUGERIDO,
+    });
+    setProponiendo(false);
+
+    if (!resultado.ok) {
+      toast({
+        title: "No pudimos enviar la propuesta",
+        description: resultado.error ?? "Probá de nuevo en unos segundos.",
+        tone: "error",
+      });
+      return;
+    }
+
+    setPropuestaEnviada(true);
+    toast({
+      title: resultado.repetida ? "Propuesta ya enviada" : "Propuesta enviada",
+      description:
+        "La dueña revisa stock, imagen y descuento. No se publica ni se cobra automáticamente.",
+      tone: "success",
+    });
   };
 
   return (
@@ -295,6 +343,48 @@ export function CarritoConsulta({
               ? `Contado: ${formatMoney(resumen.totalContado)}`
               : `En cuotas: ${formatMoney(resumen.totalCuotas)}`}
           </p>
+        ) : null}
+
+        {items.length >= 2 ? (
+          <div className="rounded-lg border border-accent/30 bg-accent-soft/30 p-3">
+            <div className="flex items-start gap-2">
+              <Sparkles
+                aria-hidden="true"
+                className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+              />
+              <div>
+                <p className="text-sm font-semibold text-ink">
+                  ¿Armamos un combo con estos productos?
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-ink-2">
+                  Podés proponer un{" "}
+                  <strong>{DESCUENTO_COMBO_SUGERIDO}% de descuento</strong> a
+                  acordar. La dueña revisa stock, imagen y precio antes de
+                  publicarlo. <strong>No se publica ni se cobra automáticamente.</strong>
+                </p>
+                <p className="mt-1 text-[11px] text-ink-3 tabular">
+                  Subtotal {formatMoney(propuestaResumen.subtotal)} ·{" "}
+                  {DESCUENTO_COMBO_SUGERIDO}%{" "}
+                  {formatMoney(propuestaResumen.descuento)} · estimado{" "}
+                  {formatMoney(propuestaResumen.total)}
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-2 w-full gap-1.5"
+              onClick={() => void proponerCombo()}
+              loading={proponiendo}
+              disabled={propuestaEnviada}
+              iconLeft={<Gift className="h-4 w-4" aria-hidden="true" />}
+            >
+              {propuestaEnviada
+                ? "Propuesta enviada a la dueña"
+                : "Proponer combo a la dueña"}
+            </Button>
+          </div>
         ) : null}
 
         <div className="space-y-1.5">

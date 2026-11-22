@@ -300,9 +300,108 @@ export interface ComboAdmin {
   etiqueta: string | null;
   descuentoPct: number;
   activo: boolean;
+  /** Fase 72: propuesta creada desde una consulta pública. */
+  origen: "panel" | "consulta";
   items: Array<{ productoId: string; cantidad: number; orden: number }>;
   /** 3.1: estado real en el catálogo público (null si no se pudo verificar). */
   estado: EstadoPublicacion | null;
+}
+
+const CLAVE_PROPUESTA = "pm:combo:propuesta:dispositivo";
+
+export function clavePropuestaCombo(): string {
+  if (typeof window === "undefined") return "servidor";
+  try {
+    const guardada = window.localStorage.getItem(CLAVE_PROPUESTA);
+    if (guardada) return guardada;
+    const nueva =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    window.localStorage.setItem(CLAVE_PROPUESTA, nueva);
+    return nueva;
+  } catch {
+    return "sin-storage";
+  }
+}
+
+/**
+ * Propuesta pública: crea un combo inactivo para que lo revise la dueña.
+ * No publica nada ni modifica stock.
+ */
+export async function proponerComboNube(datos: {
+  slug: string;
+  nombre: string;
+  items: Array<{ productoId: string; cantidad: number }>;
+  descuentoPct?: number;
+}): Promise<{ ok: boolean; id?: string; repetida?: boolean; error?: string }> {
+  const cliente = getSupabasePublico();
+  if (!cliente) return { ok: false, error: "Supabase no configurado." };
+  if (datos.items.length < 2) {
+    return { ok: false, error: "Elegí al menos 2 productos para proponer un combo." };
+  }
+
+  try {
+    const { data, error } = await cliente.rpc("proponer_combo", {
+      p_slug: datos.slug,
+      p_nombre: datos.nombre,
+      p_items: datos.items.map((item) => ({
+        producto_id: item.productoId,
+        cantidad: item.cantidad,
+      })),
+      p_clave: clavePropuestaCombo(),
+      p_descuento_pct: datos.descuentoPct ?? 10,
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        error: esFuncionInexistente(error)
+          ? "Falta aplicar la Fase 72 en Supabase (propuestas de combo)."
+          : error.message,
+      };
+    }
+    const fila = comoObjeto(Array.isArray(data) ? data[0] : data);
+    return {
+      ok: true,
+      id: fila ? texto(fila.id) ?? undefined : undefined,
+      repetida: fila?.repetida === true,
+    };
+  } catch (fallo) {
+    return {
+      ok: false,
+      error: fallo instanceof Error ? fallo.message : "Error de red.",
+    };
+  }
+}
+
+/** Publica una propuesta; la RPC valida que sea la dueña y el stock real. */
+export async function publicarComboNube(
+  id: string,
+  negocioId: string,
+): Promise<ResultadoCombo> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, error: "Supabase no configurado." };
+  try {
+    const { error } = await cliente.rpc("publicar_combo", {
+      p_id: id,
+      p_negocio_id: negocioId,
+    });
+    if (error) {
+      return {
+        ok: false,
+        error: esFuncionInexistente(error)
+          ? "Falta aplicar la Fase 72 en Supabase (publicar_combo)."
+          : error.message,
+      };
+    }
+    return { ok: true };
+  } catch (fallo) {
+    return {
+      ok: false,
+      error: fallo instanceof Error ? fallo.message : "Error de red.",
+    };
+  }
 }
 
 export type MotivoNoPublicado =
@@ -454,7 +553,7 @@ export async function listarCombosNube(negocioId?: string | null): Promise<{
     const consulta = cliente
       .from("combos")
       .select(
-        "id, slug, nombre, descripcion, imagen_url, etiqueta, descuento_pct, activo, combo_items(producto_id, cantidad, orden)",
+        "id, slug, nombre, descripcion, imagen_url, etiqueta, descuento_pct, activo, origen, combo_items(producto_id, cantidad, orden)",
       );
     const { data, error } = negocioFiltro
       ? await consulta.eq("negocio_id", negocioFiltro).order("nombre", { ascending: true })
@@ -499,6 +598,7 @@ export async function listarCombosNube(negocioId?: string | null): Promise<{
           etiqueta: texto(objeto.etiqueta),
           descuentoPct: Math.min(50, Math.max(0, numero(objeto.descuento_pct))),
           activo: objeto.activo !== false,
+          origen: objeto.origen === "consulta" ? "consulta" : "panel",
           items,
           estado: null,
         } satisfies ComboAdmin;

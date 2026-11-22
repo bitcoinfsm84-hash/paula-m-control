@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import {
   consultarCombosPublicos,
   cambiarActivoComboNube,
+  publicarComboNube,
   eliminarComboNube,
   listarCombosNube,
   textoMotivoNoPublicado,
@@ -162,13 +163,22 @@ export default function CombosPage() {
 
   // C2: publicar/ocultar con un clic desde la tarjeta.
   const alternarActivo = async (combo: ComboAdmin) => {
+    if (!negocioId) return;
     const publicar = !combo.activo;
+    if (publicar && combo.origen === "consulta" && !esAdmin) {
+      toast({
+        title: "Sólo la dueña puede publicar propuestas",
+        description:
+          "Podés revisar y editar el borrador; la aprobación final es de la dueña.",
+        tone: "error",
+      });
+      return;
+    }
     setCambiandoActivo(combo.id);
-    const resultado = await cambiarActivoComboNube(
-      combo.id,
-      publicar,
-      negocioId,
-    );
+    const resultado =
+      publicar && combo.origen === "consulta"
+        ? await publicarComboNube(combo.id, negocioId)
+        : await cambiarActivoComboNube(combo.id, publicar, negocioId);
     setCambiandoActivo(null);
 
     if (!resultado.ok) {
@@ -260,6 +270,9 @@ export default function CombosPage() {
                     <h2 className="min-w-0 flex-1 truncate font-semibold text-ink">
                       {combo.nombre}
                     </h2>
+                    {combo.origen === "consulta" ? (
+                      <Badge tone="amber">Propuesta</Badge>
+                    ) : null}
                     {!combo.activo ? (
                       <Badge tone="neutral">Oculto</Badge>
                     ) : combo.estado ? (
@@ -297,7 +310,11 @@ export default function CombosPage() {
                   ) : null}
                   {!combo.activo ? (
                     <p className="text-xs font-medium text-ink-2">
-                      El combo está oculto: activalo para publicarlo.
+                      {combo.origen === "consulta"
+                        ? esAdmin
+                          ? "Propuesta de consulta: revisá stock, precio e imagen y publicala."
+                          : "Propuesta de consulta: la dueña debe aprobarla antes de publicarla."
+                        : "El combo está oculto: activalo para publicarlo."}
                     </p>
                   ) : null}
                   <div className="mt-auto flex flex-wrap items-center justify-end gap-1 border-t border-line pt-2">
@@ -324,7 +341,12 @@ export default function CombosPage() {
                       size="icon"
                       variant="ghost"
                       onClick={() => void alternarActivo(combo)}
-                      disabled={cambiandoActivo === combo.id}
+                      disabled={
+                        cambiandoActivo === combo.id ||
+                        (!combo.activo &&
+                          combo.origen === "consulta" &&
+                          !esAdmin)
+                      }
                       aria-label={
                         combo.activo
                           ? `Ocultar ${combo.nombre}`
