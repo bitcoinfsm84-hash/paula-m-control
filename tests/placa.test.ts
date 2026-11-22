@@ -8,6 +8,7 @@ import {
   nombreArchivoPlaca,
   normalizarWhatsappPlaca,
   resolverLogoPlaca,
+  resumenItemsPlaca,
   textoPiePlaca,
 } from "../src/lib/placa.ts";
 
@@ -164,5 +165,17 @@ test("el pie usa el WhatsApp de la vendedora o del negocio", () => {
   assert.equal(
     textoPiePlaca({ whatsapp: null, vendedor: null, cta: "Escribinos" }).principal,
     "Escribinos",
+  );
+});
+
+test("resumenItemsPlaca lista los productos del combo sin saturar", () => {
+  assert.equal(
+    resumenItemsPlaca(["2× Aritos", "1× Buzo"]),
+    "2× Aritos · 1× Buzo",
+  );
+  assert.equal(resumenItemsPlaca([], 4), "");
+  assert.equal(
+    resumenItemsPlaca(["a", "b", "c", "d"], 2),
+    "a · b · +2 más",
   );
 });

@@ -160,7 +160,7 @@ export function CarruselDestacados({
       <div className="relative">
         <div
           ref={trackRef}
-          className="-mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-0 sm:px-0"
+          className="flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-3 px-3 pb-2 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden sm:scroll-px-0 sm:px-0 overscroll-x-contain touch-pan-x scroll-smooth"
           onTouchStart={pausarPorToque}
         >
           {destacados.map((producto) => {
@@ -176,7 +176,7 @@ export function CarruselDestacados({
             return (
               <div
                 key={producto.id}
-                className="group relative flex w-[85vw] shrink-0 snap-center flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-sm transition duration-[var(--dur)] ease-paper hover:-translate-y-0.5 hover:shadow-md sm:w-[280px]"
+                className="group relative flex w-[85vw] shrink-0 snap-center [scroll-snap-stop:always] flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-sm transition duration-[var(--dur)] ease-paper hover:-translate-y-0.5 hover:shadow-md sm:w-[280px]"
               >
                 <Link
                   href={urlProducto(

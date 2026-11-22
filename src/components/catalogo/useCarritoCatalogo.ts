@@ -36,33 +36,40 @@ export function useCarritoCatalogo(
   const [modalidad, setModalidad] = useState<ModalidadCarrito>("contado");
   const [abierto, setAbierto] = useState(false);
   const hidratado = useRef(false);
+  const sinProductos = productos.length === 0;
 
   // Hidratación inicial (sólo en el cliente, después del montaje).
+  // Si el catálogo todavía no llegó, esperamos: hidratar contra [] borraría
+  // el carrito guardado y la consulta se perdería al recargar.
   useEffect(() => {
+    if (sinProductos) {
+      hidratado.current = false;
+      return;
+    }
     hidratado.current = false;
     const refs = leerRefsCarrito(negocioId);
     setItems(hidratarCarrito(refs, productos));
     hidratado.current = true;
     // `productos` cambia de identidad al navegar; sólo hidratamos al montar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [negocioId]);
+  }, [negocioId, sinProductos]);
 
   // Cuando llega/actualiza el catálogo, rehidratamos cantidades y precios.
   useEffect(() => {
-    if (!hidratado.current) return;
+    if (!hidratado.current || sinProductos) return;
     setItems((actual) => {
       const refs =
         actual.length > 0 ? refsDeCarrito(actual) : leerRefsCarrito(negocioId);
       if (refs.length === 0) return actual;
       return hidratarCarrito(refs, productos);
     });
-  }, [productos, negocioId]);
+  }, [productos, negocioId, sinProductos]);
 
   // Persistimos sólo ids y cantidades.
   useEffect(() => {
-    if (!hidratado.current) return;
+    if (!hidratado.current || sinProductos) return;
     guardarRefsCarrito(negocioId, items);
-  }, [items, negocioId]);
+  }, [items, negocioId, sinProductos]);
 
   const conPlan = useMemo(() => hayPlanEnCarrito(items), [items]);
 

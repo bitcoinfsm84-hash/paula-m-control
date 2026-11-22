@@ -17,6 +17,8 @@ export interface DatosPlaca {
   precio: string;
   /** Detalle corto: cuotas, "−10%", cantidad de productos, etc. */
   detalle?: string | null;
+  /** Productos incluidos (combo): se dibujan en lugar del detalle. */
+  items?: string[] | null;
   /** Imagen principal (URL http(s) o data URL). */
   imagenUrl?: string | null;
   /** Nombre del negocio. */
@@ -77,8 +79,21 @@ export function envolverTexto(
   return lineas.slice(0, maxLineas);
 }
 
-/** Nombre de archivo seguro para la placa. */
-export function nombreArchivoPlaca(nombre: string, formato: FormatoPlaca): string {
+/** Lista compacta de productos para la placa de un combo. */
+export function resumenItemsPlaca(
+  items: readonly string[] | null | undefined,
+  limite = 6,
+): string {
+  const limpios = (items ?? [])
+    .map((item) => String(item ?? "").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const tope = Number.isFinite(limite) && limite > 0 ? Math.trunc(limite) : 6;
+  const visibles = limpios.slice(0, tope);
+  const resto = Math.max(0, limpios.length - visibles.length);
+  return `${visibles.join(" · ")}${resto > 0 ? ` · +${resto} más` : ""}`;
+}
+
+/** Nombre de archivo seguro para la placa. */export function nombreArchivoPlaca(nombre: string, formato: FormatoPlaca): string {
   const base = String(nombre ?? "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -381,11 +396,14 @@ function dibujarPlaca(
   ctx.fillText(String(datos.precio ?? ""), margen, y);
   y += layout.avancePrecio;
 
-  if (datos.detalle) {
+  if (datos.detalle || datos.items?.length) {
     ctx.fillStyle = COLORES.tinta2;
     ctx.font = `500 ${layout.fuenteDetalle}px Arial, sans-serif`;
+    const detalle = datos.items?.length
+      ? `Incluye ${resumenItemsPlaca(datos.items)}`
+      : String(datos.detalle ?? "");
     const lineasDetalle = envolverTexto(
-      datos.detalle,
+      detalle,
       anchoUtil,
       (texto) => ctx.measureText(texto).width,
       layout.maxLineasDetalle,

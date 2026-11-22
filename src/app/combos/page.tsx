@@ -15,6 +15,8 @@ import { useToast } from "@/components/ui/toast";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { SinPermiso } from "@/components/auth/SinPermiso";
 import { ComboModal } from "@/components/combos/combo-modal";
+import { ImagenConRespaldo } from "@/components/catalogo/imagen-con-respaldo";
+import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   consultarCombosPublicos,
@@ -30,6 +32,25 @@ import {
  *
  * Los combos se guardan directo en Supabase: no usan Dexie ni el motor de sync.
  */
+function CombosSkeleton() {
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
+      {[0, 1, 2].map((indice) => (
+        <li key={indice}>
+          <Card className="flex h-full flex-col overflow-hidden">
+            <div className="aspect-square w-full animate-pulse bg-surface-2" />
+            <div className="space-y-2 p-4">
+              <div className="h-4 w-2/3 animate-pulse rounded bg-surface-2" />
+              <div className="h-3 w-1/2 animate-pulse rounded bg-surface-2" />
+              <div className="h-3 w-5/6 animate-pulse rounded bg-surface-2" />
+            </div>
+          </Card>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function CombosPage() {
   const { editarProductos, esAdmin, cargando: cargandoAcceso, negocio } = useAcceso();
   const negocioId = negocio.id;
@@ -206,7 +227,7 @@ export default function CombosPage() {
       ) : null}
 
       {cargando ? (
-        <ListSkeleton rows={3} />
+        <CombosSkeleton />
       ) : combos.length === 0 ? (
         <EmptyState
           icon={Package}
@@ -219,13 +240,14 @@ export default function CombosPage() {
             <li key={combo.id} className="min-w-0">
               <Card className="flex h-full flex-col">
                 {combo.imagenUrl ? (
-                  <div className="aspect-square w-full overflow-hidden rounded-t-lg bg-surface-2">
-                    <img
+                  <div className="relative aspect-square w-full overflow-hidden rounded-t-lg bg-surface-2">
+                    <ImagenConRespaldo
                       src={combo.imagenUrl}
                       alt=""
-                      aria-hidden="true"
+                      respaldo={initials(combo.nombre) || "PM"}
                       loading="lazy"
                       className="h-full w-full object-cover"
+                      respaldoClassName="flex h-full w-full items-center justify-center font-display text-4xl font-semibold text-ink-3"
                     />
                   </div>
                 ) : (

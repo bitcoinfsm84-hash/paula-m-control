@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { CompartirPlaca } from "@/components/catalogo/compartir-placa";
+import { ImagenConRespaldo } from "@/components/catalogo/imagen-con-respaldo";
 import {
   destinoWhatsapp,
   linkWhatsapp,
@@ -213,12 +214,16 @@ export function ComboPublicoModal({
         ) : null}
 
         {combo.imagen_url ? (
-          <img
-            src={combo.imagen_url}
-            alt={combo.nombre}
-            loading="lazy"
-            className="mx-auto aspect-square w-full max-w-[320px] rounded-lg border border-line object-cover"
-          />
+          <div className="relative mx-auto aspect-square w-full max-w-[320px] overflow-hidden rounded-lg border border-line bg-surface-2">
+            <ImagenConRespaldo
+              src={combo.imagen_url}
+              alt={combo.nombre}
+              respaldo={inicialesProductoCombo(combo.nombre)}
+              loading="lazy"
+              className="h-full w-full object-cover"
+              respaldoClassName="flex h-full w-full items-center justify-center font-display text-4xl font-semibold text-ink-3"
+            />
+          </div>
         ) : null}
 
         {itemsSinCuotas.length > 0 ? (
@@ -242,12 +247,13 @@ export function ComboPublicoModal({
                 <div className="flex items-start gap-2">
                   <span className="flex aspect-square h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface-2 text-xs font-bold text-ink-3">
                     {foto ? (
-                      <img
+                      <ImagenConRespaldo
                         src={foto}
                         alt=""
-                        aria-hidden="true"
+                        respaldo={inicialesProductoCombo(linea.producto.nombre)}
                         loading="lazy"
                         className="h-full w-full object-cover"
+                        respaldoClassName="flex h-full w-full items-center justify-center text-xs font-bold text-ink-3"
                       />
                     ) : (
                       inicialesProductoCombo(linea.producto.nombre)
@@ -387,12 +393,13 @@ export function ComboPublicoModal({
                 >
                   <span className="flex aspect-square h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface-2 text-[10px] font-bold text-ink-3">
                     {foto ? (
-                      <img
+                      <ImagenConRespaldo
                         src={foto}
                         alt=""
-                        aria-hidden="true"
+                        respaldo={inicialesProductoCombo(producto.nombre)}
                         loading="lazy"
                         className="h-full w-full object-cover"
+                        respaldoClassName="flex h-full w-full items-center justify-center text-[10px] font-bold text-ink-3"
                       />
                     ) : (
                       inicialesProductoCombo(producto.nombre)
@@ -492,10 +499,11 @@ export function ComboPublicoModal({
         nombre: combo.nombre,
         precio: `Desde ${formatMoney(
           totalCombo(lineasDesdeCombo(combo, catalogo), combo.descuento_pct).total,
-        )}`,
-        detalle: `${combo.items.length} productos${
-          combo.descuento_pct > 0 ? ` · −${combo.descuento_pct}%` : ""
-        }`,
+        )}${combo.descuento_pct > 0 ? ` · −${combo.descuento_pct}%` : ""}`,
+        items: combo.items.map((item) =>
+          `${item.cantidad > 1 ? `${item.cantidad}× ` : ""}${item.nombre}`,
+        ),
+        detalle: null,
         imagenUrl: combo.imagen_url ?? combo.items[0]?.imagen_url ?? null,
         negocio: negocio.nombre_negocio,
         vendedor: vendedorNombre,

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, Heart, Layers, Package, Search, SearchX, ShoppingBag, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown, Heart, Layers, Search, SearchX, ShoppingBag, Sparkles, X } from "lucide-react";
 
 import {
   categoriasCatalogo,
@@ -24,10 +24,12 @@ import { CarritoConsulta } from "./carrito-consulta";
 import { useCarritoCatalogo } from "./useCarritoCatalogo";
 import { InteresesComprador } from "./intereses-comprador";
 import { filtrarPorIntereses, leerIntereses } from "./intereses";
-import { conteosPorFiltro, textoVacioFiltro } from "./filtros";
+import { conteosPorFiltro, filtrosVisibles, textoVacioFiltro } from "./filtros";
 import { SugerenciaDiscreta } from "./sugerencia-discreta";
 import { sugerenciasDe } from "./sugerencias";
 import { ComboPublicoModal } from "./combo-publico";
+import { CombosPublicos } from "./combos-publicos";
+import { BotonSubir } from "./boton-subir";
 import { SondeoDemanda } from "./sondeo-demanda";
 import { TiraFavoritos } from "./tira-favoritos";
 import type { SondeoPublico } from "@/lib/sondeos";
@@ -35,7 +37,7 @@ import { registrarFavoritoPublico, favoritoYaContadoEnEsteDispositivo } from "@/
 import { contarFavoritos } from "@/lib/favoritosContador";
 import { registrarBusquedaPublica } from "@/lib/radarNube";
 import type { ProductoFavorito } from "@/lib/favoritosNube";
-import { lineasDesdeCombo, totalCombo, type ComboCatalogo } from "@/lib/combos";
+import type { ComboCatalogo } from "@/lib/combos";
 import { TarjetaProducto } from "./tarjeta-producto";
 import { CarruselDestacados } from "./CarruselDestacados";
 
@@ -210,6 +212,10 @@ export function VidrieraCatalogo({
   // Fase 50: cuántos productos hay detrás de cada chip, para no mostrar botones
   // que llevan a una grilla vacía sin explicación.
   const conteos = useMemo(() => conteosPorFiltro(visibles), [visibles]);
+  const filtrosDisponibles = useMemo(
+    () => filtrosVisibles(conteos, filtroRapido),
+    [conteos, filtroRapido],
+  );
   const vacio = textoVacioFiltro(filtroRapido);
   // P5c-bis: una sola micro-sugerencia, siempre con datos reales.
   const sugerencia = useMemo(
@@ -272,49 +278,13 @@ export function VidrieraCatalogo({
         referido={referido}
       />
 
+      {/* Accesos rápidos: separados de los filtros de productos. */}
       <div
         className="mt-5 flex flex-wrap items-center gap-2"
         role="group"
-        aria-label="Filtros rápidos"
+        aria-label="Accesos rápidos"
       >
-        {conteos.map((filtro) => {
-          const activo = filtroRapido === filtro.valor;
-          const sinResultados = filtro.valor !== null && filtro.cantidad === 0;
-          const deshabilitado = sinResultados && !activo;
-
-          return (
-            <button
-              key={filtro.etiqueta}
-              type="button"
-              aria-pressed={activo}
-              disabled={deshabilitado}
-              title={
-                deshabilitado ? "Sin productos con esta etiqueta" : undefined
-              }
-              onClick={() => setFiltroRapido(filtro.valor)}
-              className={
-                activo
-                  ? "focus-ring inline-flex items-center gap-1.5 rounded-full border border-accent bg-accent px-3 py-2 text-sm font-semibold text-surface"
-                  : deshabilitado
-                    ? "inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-line bg-surface-2/60 px-3 py-2 text-sm font-medium text-ink-3"
-                    : "focus-ring inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
-              }
-            >
-              {filtro.etiqueta}
-              <span
-                aria-hidden="true"
-                className={
-                  activo
-                    ? "tabular rounded-full bg-surface/25 px-1.5 text-[11px] font-semibold"
-                    : "tabular rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold text-ink-3"
-                }
-              >
-                {filtro.cantidad}
-              </span>
-            </button>
-          );
-        })}
-
+        <span className="eyebrow mr-1 text-[9px]">Explorar</span>
         {combos.length > 0 ? (
           <button
             type="button"
@@ -324,10 +294,10 @@ export function VidrieraCatalogo({
                 block: "start",
               })
             }
-            className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft/60 px-3 py-2 text-sm font-semibold text-accent transition hover:border-accent"
+            className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft/60 px-3 text-sm font-semibold text-accent transition hover:border-accent"
           >
             <Layers aria-hidden="true" className="h-4 w-4" />
-            Combos
+            Ir a Combos
             <span className="tabular rounded-full bg-surface/70 px-1.5 text-[11px] font-semibold">
               {combos.length}
             </span>
@@ -342,42 +312,111 @@ export function VidrieraCatalogo({
               block: "start",
             })
           }
-          className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
+          className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
         >
           <Sparkles aria-hidden="true" className="h-4 w-4" />
           ¿Qué buscás?
         </button>
+      </div>
 
-        {favoritos.length > 0 ? (
-          <button
-            type="button"
-            aria-pressed={soloGuardados}
-            onClick={() => setSoloGuardados((valor) => !valor)}
-            className={
-              soloGuardados
-                ? "focus-ring inline-flex items-center gap-1.5 rounded-full border border-danger bg-danger px-3 py-2 text-sm font-semibold text-surface"
-                : "focus-ring inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
-            }
-          >
-            <Heart
-              aria-hidden="true"
-              className={soloGuardados ? "h-4 w-4 fill-current" : "h-4 w-4"}
-              strokeWidth={1.9}
-            />
-            Guardados
-            <span
-              aria-hidden="true"
+      {/* P4: intereses del comprador, arriba para que se encuentren rápido. */}
+      <div id="intereses-comprador" className="scroll-mt-24">
+        <InteresesComprador
+          categorias={categorias}
+          onVerInteres={(elegidas) => {
+            setCategoriasInteres(elegidas);
+            setSoloGuardados(false);
+          }}
+          onVerTodo={() => setCategoriasInteres([])}
+        />
+      </div>
+
+      <CombosPublicos
+        combos={combos}
+        visibles={visibles}
+        onAbrir={setComboAbierto}
+      />
+
+      {sondeo ? <SondeoDemanda sondeo={sondeo} /> : null}
+
+      {/* Filtros: sólo etiquetas con productos (sin chips 0 ni "Todas" redundante). */}
+      {filtrosDisponibles.length > 0 ||
+      favoritos.length > 0 ||
+      filtroRapido ? (
+      <div className="mt-5" role="group" aria-label="Filtros de productos">
+        <p className="eyebrow text-[9px]">Filtrar</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {filtroRapido ? (
+            <button
+              type="button"
+              onClick={() => setFiltroRapido(null)}
+              className="focus-ring inline-flex min-h-[44px] items-center rounded-full border border-line bg-surface px-3 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
+            >
+              Todas
+            </button>
+          ) : null}
+
+          {filtrosVisibles(conteos, filtroRapido).map((filtro) => {
+            const activo = filtroRapido === filtro.valor;
+            return (
+              <button
+                key={filtro.etiqueta}
+                type="button"
+                aria-pressed={activo}
+                onClick={() => setFiltroRapido(filtro.valor)}
+                className={
+                  activo
+                    ? "focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-accent bg-accent px-3 text-sm font-semibold text-surface"
+                    : "focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
+                }
+              >
+                {filtro.etiqueta}
+                <span
+                  aria-hidden="true"
+                  className={
+                    activo
+                      ? "tabular rounded-full bg-surface/25 px-1.5 text-[11px] font-semibold"
+                      : "tabular rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold text-ink-3"
+                  }
+                >
+                  {filtro.cantidad}
+                </span>
+              </button>
+            );
+          })}
+
+          {favoritos.length > 0 ? (
+            <button
+              type="button"
+              aria-pressed={soloGuardados}
+              onClick={() => setSoloGuardados((valor) => !valor)}
               className={
                 soloGuardados
-                  ? "tabular rounded-full bg-surface/25 px-1.5 text-[11px] font-semibold"
-                  : "tabular rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold text-ink-3"
+                  ? "focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-danger bg-danger px-3 text-sm font-semibold text-surface"
+                  : "focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
               }
             >
-              {favoritos.length}
-            </span>
-          </button>
-        ) : null}
+              <Heart
+                aria-hidden="true"
+                className={soloGuardados ? "h-4 w-4 fill-current" : "h-4 w-4"}
+                strokeWidth={1.9}
+              />
+              Guardados
+              <span
+                aria-hidden="true"
+                className={
+                  soloGuardados
+                    ? "tabular rounded-full bg-surface/25 px-1.5 text-[11px] font-semibold"
+                    : "tabular rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold text-ink-3"
+                }
+              >
+                {favoritos.length}
+              </span>
+            </button>
+          ) : null}
+        </div>
       </div>
+      ) : null}
 
       <div className="mt-7 flex items-baseline justify-between gap-4 border-b border-line pb-2 sm:mt-8">
         <h2 id="vidriera" className="eyebrow">
@@ -574,88 +613,7 @@ export function VidrieraCatalogo({
         </div>
       ) : null}
 
-      {/* Fase 58: combos del catálogo (oferta descriptiva, sin venta directa). */}
-      {combos.length > 0 ? (
-        <section aria-labelledby="combos" className="mt-10 scroll-mt-24">
-          <div className="flex items-center justify-between gap-3 border-b border-line pb-2">
-            <h2 id="combos" className="eyebrow">
-              Combos
-            </h2>
-            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-2">
-              {combos.length === 1 ? "1 combo" : `${combos.length} combos`}
-            </p>
-          </div>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {combos.map((combo) => {
-              const total = totalCombo(
-                lineasDesdeCombo(combo, visibles),
-                combo.descuento_pct,
-              ).total;
-              return (
-                <li key={combo.id} className="min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => setComboAbierto(combo)}
-                    className="focus-ring flex w-full items-start gap-3 rounded-xl border border-line bg-surface p-3 text-left transition hover:border-line-strong"
-                  >
-                    {combo.imagen_url ? (
-                      <img
-                        src={combo.imagen_url}
-                        alt=""
-                        aria-hidden="true"
-                        loading="lazy"
-                        className="aspect-square h-16 w-16 shrink-0 rounded-lg border border-line object-cover"
-                      />
-                    ) : (
-                      <span className="flex aspect-square h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink-3">
-                        <Package aria-hidden="true" className="h-6 w-6" />
-                      </span>
-                    )}
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5">
-                        <span className="truncate font-semibold text-ink">
-                          {combo.nombre}
-                        </span>
-                        {combo.descuento_pct > 0 ? (
-                          <span className="shrink-0 rounded-full bg-danger px-1.5 py-0.5 text-[10px] font-bold text-white">
-                            −{combo.descuento_pct}%
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="mt-0.5 block text-sm text-ink-2">
-                        {combo.items.length} productos · desde {formatMoney(total)}
-                      </span>
-                      {combo.etiqueta ? (
-                        <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-wide text-ink-3">
-                          {combo.etiqueta}
-                        </span>
-                      ) : null}
-                      <span className="mt-1 block text-sm font-semibold text-accent">
-                        Ver combo →
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
-
-      {/* F3b: sondeo de demanda (si hay uno activo). */}
-      {sondeo ? <SondeoDemanda sondeo={sondeo} /> : null}
-
-      {/* P4: intereses opcionales del comprador (sólo en el dispositivo). */}
-      <div id="intereses-comprador" className="scroll-mt-24">
-        <InteresesComprador
-          categorias={categorias}
-          onVerInteres={(elegidas) => {
-            setCategoriasInteres(elegidas);
-            setSoloGuardados(false);
-          }}
-          onVerTodo={() => setCategoriasInteres([])}
-        />
-      </div>
+      <BotonSubir tieneCarrito={carrito.length > 0} />
 
       {/* E3: barra del carrito + consulta (el catálogo no vende ni cobra). */}
       {carrito.length > 0 ? (

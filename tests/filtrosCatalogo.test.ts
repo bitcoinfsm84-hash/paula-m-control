@@ -5,6 +5,7 @@ import {
   ETIQUETA_DEL_FILTRO,
   FILTROS_RAPIDOS,
   conteosPorFiltro,
+  filtrosVisibles,
   textoVacioFiltro,
 } from "../src/components/catalogo/filtros.ts";
 import type { ProductoCatalogo } from "../src/lib/catalogo.ts";
@@ -124,4 +125,22 @@ test("textoVacioFiltro explica la etiqueta y no culpa a la bÃºsqueda", () => {
   const ofertas = textoVacioFiltro("ofertas");
   assert.ok(ofertas);
   assert.match(ofertas.detalle, /precio de oferta/i);
+});
+
+test("filtrosVisibles omite Todas, ceros y conserva el activo", () => {
+  const conteos = [
+    { valor: null, etiqueta: "Todas", cantidad: 4 },
+    { valor: "ofertas", etiqueta: "Ofertas", cantidad: 0 },
+    { valor: "novedades", etiqueta: "Novedades", cantidad: 2 },
+    { valor: "vendidos", etiqueta: "Más vendidos", cantidad: 0 },
+  ] as const;
+
+  assert.deepEqual(
+    filtrosVisibles(conteos, null).map((filtro) => filtro.valor),
+    ["novedades"],
+  );
+  assert.deepEqual(
+    filtrosVisibles(conteos, "ofertas").map((filtro) => filtro.valor),
+    ["ofertas", "novedades"],
+  );
 });

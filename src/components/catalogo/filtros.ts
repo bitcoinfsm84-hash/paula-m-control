@@ -43,6 +43,22 @@ export interface ConteoFiltro extends FiltroRapido {
   cantidad: number;
 }
 
+/**
+ * Chips que vale la pena mostrar: sin "Todas" (se usa el botón de limpiar),
+ * sin etiquetas con 0 productos y conservando el filtro activo aunque haya
+ * quedado en 0 para poder desactivarlo.
+ */
+export function filtrosVisibles(
+  conteos: readonly ConteoFiltro[],
+  activo: FiltroPromocion | null,
+): ConteoFiltro[] {
+  return conteos.filter(
+    (filtro) =>
+      filtro.valor !== null &&
+      (filtro.cantidad > 0 || filtro.valor === activo),
+  );
+}
+
 /** Productos que la grilla puede mostrar (stock > 0), sin ordenar. */
 function baseVisible(
   productos: readonly ProductoCatalogo[],
