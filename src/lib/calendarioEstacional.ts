@@ -214,19 +214,16 @@ function stock(producto: ProductoCatalogo): number {
 }
 
 /**
- * Productos reales que encajan con la ocasión. Si no hay coincidencias, el
- * bloque debe ocultarse (no se rellena con productos arbitrarios).
+ * Todos los productos reales que encajan con la ocasión, sin tope. Se usa para
+ * "Ver todos" en el catálogo; mantiene el orden de afinidad y precio.
  */
-export function productosParaOcasion(
+export function productosDeOcasion(
   productos: readonly ProductoCatalogo[],
   ocasion: OcasionEstacional | null,
-  actualId?: string | null,
-  limite = 4,
   excluir: readonly string[] = [],
 ): ProductoCatalogo[] {
   if (!ocasion) return [];
-  const tope = Number.isFinite(limite) && limite > 0 ? Math.trunc(limite) : 4;
-  const excluidos = new Set([actualId ?? "", ...excluir]);
+  const excluidos = new Set(excluir);
   const categorias = ocasion.categorias.map(normalizar);
   const palabras = ocasion.palabrasClave.map(normalizar);
 
@@ -251,6 +248,21 @@ export function productosParaOcasion(
         preciosProducto(a.producto).contadoVigente -
           preciosProducto(b.producto).contadoVigente,
     )
-    .slice(0, tope)
     .map((fila) => fila.producto);
+}
+
+/**
+ * Productos reales que encajan con la ocasión. Si no hay coincidencias, el
+ * bloque debe ocultarse (no se rellena con productos arbitrarios).
+ */
+export function productosParaOcasion(
+  productos: readonly ProductoCatalogo[],
+  ocasion: OcasionEstacional | null,
+  actualId?: string | null,
+  limite = 4,
+  excluir: readonly string[] = [],
+): ProductoCatalogo[] {
+  const tope = Number.isFinite(limite) && limite > 0 ? Math.trunc(limite) : 4;
+  const excluidos = new Set([actualId ?? "", ...excluir]);
+  return productosDeOcasion(productos, ocasion, [...excluidos]).slice(0, tope);
 }

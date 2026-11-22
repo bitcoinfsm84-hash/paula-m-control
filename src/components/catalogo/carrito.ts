@@ -98,6 +98,20 @@ export function quitarDelCarrito(
   return items.filter((item) => item.producto.id !== productoId);
 }
 
+/**
+ * Resta una unidad desde la tarjeta. Si era la última, quita el producto:
+ * así un toque accidental se deshace sin abrir "Tu consulta".
+ */
+export function restarUnaUnidad(
+  items: readonly ItemCarrito[],
+  productoId: string,
+): ItemCarrito[] {
+  const actual = items.find((item) => item.producto.id === productoId);
+  if (!actual) return [...items];
+  if (actual.cantidad <= 1) return quitarDelCarrito(items, productoId);
+  return ajustarCantidad(items, productoId, actual.cantidad - 1);
+}
+
 export interface ResumenCarrito {
   /** Productos distintos. */
   items: number;

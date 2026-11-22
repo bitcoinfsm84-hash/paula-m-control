@@ -543,6 +543,8 @@ export function DetalleProductoPublico({
         ocasionProductos={ocasionProductos}
         referido={referido}
         onAgregar={carrito.agregar}
+        onRestar={(fila) => carrito.restar(fila.id)}
+        onQuitar={(fila) => carrito.quitar(fila.id)}
         cantidadEnCarrito={(fila) =>
           carrito.items.find((item) => item.producto.id === fila.id)?.cantidad ??
           0

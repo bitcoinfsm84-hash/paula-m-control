@@ -116,6 +116,10 @@ export default async function CatalogoPublicoPage({
     typeof consulta.combo === "string"
       ? consulta.combo.trim().slice(0, 80) || null
       : null;
+  const ocasionInicial =
+    typeof consulta.ocasion === "string"
+      ? consulta.ocasion.trim().toLowerCase().slice(0, 40) || null
+      : null;
   const datos = await leerCatalogo(slug);
 
   // Fase 45: 404 sólo si el catálogo realmente no existe. Un fallo de la RPC
@@ -182,6 +186,7 @@ export default async function CatalogoPublicoPage({
           combos={combos}
           favoritosTop={favoritosTop}
           comboInicial={comboInicial}
+          ocasionInicial={ocasionInicial}
           sondeo={sondeo}
           testeo={testeo}
         />

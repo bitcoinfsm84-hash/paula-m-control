@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   calendarioEstacional,
   ocasionActiva,
+  productosDeOcasion,
   productosParaOcasion,
 } from "../src/lib/calendarioEstacional.ts";
 import type { ProductoCatalogo } from "../src/lib/catalogo.ts";
@@ -89,4 +90,19 @@ test("sin ocasión o sin productos afines devuelve un bloque vacío", () => {
     ),
     [],
   );
+});
+
+test("Ver todos devuelve la ocasión completa, sin el tope de la ficha", () => {
+  const ocasion = ocasionActiva("2026-11-22");
+  assert.equal(ocasion?.id, "navidad");
+  const productos = Array.from({ length: 7 }, (_, indice) =>
+    producto({
+      id: `perfume-${indice}`,
+      nombre: `Perfume ${indice}`,
+      categoria: "Perfumes",
+    }),
+  );
+  const todos = productosDeOcasion(productos, ocasion);
+  assert.equal(todos.length, 7);
+  assert.ok(todos.every((fila) => fila.categoria === "Perfumes"));
 });

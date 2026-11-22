@@ -8,6 +8,7 @@ import {
   ajustarCantidad,
   hayPlanEnCarrito,
   quitarDelCarrito,
+  restarUnaUnidad,
   resumenCarrito,
   type ItemCarrito,
   type ModalidadCarrito,
@@ -90,6 +91,10 @@ export function useCarritoCatalogo(
     setItems((actual) => quitarDelCarrito(actual, productoId));
   }, []);
 
+  const restar = useCallback((productoId: string) => {
+    setItems((actual) => restarUnaUnidad(actual, productoId));
+  }, []);
+
   const vaciar = useCallback(() => {
     setItems([]);
     limpiarRefsCarrito(negocioId);
@@ -110,6 +115,7 @@ export function useCarritoCatalogo(
     abrir: () => setAbierto(true),
     cerrar: () => setAbierto(false),
     agregar,
+    restar,
     cambiarCantidad,
     quitar,
     vaciar,

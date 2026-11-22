@@ -133,6 +133,26 @@ export function urlCatalogo(slug: string): string {
   return `${RUTA_CATALOGO}/${encodeURIComponent(normalizarSlug(slug))}`;
 }
 
+/** `/catalogo/<slug>?ocasion=<id>` para ver todas las opciones de una fecha. */
+export function urlOcasionCatalogo(
+  slug: string,
+  ocasionId: string,
+  referido?: string | null,
+): string {
+  const id = String(ocasionId ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, "")
+    .slice(0, 40);
+  const base = urlCatalogo(slug);
+  const params = new URLSearchParams();
+  if (id) params.set("ocasion", id);
+  const ref = normalizarReferido(referido);
+  if (ref) params.set("ref", ref);
+  const query = params.toString();
+  return query ? `${base}?${query}` : base;
+}
+
 /** `/catalogo/<slug>/<productoId>` (con `?ref=` opcional para atribución). */
 export function urlProducto(
   slug: string,

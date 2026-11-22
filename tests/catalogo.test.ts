@@ -37,6 +37,7 @@ import {
   textoCuotas,
   urlAbsoluta,
   urlCatalogo,
+  urlOcasionCatalogo,
   urlProducto,
   type ProductoCatalogo,
 } from "../src/lib/catalogo.ts";
@@ -147,6 +148,14 @@ test("arma las URLs internas del catálogo", () => {
   assert.equal(
     urlProducto("couture-boutique", "mules-de-terciopelo", "Ana"),
     "/catalogo/couture-boutique/mules-de-terciopelo?ref=Ana",
+  );
+  assert.equal(
+    urlOcasionCatalogo("couture-boutique", "navidad"),
+    "/catalogo/couture-boutique?ocasion=navidad",
+  );
+  assert.equal(
+    urlOcasionCatalogo("couture-boutique", "navidad", "Ana"),
+    "/catalogo/couture-boutique?ocasion=navidad&ref=Ana",
   );
   assert.equal(esUuidProducto("0f4c2b8e-1111-4111-8111-111111111111"), true);
   assert.equal(esUuidProducto("mules-de-terciopelo"), false);

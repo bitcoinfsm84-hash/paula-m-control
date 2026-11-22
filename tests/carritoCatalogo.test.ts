@@ -11,6 +11,7 @@ import {
   mensajeConsultaCatalogo,
   normalizarFavoritos,
   quitarDelCarrito,
+  restarUnaUnidad,
   relacionadosDe,
   resumenCarrito,
   textoEscasez,
@@ -78,6 +79,17 @@ test("ajustarCantidad recorta al stock y nunca baja de 1", () => {
 test("quitarDelCarrito saca el producto", () => {
   const items = agregarAlCarrito([], producto());
   assert.deepEqual(quitarDelCarrito(items, "p-1"), []);
+});
+
+test("restarUnaUnidad descuenta y quita al llegar a cero", () => {
+  const p = producto({ stock_actual: 3 });
+  let items = agregarAlCarrito([], p, 2);
+  items = restarUnaUnidad(items, p.id);
+  assert.equal(items[0]?.cantidad, 1);
+  items = restarUnaUnidad(items, p.id);
+  assert.deepEqual(items, []);
+  // Un id inexistente no rompe la consulta.
+  assert.deepEqual(restarUnaUnidad([], "otro"), []);
 });
 
 test("resumenCarrito suma unidades y usa el precio vigente (oferta)", () => {

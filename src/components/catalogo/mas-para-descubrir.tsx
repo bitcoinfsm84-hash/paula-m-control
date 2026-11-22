@@ -1,10 +1,15 @@
 "use client";
 
-import { Gift, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Gift, Sparkles } from "lucide-react";
 
 import { TarjetaProducto } from "@/components/catalogo/tarjeta-producto";
 import { formatDateShort } from "@/lib/format";
-import type { NegocioCatalogo, ProductoCatalogo } from "@/lib/catalogo";
+import {
+  urlOcasionCatalogo,
+  type NegocioCatalogo,
+  type ProductoCatalogo,
+} from "@/lib/catalogo";
 import type { OcasionEstacional } from "@/lib/calendarioEstacional";
 
 function Grilla({
@@ -12,6 +17,8 @@ function Grilla({
   productos,
   referido,
   onAgregar,
+  onRestar,
+  onQuitar,
   cantidadEnCarrito,
   favoritos,
   onFavorito,
@@ -20,6 +27,8 @@ function Grilla({
   productos: ProductoCatalogo[];
   referido?: string | null;
   onAgregar: (producto: ProductoCatalogo) => void;
+  onRestar: (producto: ProductoCatalogo) => void;
+  onQuitar: (producto: ProductoCatalogo) => void;
   cantidadEnCarrito: (producto: ProductoCatalogo) => number;
   favoritos: string[];
   onFavorito: (producto: ProductoCatalogo) => void;
@@ -33,6 +42,8 @@ function Grilla({
             producto={fila}
             referido={referido}
             onAgregar={onAgregar}
+            onRestar={onRestar}
+            onQuitar={onQuitar}
             cantidadEnCarrito={cantidadEnCarrito(fila)}
             favorito={favoritos.includes(fila.id)}
             onFavorito={onFavorito}
@@ -55,6 +66,8 @@ export function MasParaDescubrir({
   ocasionProductos,
   referido,
   onAgregar,
+  onRestar,
+  onQuitar,
   cantidadEnCarrito,
   favoritos,
   onFavorito,
@@ -66,6 +79,8 @@ export function MasParaDescubrir({
   ocasionProductos: ProductoCatalogo[];
   referido?: string | null;
   onAgregar: (producto: ProductoCatalogo) => void;
+  onRestar: (producto: ProductoCatalogo) => void;
+  onQuitar: (producto: ProductoCatalogo) => void;
   cantidadEnCarrito: (producto: ProductoCatalogo) => number;
   favoritos: string[];
   onFavorito: (producto: ProductoCatalogo) => void;
@@ -74,6 +89,8 @@ export function MasParaDescubrir({
     negocio,
     referido,
     onAgregar,
+    onRestar,
+    onQuitar,
     cantidadEnCarrito,
     favoritos,
     onFavorito,
@@ -90,26 +107,35 @@ export function MasParaDescubrir({
 
       {ocasion && ocasionProductos.length > 0 ? (
         <section className="mt-8 rounded-xl border border-accent/30 bg-accent-soft/30 p-4">
-          <div className="flex items-start gap-2.5">
-            <Sparkles
-              aria-hidden="true"
-              className="mt-0.5 h-4 w-4 shrink-0 text-accent"
-            />
-            <div>
-              <p className="eyebrow text-[9px]">Idea para regalar</p>
-              <h2 className="mt-0.5 font-display text-lg font-semibold text-ink">
-                {ocasion.etiqueta}
-              </h2>
-              <p className="mt-0.5 text-xs text-ink-2">
-                {ocasion.diasRestantes === 0
-                  ? "Es hoy."
-                  : `Faltan ${ocasion.diasRestantes} día${
-                      ocasion.diasRestantes === 1 ? "" : "s"
-                    }.`}{" "}
-                {formatDateShort(ocasion.fecha)} · opciones reales de este
-                catálogo.
-              </p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <Sparkles
+                aria-hidden="true"
+                className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+              />
+              <div>
+                <p className="eyebrow text-[9px]">Idea para regalar</p>
+                <h2 className="mt-0.5 font-display text-lg font-semibold text-ink">
+                  {ocasion.etiqueta}
+                </h2>
+                <p className="mt-0.5 text-xs text-ink-2">
+                  {ocasion.diasRestantes === 0
+                    ? "Es hoy."
+                    : `Faltan ${ocasion.diasRestantes} día${
+                        ocasion.diasRestantes === 1 ? "" : "s"
+                      }.`}{" "}
+                  {formatDateShort(ocasion.fecha)} · opciones reales de este
+                  catálogo.
+                </p>
+              </div>
             </div>
+            <Link
+              href={urlOcasionCatalogo(negocio.slug, ocasion.id, referido)}
+              className="focus-ring inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full border border-accent/40 px-2.5 text-xs font-semibold text-accent hover:bg-accent-soft/50"
+            >
+              Ver todos
+              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+            </Link>
           </div>
           <Grilla {...props} productos={ocasionProductos} />
         </section>
