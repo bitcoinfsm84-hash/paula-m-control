@@ -155,3 +155,15 @@ test("hidratarCarrito recorta la cantidad al stock real", () => {
   );
   assert.equal(items[0]?.cantidad, 3);
 });
+
+test("un catálogo vacío no borra la consulta guardada", () => {
+  const almacen = almacenFalso();
+  const items = agregarAlCarrito([], producto());
+  guardarRefsCarrito(NEGOCIO, items, almacen);
+
+  // Mientras el catálogo carga no hay productos para rehidratar.
+  assert.deepEqual(hidratarCarrito(leerRefsCarrito(NEGOCIO, almacen), []), []);
+
+  // Pero los refs siguen intactos para cuando llegue el catálogo.
+  assert.deepEqual(leerRefsCarrito(NEGOCIO, almacen), [{ id: P1, cantidad: 1 }]);
+});

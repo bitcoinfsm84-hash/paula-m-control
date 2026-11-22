@@ -17,6 +17,7 @@ test("las rutas públicas se pueden abrir sin sesión", () => {
     "/terminos",
     "/aviso-legal",
     "/auth/callback",
+    "/auth/impersonar",
     "/icons/icon-192x192.png",
     "/manifest.json",
     "/favicon.ico",

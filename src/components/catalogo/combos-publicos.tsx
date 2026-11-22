@@ -2,6 +2,7 @@
 
 import { ImagenConRespaldo } from "@/components/catalogo/imagen-con-respaldo";
 import { initials, formatMoney } from "@/lib/format";
+import { SECCIONES_CATALOGO } from "./navegacion";
 import {
   lineasDesdeCombo,
   totalCombo,
@@ -27,10 +28,10 @@ export function CombosPublicos({
   if (combos.length === 0) return null;
 
   return (
-    <section aria-labelledby="combos" className="mt-4 scroll-mt-20">
+    <section aria-labelledby={SECCIONES_CATALOGO.combos} className="mt-4 scroll-mt-20">
       <div className="flex items-end justify-between gap-3 pb-1">
         <div>
-          <h2 id="combos" className="eyebrow">
+          <h2 id={SECCIONES_CATALOGO.combos} className="eyebrow">
             Combos
           </h2>
           <p className="mt-0.5 text-xs text-ink-3">

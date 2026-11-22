@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { destacadosDe, MAX_DESTACADOS } from "./carrusel";
 import { urlImagenVisible } from "./helpers";
 import { ImagenConRespaldo } from "./imagen-con-respaldo";
+import { comportamientoScroll } from "./navegacion";
 
 export interface CarruselDestacadosProps {
   negocio: NegocioCatalogo;
@@ -61,9 +62,9 @@ export function CarruselDestacados({
           tarjeta.offsetLeft - (track.clientWidth - tarjeta.clientWidth) / 2;
         track.scrollTo({
           left: Math.max(0, centrado),
-          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-            ? "auto"
-            : "smooth",
+          behavior: comportamientoScroll(
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+          ),
         });
       }
       setIndice(siguiente);

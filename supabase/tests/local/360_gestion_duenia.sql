@@ -28,6 +28,7 @@ do $t$
 declare
     v_admin uuid := '11111111-1111-1111-1111-111111111111';
     v_emp   uuid := '22222222-2222-2222-2222-222222222222';
+    v_otro  uuid := '55555555-5555-5555-5555-555555555555';
     v_neg   uuid;
     v_prov  uuid;
     v_pres  uuid;
@@ -101,6 +102,23 @@ begin
      where negocio_id = v_neg;
     execute 'reset role';
     perform pg_temp.ok(v_count = 0, 'una empleada no lee pagos de inversión');
+
+    -- Otra dueña/admin de otro negocio tampoco ve estas filas.
+    perform set_config('request.jwt.claims',
+        json_build_object('sub', v_otro, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    select count(*) into v_count
+      from public.presupuestos_inversion
+     where negocio_id = v_neg;
+    execute 'reset role';
+    perform pg_temp.ok(v_count = 0, 'otro negocio no lee presupuestos ajenos');
+
+    execute 'set local role authenticated';
+    select count(*) into v_count
+      from public.presupuesto_pagos
+     where negocio_id = v_neg;
+    execute 'reset role';
+    perform pg_temp.ok(v_count = 0, 'otro negocio no lee pagos ajenos');
 
     perform set_config('request.jwt.claims',
         json_build_object('sub', v_emp, 'role', 'authenticated')::text, true);

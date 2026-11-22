@@ -71,6 +71,13 @@ begin
      where id = v_sol and estado = 'rechazado';
     perform pg_temp.ok(v_count = 1, 'la solicitud queda rechazada al bloquearse');
 
+    select public.registrar_intento_soporte(v_sol) into v_intento;
+    perform pg_temp.ok(
+        (v_intento->>'ok')::boolean is false
+        and v_intento->>'motivo' = 'no_disponible',
+        'una solicitud bloqueada no recibe más intentos'
+    );
+
     -- 4. Sondeo: el segundo voto de la misma clave se rechaza.
     select (public.guardar_sondeo(
         null, v_neg, '¿Qué color querés?', '["Negro","Beige"]'::jsonb, true

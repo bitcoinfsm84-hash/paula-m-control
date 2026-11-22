@@ -292,7 +292,7 @@ veces, para comprobar idempotencia). Resultado esperado:
 
 Requiere la cadena hasta la Fase 65, más `fase66-gestion-duenia.sql` (dos
 veces, para comprobar idempotencia). Resultado esperado:
-`GESTIÓN DE LA DUEÑA (FASE 66): 11 verificaciones, TODO OK`.
+`GESTIÓN DE LA DUEÑA (FASE 66): 13 verificaciones, TODO OK`.
 
 ```powershell
 # ... misma cadena que arriba hasta fase65 ...
@@ -315,7 +315,7 @@ Resultado esperado: `SEGURIDAD DE SOPORTE (FASE 67): 7 verificaciones, TODO OK`.
 
 Requiere la cadena hasta la Fase 67, más `fase68-seguridad-antiabuso.sql`.
 Resultado esperado:
-`SEGURIDAD Y ANTI-ABUSO (FASE 68): 7 verificaciones, TODO OK`.
+`SEGURIDAD Y ANTI-ABUSO (FASE 68): 8 verificaciones, TODO OK`.
 
 ```powershell
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase68-seguridad-antiabuso.sql -Name pr

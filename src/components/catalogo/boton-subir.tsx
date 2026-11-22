@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowUp } from "lucide-react";
+import { comportamientoScroll } from "./navegacion";
 
 /**
  * Botón flotante para volver arriba en el catálogo.
@@ -27,9 +28,9 @@ export function BotonSubir({ tieneCarrito = false }: { tieneCarrito?: boolean })
       onClick={() =>
         window.scrollTo({
           top: 0,
-          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-            ? "auto"
-            : "smooth",
+          behavior: comportamientoScroll(
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+          ),
         })
       }
       aria-label="Volver arriba"

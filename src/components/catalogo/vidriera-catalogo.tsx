@@ -40,6 +40,7 @@ import type { ProductoFavorito } from "@/lib/favoritosNube";
 import type { ComboCatalogo } from "@/lib/combos";
 import { TarjetaProducto } from "./tarjeta-producto";
 import { CarruselDestacados } from "./CarruselDestacados";
+import { SECCIONES_CATALOGO, comportamientoScroll } from "./navegacion";
 
 export interface VidrieraCatalogoProps {
   negocio: NegocioCatalogo;
@@ -260,11 +261,10 @@ export function VidrieraCatalogo({
 
   const irASeccion = (id: string) => {
     document.getElementById(id)?.scrollIntoView({
-      behavior:
+      behavior: comportamientoScroll(
         typeof window !== "undefined" &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "auto"
-          : "smooth",
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      ),
       block: "start",
     });
   };
@@ -316,7 +316,7 @@ export function VidrieraCatalogo({
         {combos.length > 0 ? (
           <button
             type="button"
-            onClick={() => irASeccion("combos")}
+            onClick={() => irASeccion(SECCIONES_CATALOGO.combos)}
             className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
           >
             <Layers aria-hidden="true" className="h-4 w-4 text-accent" />
@@ -329,7 +329,7 @@ export function VidrieraCatalogo({
 
         <button
           type="button"
-          onClick={() => irASeccion("intereses-comprador")}
+          onClick={() => irASeccion(SECCIONES_CATALOGO.intereses)}
           className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
         >
           <Sparkles aria-hidden="true" className="h-4 w-4" />
@@ -555,7 +555,7 @@ export function VidrieraCatalogo({
         </div>
       ) : null}
 
-      <ul id="productos" className="mt-3 grid scroll-mt-24 grid-cols-2 gap-x-2.5 gap-y-4 md:grid-cols-3 md:gap-x-3 md:gap-y-6 xl:grid-cols-4">
+      <ul id={SECCIONES_CATALOGO.productos} className="mt-3 grid scroll-mt-24 grid-cols-2 gap-x-2.5 gap-y-4 md:grid-cols-3 md:gap-x-3 md:gap-y-6 xl:grid-cols-4">
         {filtrados.slice(0, 8).map(tarjetaProducto)}
       </ul>
 
@@ -593,17 +593,17 @@ export function VidrieraCatalogo({
       ) : null}
 
       {/* Contenido opcional a la vista después de la primera tanda de productos. */}
-      <div id="intereses-comprador" className="scroll-mt-24">
+      <div id={SECCIONES_CATALOGO.intereses} className="scroll-mt-24">
         <InteresesComprador
           categorias={categorias}
           onVerInteres={(elegidas) => {
             setCategoriasInteres(elegidas);
             setSoloGuardados(false);
-            irASeccion("productos");
+            irASeccion(SECCIONES_CATALOGO.productos);
           }}
           onVerTodo={() => {
             setCategoriasInteres([]);
-            irASeccion("productos");
+            irASeccion(SECCIONES_CATALOGO.productos);
           }}
         />
       </div>
