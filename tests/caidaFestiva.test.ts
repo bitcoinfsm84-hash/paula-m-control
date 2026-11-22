@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
+  CAIDA_FESTIVA_LIMITES,
   CAIDA_FESTIVA_POINTER_EVENTS,
   CAIDA_FESTIVA_Z_INDEX,
+  PARTICULAS_CAIDA_FESTIVA,
 } from "../src/lib/calendarioEstacional.ts";
 
 const css = readFileSync(
@@ -17,6 +19,27 @@ test("la capa ambiental no captura eventos y queda por encima del contenido", ()
   assert.ok(CAIDA_FESTIVA_Z_INDEX > 0);
   assert.match(css, /\.caida-festiva\s*\{[\s\S]*?pointer-events:\s*none/);
   assert.match(css, /\.caida-festiva svg\s*\{[\s\S]*?pointer-events:\s*none/);
+});
+
+test("la caída es liviana: pocas partículas, chicas y lentas", () => {
+  assert.ok(PARTICULAS_CAIDA_FESTIVA.length <= CAIDA_FESTIVA_LIMITES.maxParticulas);
+  assert.ok(PARTICULAS_CAIDA_FESTIVA.length >= 6);
+  for (const particula of PARTICULAS_CAIDA_FESTIVA) {
+    assert.ok(particula.size <= CAIDA_FESTIVA_LIMITES.maxTamano);
+    assert.ok(Math.abs(particula.giro) <= CAIDA_FESTIVA_LIMITES.maxGiro);
+    assert.ok(particula.duration >= CAIDA_FESTIVA_LIMITES.minDuracion);
+    assert.ok(Math.abs(particula.drift) <= CAIDA_FESTIVA_LIMITES.maxDrift);
+  }
+  assert.doesNotMatch(
+    css,
+    /\.caida-festiva\s*\{[^}]*\bfilter:/,
+    "la capa no debe cargar filtros GPU",
+  );
+  assert.doesNotMatch(
+    css,
+    /\.caida-festiva\s*\{[^}]*\bwill-change:/,
+    "la capa no debe reservar capas GPU extra",
+  );
 });
 
 test("reduced-motion apaga la animación de la caída", () => {

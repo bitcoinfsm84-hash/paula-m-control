@@ -87,6 +87,35 @@ export const CAIDA_FESTIVA_Z_INDEX = 20;
 export const CAIDA_FESTIVA_POINTER_EVENTS = "none";
 export const CAIDA_FESTIVA_REDUCED_MOTION = "none";
 
+export interface ParticulaCaidaFestiva {
+  left: number;
+  top: number;
+  size: number;
+  duration: number;
+  delay: number;
+  drift: number;
+  giro: number;
+}
+
+/** Pocas partículas, chicas, lentas y con giro mínimo. */
+export const PARTICULAS_CAIDA_FESTIVA: readonly ParticulaCaidaFestiva[] = [
+  { left: 6, top: 9, size: 16, duration: 42, delay: -4, drift: 8, giro: 4 },
+  { left: 23, top: 29, size: 13, duration: 48, delay: -19, drift: -7, giro: -3 },
+  { left: 41, top: 15, size: 18, duration: 45, delay: -28, drift: 9, giro: 5 },
+  { left: 59, top: 56, size: 12, duration: 52, delay: -11, drift: -8, giro: -4 },
+  { left: 76, top: 23, size: 17, duration: 40, delay: -34, drift: 7, giro: 3 },
+  { left: 89, top: 71, size: 14, duration: 46, delay: -23, drift: -6, giro: -2 },
+  { left: 34, top: 82, size: 15, duration: 50, delay: -37, drift: 8, giro: 4 },
+];
+
+export const CAIDA_FESTIVA_LIMITES = {
+  maxParticulas: 7,
+  maxTamano: 18,
+  maxGiro: 5,
+  minDuracion: 40,
+  maxDrift: 9,
+} as const;
+
 /** Símbolos disponibles para la caída, según la ocasión. */
 export type SimboloFestivo =
   | "arbol"
