@@ -29,6 +29,7 @@ export function InteresesComprador({
   categorias,
   onVerInteres,
   onVerTodo,
+  abiertoInicial = false,
 }: {
   /** Categorías disponibles en la vidriera. */
   categorias: string[];
@@ -36,12 +37,14 @@ export function InteresesComprador({
   onVerInteres: (categorias: string[]) => void;
   /** Quita el filtro y muestra todo el catálogo. */
   onVerTodo: () => void;
+  /** En una hoja/modal conviene arrancar con el formulario visible. */
+  abiertoInicial?: boolean;
 }) {
   const { toast } = useToast();
   const [intereses, setIntereses] = useState<Intereses>(interesesVacios());
   const [texto, setTexto] = useState("");
   const [elegidas, setElegidas] = useState<string[]>([]);
-  const [abierto, setAbierto] = useState(false);
+  const [abierto, setAbierto] = useState(abiertoInicial);
 
   useEffect(() => {
     const guardados = leerIntereses();

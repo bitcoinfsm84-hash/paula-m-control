@@ -31,6 +31,7 @@ import { ComboPublicoModal } from "./combo-publico";
 import { CombosPublicos } from "./combos-publicos";
 import { BotonSubir } from "./boton-subir";
 import { SondeoDemanda } from "./sondeo-demanda";
+import { Sheet } from "@/components/ui/sheet";
 import { TiraFavoritos } from "./tira-favoritos";
 import type { SondeoPublico } from "@/lib/sondeos";
 import { registrarFavoritoPublico, favoritoYaContadoEnEsteDispositivo } from "@/lib/favoritosNube";
@@ -119,6 +120,8 @@ export function VidrieraCatalogo({
   const [interesesGuardados, setInteresesGuardados] = useState<string[]>([]);
   // Fase 58: combo abierto en el modal público.
   const [comboAbierto, setComboAbierto] = useState<ComboCatalogo | null>(null);
+  const [combosAbiertos, setCombosAbiertos] = useState(false);
+  const [interesesAbiertos, setInteresesAbiertos] = useState(false);
   const router = useRouter();
 
   // F2: `?combo=<slug>` abre el combo directo (una sola vez, con datos listos).
@@ -316,8 +319,8 @@ export function VidrieraCatalogo({
         {combos.length > 0 ? (
           <button
             type="button"
-            onClick={() => irASeccion(SECCIONES_CATALOGO.combos)}
-            className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
+            onClick={() => setCombosAbiertos(true)}
+            className="focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
           >
             <Layers aria-hidden="true" className="h-4 w-4 text-accent" />
             Ir a Combos
@@ -329,8 +332,8 @@ export function VidrieraCatalogo({
 
         <button
           type="button"
-          onClick={() => irASeccion(SECCIONES_CATALOGO.intereses)}
-          className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
+          onClick={() => setInteresesAbiertos(true)}
+          className="focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
         >
           <Sparkles aria-hidden="true" className="h-4 w-4" />
           ¿Qué buscás?
@@ -341,14 +344,14 @@ export function VidrieraCatalogo({
       {filtrosDisponibles.length > 0 ||
       favoritos.length > 0 ||
       filtroRapido ? (
-      <div className="mt-4" role="group" aria-label="Filtros de productos">
+      <div className="mt-3" role="group" aria-label="Filtros de productos">
         <p className="eyebrow text-[9px]">Filtrar</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {filtroRapido ? (
             <button
               type="button"
               onClick={() => setFiltroRapido(null)}
-              className="focus-ring inline-flex min-h-[44px] items-center rounded-full border border-line bg-surface px-3 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
+              className="focus-ring inline-flex min-h-[40px] items-center rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
             >
               Todas
             </button>
@@ -364,8 +367,8 @@ export function VidrieraCatalogo({
                 onClick={() => setFiltroRapido(filtro.valor)}
                 className={
                   activo
-                    ? "focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-accent bg-accent px-3 text-sm font-semibold text-surface"
-                    : "focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
+                    ? "focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-accent bg-accent px-2.5 text-xs font-semibold text-surface"
+                    : "focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
                 }
               >
                 {filtro.etiqueta}
@@ -392,8 +395,8 @@ export function VidrieraCatalogo({
               onClick={() => setSoloGuardados((valor) => !valor)}
               className={
                 soloGuardados
-                  ? "focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-danger bg-danger px-3 text-sm font-semibold text-surface"
-                  : "focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
+                  ? "focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-danger bg-danger px-2.5 text-xs font-semibold text-surface"
+                  : "focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
               }
             >
               <Heart
@@ -556,7 +559,7 @@ export function VidrieraCatalogo({
       ) : null}
 
       <ul id={SECCIONES_CATALOGO.productos} className="mt-3 grid scroll-mt-24 grid-cols-2 gap-x-2.5 gap-y-4 md:grid-cols-3 md:gap-x-3 md:gap-y-6 xl:grid-cols-4">
-        {filtrados.slice(0, 8).map(tarjetaProducto)}
+        {filtrados.map(tarjetaProducto)}
       </ul>
 
       {filtrados.length === 0 ? (
@@ -592,35 +595,8 @@ export function VidrieraCatalogo({
         </div>
       ) : null}
 
-      {/* Contenido opcional a la vista después de la primera tanda de productos. */}
-      <div id={SECCIONES_CATALOGO.intereses} className="scroll-mt-24">
-        <InteresesComprador
-          categorias={categorias}
-          onVerInteres={(elegidas) => {
-            setCategoriasInteres(elegidas);
-            setSoloGuardados(false);
-            irASeccion(SECCIONES_CATALOGO.productos);
-          }}
-          onVerTodo={() => {
-            setCategoriasInteres([]);
-            irASeccion(SECCIONES_CATALOGO.productos);
-          }}
-        />
-      </div>
-
-      <CombosPublicos
-        combos={combos}
-        visibles={visibles}
-        onAbrir={setComboAbierto}
-      />
-
+      {/* Sondeo al final del recorrido: no corta la grilla. */}
       {sondeo ? <SondeoDemanda sondeo={sondeo} /> : null}
-
-      {filtrados.length > 8 ? (
-        <ul className="mt-6 grid grid-cols-2 gap-x-2.5 gap-y-4 md:grid-cols-3 md:gap-x-3 md:gap-y-6 xl:grid-cols-4">
-          {filtrados.slice(8).map(tarjetaProducto)}
-        </ul>
-      ) : null}
 
       <BotonSubir tieneCarrito={carrito.length > 0} />
 
@@ -691,6 +667,46 @@ export function VidrieraCatalogo({
           onClose={() => setComboAbierto(null)}
         />
       ) : null}
+
+      <Sheet
+        open={combosAbiertos}
+        onClose={() => setCombosAbiertos(false)}
+        title="Combos"
+        description="Productos armados con descuento. Abrí uno para ver el detalle."
+      >
+        <CombosPublicos
+          combos={combos}
+          visibles={visibles}
+          onAbrir={(combo) => {
+            setCombosAbiertos(false);
+            setComboAbierto(combo);
+          }}
+        />
+      </Sheet>
+
+      <Sheet
+        open={interesesAbiertos}
+        onClose={() => setInteresesAbiertos(false)}
+        title="¿Qué estás buscando?"
+        description="Elegí categorías y te mostramos lo que te interesa. Se guarda sólo en este dispositivo."
+      >
+        <InteresesComprador
+          key={interesesAbiertos ? "abierto" : "cerrado"}
+          abiertoInicial
+          categorias={categorias}
+          onVerInteres={(elegidas) => {
+            setCategoriasInteres(elegidas);
+            setSoloGuardados(false);
+            setInteresesAbiertos(false);
+            irASeccion(SECCIONES_CATALOGO.productos);
+          }}
+          onVerTodo={() => {
+            setCategoriasInteres([]);
+            setInteresesAbiertos(false);
+            irASeccion(SECCIONES_CATALOGO.productos);
+          }}
+        />
+      </Sheet>
     </section>
   );
 }

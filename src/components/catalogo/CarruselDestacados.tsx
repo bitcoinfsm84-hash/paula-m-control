@@ -133,7 +133,7 @@ export function CarruselDestacados({
             return (
               <div
                 key={producto.id}
-                className="group relative flex w-[72vw] max-w-[300px] shrink-0 snap-center items-center gap-2 rounded-lg border border-line bg-surface p-2 sm:w-[255px]"
+                className="group relative flex w-[58vw] max-w-[250px] shrink-0 snap-center flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-sm sm:w-[230px]"
               >
                 <Link
                   href={urlProducto(
@@ -141,10 +141,10 @@ export function CarruselDestacados({
                     producto.slug ?? producto.id,
                     referido,
                   )}
-                  className="focus-ring flex min-w-0 flex-1 items-center gap-2"
+                  className="focus-ring flex flex-col"
                   aria-label={`Ver ${producto.nombre}`}
                 >
-                  <span className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface-2">
+                  <span className="relative block aspect-square w-full overflow-hidden bg-surface-2">
                     {imagen ? (
                       <ImagenConRespaldo
                         src={imagen}
@@ -152,30 +152,30 @@ export function CarruselDestacados({
                         respaldo={initials(producto.nombre) || "PM"}
                         loading="lazy"
                         className="h-full w-full object-cover"
-                        respaldoClassName="flex h-full w-full items-center justify-center font-display text-lg font-semibold text-ink-3"
+                        respaldoClassName="flex h-full w-full items-center justify-center font-display text-3xl font-semibold text-ink-3"
                       />
                     ) : (
-                      <span className="font-display text-lg font-semibold text-ink-3">
+                      <span className="flex h-full w-full items-center justify-center font-display text-3xl font-semibold text-ink-3">
                         {initials(producto.nombre) || "PM"}
                       </span>
                     )}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 text-xs font-semibold leading-tight text-ink group-hover:underline group-hover:underline-offset-2">
+                  <span className="flex flex-col p-2.5">
+                    <span className="line-clamp-2 min-h-[2.15rem] text-[0.9rem] font-semibold leading-snug text-ink group-hover:underline group-hover:underline-offset-2">
                       {producto.nombre}
                     </span>
-                    <span className="mt-0.5 flex items-baseline gap-1">
+                    <span className="mt-1 flex items-baseline gap-1.5">
                       {oferta ? (
                         <>
-                          <span className="text-[10px] text-ink-3 line-through">
+                          <span className="text-[11px] text-ink-3 line-through">
                             {precioCatalogo(producto.precio_venta)}
                           </span>
-                          <span className="amount text-sm font-bold text-danger">
+                          <span className="amount text-lg font-bold leading-none text-danger">
                             {precioCatalogo(oferta)}
                           </span>
                         </>
                       ) : (
-                        <span className="amount text-sm font-bold text-ink">
+                        <span className="amount text-lg font-bold leading-none text-ink">
                           {precioCatalogo(producto.precio_venta)}
                         </span>
                       )}
@@ -193,7 +193,7 @@ export function CarruselDestacados({
                         ? `Quitar ${producto.nombre} de guardados`
                         : `Guardar ${producto.nombre} para después`
                     }
-                    className="focus-ring inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-3 transition hover:bg-surface-2 hover:text-ink"
+                    className="focus-ring absolute right-1.5 top-1.5 inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface/90 text-ink-3 shadow-sm backdrop-blur-sm transition hover:bg-surface hover:text-ink"
                   >
                     <Heart
                       aria-hidden="true"
