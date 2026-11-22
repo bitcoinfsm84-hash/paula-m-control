@@ -43,7 +43,7 @@ export function ZoomImagenProducto({ producto }: ZoomImagenProductoProps) {
 
   return (
     <>
-      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-md border border-line bg-surface-2">
+      <div className="marco-foto-vertical relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-line bg-surface">
         {imagen ? (
           <button
             type="button"

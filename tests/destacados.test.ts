@@ -33,6 +33,9 @@ test("sólo los etiquetados son destacados", () => {
     esDestacado(producto({ etiquetas: ["edición limitada"] })),
     true,
   );
+  // Etiquetas de ocasión no etiquetan comercialmente el producto.
+  assert.equal(esDestacado(producto({ etiquetas: ["regalo"] })), false);
+  assert.equal(esDestacado(producto({ etiquetas: ["navidad"] })), false);
   // Sin stock no entra.
   assert.equal(esDestacado(producto({ etiquetas: ["nuevo"], stock_actual: 0 })), false);
 });

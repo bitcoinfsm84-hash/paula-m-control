@@ -69,6 +69,7 @@ import {
   urlProducto,
 } from "@/lib/catalogo";
 import { formatMoney } from "@/lib/format";
+import { AVISO_FOTO_VERTICAL } from "@/lib/fotosOrientacion";
 import { cn } from "@/lib/utils";
 import type { Producto } from "@/types/models";
 
@@ -629,6 +630,10 @@ export default function ProductosPage() {
           </MasAcciones>
         </div>
       </header>
+
+      <p className="rounded-md border border-line bg-surface-2/40 px-3 py-2 text-xs leading-snug text-ink-2">
+        {AVISO_FOTO_VERTICAL}
+      </p>
 
       {esAdmin && negocio.id ? (
         <PromoRelampagoEditor

@@ -449,12 +449,11 @@ export function VidrieraCatalogo({
         ocasion={contextoCatalogo.ocasion}
       />
 
-      <div className="flex w-full max-w-sm flex-col gap-3">
+      <div className="flex w-full max-w-[20rem] flex-col gap-3 sm:max-w-sm">
         <CarruselDestacados
           negocio={negocio}
           productos={visibles}
           referido={referido}
-          ocasion={contextoCatalogo.ocasion}
           esFavorito={(producto) => favoritosSet.has(producto.id)}
           onFavorito={alternar}
           onActivoChange={setDestacadoActivoId}

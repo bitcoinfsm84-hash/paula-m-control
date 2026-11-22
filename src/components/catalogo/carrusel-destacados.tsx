@@ -9,7 +9,6 @@ import {
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
-import type { OcasionEstacional } from "@/lib/calendarioEstacional";
 import { initials } from "@/lib/format";
 import {
   anteriorDestacado,
@@ -31,7 +30,6 @@ export function CarruselDestacados({
   negocio,
   productos,
   referido,
-  ocasion,
   esFavorito,
   onFavorito,
   onActivoChange,
@@ -39,7 +37,6 @@ export function CarruselDestacados({
   negocio: NegocioCatalogo;
   productos: ProductoCatalogo[];
   referido?: string | null;
-  ocasion?: OcasionEstacional | null;
   esFavorito?: (producto: ProductoCatalogo) => boolean;
   onFavorito?: (producto: ProductoCatalogo) => void;
   onActivoChange?: (productoId: string | null) => void;
@@ -89,11 +86,7 @@ export function CarruselDestacados({
 
   if (!producto) return null;
 
-  const etiquetaBase = etiquetaDestacado(producto);
-  const etiqueta =
-    etiquetaBase === "Destacado" && ocasion
-      ? ocasion.etiqueta
-      : etiquetaBase;
+  const etiqueta = etiquetaDestacado(producto);
   const imagen =
     urlImagenVisible(producto.imagen_url) ??
     urlImagenVisible(producto.imagenes?.[0]) ??
@@ -120,7 +113,7 @@ export function CarruselDestacados({
       <div className="relative">
         <Link
           href={href}
-          className="focus-ring relative block aspect-[4/3] overflow-hidden bg-surface-2 p-3"
+          className="marco-foto-vertical focus-ring relative block aspect-[4/5] overflow-hidden rounded-xl border border-line bg-surface p-0"
           aria-label={`Ver ${producto.nombre}`}
         >
           {imagen ? (
@@ -129,7 +122,7 @@ export function CarruselDestacados({
               alt={producto.nombre}
               respaldo={initials(producto.nombre) || "PM"}
               loading="lazy"
-              className="h-full w-full object-contain"
+              className="h-full w-full object-cover"
               respaldoClassName="flex h-full w-full items-center justify-center font-display text-3xl font-semibold text-ink-3"
             />
           ) : (
@@ -139,7 +132,7 @@ export function CarruselDestacados({
           )}
         </Link>
 
-        <span className="pointer-events-none absolute left-2 top-2 max-w-[calc(100%-4rem)] truncate rounded-full bg-surface/90 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.08em] text-ink shadow-sm">
+        <span className="pointer-events-none absolute left-2 top-2 z-20 max-w-[calc(100%-4rem)] truncate rounded-full bg-surface/90 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.08em] text-ink shadow-sm">
           {etiqueta}
         </span>
 

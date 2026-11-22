@@ -75,16 +75,17 @@ export function PromoRelampago({
       <div className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] gap-3 p-3 sm:grid-cols-[minmax(0,12rem)_1fr] sm:gap-4 sm:p-4">
         <Link
           href={href}
-          className="focus-ring relative block overflow-hidden rounded-lg bg-surface-2"
+          className="marco-foto-vertical focus-ring relative block h-fit self-start overflow-hidden rounded-xl border border-line bg-surface"
           aria-label={`Ver ${producto.nombre}`}
         >
           <ImagenProducto
             producto={producto}
             alt={producto.nombre}
-            aspecto="square"
-            className="h-full"
+            aspecto="4/5"
+            encuadre="cover"
+            className="rounded-xl"
           />
-          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-amber px-2 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-ink shadow-sm">
+          <span className="absolute left-2 top-2 z-20 inline-flex items-center gap-1 rounded-full bg-amber px-2 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-ink shadow-sm">
             <Flame aria-hidden="true" className="h-3 w-3" strokeWidth={2.2} />
             Relámpago
           </span>

@@ -35,7 +35,15 @@ test("la cámara agrega fotos, conserva la galería y actualiza el semáforo", (
   assert.match(camara, /agregarFoto/);
   assert.match(camara, /imagenes:/);
   assert.match(camara, /foto_estado: "verde"/);
+  assert.match(camara, /medirFoto/);
+  assert.match(camara, /AVISO_FOTO_VERTICAL/);
   assert.doesNotMatch(camara, /eliminarImagenProductoAnterior/);
+});
+
+test("el alta avisa que las fotos deben ser verticales", () => {
+  assert.match(modal, /AVISO_FOTO_VERTICAL/);
+  assert.match(modal, /medirFoto/);
+  assert.match(modal, /esFotoVertical/);
 });
 
 test("categorías: lista completa sin datalist filtrado y SKU obligatorio", () => {

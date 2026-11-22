@@ -110,10 +110,16 @@ export function TarjetaProducto({
           href={urlProducto(negocio.slug, producto.slug ?? producto.id, referido)}
           className="focus-ring block overflow-hidden"
         >
-          <ImagenProducto producto={producto} alt="" className="rounded-none" aspecto="square" />
+          <ImagenProducto
+            producto={producto}
+            alt=""
+            className="rounded-xl"
+            aspecto="4/5"
+            encuadre="cover"
+          />
         </Link>
         {badges.length > 0 ? (
-          <div className="pointer-events-none absolute left-2 top-2 z-10 flex max-w-[calc(100%-1rem)] flex-col items-start gap-1">
+          <div className="pointer-events-none absolute left-2 top-2 z-20 flex max-w-[calc(100%-1rem)] flex-col items-start gap-1">
             {badges.map((badge) => (
               <span
                 key={badge.label}

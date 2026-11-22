@@ -44,6 +44,20 @@ const ETIQUETAS_BASE = new Set([
   "mas_vendido",
 ]);
 
+const ETIQUETAS_NO_COMERCIALES = new Set([
+  "regalo",
+  "navidad",
+  "reyes",
+  "ocasion",
+]);
+
+function esEtiquetaComercial(normalizada: string): boolean {
+  return (
+    normalizada.length >= 2 &&
+    !ETIQUETAS_NO_COMERCIALES.has(normalizada)
+  );
+}
+
 function etiquetaPersonalizada(
   producto: Pick<ProductoCatalogo, "etiquetas">,
 ): string | null {
@@ -51,6 +65,7 @@ function etiquetaPersonalizada(
     const normalizada = normalizarEtiqueta(etiqueta);
     if (
       normalizada &&
+      esEtiquetaComercial(normalizada) &&
       !ETIQUETAS_BASE.has(normalizada) &&
       !normalizada.includes("vendido")
     ) {
@@ -101,12 +116,21 @@ export function pesoDestacado(
   return mejor;
 }
 
+/** ¿Tiene una etiqueta comercial, base o personalizada? */
+export function tieneEtiquetaComercial(
+  producto: Pick<ProductoCatalogo, "etiquetas">,
+): boolean {
+  return (producto.etiquetas ?? []).some((etiqueta) => {
+    return esEtiquetaComercial(normalizarEtiqueta(etiqueta));
+  });
+}
+
 /** ¿El producto va a la fila de destacados? */
 export function esDestacado(
   producto: Pick<ProductoCatalogo, "etiquetas" | "stock_actual">,
 ): boolean {
   return (
-    Number(producto.stock_actual) > 0 && pesoDestacado(producto) < 9
+    Number(producto.stock_actual) > 0 && tieneEtiquetaComercial(producto)
   );
 }
 

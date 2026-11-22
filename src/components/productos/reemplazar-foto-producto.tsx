@@ -11,6 +11,11 @@ import {
   agregarFoto,
   normalizarGaleria,
 } from "@/lib/galeriaProducto";
+import {
+  AVISO_FOTO_VERTICAL,
+  esFotoVertical,
+  medirFoto,
+} from "@/lib/fotosOrientacion";
 import { subirImagenProducto } from "@/lib/storageProductos";
 import type { Producto } from "@/types/models";
 
@@ -55,6 +60,7 @@ export function ReemplazarFotoProducto({
     setSubiendo(true);
     let subidas = 0;
     let guardadaLocal = false;
+    let avisoOrientacion = false;
 
     try {
       for (const archivo of archivos) {
@@ -74,6 +80,14 @@ export function ReemplazarFotoProducto({
             tone: "error",
           });
           continue;
+        }
+
+        const dimensiones = await medirFoto(archivo);
+        if (
+          dimensiones &&
+          !esFotoVertical(dimensiones.ancho, dimensiones.alto)
+        ) {
+          avisoOrientacion = true;
         }
 
         const subida = await subirImagenProducto(archivo, negocioId);
@@ -121,6 +135,13 @@ export function ReemplazarFotoProducto({
           : "La galería se actualizó y la principal sigue primero.",
         tone: guardadaLocal ? "info" : "success",
       });
+      if (avisoOrientacion) {
+        toast({
+          title: "Foto cuadrada u horizontal",
+          description: AVISO_FOTO_VERTICAL,
+          tone: "info",
+        });
+      }
     } catch (error) {
       toast({
         title: "No pudimos agregar las fotos",

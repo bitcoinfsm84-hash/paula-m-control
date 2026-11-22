@@ -45,6 +45,11 @@ import {
   quitarFoto,
 } from "@/lib/galeriaProducto";
 import { subirImagenProducto, eliminarImagenProductoAnterior } from "@/lib/storageProductos";
+import {
+  AVISO_FOTO_VERTICAL,
+  esFotoVertical,
+  medirFoto,
+} from "@/lib/fotosOrientacion";
 import type { Producto } from "@/types/models";
 
 interface NuevoProductoModalProps {
@@ -266,6 +271,7 @@ export function NuevoProductoModal({
     setSubiendoFoto(true);
     let subidas = 0;
     let guardadaLocal = false;
+    let avisoOrientacion = false;
 
     try {
       for (const archivo of archivos) {
@@ -286,6 +292,14 @@ export function NuevoProductoModal({
             tone: "error",
           });
           continue;
+        }
+
+        const dimensiones = await medirFoto(archivo);
+        if (
+          dimensiones &&
+          !esFotoVertical(dimensiones.ancho, dimensiones.alto)
+        ) {
+          avisoOrientacion = true;
         }
 
         const resultado = await subirImagenProducto(archivo, negocioId);
@@ -315,6 +329,13 @@ export function NuevoProductoModal({
             : "La primera foto es la principal del catálogo.",
           tone: guardadaLocal ? "info" : "success",
         });
+        if (avisoOrientacion) {
+          toast({
+            title: "Foto cuadrada u horizontal",
+            description: AVISO_FOTO_VERTICAL,
+            tone: "info",
+          });
+        }
       }
     } catch (fallo) {
       toast({
@@ -572,6 +593,9 @@ export function NuevoProductoModal({
             <p className="text-xs text-ink-3">
               La primera es la principal. Se muestran en el catálogo público y
               en la ficha. Si no subís ninguna, mostramos las iniciales.
+            </p>
+            <p className="text-[11px] font-medium leading-snug text-amber">
+              {AVISO_FOTO_VERTICAL}
             </p>
             {estadoFoto.estado === "verde" ? (
               <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">

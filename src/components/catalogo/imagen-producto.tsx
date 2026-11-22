@@ -13,6 +13,8 @@ export interface ImagenProductoProps {
   alt?: string;
   /** Cuadrado para grillas compactas; 4:5 para tiras y favoritos. */
   aspecto?: "4/5" | "square";
+  /** `cover` para el encuadre vertical del catálogo; `contain` para fichas. */
+  encuadre?: "contain" | "cover";
 }
 
 /**
@@ -28,6 +30,7 @@ export function ImagenProducto({
   className,
   alt,
   aspecto = "4/5",
+  encuadre = "contain",
 }: ImagenProductoProps) {
   const imagen =
     urlImagenVisible(producto.imagen_url) ??
@@ -38,9 +41,8 @@ export function ImagenProducto({
   return (
     <div
       className={cn(
-        "relative w-full overflow-hidden rounded-md bg-surface-2",
+        "marco-foto-vertical relative w-full overflow-hidden rounded-xl border border-line bg-surface",
         aspecto === "square" ? "aspect-square" : "aspect-[4/5]",
-        imagen ? "" : "border border-line",
         className,
       )}
     >
@@ -50,7 +52,10 @@ export function ImagenProducto({
           alt={textoAlt}
           respaldo={respaldo}
           loading={lazy ? "lazy" : "eager"}
-          className="h-full w-full object-contain p-2"
+          className={cn(
+            "h-full w-full",
+            encuadre === "cover" ? "object-cover" : "object-contain p-2",
+          )}
           respaldoClassName="flex h-full w-full items-center justify-center font-display text-[clamp(1.75rem,6vw,2.75rem)] font-semibold leading-none text-ink-3"
         />
       ) : (
