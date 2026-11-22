@@ -86,7 +86,7 @@ const REGLAS: readonly ReglaIntencion[] = [
   },
   {
     etiqueta: "Regalo",
-    disparadores: ["regalo", "obsequio", "presente", "sorpresa", "cumple"],
+    disparadores: ["regalo", "obsequio", "presente", "sorpresa", "cumple", "navidad"],
     categorias: [
       "Perfumes",
       "Accesorios",
@@ -122,7 +122,9 @@ const REGLAS: readonly ReglaIntencion[] = [
 /** Atajos de ocasiones frecuentes que alimentan la detección inteligente. */
 export const OCASIONES_RAPIDAS = [
   { etiqueta: "Cumpleaños", texto: "un regalo de cumpleaños" },
+  { etiqueta: "Navidad", texto: "un regalo de Navidad" },
   { etiqueta: "Ropa de niños", texto: "ropa para niños" },
+  { etiqueta: "Regalo para niño", texto: "un regalo para niño" },
   { etiqueta: "Día de la Madre", texto: "un regalo para el Día de la Madre" },
   { etiqueta: "Día del Padre", texto: "un regalo para el Día del Padre" },
   { etiqueta: "Casa / deco", texto: "algo para la casa" },

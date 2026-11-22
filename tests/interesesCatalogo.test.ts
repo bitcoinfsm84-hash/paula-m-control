@@ -113,3 +113,20 @@ test("las ocasiones rápidas incluyen cumpleaños, niños y Día de la Madre", (
   assert.ok(etiquetas.includes("Día de la Madre"));
   assert.ok(OCASIONES_RAPIDAS.every((ocasion) => ocasion.texto.trim().length > 0));
 });
+test("Navidad y regalo para niño entran por el mismo flujo inteligente", () => {
+  const etiquetas = OCASIONES_RAPIDAS.map((ocasion) => ocasion.etiqueta);
+  assert.ok(etiquetas.includes("Navidad"));
+  assert.ok(etiquetas.includes("Regalo para niño"));
+
+  const navidad = expandirIntencion("Navidad", CATEGORIAS, PRODUCTOS);
+  assert.ok(navidad.categorias.includes("Perfumes"));
+  assert.equal(navidad.etiqueta, "Regalo");
+
+  const nino = expandirIntencion(
+    OCASIONES_RAPIDAS.find((ocasion) => ocasion.etiqueta === "Regalo para niño")
+      ?.texto ?? "",
+    CATEGORIAS,
+    PRODUCTOS,
+  );
+  assert.ok(nino.categorias.includes("Juguetes"));
+});

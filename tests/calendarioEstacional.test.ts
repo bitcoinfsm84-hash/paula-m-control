@@ -10,6 +10,8 @@ import {
   productoPerteneceAOcasion,
   productosDeOcasion,
   productosParaOcasion,
+  TEXTO_VOLVER_CATALOGO_PRINCIPAL,
+  textoVerTodosOcasion,
 } from "../src/lib/calendarioEstacional.ts";
 import type { ProductoCatalogo } from "../src/lib/catalogo.ts";
 
@@ -169,5 +171,16 @@ test("el contenedor festivo se oculta con búsqueda o filtro manual", () => {
   assert.equal(
     debeMostrarGrupoOcasion({ hayFiltroManual: false, hayOcasion: false, cantidad: 5 }),
     false,
+  );
+});
+
+test("los extremos del recorrido de ocasión tienen rótulos claros", () => {
+  assert.equal(
+    textoVerTodosOcasion("Navidad", 31),
+    "Ver todos los de Navidad (31)",
+  );
+  assert.equal(
+    TEXTO_VOLVER_CATALOGO_PRINCIPAL,
+    "← Volver al catálogo principal",
   );
 });

@@ -15,7 +15,7 @@ import {
   type ProductoCatalogo,
 } from "@/lib/catalogo";
 import { formatMoney, todayISO } from "@/lib/format";
-import { debeMostrarGrupoOcasion, ocasionActiva, agruparProductosOcasion, motivoOcasion, productosDeOcasion } from "@/lib/calendarioEstacional";
+import { debeMostrarGrupoOcasion, ocasionActiva, agruparProductosOcasion, motivoOcasion, productosDeOcasion, TEXTO_VOLVER_CATALOGO_PRINCIPAL, textoVerTodosOcasion } from "@/lib/calendarioEstacional";
 import { avisoCatalogo, priorizarCatalogo, temporadaDeFecha } from "@/lib/temporadasCatalogo";
 import {
   alternarFavorito,
@@ -782,7 +782,7 @@ export function VidrieraCatalogo({
                 }
                 className="focus-ring inline-flex shrink-0 items-center gap-1 rounded-full border border-accent/40 bg-surface px-2.5 py-1.5 text-xs font-semibold text-accent hover:bg-accent-soft/50"
               >
-                {ocasionSeleccionada ? "Ver todo" : "Ver todos"}
+                {ocasionSeleccionada ? "Volver al catálogo" : "Ver todos"}
                 {!ocasionSeleccionada ? (
                   <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
                 ) : null}
@@ -794,6 +794,30 @@ export function VidrieraCatalogo({
                 : productosGrupoOcasion.slice(0, 8)
               ).map((producto) => tarjetaProducto(producto, true))}
             </ul>
+            <div className="mt-3 flex justify-center border-t border-accent/20 pt-3">
+              <button
+                type="button"
+                onClick={
+                  ocasionSeleccionada
+                    ? verCatalogoCompleto
+                    : verTodosOcasion
+                }
+                className="focus-ring inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-accent/40 bg-surface px-4 text-xs font-semibold text-accent hover:bg-accent-soft/50"
+              >
+                {ocasionSeleccionada ? (
+                  TEXTO_VOLVER_CATALOGO_PRINCIPAL
+                ) : (
+                  <>
+                    {textoVerTodosOcasion(
+                      (ocasionSeleccionada ?? contextoCatalogo.ocasion)
+                        ?.etiqueta ?? "la ocasión",
+                      productosGrupoOcasion.length,
+                    )}
+                    <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                  </>
+                )}
+              </button>
+            </div>
           </section>
 
           {productosResto.length > 0 ? (
@@ -818,6 +842,18 @@ export function VidrieraCatalogo({
           {filtrados.map((producto) => tarjetaProducto(producto))}
         </ul>
       )}
+
+      {ocasionSeleccionada && !mostrarGrupoOcasion ? (
+        <div className="mt-4 flex justify-center">
+          <button
+            type="button"
+            onClick={verCatalogoCompleto}
+            className="focus-ring inline-flex min-h-[44px] items-center justify-center rounded-full border border-accent/40 bg-surface px-4 text-xs font-semibold text-accent hover:bg-accent-soft/50"
+          >
+            {TEXTO_VOLVER_CATALOGO_PRINCIPAL}
+          </button>
+        </div>
+      ) : null}
 
       {filtrados.length === 0 ? (
         <div className="mt-6 flex flex-col items-center rounded-xl border border-line bg-surface px-6 py-10 text-center">

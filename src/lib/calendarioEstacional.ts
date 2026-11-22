@@ -275,6 +275,19 @@ export function productosDeOcasion(
     .map((fila) => fila.producto);
 }
 
+/** Etiquetas inequívocas para los dos extremos del recorrido de ocasión. */
+export const TEXTO_VOLVER_CATALOGO_PRINCIPAL =
+  "← Volver al catálogo principal";
+
+export function textoVerTodosOcasion(
+  etiqueta: string,
+  total: number,
+): string {
+  const nombre = String(etiqueta ?? "").trim() || "la ocasión";
+  const cantidad = Math.max(0, Math.trunc(Number(total) || 0));
+  return `Ver todos los de ${nombre} (${cantidad})`;
+}
+
 /**
  * ¿Este producto forma parte del grupo real de la ocasión? Usa la misma
  * afinidad que la vidriera y respeta stock. Sin ocasión activa, nunca aplica.
