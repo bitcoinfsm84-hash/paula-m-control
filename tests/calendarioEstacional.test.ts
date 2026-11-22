@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import {
   agruparProductosOcasion,
   calendarioEstacional,
+  CAIDA_FESTIVA_POINTER_EVENTS,
+  CAIDA_FESTIVA_REDUCED_MOTION,
+  CAIDA_FESTIVA_Z_INDEX,
   debeMostrarCaidaFestiva,
   debeMostrarGrupoOcasion,
   descripcionAdornoOcasion,
@@ -12,6 +15,7 @@ import {
   productoPerteneceAOcasion,
   productosDeOcasion,
   productosParaOcasion,
+  simbolosCaidaOcasion,
   TEXTO_VOLVER_CATALOGO_PRINCIPAL,
   textoVerTodosOcasion,
 } from "../src/lib/calendarioEstacional.ts";
@@ -166,6 +170,33 @@ test("la caída ambiental se activa con la ocasión y se limpia sin ella", () =>
   assert.equal(debeMostrarCaidaFestiva(ocasionActiva("2026-11-22")), true);
   assert.equal(debeMostrarCaidaFestiva(null), false);
   assert.equal(debeMostrarCaidaFestiva(undefined), false);
+});
+
+test("la caída varía símbolos por ocasión y no repite motivos", () => {
+  const navidad = simbolosCaidaOcasion("navidad");
+  assert.ok(navidad.length >= 8);
+  assert.ok(navidad.includes("arbol"));
+  assert.ok(navidad.includes("papa-noel"));
+  assert.ok(navidad.includes("gorro"));
+  assert.ok(navidad.includes("regalo"));
+  assert.ok(navidad.includes("muneco-nieve"));
+  assert.ok(navidad.includes("copo"));
+  assert.ok(navidad.includes("caramelo"));
+  assert.ok(navidad.includes("bota"));
+  assert.equal(new Set(navidad).size, navidad.length);
+
+  const madre = simbolosCaidaOcasion("dia-madre");
+  assert.ok(madre.includes("corazon"));
+  assert.ok(madre.includes("flor"));
+  assert.equal(madre.includes("arbol"), false);
+
+  assert.deepEqual(simbolosCaidaOcasion(null), ["estrella"]);
+});
+
+test("la capa de caída es superior y no intercepta eventos", () => {
+  assert.equal(CAIDA_FESTIVA_POINTER_EVENTS, "none");
+  assert.equal(CAIDA_FESTIVA_REDUCED_MOTION, "none");
+  assert.ok(CAIDA_FESTIVA_Z_INDEX > 0);
 });
 
 test("el contenedor festivo se oculta con búsqueda o filtro manual", () => {

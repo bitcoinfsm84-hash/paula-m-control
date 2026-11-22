@@ -79,6 +79,69 @@ export function debeMostrarCaidaFestiva(
   return Boolean(ocasion);
 }
 
+/**
+ * Configuración visual compartida por la capa y los tests.
+ * La capa va por encima del contenido, pero nunca intercepta eventos.
+ */
+export const CAIDA_FESTIVA_Z_INDEX = 20;
+export const CAIDA_FESTIVA_POINTER_EVENTS = "none";
+export const CAIDA_FESTIVA_REDUCED_MOTION = "none";
+
+/** Símbolos disponibles para la caída, según la ocasión. */
+export type SimboloFestivo =
+  | "arbol"
+  | "papa-noel"
+  | "gorro"
+  | "regalo"
+  | "muneco-nieve"
+  | "copo"
+  | "caramelo"
+  | "bota"
+  | "corona"
+  | "esfera"
+  | "campana"
+  | "guirnalda"
+  | "corazon"
+  | "flor"
+  | "herramienta"
+  | "fiesta"
+  | "estrella";
+
+const SIMBOLOS_NAVIDAD: readonly SimboloFestivo[] = [
+  "arbol",
+  "papa-noel",
+  "gorro",
+  "regalo",
+  "muneco-nieve",
+  "copo",
+  "caramelo",
+  "bota",
+  "corona",
+  "esfera",
+  "campana",
+  "guirnalda",
+];
+
+export function simbolosCaidaOcasion(
+  id: OcasionId | string | null | undefined,
+): readonly SimboloFestivo[] {
+  switch (id) {
+    case "navidad":
+    case "reyes":
+      return SIMBOLOS_NAVIDAD;
+    case "dia-madre":
+      return ["corazon", "flor", "regalo", "estrella"];
+    case "dia-padre":
+      return ["herramienta", "regalo", "estrella", "corona"];
+    case "dia-nino":
+      return ["fiesta", "regalo", "estrella", "corazon"];
+    case "fin-de-anio":
+      return ["fiesta", "esfera", "campana", "regalo", "estrella"];
+    default:
+      return ["estrella"];
+  }
+}
+
 const OCASIONES: Array<{
   id: OcasionId;
   etiqueta: string;
