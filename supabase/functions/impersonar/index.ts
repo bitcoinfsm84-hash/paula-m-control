@@ -39,7 +39,11 @@ const MOTIVO_MINIMO = 3;
 function json(cuerpo: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(cuerpo), {
     status,
-    headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+    headers: {
+      ...CORS_HEADERS,
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
   });
 }
 
@@ -179,8 +183,27 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (!solicitud.expira_en || new Date(solicitud.expira_en).getTime() <= Date.now()) {
     return json({ error: "El código venció. Pedí uno nuevo a la dueña." }, 410);
   }
-  if (codigo.trim() !== String(solicitud.codigo_6_digitos ?? "").trim()) {
+  const codigoLimpio = codigo.trim();
+  if (!/^[0-9]{6}$/.test(codigoLimpio)) {
+    return json({ error: "El código debe tener 6 dígitos" }, 400);
+  }
+  if (codigoLimpio !== String(solicitud.codigo_6_digitos ?? "").trim()) {
     return json({ error: "Código de soporte incorrecto" }, 403);
+  }
+
+  // Consumir el código UNA sola vez y de forma atómica antes de generar el
+  // link. Si dos pedidos llegan juntos, sólo uno obtiene la fila.
+  const { data: consumida, error: consumoError } = await admin
+    .from("solicitudes_soporte")
+    .update({ usado_en: new Date().toISOString() })
+    .eq("id", solicitudId)
+    .is("usado_en", null)
+    .select("id")
+    .maybeSingle();
+
+  if (consumoError) return json({ error: consumoError.message }, 500);
+  if (!consumida) {
+    return json({ error: "Ese código ya fue utilizado" }, 409);
   }
   if (solicitud.tipo_acceso !== "lectura" && solicitud.tipo_acceso !== "escritura") {
     return json({ error: "La solicitud no tiene un modo de acceso válido" }, 409);
@@ -292,12 +315,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
       500,
     );
   }
-
-  await admin
-    .from("solicitudes_soporte")
-    .update({ usado_en: new Date().toISOString() })
-    .eq("id", solicitudId)
-    .is("usado_en", null);
 
   await admin.from("audit_log").insert({
     actor_user_id: actor.id,

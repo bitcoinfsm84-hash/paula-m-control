@@ -303,7 +303,7 @@ veces, para comprobar idempotencia). Resultado esperado:
 ## Fase 67 — Seguridad de soporte (`370_soporte_seguridad.sql`)
 
 Requiere la cadena hasta la Fase 66, más `fase67-soporte-seguridad.sql`.
-Resultado esperado: `SEGURIDAD DE SOPORTE (FASE 67): 3 verificaciones, TODO OK`.
+Resultado esperado: `SEGURIDAD DE SOPORTE (FASE 67): 7 verificaciones, TODO OK`.
 
 ```powershell
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase67-soporte-seguridad.sql -Name pr

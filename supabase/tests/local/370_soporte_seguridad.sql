@@ -63,6 +63,40 @@ begin
     execute 'reset role';
     perform pg_temp.ok((v_rpc->>'ok')::boolean is true, 'la RPC mis_solicitudes_soporte sigue disponible');
 
+    -- 4. anon no puede ejecutar ninguna RPC de soporte (PUBLIC revocado).
+    perform pg_temp.ok(
+        not has_function_privilege(
+            'anon',
+            'public.crear_solicitud_soporte(uuid,text)',
+            'EXECUTE'
+        ),
+        'anon no ejecuta crear_solicitud_soporte'
+    );
+    perform pg_temp.ok(
+        not has_function_privilege(
+            'anon',
+            'public.crear_solicitud_soporte_por_usuario(uuid,text)',
+            'EXECUTE'
+        ),
+        'anon no ejecuta crear_solicitud_soporte_por_usuario'
+    );
+    perform pg_temp.ok(
+        not has_function_privilege(
+            'anon',
+            'public.mis_solicitudes_soporte()',
+            'EXECUTE'
+        ),
+        'anon no ejecuta mis_solicitudes_soporte'
+    );
+    perform pg_temp.ok(
+        not has_function_privilege(
+            'anon',
+            'public.generar_codigo_soporte(uuid,text)',
+            'EXECUTE'
+        ),
+        'anon no ejecuta generar_codigo_soporte'
+    );
+
     perform set_config('request.jwt.claims', '{}', true);
 end;
 $t$;
