@@ -18,3 +18,27 @@ export type ComportamientoScroll = "auto" | "smooth";
 export function comportamientoScroll(prefiereReducir: boolean): ComportamientoScroll {
   return prefiereReducir ? "auto" : "smooth";
 }
+
+/** Id del buscador de la vidriera, compartido por el acceso rápido y los tests. */
+export const ID_BUSCADOR_CATALOGO = "buscador-catalogo";
+
+/** El acceso rápido aparece después de bajar un poco; antes no suma ruido. */
+export function mostrarBuscadorRapido(scrollY: number): boolean {
+  return Number.isFinite(scrollY) && scrollY > 480;
+}
+
+export type DestinoVolver = { accion: "back" } | { accion: "push"; href: string };
+
+/**
+ * Vuelve a la posición del listado usando el historial cuando existe. Si la
+ * ficha se abrió desde WhatsApp/directo, cae al catálogo.
+ */
+export function destinoVolverCatalogo(
+  historyLength: number,
+  fallbackHref: string,
+): DestinoVolver {
+  if (Number.isFinite(historyLength) && historyLength > 1) {
+    return { accion: "back" };
+  }
+  return { accion: "push", href: fallbackHref };
+}

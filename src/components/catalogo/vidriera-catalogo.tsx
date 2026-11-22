@@ -14,7 +14,9 @@ import {
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, todayISO } from "@/lib/format";
+import { ocasionActiva } from "@/lib/calendarioEstacional";
+import { priorizarCatalogo, temporadaDeFecha } from "@/lib/temporadasCatalogo";
 import {
   alternarFavorito,
   guardarFavoritos,
@@ -31,6 +33,7 @@ import { sugerenciasDe } from "./sugerencias";
 import { ComboPublicoModal } from "./combo-publico";
 import { CombosPublicos } from "./combos-publicos";
 import { BotonSubir } from "./boton-subir";
+import { BotonBuscarRapido } from "./boton-buscar-rapido";
 import { SondeoDemanda } from "./sondeo-demanda";
 import { Sheet } from "@/components/ui/sheet";
 import { TiraFavoritos } from "./tira-favoritos";
@@ -44,7 +47,7 @@ import type { ComboCatalogo } from "@/lib/combos";
 import { TarjetaProducto } from "./tarjeta-producto";
 import { BannerDestacados } from "./banner-destacados";
 import { BloqueTesteo } from "./bloque-testeo";
-import { SECCIONES_CATALOGO, comportamientoScroll } from "./navegacion";
+import { ID_BUSCADOR_CATALOGO, SECCIONES_CATALOGO, comportamientoScroll } from "./navegacion";
 
 export interface VidrieraCatalogoProps {
   negocio: NegocioCatalogo;
@@ -188,11 +191,30 @@ export function VidrieraCatalogo({
     });
   };
 
+  const hoyCatalogo = todayISO();
+  const contextoCatalogo = useMemo(
+    () => ({
+      hoyISO: hoyCatalogo,
+      ocasion: ocasionActiva(hoyCatalogo),
+      temporada: temporadaDeFecha(hoyCatalogo),
+    }),
+    [hoyCatalogo],
+  );
+  const sinFiltroExplicito =
+    !busqueda.trim() &&
+    !categoria &&
+    !filtroRapido &&
+    !soloGuardados &&
+    categoriasInteres.length === 0 &&
+    palabrasClaveInteres.length === 0;
+
   const filtrados = useMemo(() => {
-    const base = soloGuardados
-      ? visibles.filter((producto) => favoritosSet.has(producto.id))
+    const baseCatalogo = sinFiltroExplicito
+      ? priorizarCatalogo(visibles, contextoCatalogo)
       : visibles;
-    // P4: "Ver lo que me interesa" filtra por las categorías elegidas.
+    const base = soloGuardados
+      ? baseCatalogo.filter((producto) => favoritosSet.has(producto.id))
+      : baseCatalogo;
     const porInteres = filtrarPorIntencion(base, {
       categorias: categoriasInteres,
       palabrasClave: palabrasClaveInteres,
@@ -210,6 +232,8 @@ export function VidrieraCatalogo({
     favoritosSet,
     categoriasInteres,
     palabrasClaveInteres,
+    sinFiltroExplicito,
+    contextoCatalogo,
   ]);
 
   // F3a: búsqueda sin resultados (sólo texto, sin filtros de categoría/etiqueta).
@@ -508,6 +532,7 @@ export function VidrieraCatalogo({
             className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
           />
           <input
+            id={ID_BUSCADOR_CATALOGO}
             type="search"
             value={busqueda}
             maxLength={80}
@@ -664,6 +689,7 @@ export function VidrieraCatalogo({
       </div>
 
       <BotonSubir tieneCarrito={carrito.length > 0} />
+      <BotonBuscarRapido tieneCarrito={carrito.length > 0} />
 
       {/* E3: barra del carrito + consulta (el catálogo no vende ni cobra). */}
       {carrito.length > 0 ? (

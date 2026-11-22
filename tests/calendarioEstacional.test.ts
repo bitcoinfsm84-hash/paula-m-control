@@ -28,20 +28,32 @@ test("calcula las fechas fijas y móviles de 2026", () => {
   assert.equal(porId["dia-madre"], "2026-10-18");
   assert.equal(porId["dia-padre"], "2026-06-21");
   assert.equal(porId["dia-nino"], "2026-08-16");
+  assert.equal(porId["fin-de-anio"], "2026-12-31");
   assert.equal(porId.navidad, "2026-12-25");
+  assert.equal(porId.reyes, "2026-01-06");
 });
 
-test("la ventana de 30 días se abre y cierra en los límites", () => {
-  // Madre: 18/10/2026; inicio 18/09.
-  assert.equal(ocasionActiva("2026-09-17")?.id ?? null, null);
-  assert.equal(ocasionActiva("2026-09-18")?.id, "dia-madre");
+test("la ventana de 40 días se abre y cierra en los límites", () => {
+  // Madre: 18/10/2026; inicio 08/09.
+  assert.equal(ocasionActiva("2026-09-07")?.id ?? null, null);
+  assert.equal(ocasionActiva("2026-09-08")?.id, "dia-madre");
   assert.equal(ocasionActiva("2026-10-18")?.id, "dia-madre");
   assert.equal(ocasionActiva("2026-10-19"), null);
 
-  // Navidad: 25/12; inicio 25/11.
-  assert.equal(ocasionActiva("2026-11-24"), null);
+  // Navidad: 25/12; inicio 15/11.
+  assert.equal(ocasionActiva("2026-11-14"), null);
+  assert.equal(ocasionActiva("2026-11-15")?.id, "navidad");
+  assert.equal(ocasionActiva("2026-11-22")?.id, "navidad");
   assert.equal(ocasionActiva("2026-12-25")?.id, "navidad");
-  assert.equal(ocasionActiva("2026-12-26"), null);
+  assert.equal(ocasionActiva("2026-12-26")?.id, "fin-de-anio");
+  assert.equal(ocasionActiva("2027-01-01")?.id, "reyes");
+  assert.equal(ocasionActiva("2027-01-07"), null);
+});
+
+test("Navidad, fin de año y Reyes se ordenan por cercanía", () => {
+  assert.equal(ocasionActiva("2026-11-22")?.etiqueta, "Navidad");
+  assert.equal(ocasionActiva("2026-12-26")?.etiqueta, "Fin de año");
+  assert.equal(ocasionActiva("2027-01-01")?.etiqueta, "Reyes Magos");
 });
 
 test("la ventana es configurable y el fallback queda limpio", () => {

@@ -17,6 +17,7 @@ import { problemasProducto } from "@/lib/producto";
 import { SugerenciaDiscreta } from "@/components/catalogo/sugerencia-discreta";
 import { sugerenciasDe } from "@/components/catalogo/sugerencias";
 import { MasParaDescubrir } from "@/components/catalogo/mas-para-descubrir";
+import { VolverAlCatalogo } from "@/components/catalogo/volver-al-catalogo";
 import type { OcasionEstacional } from "@/lib/calendarioEstacional";
 import { useCarritoCatalogo } from "@/components/catalogo/useCarritoCatalogo";
 import { ZoomImagenProducto } from "@/components/catalogo/zoom-imagen-producto";
@@ -549,6 +550,16 @@ export function DetalleProductoPublico({
         favoritos={favoritos}
         onFavorito={alternarFav}
       />
+
+      <div className="mt-8 flex flex-col items-center gap-1 border-t border-line pt-5 text-center">
+        <VolverAlCatalogo fallbackHref={urlVolver} />
+        <Link
+          href={urlCatalogo(negocio.slug)}
+          className="focus-ring inline-flex min-h-[44px] items-center text-xs font-medium text-ink-3 hover:text-ink hover:underline"
+        >
+          Ir al inicio del catálogo
+        </Link>
+      </div>
 
       {/* P2: barra del carrito compartido + consulta. */}
       {carrito.items.length > 0 ? (

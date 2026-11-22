@@ -18,7 +18,9 @@ export type OcasionId =
   | "dia-madre"
   | "dia-padre"
   | "dia-nino"
-  | "navidad";
+  | "navidad"
+  | "fin-de-anio"
+  | "reyes";
 
 export interface OcasionEstacional {
   id: OcasionId;
@@ -79,6 +81,29 @@ const OCASIONES: Array<{
     fecha: (anio) => tercerDomingo(anio, 8),
   },
   {
+    id: "fin-de-anio",
+    etiqueta: "Fin de año",
+    categorias: [
+      "Perfumes",
+      "Accesorios",
+      "Ropa",
+      "Calzado",
+      "Bazar & Hogar",
+      "Hogar",
+      "Juguetes",
+      "Tecnología",
+    ],
+    palabrasClave: ["regalo", "brindis", "fin de año", "fiesta", "noche", "perfume"],
+    fecha: (anio) => new Date(anio, 11, 31),
+  },
+  {
+    id: "reyes",
+    etiqueta: "Reyes Magos",
+    categorias: ["Juguetes", "Accesorios", "Ropa", "Calzado", "Tecnología"],
+    palabrasClave: ["regalo", "juguete", "reyes", "infantil", "sorpresa"],
+    fecha: (anio) => new Date(anio, 0, 6),
+  },
+  {
     id: "navidad",
     etiqueta: "Navidad",
     categorias: [
@@ -124,11 +149,11 @@ function diasEntre(desde: string, hasta: string): number {
 
 export function calendarioEstacional(
   anio: number,
-  ventanaDias = 30,
+  ventanaDias = 40,
 ): OcasionEstacional[] {
   const ventana = Number.isFinite(ventanaDias) && ventanaDias > 0
     ? Math.trunc(ventanaDias)
-    : 30;
+    : 40;
 
   return OCASIONES.map((ocasion) => {
     const fecha = isoLocal(ocasion.fecha(anio));
@@ -150,7 +175,7 @@ export function calendarioEstacional(
  */
 export function ocasionActiva(
   hoyISO: string,
-  ventanaDias = 30,
+  ventanaDias = 40,
 ): OcasionEstacional | null {
   const anio = Number(hoyISO.slice(0, 4));
   if (!Number.isFinite(anio)) return null;
@@ -178,10 +203,10 @@ function normalizar(valor: string | null | undefined): string {
   return String(valor ?? "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
     .replace(/[^a-z0-9ñ]+/g, " ")
     .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
+    .trim();
 }
 
 function stock(producto: ProductoCatalogo): number {

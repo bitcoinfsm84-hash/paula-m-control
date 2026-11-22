@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
+import { destinoVolverCatalogo } from "./navegacion";
+
 /**
  * Vuelve a la posición exacta del catálogo usando el historial del navegador.
  * Conserva scroll y filtros que el usuario tenía aplicados.
@@ -11,12 +13,14 @@ export function VolverAlCatalogo({ fallbackHref }: { fallbackHref: string }) {
   const router = useRouter();
 
   const volver = () => {
-    if (typeof window !== "undefined" && window.history.length > 1) {
+    if (typeof window === "undefined") return;
+    const destino = destinoVolverCatalogo(window.history.length, fallbackHref);
+    if (destino.accion === "back") {
       router.back();
       return;
     }
     // Si abrió la ficha directamente desde WhatsApp, no hay historial útil.
-    router.push(fallbackHref);
+    router.push(destino.href);
   };
 
   return (

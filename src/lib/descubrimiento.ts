@@ -14,10 +14,10 @@ function normalizar(valor: string | null | undefined): string {
   return String(valor ?? "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
     .replace(/[^a-z0-9ñ]+/g, " ")
     .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
+    .trim();
 }
 
 function palabras(valor: string | null | undefined): string[] {
