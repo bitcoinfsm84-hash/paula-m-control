@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  FIRMA_PLACA,
   dimensionesPlaca,
   envolverTexto,
   layoutPlaca,
@@ -9,6 +10,8 @@ import {
   normalizarWhatsappPlaca,
   resolverLogoPlaca,
   resumenItemsPlaca,
+  textoFirmaPlaca,
+  textoInsigniaPlaca,
   textoPiePlaca,
 } from "../src/lib/placa.ts";
 
@@ -21,6 +24,18 @@ test("las dimensiones son 1080×1920 y 1080×1080", () => {
   assert.deepEqual(dimensionesPlaca("feed"), { ancho: 1080, alto: 1080 });
   // Formato desconocido cae a historia.
   assert.deepEqual(dimensionesPlaca("otro" as never), { ancho: 1080, alto: 1920 });
+});
+
+test("la placa lleva firma de autoría y la insignia sólo con ocasión", () => {
+  assert.equal(FIRMA_PLACA, "creado por jacinto.cars @jacinto.cars");
+  assert.equal(textoFirmaPlaca(), FIRMA_PLACA);
+  assert.equal(
+    textoInsigniaPlaca({
+      ocasion: { etiqueta: "Navidad", motivo: "regalo" },
+    }),
+    "Navidad",
+  );
+  assert.equal(textoInsigniaPlaca({ ocasion: null }), null);
 });
 
 test("envolverTexto corta por ancho y agrega puntos suspensivos", () => {

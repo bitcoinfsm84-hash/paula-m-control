@@ -9,6 +9,8 @@
 
 export type FormatoPlaca = "historia" | "feed";
 
+import type { MotivoOcasion } from "./calendarioEstacional.ts";
+
 export interface DatosPlaca {
   tipo: "producto" | "combo";
   /** Nombre del producto o combo. */
@@ -31,6 +33,25 @@ export interface DatosPlaca {
   logoUrl?: string | null;
   /** Texto de cierre. */
   cta?: string | null;
+  /** Fase 74: insignia de la ocasión activa, sólo si el producto aplica. */
+  ocasion?: { etiqueta: string; motivo: MotivoOcasion } | null;
+}
+
+export const FIRMA_PLACA = "creado por jacinto.cars @jacinto.cars";
+
+export function textoFirmaPlaca(): string {
+  return FIRMA_PLACA;
+}
+
+/** Texto visible de la insignia en la placa; `null` si no hay ocasión. */
+export function textoInsigniaPlaca(
+  datos: Pick<DatosPlaca, "ocasion">,
+): string | null {
+  const etiqueta = String(datos.ocasion?.etiqueta ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 32);
+  return etiqueta || null;
 }
 
 export const DIMENSIONES_PLACA: Record<FormatoPlaca, { ancho: number; alto: number }> = {
@@ -259,6 +280,137 @@ export function layoutPlaca(formato: FormatoPlaca): LayoutPlaca {
   };
 }
 
+function dibujarMotivoPlaca(
+  ctx: CanvasRenderingContext2D,
+  motivo: MotivoOcasion,
+  x: number,
+  y: number,
+  tamano: number,
+): void {
+  ctx.save();
+  ctx.strokeStyle = COLORES.acento;
+  ctx.fillStyle = COLORES.acento;
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  if (motivo === "madre") {
+    ctx.beginPath();
+    ctx.moveTo(x + tamano / 2, y + tamano - 2);
+    ctx.bezierCurveTo(
+      x - 2,
+      y + tamano / 2,
+      x + 4,
+      y,
+      x + tamano / 2,
+      y + 5,
+    );
+    ctx.bezierCurveTo(
+      x + tamano - 4,
+      y,
+      x + tamano + 2,
+      y + tamano / 2,
+      x + tamano / 2,
+      y + tamano - 2,
+    );
+    ctx.stroke();
+  } else if (motivo === "padre") {
+    ctx.beginPath();
+    ctx.moveTo(x + 2, y + tamano - 2);
+    ctx.lineTo(x + tamano - 2, y + 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x + tamano - 3, y + 3, 4, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (motivo === "nino" || motivo === "generico") {
+    const cx = x + tamano / 2;
+    const cy = y + tamano / 2;
+    ctx.beginPath();
+    for (let punto = 0; punto < 10; punto += 1) {
+      const radio = punto % 2 === 0 ? tamano / 2 : tamano / 5;
+      const angulo = -Math.PI / 2 + (punto * Math.PI) / 5;
+      const px = cx + Math.cos(angulo) * radio;
+      const py = cy + Math.sin(angulo) * radio;
+      if (punto === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    ctx.strokeRect(x + 2, y + 4, tamano - 4, tamano - 6);
+    ctx.beginPath();
+    ctx.moveTo(x + tamano / 2, y + 4);
+    ctx.lineTo(x + tamano / 2, y + tamano - 2);
+    ctx.moveTo(x + 2, y + tamano / 2 + 1);
+    ctx.lineTo(x + tamano - 2, y + tamano / 2 + 1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function dibujarInsigniaPlaca(
+  ctx: CanvasRenderingContext2D,
+  datos: DatosPlaca,
+  layout: LayoutPlaca,
+): void {
+  const etiqueta = textoInsigniaPlaca(datos);
+  if (!etiqueta || !datos.ocasion) return;
+
+  const alto = 36;
+  const icono = 14;
+  const padding = 12;
+  const separacion = 7;
+  ctx.save();
+  ctx.font = "600 22px Arial, sans-serif";
+  const anchoTexto = ctx.measureText(etiqueta).width;
+  const ancho = padding * 2 + icono + separacion + anchoTexto;
+  const x = layout.ancho - layout.margen - ancho;
+  const y = layout.ySubtitulo - 2;
+
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(x, y, ancho, alto, alto / 2);
+  } else {
+    ctx.rect(x, y, ancho, alto);
+  }
+  ctx.fillStyle = "#efe9dd";
+  ctx.fill();
+  ctx.strokeStyle = COLORES.linea;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  dibujarMotivoPlaca(
+    ctx,
+    datos.ocasion.motivo,
+    x + padding,
+    y + (alto - icono) / 2,
+    icono,
+  );
+
+  ctx.fillStyle = COLORES.acento;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(etiqueta, x + padding + icono + separacion, y + alto / 2);
+  ctx.restore();
+}
+
+function dibujarFirmaPlaca(
+  ctx: CanvasRenderingContext2D,
+  layout: LayoutPlaca,
+): void {
+  ctx.save();
+  ctx.fillStyle = COLORES.tinta2;
+  ctx.font = "500 20px Arial, sans-serif";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "bottom";
+  ctx.fillText(
+    FIRMA_PLACA,
+    layout.ancho - layout.margen,
+    layout.alto - 18,
+  );
+  ctx.restore();
+}
+
 function dibujarPlaca(
   datos: DatosPlaca,
   formato: FormatoPlaca,
@@ -335,6 +487,8 @@ function dibujarPlaca(
     layout.xTextoMarca,
     layout.ySubtitulo,
   );
+
+  dibujarInsigniaPlaca(ctx, datos, layout);
 
   // Foto 1:1 (o monograma de respaldo)
   const { xFoto, yFoto, anchoFoto, altoFoto } = layout;
@@ -425,6 +579,8 @@ function dibujarPlaca(
     ctx.font = "500 28px Arial, sans-serif";
     ctx.fillText(pie.secundaria.slice(0, 52), margen, yPie + 44);
   }
+
+  dibujarFirmaPlaca(ctx, layout);
 
   return canvas;
 }

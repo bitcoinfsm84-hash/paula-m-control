@@ -276,6 +276,17 @@ export function productosDeOcasion(
 }
 
 /**
+ * ¿Este producto forma parte del grupo real de la ocasión? Usa la misma
+ * afinidad que la vidriera y respeta stock. Sin ocasión activa, nunca aplica.
+ */
+export function productoPerteneceAOcasion(
+  producto: ProductoCatalogo,
+  ocasion: OcasionEstacional | null,
+): boolean {
+  return Boolean(ocasion) && productosDeOcasion([producto], ocasion).length > 0;
+}
+
+/**
  * El bloque contenedor sólo se muestra sin filtros/búsqueda manual y con
  * productos reales. Es la regla compartida por la UI y los tests.
  */

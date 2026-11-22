@@ -18,7 +18,12 @@ import { SugerenciaDiscreta } from "@/components/catalogo/sugerencia-discreta";
 import { sugerenciasDe } from "@/components/catalogo/sugerencias";
 import { MasParaDescubrir } from "@/components/catalogo/mas-para-descubrir";
 import { VolverAlCatalogo } from "@/components/catalogo/volver-al-catalogo";
+import { InsigniaOcasion } from "@/components/catalogo/insignia-ocasion";
 import type { OcasionEstacional } from "@/lib/calendarioEstacional";
+import {
+  motivoOcasion,
+  productoPerteneceAOcasion,
+} from "@/lib/calendarioEstacional";
 import { useCarritoCatalogo } from "@/components/catalogo/useCarritoCatalogo";
 import { ZoomImagenProducto } from "@/components/catalogo/zoom-imagen-producto";
 import { Badge } from "@/components/ui/badge";
@@ -194,6 +199,9 @@ export function DetalleProductoPublico({
   const productoConImagen = { ...producto, imagen_url: imagen };
   const disponibilidad = etiquetaDisponibilidad(producto.stock_actual);
   const categoria = categoriaPublica(producto.categoria) || "Catálogo";
+  const ocasionDelProducto = productoPerteneceAOcasion(producto, ocasion)
+    ? ocasion
+    : null;
   const codigo = producto.codigo?.trim();
   const etiquetas = producto.etiquetas ?? [];
   // F1: nunca mostrar un UUID crudo; sólo el nombre resuelto o texto libre.
@@ -244,6 +252,13 @@ export function DetalleProductoPublico({
 
       <div className="lg:pt-1">
         <p className="eyebrow">{categoria}</p>
+        {ocasionDelProducto ? (
+          <InsigniaOcasion
+            etiqueta={ocasionDelProducto.etiqueta}
+            motivo={motivoOcasion(ocasionDelProducto.id)}
+            className="mt-1.5"
+          />
+        ) : null}
         <div className="mt-2 flex flex-wrap gap-1.5">
           {etiquetas.includes("nuevo") ? (
             <span className="rounded-full bg-accent px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-surface">
@@ -473,6 +488,12 @@ export function DetalleProductoPublico({
               whatsapp: vendedorTelefono ?? negocio.telefono ?? null,
               logoUrl: negocio.logo_url,
               cta: "Consultá por WhatsApp",
+              ocasion: ocasionDelProducto
+                ? {
+                    etiqueta: ocasionDelProducto.etiqueta,
+                    motivo: motivoOcasion(ocasionDelProducto.id),
+                  }
+                : null,
             }}
             rutaCompartir={urlCompartirProducto(
               negocio.slug,

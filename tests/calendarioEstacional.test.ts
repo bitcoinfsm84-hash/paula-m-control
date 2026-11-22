@@ -7,6 +7,7 @@ import {
   debeMostrarGrupoOcasion,
   motivoOcasion,
   ocasionActiva,
+  productoPerteneceAOcasion,
   productosDeOcasion,
   productosParaOcasion,
 } from "../src/lib/calendarioEstacional.ts";
@@ -121,6 +122,31 @@ test("agrupar la ocasión deja el resto intacto y sin duplicados", () => {
   assert.deepEqual(grupo.map((fila) => fila.id), ["perfume", "remera"]);
   assert.deepEqual(resto.map((fila) => fila.id), ["taladro"]);
   assert.equal(grupo.length + resto.length, productos.length);
+});
+
+test("un producto pertenece a la ocasión sólo si aplica y está activa", () => {
+  const navidad = ocasionActiva("2026-11-22");
+  assert.equal(
+    productoPerteneceAOcasion(
+      producto({ id: "perfume", categoria: "Perfumes" }),
+      navidad,
+    ),
+    true,
+  );
+  assert.equal(
+    productoPerteneceAOcasion(
+      producto({ id: "taladro", categoria: "Herramientas" }),
+      navidad,
+    ),
+    false,
+  );
+  assert.equal(
+    productoPerteneceAOcasion(
+      producto({ id: "perfume", categoria: "Perfumes" }),
+      null,
+    ),
+    false,
+  );
 });
 
 test("la insignia se mapea por festividad y tiene fallback sobrio", () => {
