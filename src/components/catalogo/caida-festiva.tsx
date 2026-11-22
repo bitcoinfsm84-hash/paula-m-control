@@ -1,6 +1,7 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 
 import { SimboloFestivo } from "./simbolos-festivos";
 import {
@@ -21,13 +22,20 @@ export function CaidaFestiva({
 }: {
   ocasion: OcasionEstacional | null | undefined;
 }) {
-  if (!debeMostrarCaidaFestiva(ocasion) || !ocasion) return null;
+  const [montado, setMontado] = useState(false);
+
+  useEffect(() => {
+    setMontado(true);
+  }, []);
+
+  if (!montado || !debeMostrarCaidaFestiva(ocasion) || !ocasion) return null;
   const simbolos = simbolosCaidaOcasion(ocasion.id);
 
-  return (
+  const capa = (
     <div
       aria-hidden="true"
       data-caida-festiva="true"
+      data-caida-montaje="body"
       className="pointer-events-none fixed inset-0 select-none overflow-hidden"
       style={{
         zIndex: CAIDA_FESTIVA_Z_INDEX,
@@ -62,4 +70,6 @@ export function CaidaFestiva({
       })}
     </div>
   );
+
+  return createPortal(capa, document.body);
 }

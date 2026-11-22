@@ -13,10 +13,18 @@ const css = readFileSync(
   new URL("../src/app/globals.css", import.meta.url),
   "utf8",
 );
+const componente = readFileSync(
+  new URL("../src/components/catalogo/caida-festiva.tsx", import.meta.url),
+  "utf8",
+);
 
-test("la capa ambiental no captura eventos y queda por encima del contenido", () => {
+test("la capa ambiental se monta en body y no captura eventos", () => {
   assert.equal(CAIDA_FESTIVA_POINTER_EVENTS, "none");
   assert.ok(CAIDA_FESTIVA_Z_INDEX > 0);
+  assert.ok(CAIDA_FESTIVA_Z_INDEX < 30, "debe quedar debajo de los controles z-30");
+  assert.match(componente, /createPortal/);
+  assert.match(componente, /document\.body/);
+  assert.match(componente, /data-caida-montaje="body"/);
   assert.match(css, /\.caida-festiva\s*\{[\s\S]*?pointer-events:\s*none/);
   assert.match(css, /\.caida-festiva svg\s*\{[\s\S]*?pointer-events:\s*none/);
 });
@@ -31,8 +39,8 @@ test("la caída es liviana: pocas partículas, chicas y lentas", () => {
     assert.ok(particula.duration >= CAIDA_FESTIVA_LIMITES.minDuracion);
     assert.ok(Math.abs(particula.drift) <= CAIDA_FESTIVA_LIMITES.maxDrift);
   }
-  assert.match(css, /12%\s*\{\s*opacity:\s*0\.26;/);
-  assert.match(css, /80%\s*\{\s*opacity:\s*0\.2;/);
+  assert.match(css, /12%\s*\{\s*opacity:\s*0\.34;/);
+  assert.match(css, /80%\s*\{\s*opacity:\s*0\.26;/);
   assert.doesNotMatch(
     css,
     /\.caida-festiva\s*\{[^}]*\bfilter:/,
@@ -52,6 +60,6 @@ test("reduced-motion apaga la animación de la caída", () => {
   );
   assert.match(
     css,
-    /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.caida-festiva\s*\{[\s\S]*?opacity:\s*0\.12/,
+    /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.caida-festiva\s*\{[\s\S]*?opacity:\s*0\.16/,
   );
 });
