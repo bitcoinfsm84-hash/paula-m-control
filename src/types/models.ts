@@ -194,8 +194,23 @@ export interface Cuota {
   fecha_vencimiento: string; // YYYY-MM-DD
   estado: EstadoCuota;
   fecha_pago: string | null;
+  /** Nota corta de acuerdo/promesa de pago (Fase 71). */
+  nota_promesa?: string | null;
+  /** Última reprogramación (ISO). */
+  reprogramada_en?: string | null;
+  /** Historial de acuerdos; se sincroniza junto con la cuota. */
+  historial_reprogramaciones?: ReprogramacionCuota[];
   created_at: string;
   updated_at?: string;
+}
+
+export interface ReprogramacionCuota {
+  id: string;
+  fecha_original: string;
+  fecha_nueva: string;
+  nota: string | null;
+  reprogramada_en: string;
+  reprogramada_por?: string | null;
 }
 
 export interface Pago {

@@ -65,6 +65,7 @@ import {
 import type { CuotaCalculada } from "@/lib/cuotasCalculator";
 import { codigoAutomatico, codigoEnUso, normalizarCodigo } from "@/lib/producto";
 import { esUuid } from "@/lib/catalogo";
+import { aplicarReprogramacion, sanitizarNotaPromesa } from "@/lib/reprogramacion";
 import { obtenerDatosVendedor } from "@/lib/vendedoresNube";
 import type {
   Cliente,
@@ -1676,6 +1677,72 @@ export async function registrarPagoCuotaLocal(params: {
       };
     });
   }
+
+/**
+ * Reprograma una cuota impaga y deja el evento en su historial.
+ *
+ * No crea pagos ni toca caja/balance: sólo mueve la fecha de vencimiento y
+ * guarda el acuerdo. La cuota se encola como UPDATE normal para que el motor
+ * de sync existente la suba con el resto de la libreta.
+ */
+export async function reprogramarCuotaLocal(params: {
+  cuotaId: string;
+  fechaVencimiento: string;
+  nota?: string | null;
+}) {
+  const { cuotaId, fechaVencimiento } = params;
+  const nota = sanitizarNotaPromesa(params.nota);
+
+  return db.transaction(
+    "rw",
+    [db.cuotas, db.ventas, db.clientes, db.sync_queue],
+    async () => {
+      const cuota = await db.cuotas.get(cuotaId);
+      if (!cuota) throw new Error("Cuota no encontrada.");
+
+      const venta = await db.ventas.get(cuota.venta_id);
+      if (!venta) throw new Error("Venta no encontrada.");
+
+      const acceso = getAccesoActual();
+      const rol = normalizarRolEfectivo(acceso?.rol ?? null);
+      if (!rol || rol === "superadmin") {
+        throw new Error("No tenés permiso para reprogramar esta cuota.");
+      }
+
+      // La revendedora sólo puede tocar cuotas de sus propios clientes.
+      if (rol === "revendedor") {
+        const cliente = await db.clientes.get(venta.cliente_id);
+        if (!cliente || cliente.creado_por !== acceso?.userId) {
+          throw new Error("Esta cuota no pertenece a tu cartera.");
+        }
+      }
+
+      const hoy = todayISO();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaVencimiento)) {
+        throw new Error("Elegí una fecha de vencimiento válida.");
+      }
+      if (fechaVencimiento < hoy) {
+        throw new Error("La nueva fecha no puede ser anterior a hoy.");
+      }
+      if (cuota.estado === "pagada" || saldoCuota(cuota) <= TOLERANCIA_MONTO) {
+        throw new Error("Esta cuota ya está saldada.");
+      }
+
+      const ahora = new Date().toISOString();
+      const actualizada = aplicarReprogramacion(cuota, {
+        fechaNueva: fechaVencimiento,
+        nota,
+        ahora,
+        usuarioId: acceso?.userId ?? null,
+      });
+
+      await db.cuotas.put(actualizada);
+      await encolarOperacion("cuotas", "UPDATE", cuota.id, actualizada);
+      intentarSincronizarEnSegundoPlano();
+      return actualizada;
+    },
+  );
+}
 
 export interface ClienteEdicionInput {
   nombre: string;

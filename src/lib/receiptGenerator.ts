@@ -9,6 +9,7 @@ import {
 import {
   cuotasPendientes,
   esCuotaParcial,
+  resumenComprobantePago,
   totalSaldoPendiente,
   type CuotaEstadoCuenta,
 } from "@/lib/estadoCuenta";
@@ -318,8 +319,17 @@ function crearHTML(data: ReciboData & { tipo: TipoComprobante }): string {
   const producto = escapeHtml(deduplicarProductos(data.producto));
   const monto = formatMoney(data.montoPagado);
   const totalVenta = formatMoney(data.totalVenta ?? 0);
-  const saldo = (data.saldoRestante ?? 0) > 0.01 ? formatMoney(data.saldoRestante ?? 0) : "SIN SALDO";
-  const saldoColor = (data.saldoRestante ?? 0) > 0.01 ? paleta.peligro : paleta.exito;
+  const pagoResumen = resumenComprobantePago({
+    saldoCuotaRestante: data.saldoRestante,
+    saldoVentaTotal: data.saldoVentaTotal,
+    numeroCuota: data.numeroCuota,
+    totalCuotas: data.totalCuotas,
+    cuotas: data.cuotas,
+  });
+  const saldoColor =
+    (pagoResumen.saldoVenta ?? 0) > 0.01 || (!pagoResumen.cuotaSaldada)
+      ? paleta.peligro
+      : paleta.exito;
 
   // Estado de cuenta: solo cuotas con saldo y suma real de lo pendiente.
   const cuotasEstado = cuotasPendientes(data.cuotas);
@@ -427,7 +437,27 @@ function crearHTML(data: ReciboData & { tipo: TipoComprobante }): string {
     if (producto) bloques.push({ label: "DETALLE", value: producto });
 
     if (tipo === "pago" && data.numeroCuota && data.totalCuotas) {
-      bloques.push({ label: "CUOTA", value: `${data.numeroCuota} de ${data.totalCuotas}` });
+      bloques.push({
+        label: "CUOTA",
+        value: `${data.numeroCuota} de ${data.totalCuotas} · ${
+          pagoResumen.cuotaSaldada ? "saldada" : "parcial"
+        }`,
+      });
+      if (pagoResumen.saldoVenta !== null) {
+        bloques.push({
+          label: "SALDO DE LA VENTA",
+          value:
+            pagoResumen.saldoVenta <= 0.01
+              ? "Venta saldada"
+              : `${formatMoney(pagoResumen.saldoVenta)}${
+                  pagoResumen.cuotasRestantes !== null
+                    ? ` · restan ${pagoResumen.cuotasRestantes} cuota${
+                        pagoResumen.cuotasRestantes === 1 ? "" : "s"
+                      }`
+                    : ""
+                }`,
+        });
+      }
     }
 
     bloques.push({ label: "FECHA", value: fecha });
@@ -504,10 +534,16 @@ function crearHTML(data: ReciboData & { tipo: TipoComprobante }): string {
     .join("");
 
   const saldoHTML =
-    tipo === "pago" && data.saldoRestante !== undefined
+    tipo === "pago" &&
+    (data.saldoRestante !== undefined || data.saldoVentaTotal !== undefined)
       ? `
       <div style="display:block;width:100%;margin-top:22px;padding-top:16px;border-top:1px solid ${BORDE};text-align:center;">
-        <div style="font-family:${SERIF};font-size:14px;font-weight:600;color:${saldoColor};line-height:1.4;">SALDO: ${saldo}</div>
+        <div style="font-family:${SERIF};font-size:14px;font-weight:600;color:${saldoColor};line-height:1.4;">${escapeHtml(
+          pagoResumen.textoCuota
+        )}</div>
+        <div style="font-family:${SERIF};font-size:14px;font-weight:600;color:${saldoColor};line-height:1.4;margin-top:4px;">${escapeHtml(
+          pagoResumen.textoSaldo
+        )}</div>
       </div>`
       : "";
 

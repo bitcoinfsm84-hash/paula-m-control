@@ -97,6 +97,9 @@ CREATE TABLE IF NOT EXISTS public.cuotas (
     fecha_vencimiento DATE NOT NULL,
     estado TEXT NOT NULL DEFAULT 'pendiente',
     fecha_pago TIMESTAMPTZ,
+    nota_promesa TEXT,
+    reprogramada_en TIMESTAMPTZ,
+    historial_reprogramaciones JSONB NOT NULL DEFAULT '[]'::jsonb,
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
 );

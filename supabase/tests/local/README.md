@@ -55,6 +55,7 @@ Resultado esperado: **exit code 0** en cada paso. La matriz RLS imprime
 | `380_seguridad_antiabuso.sql` | Fase 68: RLS de inversiones, intentos de soporte y dedupe de votos. |
 | `390_testeo_productos.sql` | Fase 69: testeo privado, reacciones, mensajes 140, anti-abuso y métricas por negocio. |
 | `400_modo_catalogo.sql` | Fase 70: modo día/noche por defecto del catálogo y cambio noche→día. |
+| `410_reprogramacion_cuotas.sql` | Fase 71: fecha reprogramada, nota e historial; límites de nota y JSON. |
 ## Fase A — Founders / Lifetime (`240_founders_lifetime.sql`)
 
 Requiere la Fase 24 (`fase24-tools-saas.sql`) aplicada antes. Secuencia completa:

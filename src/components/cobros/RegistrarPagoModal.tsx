@@ -16,6 +16,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { formatMoney, dueLabel } from "@/lib/format";
 import { saldoCuota } from "@/lib/domain";
+import { cuotasPendientes, type CuotaEstadoCuenta } from "@/lib/estadoCuenta";
 import { registrarPagoCuotaLocal, useSettings } from "@/hooks/useData";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import {
@@ -35,6 +36,8 @@ type CuotaCobrable = Cuota & {
   saldoVenta?: number;
   /** Total original del crédito (opcional, para el comprobante). */
   totalVenta?: number;
+  /** Cronograma de la venta, para calcular cuotas restantes exactas. */
+  cuotasVenta?: CuotaEstadoCuenta[];
 };
 
 interface RegistrarPagoModalProps {
@@ -133,6 +136,19 @@ function CobroSheet({
           : undefined;
 
       // `tipo` debe existir en runtime: un cast no agrega la propiedad.
+      const cuotasActualizadas = cuota.cuotasVenta?.map((fila) => {
+        const actualizada = resultado.cuotasActualizadas.find(
+          (item) => item.numero_cuota === fila.numero,
+        );
+        return actualizada
+          ? {
+              ...fila,
+              pagada: saldoCuota(actualizada) <= 0.01,
+              saldo: saldoCuota(actualizada),
+            }
+          : fila;
+      });
+
       const datosRecibo: ReciboData & { tipo: "pago" } = {
         tipo: "pago",
         nombreNegocio: (negocio.nombre ?? settings.negocioNombre) || "Paula M control",
@@ -154,6 +170,7 @@ function CobroSheet({
         producto: cuota.productoNombre,
         totalVenta: cuota.totalVenta,
         saldoVentaTotal,
+        cuotas: cuotasActualizadas,
       };
 
       setRecibo(datosRecibo);
@@ -341,7 +358,13 @@ function CobroSheet({
                   ? `Queda un saldo pendiente de ${formatMoney(
                       recibo.saldoRestante ?? 0
                     )}. Podés cobrarlo cuando quieras.`
-                  : `Cuota ${cuota.numero_cuota} de ${totalCuotas} completa.`}
+                  : `Cuota ${cuota.numero_cuota} de ${totalCuotas} completa${
+                      recibo.cuotas
+                        ? ` · restan ${cuotasPendientes(recibo.cuotas).length} cuota${
+                            cuotasPendientes(recibo.cuotas).length === 1 ? "" : "s"
+                          }`
+                        : ""
+                    }.`}
             </p>
           </div>
 

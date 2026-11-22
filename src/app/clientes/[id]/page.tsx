@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
+  CalendarClock,
   CheckCircle2,
   MessageCircle,
   Pencil,
@@ -36,8 +37,13 @@ import {
   resumenVenta,
   saldoCuota,
 } from "@/lib/domain";
+import type { CuotaEstadoCuenta } from "@/lib/estadoCuenta";
 import { anularPagoLocal, useClienteDetalle } from "@/hooks/useData";
 import { RegistrarPagoModal } from "@/components/cobros/RegistrarPagoModal";
+import { ReprogramarCuotaModal } from "@/components/cobros/ReprogramarCuotaModal";
+import { HistorialAtrasos } from "@/components/clientes/historial-atrasos";
+import { puedeVerHistorial } from "@/lib/historialAtrasos";
+import { useAcceso } from "@/components/auth/AccesoProvider";
 import { EditarClienteModal } from "@/components/clientes/EditarClienteModal";
 import {
   ReciboPreviewModal,
@@ -54,6 +60,7 @@ type CuotaCobrable = Cuota & {
   productoNombre?: string;
   saldoVenta?: number;
   totalVenta?: number;
+  cuotasVenta?: CuotaEstadoCuenta[];
 };
 
 type PagoFila = Pago & {
@@ -103,6 +110,7 @@ export default function ClienteDetallePage() {
   const params = useParams<{ id: string }>();
   const clienteId = typeof params?.id === "string" ? params.id : "";
   const { toast } = useToast();
+  const { acceso, rol } = useAcceso();
   const {
     cliente,
     ventas,
@@ -116,6 +124,7 @@ export default function ClienteDetallePage() {
 
   const [cuotaSeleccionada, setCuotaSeleccionada] =
     useState<CuotaCobrable | null>(null);
+  const [cuotaAReProgramar, setCuotaAReProgramar] = useState<Cuota | null>(null);
   const [pagoAAnular, setPagoAAnular] = useState<PagoFila | null>(null);
   const [anulando, setAnulando] = useState(false);
   const [reciboAbierto, setReciboAbierto] = useState<ReciboConTipo | null>(null);
@@ -158,6 +167,19 @@ export default function ClienteDetallePage() {
       "0"
     )}-${String(ahora.getDate()).padStart(2, "0")}`;
   }, []);
+
+  const cuotasCliente = useMemo(
+    () =>
+      ventas
+        .filter((venta) => venta.estado !== "cancelada")
+        .flatMap((venta) => venta.cuotas ?? []),
+    [ventas],
+  );
+
+  const puedeHistorial = Boolean(
+    cliente &&
+      puedeVerHistorial(rol, cliente.creado_por, acceso?.userId),
+  );
 
   if (isLoading) {
     return (
@@ -404,6 +426,12 @@ export default function ClienteDetallePage() {
             <div className="mt-4 rounded-md border border-line bg-surface-2/50 p-3">
               <p className="eyebrow">Notas</p>
               <p className="mt-1 text-sm text-ink-2">{cliente.notas}</p>
+            </div>
+          ) : null}
+
+          {puedeHistorial ? (
+            <div className="mt-4">
+              <HistorialAtrasos cuotas={cuotasCliente} hoyISO={hoyISO} />
             </div>
           ) : null}
           </section>
@@ -666,6 +694,11 @@ export default function ClienteDetallePage() {
                                           cuota.fecha_vencimiento
                                         )}`}
                                   </p>
+                                  {cuota.nota_promesa ? (
+                                    <p className="mt-0.5 line-clamp-2 text-xs text-amber">
+                                      Acuerdo: “{cuota.nota_promesa}”
+                                    </p>
+                                  ) : null}
                                 </div>
 
                                 <div className="text-right">
@@ -680,25 +713,56 @@ export default function ClienteDetallePage() {
                                 </div>
 
                                 {!pagada ? (
-                                  <Button
-                                    size="sm"
-                                    variant="primary"
-                                    onClick={() =>
-                                      setCuotaSeleccionada({
-                                        ...cuota,
-                                        clienteNombre: cliente.nombre,
-                                        clienteTelefono: cliente.telefono,
-                                        totalCuotas: venta.cuotas.length,
-                                        productoNombre: producto,
-                                        saldoVenta: resumen.saldo,
-                                        totalVenta: venta.total,
-                                      })
-                                    }
-                                    className="min-h-11"
-                                    aria-label={`Cobrar la cuota ${cuota.numero_cuota} de ${producto}`}
-                                  >
-                                    Cobrar
-                                  </Button>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <Button
+                                      size="sm"
+                                      variant="primary"
+                                      onClick={() =>
+                                        setCuotaSeleccionada({
+                                          ...cuota,
+                                          clienteNombre: cliente.nombre,
+                                          clienteTelefono: cliente.telefono,
+                                          totalCuotas: venta.cuotas.length,
+                                          productoNombre: producto,
+                                          saldoVenta: resumen.saldo,
+                                          totalVenta: venta.total,
+                                          cuotasVenta: venta.cuotas.map(
+                                            (fila) => ({
+                                              numero: fila.numero_cuota,
+                                              monto: fila.monto,
+                                              fecha_vencimiento:
+                                                fila.fecha_vencimiento,
+                                              pagada:
+                                                fila.estado === "pagada" ||
+                                                saldoCuota(fila) <= 0.01,
+                                              saldo: saldoCuota(fila),
+                                            }),
+                                          ),
+                                        })
+                                      }
+                                      className="min-h-11"
+                                      aria-label={`Cobrar la cuota ${cuota.numero_cuota} de ${producto}`}
+                                    >
+                                      Cobrar
+                                    </Button>
+                                    {puedeHistorial ? (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() =>
+                                          setCuotaAReProgramar(cuota)
+                                        }
+                                        className="min-h-11 gap-1.5"
+                                        aria-label={`Reprogramar la cuota ${cuota.numero_cuota}`}
+                                      >
+                                        <CalendarClock
+                                          className="h-4 w-4"
+                                          aria-hidden="true"
+                                        />
+                                        Reprogramar
+                                      </Button>
+                                    ) : null}
+                                  </div>
                                 ) : (
                                   <span
                                     className="inline-flex min-h-11 items-center gap-1 pl-1 text-sm font-semibold text-accent"
@@ -847,6 +911,18 @@ export default function ClienteDetallePage() {
                                 saldoRestante: cuotaDelPago
                                   ? Math.max(0, saldoCuota(cuotaDelPago))
                                   : undefined,
+                                saldoVentaTotal: ventaDelPago
+                                  ? resumenVenta(ventaDelPago.cuotas).saldo
+                                  : undefined,
+                                cuotas: ventaDelPago?.cuotas?.map((fila) => ({
+                                  numero: fila.numero_cuota,
+                                  monto: fila.monto,
+                                  fecha_vencimiento: fila.fecha_vencimiento,
+                                  pagada:
+                                    fila.estado === "pagada" ||
+                                    saldoCuota(fila) <= 0.01,
+                                  saldo: saldoCuota(fila),
+                                })),
                               });
                             }}
                             className="min-h-11 text-green-600"
@@ -868,6 +944,11 @@ export default function ClienteDetallePage() {
       <RegistrarPagoModal
         cuota={cuotaSeleccionada}
         onClose={() => setCuotaSeleccionada(null)}
+      />
+
+      <ReprogramarCuotaModal
+        cuota={cuotaAReProgramar}
+        onClose={() => setCuotaAReProgramar(null)}
       />
 
       <ReciboPreviewModal

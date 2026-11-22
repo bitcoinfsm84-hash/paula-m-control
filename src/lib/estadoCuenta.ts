@@ -33,6 +33,13 @@ function redondear2(valor: number): number {
   return Math.round((valor + Number.EPSILON) * 100) / 100;
 }
 
+function moneda(valor: number): string {
+  return `$ ${valor.toLocaleString("es-AR", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
 /** Saldo pendiente de una cuota. Devuelve 0 si ya está pagada. */
 export function saldoDeCuota(cuota: CuotaEstadoCuenta): number {
   if (cuota.pagada || cuota.estado === "pagada") return 0;
@@ -85,4 +92,80 @@ export function totalSaldoPendiente(
 
   const numero = aNumero(respaldo);
   return numero > TOLERANCIA ? redondear2(numero) : 0;
+}
+
+export interface ResumenComprobantePago {
+  /** La cuota que se acaba de cobrar quedó saldada. */
+  cuotaSaldada: boolean;
+  /** Cuotas que todavía tienen saldo (exacto si llega el cronograma). */
+  cuotasRestantes: number | null;
+  /** Saldo pendiente de toda la venta, si se conoce. */
+  saldoVenta: number | null;
+  textoCuota: string;
+  textoSaldo: string;
+}
+
+/**
+ * Resuelve el texto de un comprobante de pago intermedio.
+ *
+ * `saldoRestante` es el saldo de ESA cuota; no debe confundirse con el saldo
+ * de la venta. Si el pago saldó la cuota 1 de 4, el comprobante debe decir
+ * "cuota saldada" y mostrar el saldo de las 3 cuotas restantes.
+ */
+export function resumenComprobantePago(datos: {
+  saldoCuotaRestante?: number | null;
+  saldoVentaTotal?: number | null;
+  numeroCuota?: number | null;
+  totalCuotas?: number | null;
+  cuotas?: readonly CuotaEstadoCuenta[] | null;
+}): ResumenComprobantePago {
+  const saldoCuota = Math.max(0, aNumero(datos.saldoCuotaRestante));
+  const cuotaSaldada = saldoCuota <= TOLERANCIA;
+
+  let cuotasRestantes: number | null = null;
+  if (Array.isArray(datos.cuotas) && datos.cuotas.length > 0) {
+    cuotasRestantes = cuotasPendientes(datos.cuotas).length;
+  } else if (
+    typeof datos.totalCuotas === "number" &&
+    typeof datos.numeroCuota === "number" &&
+    datos.totalCuotas > 0
+  ) {
+    cuotasRestantes = Math.max(0, datos.totalCuotas - datos.numeroCuota);
+  }
+
+  const saldoVenta =
+    typeof datos.saldoVentaTotal === "number" &&
+    Number.isFinite(datos.saldoVentaTotal)
+      ? Math.max(0, redondear2(datos.saldoVentaTotal))
+      : null;
+
+  const numero = datos.numeroCuota;
+  const total = datos.totalCuotas;
+  const textoCuota =
+    numero && total
+      ? `Cuota ${numero} de ${total}: ${cuotaSaldada ? "saldada" : "parcial"}`
+      : cuotaSaldada
+        ? "Cuota saldada"
+        : "Cuota parcial";
+
+  const textoSaldo =
+    saldoVenta !== null
+      ? saldoVenta <= TOLERANCIA
+        ? "Venta saldada"
+        : `Saldo de la venta: ${moneda(saldoVenta)}${
+            cuotasRestantes !== null
+              ? ` · restan ${cuotasRestantes} cuota${cuotasRestantes === 1 ? "" : "s"}`
+              : ""
+          }`
+      : cuotaSaldada
+        ? "Cuota saldada"
+        : `Saldo de la cuota: ${moneda(saldoCuota)}`;
+
+  return {
+    cuotaSaldada,
+    cuotasRestantes,
+    saldoVenta,
+    textoCuota,
+    textoSaldo,
+  };
 }
