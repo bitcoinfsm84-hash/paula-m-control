@@ -189,13 +189,6 @@ export function DetalleProductoPublico({
   const etiquetas = producto.etiquetas ?? [];
   // F1: nunca mostrar un UUID crudo; sólo el nombre resuelto o texto libre.
   const recomendado = textoRecomendado(referido, vendedorNombre);
-  if (process.env.NODE_ENV !== "production") {
-    console.debug("[catalogo] detalle", {
-      nombre: producto.nombre,
-      etiquetas,
-      precio_oferta: producto.precio_oferta,
-    });
-  }
   // Fase 42: contado (con oferta si corresponde) + plan propio N x $M.
   const {
     oferta,

@@ -258,8 +258,36 @@ export function VidrieraCatalogo({
     setCategoriasInteres([]);
   };
 
+  const irASeccion = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({
+      behavior:
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      block: "start",
+    });
+  };
+
+  const tarjetaProducto = (producto: ProductoCatalogo) => (
+    <li key={producto.id} className="min-w-0">
+      <TarjetaProducto
+        negocio={negocio}
+        producto={producto}
+        referido={referido}
+        onAgregar={agregar}
+        cantidadEnCarrito={
+          carrito.find((item) => item.producto.id === producto.id)?.cantidad ?? 0
+        }
+        favorito={favoritosSet.has(producto.id)}
+        guardados={guardadosDe(producto.id)}
+        onFavorito={alternar}
+      />
+    </li>
+  );
+
   return (
-    <section aria-labelledby="vidriera" className="mt-6 sm:mt-8">
+    <section aria-labelledby="vidriera" className="mt-3 sm:mt-4">
       <CarruselDestacados
         negocio={negocio}
         productos={visibles}
@@ -280,7 +308,7 @@ export function VidrieraCatalogo({
 
       {/* Accesos rápidos: separados de los filtros de productos. */}
       <div
-        className="mt-5 flex flex-wrap items-center gap-2"
+        className="mt-3 flex flex-wrap items-center gap-2"
         role="group"
         aria-label="Accesos rápidos"
       >
@@ -288,17 +316,12 @@ export function VidrieraCatalogo({
         {combos.length > 0 ? (
           <button
             type="button"
-            onClick={() =>
-              document.getElementById("combos")?.scrollIntoView({
-                behavior: "smooth",
-                block: "start",
-              })
-            }
-            className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft/60 px-3 text-sm font-semibold text-accent transition hover:border-accent"
+            onClick={() => irASeccion("combos")}
+            className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
           >
-            <Layers aria-hidden="true" className="h-4 w-4" />
+            <Layers aria-hidden="true" className="h-4 w-4 text-accent" />
             Ir a Combos
-            <span className="tabular rounded-full bg-surface/70 px-1.5 text-[11px] font-semibold">
+            <span className="tabular rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold">
               {combos.length}
             </span>
           </button>
@@ -306,12 +329,7 @@ export function VidrieraCatalogo({
 
         <button
           type="button"
-          onClick={() =>
-            document.getElementById("intereses-comprador")?.scrollIntoView({
-              behavior: "smooth",
-              block: "start",
-            })
-          }
+          onClick={() => irASeccion("intereses-comprador")}
           className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
         >
           <Sparkles aria-hidden="true" className="h-4 w-4" />
@@ -319,41 +337,11 @@ export function VidrieraCatalogo({
         </button>
       </div>
 
-      {/* P4: intereses del comprador, arriba para que se encuentren rápido. */}
-      <div id="intereses-comprador" className="scroll-mt-24">
-        <InteresesComprador
-          categorias={categorias}
-          onVerInteres={(elegidas) => {
-            setCategoriasInteres(elegidas);
-            setSoloGuardados(false);
-            document.getElementById("productos")?.scrollIntoView({
-              behavior: "smooth",
-              block: "start",
-            });
-          }}
-          onVerTodo={() => {
-            setCategoriasInteres([]);
-            document.getElementById("productos")?.scrollIntoView({
-              behavior: "smooth",
-              block: "start",
-            });
-          }}
-        />
-      </div>
-
-      <CombosPublicos
-        combos={combos}
-        visibles={visibles}
-        onAbrir={setComboAbierto}
-      />
-
-      {sondeo ? <SondeoDemanda sondeo={sondeo} /> : null}
-
       {/* Filtros: sólo etiquetas con productos (sin chips 0 ni "Todas" redundante). */}
       {filtrosDisponibles.length > 0 ||
       favoritos.length > 0 ||
       filtroRapido ? (
-      <div className="mt-5" role="group" aria-label="Filtros de productos">
+      <div className="mt-4" role="group" aria-label="Filtros de productos">
         <p className="eyebrow text-[9px]">Filtrar</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {filtroRapido ? (
@@ -381,16 +369,18 @@ export function VidrieraCatalogo({
                 }
               >
                 {filtro.etiqueta}
-                <span
-                  aria-hidden="true"
-                  className={
-                    activo
-                      ? "tabular rounded-full bg-surface/25 px-1.5 text-[11px] font-semibold"
-                      : "tabular rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold text-ink-3"
-                  }
-                >
-                  {filtro.cantidad}
-                </span>
+                {filtro.cantidad > 1 ? (
+                  <span
+                    aria-hidden="true"
+                    className={
+                      activo
+                        ? "tabular rounded-full bg-surface/25 px-1.5 text-[11px] font-semibold"
+                        : "tabular rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold text-ink-3"
+                    }
+                  >
+                    {filtro.cantidad}
+                  </span>
+                ) : null}
               </button>
             );
           })}
@@ -428,20 +418,33 @@ export function VidrieraCatalogo({
       </div>
       ) : null}
 
-      <div className="mt-7 flex items-baseline justify-between gap-4 border-b border-line pb-2 sm:mt-8">
+      <div className="mt-3 flex items-center justify-between gap-3 border-b border-line pb-1.5">
         <h2 id="vidriera" className="eyebrow">
           Vidriera
         </h2>
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-2">
-          {visibles.length === 1 ? "1 producto" : `${visibles.length} productos`}
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-2">
+            {filtrados.length === visibles.length
+              ? `${visibles.length} productos`
+              : `${filtrados.length} de ${visibles.length}`}
+          </p>
+          {categoria || filtroRapido || soloGuardados || categoriasInteres.length > 0 ? (
+            <button
+              type="button"
+              onClick={limpiarFiltros}
+              className="focus-ring rounded-full px-1.5 py-0.5 text-xs font-medium text-accent hover:underline"
+            >
+              Limpiar
+            </button>
+          ) : null}
+        </div>
       </div>
 
-      <div className="sticky top-[env(safe-area-inset-top)] z-20 -mx-3 mt-4 space-y-3 border-b border-line/70 bg-paper/95 px-4 pb-3 pt-3 backdrop-blur-md sm:-mx-4 sm:px-4">
+      <div className="mt-3 space-y-2 border-b border-line/70 pb-2">
         <div className="relative">
           <Search
             aria-hidden="true"
-            className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-3"
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
           />
           <input
             type="search"
@@ -450,35 +453,16 @@ export function VidrieraCatalogo({
             onChange={(evento) => setBusqueda(evento.target.value)}
             placeholder="Buscar por nombre, SKU o categoría..."
             aria-label="Buscar productos por nombre, SKU o categoría"
-            className="focus-ring min-h-[48px] w-full rounded-full border border-line bg-surface py-3 pl-11 pr-12 text-[15px] text-ink shadow-sm placeholder:text-ink-3"
+            className="focus-ring min-h-[44px] w-full rounded-full border border-line bg-surface py-2 pl-10 pr-11 text-sm text-ink shadow-sm placeholder:text-ink-3"
           />
           {busqueda ? (
             <button
               type="button"
               onClick={() => setBusqueda("")}
               aria-label="Limpiar búsqueda"
-              className="focus-ring absolute right-0.5 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-ink-3 transition hover:bg-surface-2 hover:text-ink"
+              className="focus-ring absolute right-0.5 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-ink-3 transition hover:bg-surface-2 hover:text-ink"
             >
-              <X aria-hidden="true" className="h-5 w-5" />
-            </button>
-          ) : null}
-        </div>
-
-        <div
-          className="flex min-h-[20px] items-center justify-between gap-2 px-1"
-          aria-live="polite"
-        >
-          <p className="text-xs text-ink-3">
-            Mostrando <span className="font-medium text-ink-2">{filtrados.length}</span> de{" "}
-            {visibles.length}
-          </p>
-          {categoria || filtroRapido ? (
-            <button
-              type="button"
-              onClick={limpiarFiltros}
-              className="focus-ring rounded-full px-2 py-1 text-xs font-medium text-accent hover:underline"
-            >
-              Quitar filtros
+              <X aria-hidden="true" className="h-4 w-4" />
             </button>
           ) : null}
         </div>
@@ -486,7 +470,7 @@ export function VidrieraCatalogo({
 
       <div
         ref={menuCategoriasRef}
-        className="relative z-30 mt-3 w-full sm:max-w-xs"
+        className="relative z-30 mt-2 w-full sm:max-w-xs"
       >
         <button
           type="button"
@@ -571,23 +555,8 @@ export function VidrieraCatalogo({
         </div>
       ) : null}
 
-      <ul id="productos" className="mt-5 grid scroll-mt-24 grid-cols-2 gap-x-3 gap-y-7 sm:mt-6 md:grid-cols-3 md:gap-x-4 md:gap-y-9 xl:grid-cols-4">
-        {filtrados.map((producto) => (
-          <li key={producto.id} className="min-w-0">
-            <TarjetaProducto
-              negocio={negocio}
-              producto={producto}
-              referido={referido}
-              onAgregar={agregar}
-              cantidadEnCarrito={
-                carrito.find((item) => item.producto.id === producto.id)?.cantidad ?? 0
-              }
-              favorito={favoritosSet.has(producto.id)}
-              guardados={guardadosDe(producto.id)}
-              onFavorito={alternar}
-            />
-          </li>
-        ))}
+      <ul id="productos" className="mt-3 grid scroll-mt-24 grid-cols-2 gap-x-2.5 gap-y-4 md:grid-cols-3 md:gap-x-3 md:gap-y-6 xl:grid-cols-4">
+        {filtrados.slice(0, 8).map(tarjetaProducto)}
       </ul>
 
       {filtrados.length === 0 ? (
@@ -621,6 +590,36 @@ export function VidrieraCatalogo({
             {soloGuardados || vacio ? "Ver todas las prendas" : "Limpiar búsqueda"}
           </button>
         </div>
+      ) : null}
+
+      {/* Contenido opcional a la vista después de la primera tanda de productos. */}
+      <div id="intereses-comprador" className="scroll-mt-24">
+        <InteresesComprador
+          categorias={categorias}
+          onVerInteres={(elegidas) => {
+            setCategoriasInteres(elegidas);
+            setSoloGuardados(false);
+            irASeccion("productos");
+          }}
+          onVerTodo={() => {
+            setCategoriasInteres([]);
+            irASeccion("productos");
+          }}
+        />
+      </div>
+
+      <CombosPublicos
+        combos={combos}
+        visibles={visibles}
+        onAbrir={setComboAbierto}
+      />
+
+      {sondeo ? <SondeoDemanda sondeo={sondeo} /> : null}
+
+      {filtrados.length > 8 ? (
+        <ul className="mt-6 grid grid-cols-2 gap-x-2.5 gap-y-4 md:grid-cols-3 md:gap-x-3 md:gap-y-6 xl:grid-cols-4">
+          {filtrados.slice(8).map(tarjetaProducto)}
+        </ul>
       ) : null}
 
       <BotonSubir tieneCarrito={carrito.length > 0} />

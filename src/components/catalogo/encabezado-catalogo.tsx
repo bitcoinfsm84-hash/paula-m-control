@@ -36,63 +36,53 @@ export function EncabezadoCatalogo({
       : null;
 
   return (
-    <header className="border-b border-line pb-7 sm:pb-8 lg:pb-10">
-      <div className="flex items-center gap-3">
-        <LogoNegocio negocio={negocio} tamano={52} />
-        <div className="min-w-0">
+    <header className="border-b border-line pb-4 sm:pb-5">
+      <div className="flex items-center gap-2.5">
+        <LogoNegocio negocio={negocio} tamano={42} />
+        <div className="min-w-0 flex-1">
           <p className="eyebrow">Catálogo</p>
-          <p className="tabular mt-1 text-sm text-ink-3">
+          <p className="tabular mt-0.5 text-xs text-ink-3">
             {textoProductos(cantidadProductos)}
+            {vendedorNombre ? (
+              <> · Recomendado por <span className="font-semibold text-ink-2">{vendedorNombre}</span></>
+            ) : null}
           </p>
-          {vendedorNombre ? (
-            <p className="mt-0.5 text-sm text-ink-3">
-              Recomendado por{" "}
-              <span className="font-semibold text-ink-2">{vendedorNombre}</span>
-            </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {instagram ? (
+            <a
+              href={instagram}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Seguinos en Instagram"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "icon" }),
+                "h-11 w-11",
+              )}
+            >
+              <Instagram aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+            </a>
+          ) : null}
+          {whatsapp ? (
+            <a
+              href={whatsapp}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Contactar por WhatsApp"
+              className={cn(
+                buttonVariants({ variant: "primary", size: "icon" }),
+                "h-11 w-11",
+              )}
+            >
+              <MessageCircle aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+            </a>
           ) : null}
         </div>
       </div>
 
-      <div className="mt-6 flex flex-col gap-5 sm:mt-7 lg:mt-9 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
-        <h1 className="max-w-4xl font-display text-display-sm text-ink lg:text-display">
-          {negocio.nombre_negocio}
-        </h1>
-
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-        {whatsapp ? (
-          <a
-            href={whatsapp}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(
-              buttonVariants({ variant: "primary", size: "md" }),
-              "w-full shrink-0 gap-2 sm:w-auto",
-            )}
-          >
-            <MessageCircle
-              aria-hidden="true"
-              className="h-4 w-4"
-              strokeWidth={1.75}
-            />
-            Contactar por WhatsApp
-          </a>
-        ) : null}
-        {instagram ? (
-          <a
-            href={instagram}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "md" }),
-              "w-full shrink-0 gap-2 sm:w-auto",
-            )}
-          >
-            <Instagram aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-            Seguinos en Instagram
-          </a>
-        ) : null}
-        </div>
-      </div>
+      <h1 className="mt-3 max-w-4xl font-display text-2xl leading-tight text-ink sm:text-3xl lg:text-4xl">
+        {negocio.nombre_negocio}
+      </h1>
     </header>
   );
 }

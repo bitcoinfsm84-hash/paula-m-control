@@ -34,14 +34,14 @@ export function BotonSubir({ tieneCarrito = false }: { tieneCarrito?: boolean })
       }
       aria-label="Volver arriba"
       title="Volver arriba"
-      className="focus-ring fixed right-3 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface/95 text-ink shadow-lg backdrop-blur-md transition hover:bg-surface-2"
+      className="focus-ring fixed right-3 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface/90 text-ink shadow-md backdrop-blur-md transition hover:bg-surface-2"
       style={{
         bottom: tieneCarrito
-          ? "calc(6.5rem + env(safe-area-inset-bottom))"
-          : "calc(1rem + env(safe-area-inset-bottom))",
+          ? "calc(5.75rem + env(safe-area-inset-bottom))"
+          : "calc(0.75rem + env(safe-area-inset-bottom))",
       }}
     >
-      <ArrowUp aria-hidden="true" className="h-5 w-5" strokeWidth={2} />
+      <ArrowUp aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
     </button>
   );
 }

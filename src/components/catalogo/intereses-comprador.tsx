@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Heart, Search, Trash2 } from "lucide-react";
+import { Heart, Search, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +41,7 @@ export function InteresesComprador({
   const [intereses, setIntereses] = useState<Intereses>(interesesVacios());
   const [texto, setTexto] = useState("");
   const [elegidas, setElegidas] = useState<string[]>([]);
+  const [abierto, setAbierto] = useState(false);
 
   useEffect(() => {
     const guardados = leerIntereses();
@@ -70,6 +71,7 @@ export function InteresesComprador({
       description: "Quedan sólo en este dispositivo. No pedimos email ni teléfono.",
       tone: "success",
     });
+    setAbierto(false);
   };
 
   const limpiar = () => {
@@ -78,26 +80,61 @@ export function InteresesComprador({
     setElegidas([]);
     setTexto("");
     onVerTodo();
+    setAbierto(false);
   };
 
   const hayAlgo = elegidas.length > 0 || texto.trim().length > 0;
 
+  if (!abierto) {
+    return (
+      <section
+        aria-labelledby="intereses"
+        className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-3 py-1.5"
+      >
+        <div className="min-w-0">
+          <h2 id="intereses" className="truncate text-sm font-semibold text-ink">
+            ¿Qué estás buscando?
+          </h2>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="shrink-0"
+          onClick={() => setAbierto(true)}
+        >
+          Elegir
+        </Button>
+      </section>
+    );
+  }
+
   return (
     <section
       aria-labelledby="intereses"
-      className="mt-8 rounded-xl border border-line bg-surface px-4 py-5 sm:px-5"
+      className="mt-4 rounded-lg border border-line bg-surface px-3 py-3"
     >
-      <div className="flex items-start gap-2">
-        <Heart aria-hidden="true" className="mt-0.5 h-4 w-4 text-accent" />
-        <div className="min-w-0">
-          <h2 id="intereses" className="font-display text-lg text-ink">
-            ¿Qué estás buscando?
-          </h2>
-          <p className="mt-1 text-sm text-ink-2">
-            Elegí categorías y contanos qué necesitás. Se guarda sólo en este
-            dispositivo, sin datos personales.
-          </p>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-2">
+          <Heart aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+          <div className="min-w-0">
+            <h2 id="intereses" className="text-sm font-semibold text-ink">
+              ¿Qué estás buscando?
+            </h2>
+            <p className="mt-0.5 text-xs text-ink-3">
+              Se guarda sólo en este dispositivo.
+            </p>
+          </div>
         </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Cerrar intereses"
+          onClick={() => setAbierto(false)}
+        >
+          <X aria-hidden="true" className="h-4 w-4" />
+        </Button>
       </div>
 
       {categorias.length > 0 ? (
@@ -158,13 +195,24 @@ export function InteresesComprador({
           type="button"
           variant="primary"
           size="sm"
-          onClick={() => onVerInteres(elegidas)}
+          onClick={() => {
+            setAbierto(false);
+            onVerInteres(elegidas);
+          }}
           disabled={elegidas.length === 0}
           iconLeft={<Search aria-hidden="true" className="h-4 w-4" />}
         >
           Ver lo que me interesa
         </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={onVerTodo}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            setAbierto(false);
+            onVerTodo();
+          }}
+        >
           Ver todo el catálogo
         </Button>
         {!interesesVaciosDe(intereses) || hayAlgo ? (

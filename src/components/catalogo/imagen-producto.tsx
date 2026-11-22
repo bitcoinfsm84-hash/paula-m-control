@@ -11,6 +11,8 @@ export interface ImagenProductoProps {
   className?: string;
   /** Texto alternativo; en la grilla va vacío porque el nombre ya es el link. */
   alt?: string;
+  /** Cuadrado para grillas compactas; 4:5 para tiras y favoritos. */
+  aspecto?: "4/5" | "square";
 }
 
 /**
@@ -25,6 +27,7 @@ export function ImagenProducto({
   lazy = true,
   className,
   alt,
+  aspecto = "4/5",
 }: ImagenProductoProps) {
   const imagen =
     urlImagenVisible(producto.imagen_url) ??
@@ -35,7 +38,8 @@ export function ImagenProducto({
   return (
     <div
       className={cn(
-        "relative aspect-[4/5] w-full overflow-hidden rounded-md bg-surface-2",
+        "relative w-full overflow-hidden rounded-md bg-surface-2",
+        aspecto === "square" ? "aspect-square" : "aspect-[4/5]",
         imagen ? "" : "border border-line",
         className,
       )}

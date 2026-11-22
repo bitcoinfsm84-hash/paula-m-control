@@ -27,22 +27,22 @@ export function CombosPublicos({
   if (combos.length === 0) return null;
 
   return (
-    <section aria-labelledby="combos" className="mt-8 scroll-mt-24">
-      <div className="flex items-end justify-between gap-3 border-b border-line pb-2">
+    <section aria-labelledby="combos" className="mt-4 scroll-mt-20">
+      <div className="flex items-end justify-between gap-3 pb-1">
         <div>
           <h2 id="combos" className="eyebrow">
             Combos
           </h2>
-          <p className="mt-1 text-sm text-ink-2">
-            Productos armados con descuento.
+          <p className="mt-0.5 text-xs text-ink-3">
+            Armados con descuento.
           </p>
         </div>
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-2">
+        <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-ink-2">
           {combos.length === 1 ? "1 combo" : `${combos.length} combos`}
         </p>
       </div>
 
-      <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-2 flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {combos.map((combo) => {
           const total = totalCombo(
             lineasDesdeCombo(combo, visibles),
@@ -50,13 +50,13 @@ export function CombosPublicos({
           ).total;
 
           return (
-            <li key={combo.id} className="min-w-0">
+            <li key={combo.id} className="min-w-[240px] max-w-[280px] shrink-0 snap-start">
               <button
                 type="button"
                 onClick={() => onAbrir(combo)}
-                className="focus-ring flex w-full items-start gap-3 rounded-xl border border-line bg-surface p-3 text-left transition hover:border-line-strong"
+                className="focus-ring flex h-full w-full items-start gap-2 rounded-lg border border-line bg-surface p-2 text-left transition hover:border-line-strong"
               >
-                <span className="relative flex aspect-square h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-2">
+                <span className="relative flex aspect-square h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface-2">
                   {combo.imagen_url ? (
                     <ImagenConRespaldo
                       src={combo.imagen_url}

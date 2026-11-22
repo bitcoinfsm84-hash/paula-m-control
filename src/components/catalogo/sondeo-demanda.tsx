@@ -47,17 +47,17 @@ export function SondeoDemanda({ sondeo }: { sondeo: SondeoPublico }) {
   return (
     <section
       aria-labelledby="sondeo-demanda"
-      className="mt-8 rounded-xl border border-line bg-surface p-4"
+      className="mt-4 rounded-lg border border-line bg-surface p-3"
     >
       <p className="eyebrow">Sondeo</p>
       <h2
         id="sondeo-demanda"
-        className="mt-1 font-display text-lg leading-snug text-ink"
+        className="mt-0.5 font-display text-base leading-snug text-ink"
       >
         {sondeo.pregunta}
       </h2>
 
-      <div className="mt-3 space-y-2">
+      <div className="mt-2 space-y-1.5">
         <input
           type="text"
           name="sitio_web"
@@ -66,6 +66,7 @@ export function SondeoDemanda({ sondeo }: { sondeo: SondeoPublico }) {
           tabIndex={-1}
           autoComplete="off"
           aria-hidden="true"
+          aria-label="Campo de seguridad"
           className="hidden"
         />
         {sondeo.opciones.map((opcion, indice) => {
