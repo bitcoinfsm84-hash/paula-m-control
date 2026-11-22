@@ -326,8 +326,18 @@ export function VidrieraCatalogo({
           onVerInteres={(elegidas) => {
             setCategoriasInteres(elegidas);
             setSoloGuardados(false);
+            document.getElementById("productos")?.scrollIntoView({
+              behavior: "smooth",
+              block: "start",
+            });
           }}
-          onVerTodo={() => setCategoriasInteres([])}
+          onVerTodo={() => {
+            setCategoriasInteres([]);
+            document.getElementById("productos")?.scrollIntoView({
+              behavior: "smooth",
+              block: "start",
+            });
+          }}
         />
       </div>
 
@@ -561,7 +571,7 @@ export function VidrieraCatalogo({
         </div>
       ) : null}
 
-      <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-7 sm:mt-6 md:grid-cols-3 md:gap-x-4 md:gap-y-9 xl:grid-cols-4">
+      <ul id="productos" className="mt-5 grid scroll-mt-24 grid-cols-2 gap-x-3 gap-y-7 sm:mt-6 md:grid-cols-3 md:gap-x-4 md:gap-y-9 xl:grid-cols-4">
         {filtrados.map((producto) => (
           <li key={producto.id} className="min-w-0">
             <TarjetaProducto

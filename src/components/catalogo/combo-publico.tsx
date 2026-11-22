@@ -213,8 +213,8 @@ export function ComboPublicoModal({
           <p className="text-sm text-ink-2">{combo.descripcion}</p>
         ) : null}
 
-        {combo.imagen_url ? (
-          <div className="relative mx-auto aspect-square w-full max-w-[320px] overflow-hidden rounded-lg border border-line bg-surface-2">
+        <div className="relative mx-auto aspect-square w-full max-w-[320px] overflow-hidden rounded-lg border border-line bg-surface-2">
+          {combo.imagen_url ? (
             <ImagenConRespaldo
               src={combo.imagen_url}
               alt={combo.nombre}
@@ -223,8 +223,12 @@ export function ComboPublicoModal({
               className="h-full w-full object-cover"
               respaldoClassName="flex h-full w-full items-center justify-center font-display text-4xl font-semibold text-ink-3"
             />
-          </div>
-        ) : null}
+          ) : (
+            <span className="flex h-full w-full items-center justify-center font-display text-4xl font-semibold text-ink-3">
+              {inicialesProductoCombo(combo.nombre)}
+            </span>
+          )}
+        </div>
 
         {itemsSinCuotas.length > 0 ? (
           <p className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-xs font-medium text-amber">
@@ -245,7 +249,7 @@ export function ComboPublicoModal({
                 className="rounded-lg border border-line p-2.5"
               >
                 <div className="flex items-start gap-2">
-                  <span className="flex aspect-square h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface-2 text-xs font-bold text-ink-3">
+                  <span className="relative flex aspect-square h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface-2 text-xs font-bold text-ink-3">
                     {foto ? (
                       <ImagenConRespaldo
                         src={foto}
@@ -391,7 +395,7 @@ export function ComboPublicoModal({
                   key={producto.id}
                   className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-surface-2"
                 >
-                  <span className="flex aspect-square h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface-2 text-[10px] font-bold text-ink-3">
+                  <span className="relative flex aspect-square h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface-2 text-[10px] font-bold text-ink-3">
                     {foto ? (
                       <ImagenConRespaldo
                         src={foto}
