@@ -46,7 +46,8 @@ import { registrarBusquedaPublica } from "@/lib/radarNube";
 import type { ProductoFavorito } from "@/lib/favoritosNube";
 import type { ComboCatalogo } from "@/lib/combos";
 import { TarjetaProducto } from "./tarjeta-producto";
-import { BannerDestacados } from "./banner-destacados";
+import { BannerBienvenida } from "./banner-bienvenida";
+import { CarruselDestacados } from "./carrusel-destacados";
 import { PromoRelampago } from "./promo-relampago";
 import { BloqueTesteo } from "./bloque-testeo";
 import { ID_BUSCADOR_CATALOGO, PLACEHOLDER_BUSQUEDA_CATALOGO, SECCIONES_CATALOGO, comportamientoScroll } from "./navegacion";
@@ -443,28 +444,36 @@ export function VidrieraCatalogo({
     >
       <CaidaFestiva ocasion={contextoCatalogo.ocasion} />
 
-      <BannerDestacados
+      <BannerBienvenida
         negocio={negocio}
-        productos={visibles}
-        referido={referido}
-        esFavorito={(producto) => favoritosSet.has(producto.id)}
-        onFavorito={alternar}
-        onActivoChange={setDestacadoActivoId}
+        ocasion={contextoCatalogo.ocasion}
       />
 
-      <PromoRelampago
-        negocio={negocio}
-        promo={promo}
-        referido={referido}
-        cantidadEnCarrito={
-          promo
-            ? carrito.find((item) => item.producto.id === promo.producto.id)
-                ?.cantidad ?? 0
-            : 0
-        }
-        onAgregar={agregar}
-        onRestar={(producto) => restar(producto.id)}
-      />
+      <div className="flex w-full max-w-sm flex-col gap-3">
+        <CarruselDestacados
+          negocio={negocio}
+          productos={visibles}
+          referido={referido}
+          ocasion={contextoCatalogo.ocasion}
+          esFavorito={(producto) => favoritosSet.has(producto.id)}
+          onFavorito={alternar}
+          onActivoChange={setDestacadoActivoId}
+        />
+
+        <PromoRelampago
+          negocio={negocio}
+          promo={promo}
+          referido={referido}
+          cantidadEnCarrito={
+            promo
+              ? carrito.find((item) => item.producto.id === promo.producto.id)
+                  ?.cantidad ?? 0
+              : 0
+          }
+          onAgregar={agregar}
+          onRestar={(producto) => restar(producto.id)}
+        />
+      </div>
 
       <BloqueTesteo
         negocio={negocio}

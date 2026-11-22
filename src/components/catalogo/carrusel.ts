@@ -11,6 +11,17 @@ import type { ProductoCatalogo } from "../../lib/catalogo.ts";
 
 export const MAX_DESTACADOS = 8;
 
+/** Avance circular para las flechas y la rotación automática. */
+export function siguienteDestacado(actual: number, total: number): number {
+  if (total <= 0) return 0;
+  return (Math.max(0, Math.trunc(actual)) + 1) % total;
+}
+
+export function anteriorDestacado(actual: number, total: number): number {
+  if (total <= 0) return 0;
+  return (Math.max(0, Math.trunc(actual)) - 1 + total) % total;
+}
+
 const ETIQUETAS: ReadonlyArray<{ clave: RegExp; peso: number }> = [
   { clave: /vendido/, peso: 0 },
   { clave: /oferta/, peso: 1 },

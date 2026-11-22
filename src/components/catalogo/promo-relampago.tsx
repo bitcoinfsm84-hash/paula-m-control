@@ -70,7 +70,7 @@ export function PromoRelampago({
   return (
     <section
       aria-labelledby="promo-relampago"
-      className="mt-3 overflow-hidden rounded-xl border border-amber/40 bg-surface shadow-sm sm:mt-4"
+      className="mt-0 overflow-hidden rounded-xl border border-amber/40 bg-surface shadow-sm"
     >
       <div className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] gap-3 p-3 sm:grid-cols-[minmax(0,12rem)_1fr] sm:gap-4 sm:p-4">
         <Link
