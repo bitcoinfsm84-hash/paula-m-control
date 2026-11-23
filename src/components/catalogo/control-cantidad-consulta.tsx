@@ -38,7 +38,7 @@ export function ControlCantidadConsulta({
         data-control-cantidad="agregar"
         className={cn(
           "focus-ring inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-2 text-xs font-semibold text-ink transition hover:border-line-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50",
-          compacto ? "min-h-[38px]" : "min-h-[44px]",
+          compacto ? "min-h-[40px]" : "min-h-[44px]",
           className,
         )}
       >
@@ -51,7 +51,7 @@ export function ControlCantidadConsulta({
   return (
     <div
       data-control-cantidad="control"
-      className={cn("flex items-stretch gap-1", compacto ? "min-h-[38px]" : "min-h-[44px]", className)}
+      className={cn("flex items-stretch gap-1", compacto ? "min-h-[40px]" : "min-h-[44px]", className)}
     >
       <button
         type="button"

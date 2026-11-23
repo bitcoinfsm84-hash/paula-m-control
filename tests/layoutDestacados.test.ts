@@ -92,12 +92,20 @@ test("la insignia y el carrusel no se superponen ni se cortan", () => {
 });
 
 test("las tarjetas del catálogo son más compactas sin perder el marco vertical", () => {
-  assert.match(tarjeta, /p-2 sm:p-2\.5/);
-  assert.match(tarjeta, /min-h-\[1\.9rem\]/);
-  assert.match(tarjeta, /text-\[0\.9rem\]/);
+  assert.match(tarjeta, /p-2\.5 sm:p-3/);
+  assert.match(tarjeta, /min-h-\[2rem\]/);
+  assert.match(tarjeta, /text-\[0\.92rem\]/);
   assert.match(tarjeta, /aspecto="4\/5"/);
   assert.match(tarjeta, /compacto/);
   assert.match(tarjeta, /const href = urlProducto/);
   assert.match(tarjeta, /window\.location\.assign\(href\)/);
-  assert.match(vidriera, /gap-y-3/);
+  assert.match(vidriera, /gap-y-4/);
+});
+
+test("la oferta relámpago refuerza contraste y separación sobre la foto", () => {
+  assert.match(promo, /from-black\/90 via-black\/35/);
+  assert.match(promo, /text-shadow/);
+  assert.match(promo, /bg-black\/40/);
+  assert.match(promo, /text-white\/85 line-through/);
+  assert.match(promoControl, /bg-black\/50/);
 });

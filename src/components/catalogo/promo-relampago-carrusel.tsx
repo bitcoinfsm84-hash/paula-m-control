@@ -73,7 +73,7 @@ export function PromoRelampagoCarrusel({
       />
 
       {total > 1 ? (
-        <div className="absolute right-1.5 top-7 z-30 flex items-center gap-0.5 rounded-full bg-black/35 px-1 py-0.5 text-white backdrop-blur-sm">
+        <div className="absolute right-1.5 top-7 z-30 flex items-center gap-0.5 rounded-full border border-white/15 bg-black/50 px-1 py-0.5 text-white shadow-sm backdrop-blur-sm">
           <button
             type="button"
             aria-label="Oferta relámpago anterior"

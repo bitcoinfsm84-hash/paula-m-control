@@ -108,11 +108,11 @@ export function PromoRelampago({
           Relámpago
         </span>
 
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 z-10 p-2.5">
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 z-10 p-2.5 [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
           <h2
             id="promo-relampago"
-            className="line-clamp-2 font-display text-sm font-semibold leading-snug text-white"
+            className="line-clamp-2 break-words font-display text-sm font-semibold leading-snug text-white"
           >
             {producto.nombre}
           </h2>
@@ -121,7 +121,7 @@ export function PromoRelampago({
           </p>
           {descuento ? (
             <p className="mt-0.5 flex items-baseline gap-1 text-[10px]">
-              <span className="text-white/70 line-through">
+              <span className="text-white/85 line-through">
                 {precioCatalogo(descuento.normal)}
               </span>
               <span className="rounded-full bg-white/95 px-1 py-0.5 text-[8px] font-bold text-danger">
@@ -143,21 +143,21 @@ export function PromoRelampago({
             ].map((parte) => (
               <span
                 key={parte.etiqueta}
-                className="inline-flex min-w-7 flex-col items-center rounded border border-white/15 bg-black/25 px-0.5 py-0.5"
+                className="inline-flex min-w-7 flex-col items-center rounded border border-white/25 bg-black/40 px-0.5 py-0.5"
               >
                 <span className="tabular text-[10px] font-bold leading-none text-white">
                   {parte.valor == null
                     ? "--"
                     : String(parte.valor).padStart(2, "0")}
                 </span>
-                <span className="mt-0.5 text-[6px] uppercase tracking-wide text-white/70">
+                <span className="mt-0.5 text-[6px] uppercase tracking-wide text-white/85">
                   {parte.etiqueta}
                 </span>
               </span>
             ))}
           </div>
           {promo.cuotasCantidad && promo.montoCuota ? (
-            <p className="mt-1 text-[9px] font-medium text-white/85">
+            <p className="mt-1 text-[9px] font-medium text-white">
               {promo.cuotasCantidad} cuotas de {precioCatalogo(promo.montoCuota)}
             </p>
           ) : null}

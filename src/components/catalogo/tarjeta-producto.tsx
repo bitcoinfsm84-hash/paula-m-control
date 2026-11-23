@@ -168,7 +168,7 @@ export function TarjetaProducto({
         ) : null}
       </div>
 
-      <div className="flex flex-1 flex-col p-2 sm:p-2.5">
+      <div className="flex flex-1 flex-col p-2.5 sm:p-3">
         <Link
           href={href}
           onClick={(evento) => {
@@ -177,7 +177,7 @@ export function TarjetaProducto({
           }}
           className="focus-ring"
         >
-          <h3 className="line-clamp-2 min-h-[1.9rem] font-display text-[0.9rem] font-semibold leading-snug text-ink group-hover:underline group-hover:underline-offset-4">
+          <h3 className="line-clamp-2 min-h-[2rem] font-display text-[0.92rem] font-semibold leading-snug text-ink group-hover:underline group-hover:underline-offset-4">
             {producto.nombre}
           </h3>
         </Link>
@@ -190,18 +190,18 @@ export function TarjetaProducto({
           />
         ) : null}
 
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
           {oferta ? (
             <span className="flex flex-wrap items-baseline gap-1.5">
               <span className="text-xs text-ink-3 line-through">
                 {precioCatalogo(producto.precio_venta)}
               </span>
-              <span className="amount text-[1.1rem] font-bold leading-none text-danger">
+              <span className="amount text-[1.15rem] font-bold leading-none text-danger">
                 {precioCatalogo(oferta)}
               </span>
             </span>
           ) : (
-            <span className="amount text-[1.1rem] font-bold leading-none text-ink">
+            <span className="amount text-[1.15rem] font-bold leading-none text-ink">
               {precioCatalogo(producto.precio_venta)}
             </span>
           )}
@@ -213,7 +213,7 @@ export function TarjetaProducto({
         </div>
 
         {resumenCuotas ? (
-          <p className="mt-0.5 text-[0.68rem] font-medium leading-tight text-ink-2">
+          <p className="mt-1 text-[0.7rem] font-medium leading-tight text-ink-2">
             En cuotas: {resumenCuotas}
           </p>
         ) : null}
