@@ -17,25 +17,26 @@ export interface SyncBadgeProps {
 /**
  * Estado de la libreta: conexión y sincronización, sin alarmar.
  * - Sin conexión: lo dice (ámbar), la app sigue operable.
- * - Modo local (sin Supabase configurado): "Local", sin contadores de cola
- *   que nunca se van a enviar.
- * - Online con cola: "N por enviar".
- * - Al día: punto de acento y "Al día".
+ * - Modo local: "Local".
+ * - Automática en curso: "Subiendo cambios...".
+ * - Sin confirmación en 15 s: "Sincronización demorada".
+ * - Fallidos / pendientes: cuenta explícita.
+ * - Al día: punto de acento.
  */
 export function SyncBadge({ className }: SyncBadgeProps) {
   const [online, setOnline] = React.useState(true);
   const autoSync = useSyncAutomatico();
   const configured = React.useMemo(() => isSupabaseConfigured(), []);
 
-  const pendientes = useLiveQuery(async () => {
-    if (!configured) return 0;
+  const cola = useLiveQuery(async () => {
+    if (!configured) return { pendientes: 0, fallidos: 0 };
     const items = await db.sync_queue.toArray();
-    return items.filter(
-      (item) =>
-        item.status === "pending" ||
-        item.status === "syncing" ||
-        item.status === "failed",
-    ).length;
+    return {
+      pendientes: items.filter(
+        (item) => item.status === "pending" || item.status === "syncing",
+      ).length,
+      fallidos: items.filter((item) => item.status === "failed").length,
+    };
   }, [configured]);
 
   React.useEffect(() => {
@@ -67,8 +68,10 @@ export function SyncBadge({ className }: SyncBadgeProps) {
     };
   }, []);
 
-  const pending = pendientes ?? 0;
-  const loading = pendientes === undefined;
+  const pendientes = cola?.pendientes ?? 0;
+  const fallidos = cola?.fallidos ?? 0;
+  const loading = cola === undefined;
+  const demorado = autoSync === "demorado";
 
   const label = !online
     ? "Sin conexión"
@@ -78,11 +81,15 @@ export function SyncBadge({ className }: SyncBadgeProps) {
         ? "Subiendo cambios..."
         : autoSync === "ok"
           ? "Sincronizado"
-          : loading
-            ? "En línea"
-            : pending > 0
-              ? `${pending} por enviar`
-              : "Al día";
+          : demorado
+            ? "Sincronización demorada"
+            : loading
+              ? "En línea"
+              : fallidos > 0
+                ? `${fallidos} con error`
+                : pendientes > 0
+                  ? `${pendientes} por enviar`
+                  : "Al día";
 
   const title = !online
     ? "Trabajando sin conexión: los cobros se guardan y se envían al reconectar."
@@ -92,9 +99,21 @@ export function SyncBadge({ className }: SyncBadgeProps) {
         ? "Estamos subiendo tus cambios a la nube."
         : autoSync === "ok"
           ? "Cambios sincronizados."
-          : pending > 0
-            ? `${pending} operación(es) esperando sincronización`
-            : "Todo sincronizado";
+          : demorado
+            ? "La sincronización no confirmó en 15 segundos. Revisá la conexión o probá Sincronizar."
+            : fallidos > 0
+              ? `${fallidos} cambio(s) con error. Revisá la cola o probá Sincronizar.`
+              : pendientes > 0
+                ? `${pendientes} operación(es) esperando sincronización.`
+                : "Todo sincronizado";
+
+  const color = !online
+    ? "text-amber"
+    : demorado
+      ? "text-amber"
+      : fallidos > 0
+        ? "text-danger"
+        : "text-ink-2";
 
   return (
     <span
@@ -102,7 +121,7 @@ export function SyncBadge({ className }: SyncBadgeProps) {
       title={title}
       className={cn(
         "tabular inline-flex items-center gap-1.5 whitespace-nowrap text-micro font-medium tracking-[0.08em]",
-        !online ? "text-amber" : "text-ink-2",
+        color,
         className,
       )}
     >
@@ -113,15 +132,17 @@ export function SyncBadge({ className }: SyncBadgeProps) {
             "h-1.5 w-1.5 shrink-0 rounded-full",
             !configured
               ? "bg-ink-3"
-              : autoSync === "subiendo"
-                ? "bg-amber"
-                : autoSync === "ok"
-                  ? "bg-accent"
-                  : loading
-                    ? "bg-ink-3"
-                    : pending > 0
-                      ? "bg-amber"
-                      : "bg-accent",
+              : fallidos > 0
+                ? "bg-danger"
+                : autoSync === "subiendo" || demorado
+                  ? "bg-amber"
+                  : autoSync === "ok"
+                    ? "bg-accent"
+                    : loading
+                      ? "bg-ink-3"
+                      : pendientes > 0
+                        ? "bg-amber"
+                        : "bg-accent",
           )}
         />
       ) : (

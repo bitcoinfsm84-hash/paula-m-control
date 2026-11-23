@@ -5,7 +5,10 @@ import { RefreshCw } from "lucide-react";
 
 import { useToast } from "@/components/ui/toast";
 import { sincronizarAhora } from "@/db/syncEngine";
-import { useSyncAutomatico } from "@/hooks/useSyncAutomatico";
+import {
+  reiniciarEstadoVisualSync,
+  useSyncAutomatico,
+} from "@/hooks/useSyncAutomatico";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +27,9 @@ export function BotonSincronizar({ className }: { className?: string }) {
       return;
     }
 
+    // El sync manual manda en la UI: limpia un "demorado" viejo para que el
+    // badge y el botón no queden mostrando un estado anterior.
+    reiniciarEstadoVisualSync();
     setSincronizando(true);
     try {
       const resultado = await sincronizarAhora();
@@ -57,16 +63,38 @@ export function BotonSincronizar({ className }: { className?: string }) {
       });
     } finally {
       setSincronizando(false);
+      reiniciarEstadoVisualSync();
     }
   };
+
+  const etiqueta = sincronizando
+    ? "Sincronizando"
+    : autoSync === "subiendo"
+      ? "Subiendo..."
+      : autoSync === "ok"
+        ? "Sincronizado"
+        : autoSync === "demorado"
+          ? "Demorado"
+          : "Sincronizar";
+
+  const descripcion =
+    sincronizando
+      ? "Sincronizando con Supabase"
+      : autoSync === "subiendo"
+        ? "Subiendo cambios automáticamente"
+        : autoSync === "ok"
+          ? "Cambios sincronizados"
+          : autoSync === "demorado"
+            ? "La sincronización no confirmó; revisá la conexión"
+            : "Forzar sincronización";
 
   return (
     <button
       type="button"
       onClick={() => void sincronizar()}
       disabled={sincronizando}
-      aria-label={sincronizando ? "Sincronizando" : "Forzar sincronización"}
-      title="Forzar sincronización"
+      aria-label={descripcion}
+      title={descripcion}
       className={cn(
         "focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 transition-colors hover:border-line-strong hover:text-ink disabled:cursor-wait disabled:opacity-60",
         className,
@@ -74,26 +102,21 @@ export function BotonSincronizar({ className }: { className?: string }) {
     >
       <RefreshCw
         aria-hidden="true"
-        className={cn("h-4 w-4 shrink-0", sincronizando && "animate-spin")}
+        className={cn(
+          "h-4 w-4 shrink-0",
+          (sincronizando || autoSync === "subiendo") && "animate-spin",
+        )}
       />
       {autoSync !== "idle" ? (
         <span
           aria-hidden="true"
           className={cn(
             "h-1.5 w-1.5 shrink-0 rounded-full",
-            autoSync === "subiendo" ? "bg-amber" : "bg-accent",
+            autoSync === "ok" ? "bg-accent" : "bg-amber",
           )}
         />
       ) : null}
-      <span className="hidden sm:inline">
-        {autoSync === "subiendo"
-          ? "Subiendo..."
-          : autoSync === "ok"
-            ? "Sincronizado"
-            : sincronizando
-              ? "Sincronizando"
-              : "Sincronizar"}
-      </span>
+      <span className="hidden sm:inline">{etiqueta}</span>
     </button>
   );
 }
