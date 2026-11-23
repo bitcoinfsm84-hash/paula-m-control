@@ -28,7 +28,7 @@ import {
 import { useCarritoCatalogo } from "@/components/catalogo/useCarritoCatalogo";
 import { ZoomImagenProducto } from "@/components/catalogo/zoom-imagen-producto";
 import { AvisoPromoProducto } from "@/components/catalogo/aviso-promo-producto";
-import type { PromoPublica } from "@/lib/promoRelampago";
+import { aplicarPromoAProducto, type PromoPublica } from "@/lib/promoRelampago";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -114,7 +114,7 @@ export interface DetalleProductoPublicoProps {
 
 export function DetalleProductoPublico({
   negocio,
-  producto,
+  producto: productoBase,
   referido,
   urlVolver,
   relacionados = [],
@@ -128,6 +128,9 @@ export function DetalleProductoPublico({
   guardados,
   promo,
 }: DetalleProductoPublicoProps) {
+  const producto = promo
+    ? aplicarPromoAProducto(productoBase, promo)
+    : productoBase;
   const variantes = producto.variantes ?? [];
   const [colorSeleccionado, setColorSeleccionado] = useState<string | null>(
     variantes[0]?.color ?? null,
@@ -337,6 +340,18 @@ export function DetalleProductoPublico({
                 <span className="amount text-[2.25rem] font-bold text-danger lg:text-[2.75rem]">
                   {precioCatalogo(oferta)}
                 </span>
+                {promo ? (
+                  <span className="rounded-full bg-danger-soft px-2 py-1 text-[10px] font-bold text-danger">
+                    -
+                    {Math.max(
+                      0,
+                      Math.round(
+                        (1 - oferta / Math.max(1, producto.precio_venta)) * 100,
+                      ),
+                    )}
+                    % OFF
+                  </span>
+                ) : null}
               </p>
             ) : (
               <p className="amount mt-1 text-[2.25rem] font-bold text-ink lg:text-[2.75rem]">

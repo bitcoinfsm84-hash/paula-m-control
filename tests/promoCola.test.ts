@@ -55,6 +55,6 @@ test("el editor administra varias promos y la vidriera busca la siguiente", () =
   assert.match(editor, /consultarPromosAdmin/);
   assert.match(editor, /Agregar a la cola/);
   assert.match(editor, /guardarPromo/);
-  assert.match(vidriera, /consultarPromoActiva/);
+  assert.match(vidriera, /consultarPromosActivas/);
   assert.match(vidriera, /manejarCierrePromo/);
 });

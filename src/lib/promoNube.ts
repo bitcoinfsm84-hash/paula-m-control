@@ -12,6 +12,11 @@ export type EstadoPromoPublica =
   | { estado: "no_sql" }
   | { estado: "error"; error: string };
 
+export type EstadoPromosPublicas =
+  | { estado: "ok"; promos: PromoPublica[] }
+  | { estado: "no_sql" }
+  | { estado: "error"; error: string };
+
 export type EstadoPromosAdmin =
   | { estado: "ok"; promos: PromoAdmin[] }
   | { estado: "no_sql" }
@@ -27,6 +32,11 @@ function texto(valor: unknown): string | null {
   return typeof valor === "string" && valor.trim() ? valor.trim() : null;
 }
 
+function numeroONull(valor: unknown): number | null {
+  const numero = Number(valor);
+  return Number.isFinite(numero) && numero > 0 ? numero : null;
+}
+
 function esNoSql(error: { code?: string | null; message?: string | null }): boolean {
   const mensaje = String(error.message ?? "").toLowerCase();
   return (
@@ -37,6 +47,47 @@ function esNoSql(error: { code?: string | null; message?: string | null }): bool
     mensaje.includes("could not find the function") ||
     mensaje.includes("does not exist")
   );
+}
+
+export async function consultarPromosActivas(
+  slug: string,
+): Promise<EstadoPromosPublicas> {
+  const cliente = getSupabasePublico();
+  if (!cliente) return { estado: "no_sql" };
+
+  try {
+    const { data, error } = await cliente.rpc("catalogo_promos_activas", {
+      p_slug: slug,
+    });
+    if (error) {
+      return esNoSql(error)
+        ? { estado: "no_sql" }
+        : { estado: "error", error: error.message };
+    }
+
+    const filas = Array.isArray(data) ? data : data ? [data] : [];
+    const promos: PromoPublica[] = [];
+    for (const fila of filas) {
+      const registro = objeto(fila);
+      if (!registro) continue;
+      const producto = parseProducto(registro.producto);
+      const terminaEn = texto(registro.termina_en);
+      if (!producto || !terminaEn) continue;
+      promos.push({
+        producto,
+        terminaEn,
+        mensaje: texto(registro.mensaje) ?? "",
+        precioPromocional: numeroONull(registro.precio_promocional),
+        descuentoPorcentaje: numeroONull(registro.descuento_porcentaje),
+      });
+    }
+    return { estado: "ok", promos };
+  } catch (fallo) {
+    return {
+      estado: "error",
+      error: fallo instanceof Error ? fallo.message : "Error de red.",
+    };
+  }
 }
 
 export async function consultarPromoActiva(
@@ -71,6 +122,8 @@ export async function consultarPromoActiva(
         producto,
         terminaEn,
         mensaje: texto(registro.mensaje) ?? "",
+        precioPromocional: numeroONull(registro.precio_promocional),
+        descuentoPorcentaje: numeroONull(registro.descuento_porcentaje),
       },
     };
   } catch (fallo) {
@@ -90,7 +143,7 @@ export async function consultarPromosAdmin(
   try {
     const { data, error } = await cliente
       .from("promociones_relampago")
-      .select("id, negocio_id, producto_id, inicia_en, termina_en, mensaje, activa, orden")
+      .select("id, negocio_id, producto_id, inicia_en, termina_en, mensaje, activa, orden, precio_promocional, descuento_porcentaje, simultanea")
       .eq("negocio_id", negocioId)
       .order("inicia_en", { ascending: true })
       .order("orden", { ascending: true });
@@ -117,6 +170,9 @@ export async function consultarPromosAdmin(
         mensaje: texto(fila.mensaje) ?? "",
         activa: fila.activa === true,
         orden: Number.isFinite(Number(fila.orden)) ? Number(fila.orden) : 0,
+        precioPromocional: numeroONull(fila.precio_promocional),
+        descuentoPorcentaje: numeroONull(fila.descuento_porcentaje),
+        simultanea: fila.simultanea === true,
       });
     }
     return { estado: "ok", promos };
@@ -137,6 +193,9 @@ export async function guardarPromo(params: {
   activa: boolean;
   dias: number;
   orden: number;
+  precioPromocional?: number | null;
+  descuentoPorcentaje?: number | null;
+  simultanea?: boolean;
 }): Promise<{ ok: boolean; noSql?: boolean; error?: string }> {
   const cliente = getSupabaseClient();
   if (!cliente) return { ok: false, noSql: true, error: "Supabase no configurado." };
@@ -151,6 +210,9 @@ export async function guardarPromo(params: {
       mensaje,
       activa: params.activa,
       orden: params.orden,
+      precio_promocional: params.precioPromocional ?? null,
+      descuento_porcentaje: params.descuentoPorcentaje ?? null,
+      simultanea: params.simultanea === true,
       actualizado_en: new Date().toISOString(),
     });
 

@@ -23,7 +23,7 @@ import {
 } from "@/lib/catalogo";
 import { consultarCatalogoPublico, consultarProductoPublico } from "@/lib/catalogoNube";
 import { consultarFavoritosTop } from "@/lib/favoritosNube";
-import { consultarPromoActiva } from "@/lib/promoNube";
+import { consultarPromoActiva, consultarPromosActivas } from "@/lib/promoNube";
 import { obtenerDatosVendedor } from "@/lib/vendedoresNube";
 import { ideasParaRegalar, relacionadosAmpliadosDe } from "@/lib/descubrimiento";
 import { ocasionActiva, productosParaOcasion } from "@/lib/calendarioEstacional";
@@ -169,12 +169,18 @@ export default async function ProductoPublicoPage({
         )?.favoritos ?? null
       : null;
 
-  const promoEstado = await consultarPromoActiva(negocio.slug);
+  const promosEstado = await consultarPromosActivas(negocio.slug);
+  let promosProducto =
+    promosEstado.estado === "ok" ? promosEstado.promos : [];
+  if (promosProducto.length === 0) {
+    const promoAnterior = await consultarPromoActiva(negocio.slug);
+    promosProducto =
+      promoAnterior.estado === "ok" && promoAnterior.promo
+        ? [promoAnterior.promo]
+        : [];
+  }
   const promo =
-    promoEstado.estado === "ok" &&
-    promoEstado.promo?.producto.id === producto.id
-      ? promoEstado.promo
-      : null;
+    promosProducto.find((fila) => fila.producto.id === producto.id) ?? null;
 
   return (
     <TemaCatalogo tema={negocio.tema_catalogo} modoInicial={negocio.modo_catalogo} slug={negocio.slug}>

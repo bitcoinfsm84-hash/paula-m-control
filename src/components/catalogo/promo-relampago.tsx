@@ -13,6 +13,7 @@ import {
 } from "@/lib/catalogo";
 import {
   cuentaRegresiva,
+  calcularDescuentoPromo,
   type PromoPublica,
 } from "@/lib/promoRelampago";
 import { cn } from "@/lib/utils";
@@ -63,6 +64,12 @@ export function PromoRelampago({
   if (cuenta?.vencida) return null;
 
   const precios = preciosProducto(producto);
+  const descuento = calcularDescuentoPromo(
+    producto.precio_venta,
+    promo.descuentoPorcentaje,
+    promo.precioPromocional,
+  );
+  const precioPromo = descuento?.promocional ?? precios.contadoVigente;
   const mensaje =
     promo.mensaje.trim() ||
     "Promoción válida hasta agotar stock o que termine el contador.";
@@ -110,8 +117,18 @@ export function PromoRelampago({
             {producto.nombre}
           </h2>
           <p className="mt-0.5 text-lg font-bold leading-none text-white">
-            {precioCatalogo(precios.contadoVigente)}
+            {precioCatalogo(precioPromo)}
           </p>
+          {descuento ? (
+            <p className="mt-1 flex items-baseline gap-1.5 text-[11px]">
+              <span className="text-white/70 line-through">
+                {precioCatalogo(descuento.normal)}
+              </span>
+              <span className="rounded-full bg-white/95 px-1.5 py-0.5 text-[9px] font-bold text-danger">
+                -{descuento.porcentaje}% OFF
+              </span>
+            </p>
+          ) : null}
           <div
             className="mt-1.5 flex items-center gap-1"
             role="timer"
@@ -216,14 +233,22 @@ export function PromoRelampago({
           </div>
 
           <div className="mt-2 flex flex-wrap items-baseline gap-2">
-            {precios.oferta ? (
+            {descuento || precios.oferta ? (
               <span className="text-sm text-ink-3 line-through">
-                {precioCatalogo(precios.contado)}
+                {precioCatalogo(
+                  descuento?.normal ??
+                    precios.contado,
+                )}
               </span>
             ) : null}
             <span className="amount text-xl font-bold text-danger">
-              {precioCatalogo(precios.contadoVigente)}
+              {precioCatalogo(precioPromo)}
             </span>
+            {descuento ? (
+              <span className="rounded-full bg-danger-soft px-1.5 py-0.5 text-[10px] font-bold text-danger">
+                -{descuento.porcentaje}% OFF
+              </span>
+            ) : null}
             {!compacto && precios.resumenCuotas ? (
               <span className="text-xs text-ink-2">
                 En cuotas: {precios.resumenCuotas}

@@ -24,7 +24,7 @@ import { consultarCatalogoPublico } from "@/lib/catalogoNube";
 import { consultarCombosPublicos } from "@/lib/combosNube";
 import { consultarFavoritosTop } from "@/lib/favoritosNube";
 import { consultarSondeoActivo } from "@/lib/sondeosNube";
-import { consultarPromoActiva } from "@/lib/promoNube";
+import { consultarPromoActiva, consultarPromosActivas } from "@/lib/promoNube";
 import { consultarTesteoActivo } from "@/lib/testeosNube";
 import { obtenerDatosVendedor } from "@/lib/vendedoresNube";
 
@@ -160,9 +160,16 @@ export default async function CatalogoPublicoPage({
   const testeoPublico = await consultarTesteoActivo(negocio.slug);
   const testeo = testeoPublico.estado === "ok" ? testeoPublico.testeo : null;
 
-  // Fase 73: promo relámpago del segundo cuadro (si el SQL no está, no rompe).
-  const promoPublica = await consultarPromoActiva(negocio.slug);
-  const promo = promoPublica.estado === "ok" ? promoPublica.promo : null;
+  // Fase 75: varias promos vigentes en simultáneo; fallback a la RPC anterior.
+  const promosPublicas = await consultarPromosActivas(negocio.slug);
+  let promos = promosPublicas.estado === "ok" ? promosPublicas.promos : [];
+  if (promos.length === 0) {
+    const promoAnterior = await consultarPromoActiva(negocio.slug);
+    promos =
+      promoAnterior.estado === "ok" && promoAnterior.promo
+        ? [promoAnterior.promo]
+        : [];
+  }
 
   // Fase 60: tira de "lo más guardado" (vacía si la migración no está).
   const favoritosPublicos = await consultarFavoritosTop(negocio.slug);
@@ -194,7 +201,8 @@ export default async function CatalogoPublicoPage({
           ocasionInicial={ocasionInicial}
           sondeo={sondeo}
           testeo={testeo}
-          promo={promo}
+          promo={promos[0] ?? null}
+          promos={promos}
         />
       )}
       </div>

@@ -28,7 +28,7 @@ test("con promo activa el destacado muestra 1 y comparte fila", () => {
   assert.equal(cantidadDestacadosVisibles(true), 1);
   assert.match(vidriera, /grid h-\[27rem\] w-full grid-cols-2 items-stretch gap-3/);
   assert.match(vidriera, /cantidadDestacadosVisibles/);
-  assert.match(vidriera, /compacto/);
+  assert.match(vidriera, /PromoRelampagoCarrusel/);
   assert.match(carrusel, /h-full/);
   assert.match(promo, /h-full/);
 });

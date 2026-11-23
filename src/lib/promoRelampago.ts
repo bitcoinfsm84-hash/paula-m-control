@@ -11,6 +11,8 @@ export interface PromoPublica {
   producto: ProductoCatalogo;
   terminaEn: string;
   mensaje: string;
+  precioPromocional: number | null;
+  descuentoPorcentaje: number | null;
 }
 
 export interface PromoAdmin {
@@ -22,6 +24,57 @@ export interface PromoAdmin {
   mensaje: string;
   activa: boolean;
   orden: number;
+  precioPromocional: number | null;
+  descuentoPorcentaje: number | null;
+  simultanea: boolean;
+}
+
+export interface DescuentoPromo {
+  normal: number;
+  promocional: number;
+  porcentaje: number;
+}
+
+export function calcularDescuentoPromo(
+  precioNormal: number,
+  porcentaje?: number | null,
+  precioPromocional?: number | null,
+): DescuentoPromo | null {
+  const normal = Number(precioNormal);
+  if (!Number.isFinite(normal) || normal <= 0) return null;
+
+  const precioDado = Number(precioPromocional);
+  const tienePrecio = Number.isFinite(precioDado) && precioDado > 0;
+  const pctDado = Number(porcentaje);
+  const tienePct = Number.isFinite(pctDado) && pctDado > 0;
+
+  let promocional = tienePrecio ? precioDado : normal;
+  if (!tienePrecio && tienePct) {
+    promocional = normal * (1 - Math.min(90, pctDado) / 100);
+  }
+  promocional = Math.min(normal, Math.max(0.01, Math.round(promocional * 100) / 100));
+  if (!(promocional < normal)) return null;
+
+  const porcentajeCalculado = Math.round((1 - promocional / normal) * 100);
+  return {
+    normal,
+    promocional,
+    porcentaje: tienePct ? Math.min(90, Math.round(pctDado)) : porcentajeCalculado,
+  };
+}
+
+export function aplicarPromoAProducto(
+  producto: ProductoCatalogo,
+  promo: Pick<PromoPublica, "precioPromocional" | "descuentoPorcentaje">,
+): ProductoCatalogo {
+  const descuento = calcularDescuentoPromo(
+    producto.precio_venta,
+    promo.descuentoPorcentaje,
+    promo.precioPromocional,
+  );
+  return descuento
+    ? { ...producto, precio_oferta: descuento.promocional }
+    : producto;
 }
 
 export interface CuentaRegresiva {

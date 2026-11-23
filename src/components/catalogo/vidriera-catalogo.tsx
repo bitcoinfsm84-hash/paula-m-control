@@ -56,11 +56,15 @@ import type { ComboCatalogo } from "@/lib/combos";
 import { TarjetaProducto } from "./tarjeta-producto";
 import { BannerBienvenida } from "./banner-bienvenida";
 import { CarruselDestacados } from "./carrusel-destacados";
-import { PromoRelampago } from "./promo-relampago";
+import { PromoRelampagoCarrusel } from "./promo-relampago-carrusel";
 import { BloqueTesteo } from "./bloque-testeo";
 import { ID_BUSCADOR_CATALOGO, PLACEHOLDER_BUSQUEDA_CATALOGO, SECCIONES_CATALOGO, comportamientoScroll } from "./navegacion";
-import { cantidadDestacadosVisibles, type PromoPublica } from "@/lib/promoRelampago";
-import { consultarPromoActiva } from "@/lib/promoNube";
+import {
+  aplicarPromoAProducto,
+  cantidadDestacadosVisibles,
+  type PromoPublica,
+} from "@/lib/promoRelampago";
+import { consultarPromosActivas } from "@/lib/promoNube";
 
 export interface VidrieraCatalogoProps {
   negocio: NegocioCatalogo;
@@ -87,6 +91,7 @@ export interface VidrieraCatalogoProps {
   testeo?: TesteoPublico | null;
   /** Fase 73: promo relámpago del segundo cuadro (opcional). */
   promo?: PromoPublica | null;
+  promos?: PromoPublica[];
 }
 
 /**
@@ -114,33 +119,42 @@ export function VidrieraCatalogo({
   sondeo,
   testeo,
   promo,
+  promos = [],
 }: VidrieraCatalogoProps) {
-  const visibles = useMemo(() => productosVisibles(productos), [productos]);
+  const promosIniciales = promos.length > 0 ? promos : promo ? [promo] : [];
+  const [promosActuales, setPromosActuales] =
+    useState<PromoPublica[]>(promosIniciales);
+  const visibles = useMemo(() => {
+    const base = productosVisibles(productos);
+    const porProducto = new Map(
+      promosActuales.map((fila) => [fila.producto.id, fila]),
+    );
+    return base.map((producto) => {
+      const promoActiva = porProducto.get(producto.id);
+      return promoActiva
+        ? aplicarPromoAProducto(producto, promoActiva)
+        : producto;
+    });
+  }, [productos, promosActuales]);
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
   const [categoria, setCategoria] = useState<string | null>(null);
   const [filtroRapido, setFiltroRapido] = useState<FiltroPromocion | null>(null);
-  const [promoActual, setPromoActual] = useState<PromoPublica | null>(promo ?? null);
-  const [promoVisible, setPromoVisible] = useState(
-    Boolean(promo && (promo.producto.stock_actual ?? 0) > 0),
-  );
+  const promoVisible = promosActuales.length > 0;
 
   useEffect(() => {
-    setPromoActual(promo ?? null);
-    setPromoVisible(Boolean(promo && (promo.producto.stock_actual ?? 0) > 0));
-  }, [promo]);
+    setPromosActuales(promos.length > 0 ? promos : promo ? [promo] : []);
+  }, [promo, promos]);
 
-  const manejarCierrePromo = async () => {
-    setPromoVisible(false);
-    const siguiente = await consultarPromoActiva(negocio.slug);
-    if (
-      siguiente.estado === "ok" &&
-      siguiente.promo &&
-      new Date(siguiente.promo.terminaEn).getTime() > Date.now() + 300
-    ) {
-      setPromoActual(siguiente.promo);
-      setPromoVisible(true);
-    } else {
-      setPromoActual(null);
+  const manejarCierrePromo = async (productoId: string) => {
+    setPromosActuales((actual) =>
+      actual.filter((fila) => fila.producto.id !== productoId),
+    );
+    const siguiente = await consultarPromosActivas(negocio.slug);
+    if (siguiente.estado === "ok") {
+      const vigentes = siguiente.promos.filter(
+        (fila) => new Date(fila.terminaEn).getTime() > Date.now() + 300,
+      );
+      setPromosActuales(vigentes);
     }
   };
   const [busqueda, setBusqueda] = useState("");
@@ -540,12 +554,11 @@ export function VidrieraCatalogo({
         />
 
         {promoVisible ? (
-          <PromoRelampago
+          <PromoRelampagoCarrusel
             negocio={negocio}
-            promo={promoActual}
+            promos={promosActuales}
             referido={referido}
-            compacto
-            onCerrar={() => void manejarCierrePromo()}
+            onCerrar={(productoId) => void manejarCierrePromo(productoId)}
           />
         ) : null}
       </div>

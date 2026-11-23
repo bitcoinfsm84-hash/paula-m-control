@@ -17,6 +17,7 @@ import {
   guardarPromo,
 } from "@/lib/promoNube";
 import {
+  calcularDescuentoPromo,
   fechaFinDesdeInicio,
   inicioColaSiguiente,
   mensajePromoSugerido,
@@ -70,6 +71,9 @@ export function PromoRelampagoEditor({
   const [dias, setDias] = useState<number>(PROMO_DURACION_DEFAULT);
   const [mensaje, setMensaje] = useState("");
   const [mensajeAutomatico, setMensajeAutomatico] = useState(true);
+  const [descuentoPorcentaje, setDescuentoPorcentaje] = useState("");
+  const [precioPromocional, setPrecioPromocional] = useState("");
+  const [simultanea, setSimultanea] = useState(false);
   const [error, setError] = useState("");
   const [aEliminar, setAEliminar] = useState<PromoAdmin | null>(null);
   const [eliminando, setEliminando] = useState(false);
@@ -85,8 +89,16 @@ export function PromoRelampagoEditor({
 
   const seleccionado = productos.find((producto) => producto.id === productoId);
   const precios = seleccionado ? preciosProducto(seleccionado) : null;
-  const inicio = useMemo(() => inicioColaSiguiente(promos), [promos]);
+  const inicio = useMemo(
+    () => (simultanea ? new Date().toISOString() : inicioColaSiguiente(promos)),
+    [promos, simultanea],
+  );
   const fin = fechaFinDesdeInicio(inicio, dias);
+  const descuentoVista = calcularDescuentoPromo(
+    seleccionado?.precio_venta ?? 0,
+    Number(descuentoPorcentaje) || null,
+    Number(precioPromocional) || null,
+  );
 
   const cargar = useCallback(async () => {
     if (!esAdmin || !negocioId) return;
@@ -134,6 +146,15 @@ export function PromoRelampagoEditor({
       });
       return;
     }
+    if (!descuentoVista) {
+      toast({
+        title: "Definí el descuento",
+        description:
+          "Ingresá un porcentaje o un precio promocional menor al precio de lista.",
+        tone: "error",
+      });
+      return;
+    }
 
     setGuardando(true);
     setError("");
@@ -149,6 +170,9 @@ export function PromoRelampagoEditor({
       activa: true,
       dias,
       orden,
+      precioPromocional: descuentoVista.promocional,
+      descuentoPorcentaje: descuentoVista.porcentaje,
+      simultanea,
     });
     setGuardando(false);
 
@@ -384,6 +408,62 @@ export function PromoRelampagoEditor({
                     </option>
                   ))}
                 </select>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label className="text-xs font-medium text-ink-2">
+                    Descuento %
+                    <input
+                      type="number"
+                      min="1"
+                      max="90"
+                      step="1"
+                      value={descuentoPorcentaje}
+                      onChange={(evento) => {
+                        setDescuentoPorcentaje(evento.target.value);
+                        setPrecioPromocional("");
+                      }}
+                      disabled={cargando || guardando}
+                      placeholder="Ej. 20"
+                      className="focus-ring mt-1 min-h-[44px] w-full rounded-md border border-line bg-surface px-3 text-sm text-ink"
+                    />
+                  </label>
+                  <label className="text-xs font-medium text-ink-2">
+                    Precio promocional
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={precioPromocional}
+                      onChange={(evento) => {
+                        setPrecioPromocional(evento.target.value);
+                        setDescuentoPorcentaje("");
+                      }}
+                      disabled={cargando || guardando}
+                      placeholder="Ej. 24000"
+                      className="focus-ring mt-1 min-h-[44px] w-full rounded-md border border-line bg-surface px-3 text-sm text-ink"
+                    />
+                  </label>
+                </div>
+                <p className="text-xs text-ink-3">
+                  {descuentoVista
+                    ? `${precioCatalogo(descuentoVista.normal)} → ${precioCatalogo(
+                        descuentoVista.promocional,
+                      )} · -${descuentoVista.porcentaje}% OFF`
+                    : "Completá uno de los dos; el otro se calcula solo."}
+                </p>
+
+                <label className="flex items-start gap-2 rounded-md border border-line bg-surface-2/40 px-2.5 py-2 text-xs text-ink-2">
+                  <input
+                    type="checkbox"
+                    checked={simultanea}
+                    onChange={(evento) => setSimultanea(evento.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[rgb(var(--accent))]"
+                  />
+                  <span>
+                    Activar en simultáneo con otras promos vigentes. Si no,
+                    espera en la cola.
+                  </span>
+                </label>
               </div>
 
               <div className="space-y-3">
