@@ -150,6 +150,8 @@ export function AccionesProducto({
     productoId: producto.id,
     referido: referidoVisible,
     promo: Boolean(preciosProducto(producto).oferta),
+    promoCuotas: producto.promo_cuotas,
+    promoMonto: producto.promo_monto,
   });
   const mensaje = mensajeCompraProducto(
     producto.nombre,

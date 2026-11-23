@@ -33,6 +33,19 @@ test("el link de venta preserva la marca de oferta relámpago", () => {
   );
 });
 
+test("el link conserva cuotas y monto por cuota de la oferta", () => {
+  const conPlan = new URL(
+    `http://localhost${urlVenta({
+      productoId: ID,
+      promo: true,
+      promoCuotas: 3,
+      promoMonto: 28333.33,
+    })}`,
+  );
+  assert.equal(conPlan.searchParams.get("promo_cuotas"), "3");
+  assert.equal(conPlan.searchParams.get("promo_monto"), "28333.33");
+});
+
 test("Nueva venta detecta la promo y permite alternar el precio", () => {
   assert.match(venta, /consultarPromosActivas/);
   assert.match(venta, /calcularDescuentoPromo/);

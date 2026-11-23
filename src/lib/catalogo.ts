@@ -83,6 +83,10 @@ export interface ProductoCatalogo {
   cantidad_cuotas?: number | null;
   /** Precio promocional (Fase 34). */
   precio_oferta?: number | null;
+  /** Cuotas de una oferta relámpago vigente (sólo para transferir el plan). */
+  promo_cuotas?: number | null;
+  /** Monto por cuota de una oferta relámpago vigente. */
+  promo_monto?: number | null;
   /** Etiquetas comerciales (Fase 34). */
   etiquetas?: string[];
   /** Guía de talles libre (Fase 34). */
@@ -215,6 +219,8 @@ export function urlVenta(opciones: {
   cuotas?: number | null;
   monto?: number | null;
   promo?: boolean;
+  promoCuotas?: number | null;
+  promoMonto?: number | null;
 }): string {
   const uuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -254,6 +260,19 @@ export function urlVenta(opciones: {
   if (ref) params.set("ref", ref);
 
   if (opciones.promo === true) params.set("promo", "1");
+
+  const promoCuotas = Math.trunc(Number(opciones.promoCuotas));
+  const promoMonto = Number(opciones.promoMonto);
+  if (
+    Number.isInteger(promoCuotas) &&
+    promoCuotas >= 1 &&
+    promoCuotas <= 48 &&
+    Number.isFinite(promoMonto) &&
+    promoMonto > 0
+  ) {
+    params.set("promo_cuotas", String(promoCuotas));
+    params.set("promo_monto", String(Math.round(promoMonto * 100) / 100));
+  }
 
   const cuotas = Math.trunc(Number(opciones.cuotas));
   const monto = Number(opciones.monto);
