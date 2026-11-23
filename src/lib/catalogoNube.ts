@@ -13,6 +13,10 @@ import {
 import { getSupabasePublico } from "./supabase/publico.ts";
 import { normalizarGaleria } from "./galeriaProducto.ts";
 import { normalizarModoCatalogo, normalizarTemaCatalogo } from "./temaCatalogo.ts";
+import {
+  guardarCatalogoCache,
+  leerCatalogoCache,
+} from "./catalogoCache.ts";
 
 /**
  * Lectura del catálogo público contra las RPC de Supabase.
@@ -242,10 +246,16 @@ export function interpretarRespuestaProducto(
  */
 export async function consultarCatalogoPublico(
   slug: string,
+  opciones: { forzar?: boolean } = {},
 ): Promise<EstadoCatalogo> {
   const normalizado = normalizarSlug(slug);
   if (!esSlugValido(normalizado)) {
     return { estado: "error", motivo: "slug_invalido" };
+  }
+
+  if (!opciones.forzar) {
+    const cache = leerCatalogoCache(normalizado);
+    if (cache) return { estado: "ok", datos: cache };
   }
 
   const cliente = getSupabasePublico();
@@ -260,6 +270,9 @@ export async function consultarCatalogoPublico(
     });
 
     const estado = interpretarRespuestaCatalogo(data, error);
+    if (estado.estado === "ok") {
+      guardarCatalogoCache(normalizado, estado.datos);
+    }
     if (estado.estado === "error") {
       console.warn(
         "[catálogo] catalogo_publico:",

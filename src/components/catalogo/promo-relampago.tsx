@@ -85,7 +85,7 @@ export function PromoRelampago({
         aria-labelledby="promo-relampago"
         className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-amber/40 bg-surface p-1.5 shadow-sm"
       >
-        <div className="relative min-h-0 flex-[1.25] overflow-hidden rounded-lg border border-line bg-surface">
+        <div className="relative min-h-0 flex-[1.55] overflow-hidden rounded-lg border border-line bg-surface">
           <Link
             href={href}
             onClick={(evento) => {

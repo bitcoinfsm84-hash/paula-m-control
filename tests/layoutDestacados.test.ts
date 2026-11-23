@@ -62,7 +62,7 @@ test("la promo comparte fila y avisa al vencer para liberar el ancho", () => {
 
 test("la promo presenta foto arriba e información legible abajo", () => {
   assert.match(promo, /flex h-full min-h-0 flex-col/);
-  assert.match(promo, /flex-\[1\.25\]/);
+  assert.match(promo, /flex-\[1\.55\]/);
   assert.match(promo, /text-ink/);
   assert.match(promo, /bg-ink/);
   assert.match(promo, /role="timer"/);

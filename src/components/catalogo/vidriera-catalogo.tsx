@@ -26,6 +26,7 @@ import { CarritoConsulta } from "./carrito-consulta";
 import { useCarritoCatalogo } from "./useCarritoCatalogo";
 import { InteresesComprador, type SeleccionIntereses } from "./intereses-comprador";
 import { leerIntereses } from "./intereses";
+import { guardarCatalogoCache } from "@/lib/catalogoCache";
 import {
   aprendizajeVacio,
   borrarAprendizaje,
@@ -195,6 +196,12 @@ export function VidrieraCatalogo({
   useEffect(() => {
     setAprendizaje(leerAprendizaje());
   }, []);
+
+  // Espejo local del catálogo para reutilizarlo en navegaciones del móvil.
+  // La caché tiene TTL corto: stock y precios se refrescan al vencer.
+  useEffect(() => {
+    guardarCatalogoCache(negocio.slug, { negocio, productos });
+  }, [negocio, productos]);
   // E4: favoritos persistidos en el dispositivo.
   const [favoritos, setFavoritos] = useState<string[]>([]);
   const [soloGuardados, setSoloGuardados] = useState(false);
