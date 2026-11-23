@@ -4,8 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Clock3, Flame } from "lucide-react";
 
-import { ControlCantidadConsulta } from "./control-cantidad-consulta";
-
 import {
   precioCatalogo,
   preciosProducto,
@@ -30,18 +28,12 @@ export function PromoRelampago({
   negocio,
   promo,
   referido,
-  cantidadEnCarrito = 0,
-  onAgregar,
-  onRestar,
   compacto = false,
   onCerrar,
 }: {
   negocio: NegocioCatalogo;
   promo: PromoPublica | null | undefined;
   referido?: string | null;
-  cantidadEnCarrito?: number;
-  onAgregar?: (producto: ProductoCatalogo) => void;
-  onRestar?: (producto: ProductoCatalogo) => void;
   /** Variante vertical para compartir la fila con Destacados en móvil. */
   compacto?: boolean;
   onCerrar?: () => void;
@@ -79,6 +71,89 @@ export function PromoRelampago({
     producto.slug ?? producto.id,
     referido,
   );
+
+  if (compacto) {
+    return (
+      <section
+        aria-labelledby="promo-relampago"
+        className="relative h-full min-h-0 overflow-hidden rounded-xl border border-amber/40 bg-surface shadow-sm"
+      >
+        <Link
+          href={href}
+          onClick={(evento) => {
+            evento.preventDefault();
+            window.location.assign(href);
+          }}
+          className="marco-foto-vertical focus-ring absolute inset-0 block overflow-hidden rounded-xl border border-line bg-surface"
+          aria-label={`Ver ${producto.nombre}`}
+        >
+          <ImagenProducto
+            producto={producto}
+            alt={producto.nombre}
+            aspecto="4/5"
+            encuadre="cover"
+            className="aspect-auto h-full rounded-xl"
+          />
+        </Link>
+
+        <span className="pointer-events-none absolute left-2 top-2 z-20 inline-flex items-center gap-1 rounded-full bg-amber px-2 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-ink shadow-sm">
+          <Flame aria-hidden="true" className="h-3 w-3" strokeWidth={2.2} />
+          Relámpago
+        </span>
+
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 z-10 p-2.5">
+          <h2
+            id="promo-relampago"
+            className="line-clamp-2 font-display text-sm font-semibold leading-snug text-white"
+          >
+            {producto.nombre}
+          </h2>
+          <p className="mt-0.5 text-lg font-bold leading-none text-white">
+            {precioCatalogo(precios.contadoVigente)}
+          </p>
+          <div
+            className="mt-1.5 flex items-center gap-1"
+            role="timer"
+            aria-live="off"
+            aria-label="Tiempo restante de la promoción"
+          >
+            {[
+              { valor: cuenta?.dias, etiqueta: "días" },
+              { valor: cuenta?.horas, etiqueta: "hs" },
+              { valor: cuenta?.minutos, etiqueta: "min" },
+              { valor: cuenta?.segundos, etiqueta: "seg" },
+            ].map((parte) => (
+              <span
+                key={parte.etiqueta}
+                className="inline-flex min-w-8 flex-col items-center rounded-md border border-white/20 bg-black/35 px-1 py-1"
+              >
+                <span className="tabular text-xs font-bold leading-none text-white">
+                  {parte.valor == null
+                    ? "--"
+                    : String(parte.valor).padStart(2, "0")}
+                </span>
+                <span className="mt-0.5 text-[7px] uppercase tracking-wide text-white/70">
+                  {parte.etiqueta}
+                </span>
+              </span>
+            ))}
+          </div>
+          <Link
+            href={href}
+            onClick={(evento) => {
+              evento.preventDefault();
+              window.location.assign(href);
+            }}
+            className="focus-ring mt-2 inline-flex min-h-[36px] w-full items-center justify-center gap-1 rounded-md bg-white/95 px-2 text-xs font-semibold text-ink transition hover:bg-white"
+          >
+            Ver producto
+            <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -191,15 +266,6 @@ export function PromoRelampago({
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {onAgregar && onRestar ? (
-              <ControlCantidadConsulta
-                producto={producto}
-                cantidad={cantidadEnCarrito}
-                onAgregar={onAgregar}
-                onRestar={onRestar}
-                className={compacto ? "w-full" : "min-w-[10.5rem]"}
-              />
-            ) : null}
             <Link
               href={href}
               className="focus-ring inline-flex min-h-[40px] items-center gap-1 text-xs font-semibold text-accent hover:underline hover:underline-offset-4"

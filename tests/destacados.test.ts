@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   MAX_DESTACADOS,
   destacadosDe,
+  equilibrarPorPrecio,
   esDestacado,
   etiquetaDestacado,
   pesoDestacado,
@@ -68,7 +69,7 @@ test("destacadosDe no cae a 'con foto' y respeta el tope", () => {
   assert.equal(destacadosDe(muchos, 3).length, 3);
 });
 
-test("destacadosDe ordena por prioridad de etiqueta", () => {
+test("destacadosDe equilibra accesibles y de mayor valor", () => {
   const vendido = producto({ id: "vendido", etiquetas: ["más vendido"] });
   const oferta = producto({ id: "oferta", etiquetas: ["oferta"] });
   const nuevo = producto({ id: "nuevo", etiquetas: ["nuevo"] });
@@ -76,10 +77,22 @@ test("destacadosDe ordena por prioridad de etiqueta", () => {
 
   assert.deepEqual(
     destacadosDe([nuevo, sinEtiqueta, oferta, vendido]).map((fila) => fila.id),
-    ["vendido", "oferta", "nuevo"],
+    ["vendido", "nuevo", "oferta"],
   );
 });
 
+test("equilibrarPorPrecio alterna baratos y caros sin perder productos", () => {
+  const filas = [
+    producto({ id: "100", precio_venta: 100 }),
+    producto({ id: "200", precio_venta: 200 }),
+    producto({ id: "300", precio_venta: 300 }),
+    producto({ id: "400", precio_venta: 400 }),
+  ];
+  assert.deepEqual(
+    equilibrarPorPrecio(filas).map((fila) => fila.id),
+    ["100", "300", "200", "400"],
+  );
+});
 test("etiquetaDestacado usa una etiqueta corta y comercial", () => {
   assert.equal(
     etiquetaDestacado(producto({ etiquetas: ["oferta"] })),

@@ -32,6 +32,37 @@ export interface OcasionEstacional {
   palabrasClave: string[];
 }
 
+/** Ocasiones internas que la dueña puede marcar en el producto. */
+export const OCASIONES_INTERNAS = [
+  { id: "navidad", etiqueta: "Navidad" },
+  { id: "reyes", etiqueta: "Reyes" },
+  { id: "dia-madre", etiqueta: "Día de la Madre" },
+  { id: "dia-padre", etiqueta: "Día del Padre" },
+  { id: "dia-nino", etiqueta: "Día del Niño" },
+  { id: "cumpleanos", etiqueta: "Cumpleaños / Regalo" },
+] as const;
+
+export const PREFIJO_OCASION_INTERNA = "ocasion:";
+
+export function etiquetaOcasionInterna(id: string): string {
+  return `${PREFIJO_OCASION_INTERNA}${id}`;
+}
+
+export function esEtiquetaOcasionInterna(etiqueta: string): boolean {
+  return String(etiqueta).toLowerCase().startsWith(PREFIJO_OCASION_INTERNA);
+}
+
+export function ocasionesInternasDe(
+  etiquetas: readonly string[] | null | undefined,
+): string[] {
+  return (etiquetas ?? [])
+    .filter(esEtiquetaOcasionInterna)
+    .map((etiqueta) =>
+      String(etiqueta).slice(PREFIJO_OCASION_INTERNA.length).trim().toLowerCase(),
+    )
+    .filter(Boolean);
+}
+
 /** Motivo visual de la insignia, siempre ligado a la ocasión. */
 export type MotivoOcasion =
   | "regalo"
@@ -426,6 +457,14 @@ export function productosDeOcasion(
   return productos
     .filter((producto) => !excluidos.has(producto.id) && stock(producto) > 0)
     .map((producto) => {
+      const internas = ocasionesInternasDe(producto.etiquetas);
+      if (internas.length > 0) {
+        return {
+          producto,
+          puntaje: internas.includes(ocasion.id) ? 120 : 0,
+        };
+      }
+
       const categoria = normalizar(producto.categoria);
       const nombre = normalizar(producto.nombre);
       const tags = (producto.etiquetas ?? []).map(normalizar);

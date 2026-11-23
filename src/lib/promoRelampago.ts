@@ -14,11 +14,14 @@ export interface PromoPublica {
 }
 
 export interface PromoAdmin {
+  id: string;
   negocioId: string;
   productoId: string;
+  iniciaEn: string;
   terminaEn: string;
   mensaje: string;
   activa: boolean;
+  orden: number;
 }
 
 export interface CuentaRegresiva {
@@ -48,6 +51,27 @@ export function fechaFinPromo(
     ? Math.min(7, Math.max(1, Math.trunc(dias)))
     : PROMO_DURACION_DEFAULT;
   return new Date(ahora + duracion * DIA_MS).toISOString();
+}
+
+export function fechaFinDesdeInicio(
+  inicio: string | number | Date,
+  dias: number,
+): string {
+  const base = new Date(inicio).getTime();
+  const seguro = Number.isFinite(base) ? base : Date.now();
+  return fechaFinPromo(dias, seguro);
+}
+
+/** Primera hora libre: después de la última promo activa de la cola. */
+export function inicioColaSiguiente(
+  promos: readonly Pick<PromoAdmin, "activa" | "terminaEn">[],
+  ahora: number = Date.now(),
+): string {
+  const fines = promos
+    .filter((promo) => promo.activa)
+    .map((promo) => new Date(promo.terminaEn).getTime())
+    .filter((valor) => Number.isFinite(valor) && valor > ahora);
+  return new Date(Math.max(ahora, ...fines)).toISOString();
 }
 
 export function mensajePromoSugerido(dias: number): string {

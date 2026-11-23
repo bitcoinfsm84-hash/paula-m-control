@@ -38,6 +38,10 @@ import {
 } from "@/lib/producto";
 import { combosConProducto } from "@/lib/combosNube";
 import {
+  OCASIONES_INTERNAS,
+  etiquetaOcasionInterna,
+} from "@/lib/calendarioEstacional";
+import {
   MAX_FOTOS_PRODUCTO,
   agregarFoto,
   hacerPrincipal,
@@ -1097,7 +1101,8 @@ export function NuevoProductoModal({
             </div>
             {etiquetas.some(
               (etiqueta) =>
-                !(ETIQUETAS_PRODUCTO as readonly string[]).includes(etiqueta),
+                !(ETIQUETAS_PRODUCTO as readonly string[]).includes(etiqueta) &&
+                !etiqueta.startsWith("ocasion:"),
             ) ? (
               <div className="flex flex-wrap gap-1.5">
                 {etiquetas
@@ -1105,7 +1110,7 @@ export function NuevoProductoModal({
                     (etiqueta) =>
                       !(ETIQUETAS_PRODUCTO as readonly string[]).includes(
                         etiqueta,
-                      ),
+                      ) && !etiqueta.startsWith("ocasion:"),
                   )
                   .map((etiqueta) => (
                     <span
@@ -1133,6 +1138,44 @@ export function NuevoProductoModal({
               Se guardan y se muestran como sello en el catálogo y en destacados.
             </p>
           </div>
+          <div className="space-y-3 rounded-lg border border-line bg-surface-2/30 p-3">
+            <div>
+              <p className="text-sm font-semibold text-ink">Ocasiones internas</p>
+              <p className="mt-0.5 text-xs text-ink-3">
+                No se muestran como etiqueta en la foto. Si marcás una o más,
+                el producto entra sólo en esas ocasiones y se excluye de las
+                demás. Sin marcas, se usa el criterio automático.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {OCASIONES_INTERNAS.map((ocasion) => {
+                const valor = etiquetaOcasionInterna(ocasion.id);
+                const activa = etiquetas.includes(valor);
+                return (
+                  <button
+                    key={ocasion.id}
+                    type="button"
+                    aria-pressed={activa}
+                    onClick={() =>
+                      setEtiquetas((actuales) =>
+                        activa
+                          ? actuales.filter((etiqueta) => etiqueta !== valor)
+                          : [...actuales, valor],
+                      )
+                    }
+                    className={
+                      activa
+                        ? "focus-ring rounded-full border border-amber/50 bg-amber-soft px-3 py-1.5 text-xs font-semibold text-ink"
+                        : "focus-ring rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-2 hover:border-line-strong"
+                    }
+                  >
+                    {ocasion.etiqueta}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {etiquetas.includes("oferta") ? (
             <Field label="Precio de oferta" htmlFor="producto-oferta" required>
               <Input

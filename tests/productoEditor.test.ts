@@ -63,6 +63,14 @@ test("se pueden crear etiquetas libres desde el editor de producto", () => {
   assert.match(tarjeta, /etiquetasPersonalizadas/);
 });
 
+test("el editor guarda ocasiones internas sin mostrarlas como sello", () => {
+  assert.match(modal, /OCASIONES_INTERNAS/);
+  assert.match(modal, /etiquetaOcasionInterna/);
+  assert.match(modal, /Ocasiones internas/);
+  assert.match(modal, /ocasion:/);
+  assert.match(tarjeta, /ocasion:/);
+});
+
 test("la promo se puede eliminar con confirmación y sin SQL nuevo", () => {
   assert.match(editorPromo, /ConfirmDialog/);
   assert.match(editorPromo, /Eliminar promo/);

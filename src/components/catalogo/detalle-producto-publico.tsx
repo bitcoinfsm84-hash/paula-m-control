@@ -26,6 +26,8 @@ import {
 } from "@/lib/calendarioEstacional";
 import { useCarritoCatalogo } from "@/components/catalogo/useCarritoCatalogo";
 import { ZoomImagenProducto } from "@/components/catalogo/zoom-imagen-producto";
+import { AvisoPromoProducto } from "@/components/catalogo/aviso-promo-producto";
+import type { PromoPublica } from "@/lib/promoRelampago";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -105,6 +107,8 @@ export interface DetalleProductoPublicoProps {
   referenciaInterna?: string | null;
   /** Bloque 4: total público de guardados (♥ N). */
   guardados?: number | null;
+  /** Fase 74: promo relámpago vigente para este producto. */
+  promo?: PromoPublica | null;
 }
 
 export function DetalleProductoPublico({
@@ -121,6 +125,7 @@ export function DetalleProductoPublico({
   vendedorTelefono,
   referenciaInterna,
   guardados,
+  promo,
 }: DetalleProductoPublicoProps) {
   const variantes = producto.variantes ?? [];
   const [colorSeleccionado, setColorSeleccionado] = useState<string | null>(
@@ -217,6 +222,7 @@ export function DetalleProductoPublico({
   return (
     <div className="mt-6 grid gap-6 lg:mt-9 lg:grid-cols-[minmax(0,56fr)_minmax(0,44fr)] lg:items-start lg:gap-12">
       <div className="space-y-3">
+        <AvisoPromoProducto promo={promo} />
         <ZoomImagenProducto producto={productoConImagen} />
         {fotos.length > 1 ? (
           <div

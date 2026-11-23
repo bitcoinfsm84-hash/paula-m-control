@@ -47,9 +47,9 @@ test("un producto sin stock no se puede sumar", () => {
   assert.equal(estado.puedeSumar, false);
 });
 
-test("tarjeta y promo usan el mismo control y no muestran basura", () => {
+test("la tarjeta usa el control compartido y la promo ya no muestra Agregar", () => {
   assert.match(card, /ControlCantidadConsulta/);
-  assert.match(promo, /ControlCantidadConsulta/);
+  assert.doesNotMatch(promo, /ControlCantidadConsulta/);
   assert.doesNotMatch(card, /Trash2/);
   assert.doesNotMatch(promo, /ShoppingBag/);
 });

@@ -52,6 +52,7 @@ import { PromoRelampago } from "./promo-relampago";
 import { BloqueTesteo } from "./bloque-testeo";
 import { ID_BUSCADOR_CATALOGO, PLACEHOLDER_BUSQUEDA_CATALOGO, SECCIONES_CATALOGO, comportamientoScroll } from "./navegacion";
 import { cantidadDestacadosVisibles, type PromoPublica } from "@/lib/promoRelampago";
+import { consultarPromoActiva } from "@/lib/promoNube";
 
 export interface VidrieraCatalogoProps {
   negocio: NegocioCatalogo;
@@ -110,13 +111,30 @@ export function VidrieraCatalogo({
   const categorias = useMemo(() => categoriasCatalogo(visibles), [visibles]);
   const [categoria, setCategoria] = useState<string | null>(null);
   const [filtroRapido, setFiltroRapido] = useState<FiltroPromocion | null>(null);
+  const [promoActual, setPromoActual] = useState<PromoPublica | null>(promo ?? null);
   const [promoVisible, setPromoVisible] = useState(
     Boolean(promo && (promo.producto.stock_actual ?? 0) > 0),
   );
 
   useEffect(() => {
+    setPromoActual(promo ?? null);
     setPromoVisible(Boolean(promo && (promo.producto.stock_actual ?? 0) > 0));
   }, [promo]);
+
+  const manejarCierrePromo = async () => {
+    setPromoVisible(false);
+    const siguiente = await consultarPromoActiva(negocio.slug);
+    if (
+      siguiente.estado === "ok" &&
+      siguiente.promo &&
+      new Date(siguiente.promo.terminaEn).getTime() > Date.now() + 300
+    ) {
+      setPromoActual(siguiente.promo);
+      setPromoVisible(true);
+    } else {
+      setPromoActual(null);
+    }
+  };
   const [busqueda, setBusqueda] = useState("");
   const [menuCategorias, setMenuCategorias] = useState(false);
   const menuCategoriasRef = useRef<HTMLDivElement>(null);
@@ -476,18 +494,10 @@ export function VidrieraCatalogo({
         {promoVisible ? (
           <PromoRelampago
             negocio={negocio}
-            promo={promo}
+            promo={promoActual}
             referido={referido}
             compacto
-            cantidadEnCarrito={
-              promo
-                ? carrito.find((item) => item.producto.id === promo.producto.id)
-                    ?.cantidad ?? 0
-                : 0
-            }
-            onAgregar={agregar}
-            onRestar={(producto) => restar(producto.id)}
-            onCerrar={() => setPromoVisible(false)}
+            onCerrar={() => void manejarCierrePromo()}
           />
         ) : null}
       </div>

@@ -19,6 +19,10 @@ const promo = readFileSync(
   new URL("../src/components/catalogo/promo-relampago.tsx", import.meta.url),
   "utf8",
 );
+const detalle = readFileSync(
+  new URL("../src/components/catalogo/detalle-producto-publico.tsx", import.meta.url),
+  "utf8",
+);
 
 test("con promo activa el destacado muestra 1 y comparte fila", () => {
   assert.equal(cantidadDestacadosVisibles(true), 1);
@@ -42,6 +46,15 @@ test("la promo comparte fila y avisa al vencer para liberar el ancho", () => {
   assert.match(promo, /cuenta\?\.vencida/);
   assert.match(promo, /flex[^"]*flex-col/);
   assert.match(promo, /min-h-0/);
+});
+
+test("la promo prioriza foto, reloj y título, sin Agregar", () => {
+  assert.match(promo, /absolute inset-0/);
+  assert.match(promo, /bg-gradient-to-t/);
+  assert.match(promo, /role="timer"/);
+  assert.match(promo, /Ver producto/);
+  assert.doesNotMatch(promo, /ControlCantidadConsulta|onAgregar/);
+  assert.match(detalle, /AvisoPromoProducto/);
 });
 
 test("la rotación se pausa al interactuar y se reanuda al continuar", () => {

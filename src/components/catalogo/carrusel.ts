@@ -54,6 +54,7 @@ const ETIQUETAS_NO_COMERCIALES = new Set([
 function esEtiquetaComercial(normalizada: string): boolean {
   return (
     normalizada.length >= 2 &&
+    !normalizada.startsWith("ocasion:") &&
     !ETIQUETAS_NO_COMERCIALES.has(normalizada)
   );
 }
@@ -135,8 +136,38 @@ export function esDestacado(
 }
 
 /**
- * Destacados ordenados por prioridad (más vendido → oferta → nuevo →
- * temporada) y con tope. `[]` si no hay ninguno etiquetado.
+ * Ritmo transparente: alterna accesibles y de mayor valor para que la rotación
+ * no muestre siempre el mismo extremo de precio.
+ */
+export function equilibrarPorPrecio(
+  productos: readonly ProductoCatalogo[],
+): ProductoCatalogo[] {
+  const precio = (producto: ProductoCatalogo) => {
+    const oferta = Number(producto.precio_oferta ?? 0);
+    const venta = Number(producto.precio_venta ?? 0);
+    return Number.isFinite(oferta) && oferta > 0 && oferta < venta
+      ? oferta
+      : Number.isFinite(venta)
+        ? venta
+        : 0;
+  };
+  const ordenados = [...productos].sort(
+    (a, b) => precio(a) - precio(b) || String(a.nombre).localeCompare(String(b.nombre), "es"),
+  );
+  const mitad = Math.ceil(ordenados.length / 2);
+  const accesibles = ordenados.slice(0, mitad);
+  const mayores = ordenados.slice(mitad);
+  const resultado: ProductoCatalogo[] = [];
+  for (let indice = 0; indice < mitad; indice += 1) {
+    if (accesibles[indice]) resultado.push(accesibles[indice]);
+    if (mayores[indice]) resultado.push(mayores[indice]);
+  }
+  return resultado;
+}
+
+/**
+ * Destacados ordenados por prioridad de etiqueta y equilibrados por precio.
+ * El filtro es estricto: sólo etiquetas comerciales.
  */
 export function destacadosDe(
   productos: readonly ProductoCatalogo[],
@@ -144,12 +175,14 @@ export function destacadosDe(
 ): ProductoCatalogo[] {
   const tope = Number.isFinite(limite) && limite > 0 ? Math.trunc(limite) : MAX_DESTACADOS;
 
-  return productos
-    .filter(esDestacado)
-    .sort(
-      (a, b) =>
-        pesoDestacado(a) - pesoDestacado(b) ||
-        String(a.nombre).localeCompare(String(b.nombre), "es"),
-    )
-    .slice(0, tope);
+  return equilibrarPorPrecio(
+    productos
+      .filter(esDestacado)
+      .sort(
+        (a, b) =>
+          pesoDestacado(a) - pesoDestacado(b) ||
+          String(a.nombre).localeCompare(String(b.nombre), "es"),
+      )
+      .slice(0, tope),
+  );
 }

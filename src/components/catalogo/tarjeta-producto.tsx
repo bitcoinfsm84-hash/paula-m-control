@@ -74,7 +74,8 @@ export function TarjetaProducto({
   const etiquetas = producto.etiquetas ?? [];
   const etiquetasPersonalizadas = etiquetas.filter(
     (etiqueta) =>
-      !(ETIQUETAS_PRODUCTO as readonly string[]).includes(etiqueta),
+      !(ETIQUETAS_PRODUCTO as readonly string[]).includes(etiqueta) &&
+      !etiqueta.startsWith("ocasion:"),
   );
   // Fase 41: una sola regla para los dos precios (contado con oferta + cuotas).
   const { oferta } = preciosProducto(producto);
