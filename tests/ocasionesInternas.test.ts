@@ -6,8 +6,26 @@ import {
   etiquetaOcasionInterna,
   ocasionesInternasDe,
   productosDeOcasion,
+  OCASIONES_INTERNAS,
 } from "../src/lib/calendarioEstacional.ts";
+import {
+  crearOcasionInterna,
+  guardarOcasionPersonalizada,
+  leerOcasionesPersonalizadas,
+  tagOcasionPersonalizada,
+  type AlmacenOcasiones,
+} from "../src/lib/ocasionesInternas.ts";
 import type { ProductoCatalogo } from "../src/lib/catalogo.ts";
+
+function almacenFalso(): AlmacenOcasiones & { datos: Map<string, string> } {
+  const datos = new Map<string, string>();
+  return {
+    datos,
+    getItem: (clave) => datos.get(clave) ?? null,
+    setItem: (clave, valor) => datos.set(clave, valor),
+    removeItem: (clave) => datos.delete(clave),
+  };
+}
 
 function producto(extra: Partial<ProductoCatalogo> = {}): ProductoCatalogo {
   return {
@@ -21,6 +39,51 @@ function producto(extra: Partial<ProductoCatalogo> = {}): ProductoCatalogo {
     ...extra,
   };
 }
+
+test("conserva y amplía las ocasiones internas prediseñadas", () => {
+  assert.equal(OCASIONES_INTERNAS.length, 14);
+  for (const id of [
+    "navidad",
+    "reyes",
+    "dia-madre",
+    "dia-padre",
+    "dia-nino",
+    "cumpleanos",
+    "san-valentin",
+    "dia-mujer",
+    "dia-amigo",
+    "vuelta-clases",
+    "hogar-mudanza",
+    "bebe-nacimiento",
+    "aniversario",
+    "uso-diario",
+  ]) {
+    assert.ok(OCASIONES_INTERNAS.some((fila) => fila.id === id));
+  }
+});
+
+test("crea y reutiliza una ocasión personalizada en el dispositivo", () => {
+  const almacen = almacenFalso();
+  const creada = crearOcasionInterna("Día del Abuelo");
+  assert.deepEqual(creada, { id: "dia-del-abuelo", etiqueta: "Día del Abuelo" });
+  assert.ok(creada);
+  const tag = tagOcasionPersonalizada(creada);
+  assert.equal(tag, "ocasion:dia-del-abuelo");
+  guardarOcasionPersonalizada(creada, almacen);
+  assert.deepEqual(leerOcasionesPersonalizadas(almacen), [creada]);
+});
+
+test("la ocasión personalizada también aplica la regla estricta", () => {
+  const navidad = calendarioEstacional(2026).find((fila) => fila.id === "navidad")!;
+  const personalizada = producto({
+    etiquetas: [etiquetaOcasionInterna("dia-del-abuelo")],
+  });
+  const sinMarcas = producto({ categoria: "Perfumes" });
+  assert.deepEqual(
+    productosDeOcasion([personalizada, sinMarcas], navidad).map((fila) => fila.id),
+    [sinMarcas.id],
+  );
+});
 
 test("las ocasiones internas se guardan como marca oculta", () => {
   const etiquetas = [

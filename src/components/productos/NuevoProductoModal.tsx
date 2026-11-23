@@ -42,6 +42,13 @@ import {
   etiquetaOcasionInterna,
 } from "@/lib/calendarioEstacional";
 import {
+  crearOcasionInterna,
+  guardarOcasionPersonalizada,
+  leerOcasionesPersonalizadas,
+  tagOcasionPersonalizada,
+  type OcasionInternaPersonalizada,
+} from "@/lib/ocasionesInternas";
+import {
   MAX_FOTOS_PRODUCTO,
   agregarFoto,
   hacerPrincipal,
@@ -158,8 +165,16 @@ export function NuevoProductoModal({
     normalizarEtiquetas(producto?.etiquetas),
   );
   const [nuevaEtiqueta, setNuevaEtiqueta] = useState("");
+  const [nuevaOcasion, setNuevaOcasion] = useState("");
+  const [ocasionesPersonalizadas, setOcasionesPersonalizadas] = useState<
+    OcasionInternaPersonalizada[]
+  >([]);
   const [categoriasAbiertas, setCategoriasAbiertas] = useState(false);
   const categoriasRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setOcasionesPersonalizadas(leerOcasionesPersonalizadas());
+  }, []);
 
   useEffect(() => {
     if (!categoriasAbiertas) return;
@@ -360,6 +375,21 @@ export function NuevoProductoModal({
     }
     setEtiquetas(siguientes);
     setNuevaEtiqueta("");
+    setError("");
+  };
+
+  const agregarOcasionPersonalizada = () => {
+    const ocasion = crearOcasionInterna(nuevaOcasion);
+    if (!ocasion) {
+      setError("Escribí una ocasión interna de 2 a 40 caracteres.");
+      return;
+    }
+    const tag = tagOcasionPersonalizada(ocasion);
+    setEtiquetas((actuales) =>
+      actuales.includes(tag) ? actuales : [...actuales, tag],
+    );
+    setOcasionesPersonalizadas(guardarOcasionPersonalizada(ocasion));
+    setNuevaOcasion("");
     setError("");
   };
 
@@ -1148,7 +1178,10 @@ export function NuevoProductoModal({
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {OCASIONES_INTERNAS.map((ocasion) => {
+              {[
+                ...OCASIONES_INTERNAS,
+                ...ocasionesPersonalizadas,
+              ].map((ocasion) => {
                 const valor = etiquetaOcasionInterna(ocasion.id);
                 const activa = etiquetas.includes(valor);
                 return (
@@ -1173,6 +1206,29 @@ export function NuevoProductoModal({
                   </button>
                 );
               })}
+            </div>
+            <div className="flex gap-2">
+              <Input
+                value={nuevaOcasion}
+                onChange={(evento) => setNuevaOcasion(evento.target.value)}
+                onKeyDown={(evento) => {
+                  if (evento.key === "Enter") {
+                    evento.preventDefault();
+                    agregarOcasionPersonalizada();
+                  }
+                }}
+                maxLength={40}
+                placeholder="+ Nueva ocasión interna"
+                aria-label="Nueva ocasión interna"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={agregarOcasionPersonalizada}
+                className="shrink-0"
+              >
+                Crear
+              </Button>
             </div>
           </div>
 

@@ -68,6 +68,8 @@ test("el editor guarda ocasiones internas sin mostrarlas como sello", () => {
   assert.match(modal, /etiquetaOcasionInterna/);
   assert.match(modal, /Ocasiones internas/);
   assert.match(modal, /ocasion:/);
+  assert.match(modal, /Nueva ocasión interna/);
+  assert.match(modal, /guardarOcasionPersonalizada/);
   assert.match(tarjeta, /ocasion:/);
 });
 

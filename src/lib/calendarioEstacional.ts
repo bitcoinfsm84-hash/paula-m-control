@@ -40,6 +40,14 @@ export const OCASIONES_INTERNAS = [
   { id: "dia-padre", etiqueta: "Día del Padre" },
   { id: "dia-nino", etiqueta: "Día del Niño" },
   { id: "cumpleanos", etiqueta: "Cumpleaños / Regalo" },
+  { id: "san-valentin", etiqueta: "San Valentín / Pareja" },
+  { id: "dia-mujer", etiqueta: "Día de la Mujer" },
+  { id: "dia-amigo", etiqueta: "Día del Amigo" },
+  { id: "vuelta-clases", etiqueta: "Vuelta a clases" },
+  { id: "hogar-mudanza", etiqueta: "Hogar / Mudanza" },
+  { id: "bebe-nacimiento", etiqueta: "Bebé / Nacimiento" },
+  { id: "aniversario", etiqueta: "Aniversario" },
+  { id: "uso-diario", etiqueta: "Uso diario / Básico" },
 ] as const;
 
 export const PREFIJO_OCASION_INTERNA = "ocasion:";
