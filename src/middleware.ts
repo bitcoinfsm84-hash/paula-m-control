@@ -126,18 +126,29 @@ function hayCookieDeSesion(request: NextRequest): boolean {
 }
 
 /**
+ * Tope de la validación remota de sesión.
+ *
+ * Si Supabase Auth está lento, el middleware no puede quedarse esperando hasta
+ * que Vercel lo mate con `MIDDLEWARE_INVOCATION_TIMEOUT`. Con cookie presente,
+ * dejamos pasar la navegación y AuthGate (con su propio timeout) + RLS deciden.
+ */
+const TIMEOUT_VALIDACION_SESION_MS = 2_000;
+
+/**
  * Valida la firma de la sesión contra Supabase, no solo la existencia de una
  * cookie. Devuelve la respuesta con las cookies que Supabase haya refrescado.
  */
 async function validarSesion(request: NextRequest): Promise<{
   autenticado: boolean;
   respuesta: NextResponse;
+  /** `true` si la validación remota no respondió dentro del tope. */
+  demoro: boolean;
 }> {
   const config = leerConfiguracion();
   const respuesta = NextResponse.next({ request });
 
   if (!config) {
-    return { autenticado: false, respuesta };
+    return { autenticado: false, respuesta, demoro: false };
   }
 
   const supabase = createServerClient(config.url, config.anonKey, {
@@ -157,11 +168,31 @@ async function validarSesion(request: NextRequest): Promise<{
     },
   });
 
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+
   try {
-    const { data, error } = await supabase.auth.getUser();
-    return { autenticado: Boolean(data.user) && !error, respuesta };
+    const resultado = await Promise.race([
+      supabase.auth.getUser().then(({ data, error }) => ({
+        autenticado: Boolean(data.user) && !error,
+        demoro: false,
+      })),
+      new Promise<{ autenticado: boolean; demoro: boolean }>((resolver) => {
+        temporizador = setTimeout(
+          () => resolver({ autenticado: false, demoro: true }),
+          TIMEOUT_VALIDACION_SESION_MS,
+        );
+      }),
+    ]);
+
+    return {
+      autenticado: resultado.autenticado,
+      respuesta,
+      demoro: resultado.demoro,
+    };
   } catch {
-    return { autenticado: false, respuesta };
+    return { autenticado: false, respuesta, demoro: false };
+  } finally {
+    if (temporizador) clearTimeout(temporizador);
   }
 }
 
@@ -203,7 +234,13 @@ export async function middleware(request: NextRequest) {
   }
 
   // La cookie puede ser falsa: se valida el JWT contra Supabase.
-  const { autenticado, respuesta } = await validarSesion(request);
+  const { autenticado, respuesta, demoro } = await validarSesion(request);
+
+  // Supabase Auth quedó lento: no devolvemos un 504. Dejamos pasar la request
+  // con cookie y AuthGate/RLS completan la validación en el cliente/servidor.
+  if (demoro && hayCookie) {
+    return respuesta;
+  }
 
   if (!autenticado) {
     // La raíz vuelve a la landing; el resto, al login.
