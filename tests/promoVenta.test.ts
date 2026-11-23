@@ -58,3 +58,15 @@ test("WhatsApp y consulta conservan la marca de promo en el link", () => {
   assert.match(acciones, /promo: Boolean\(preciosProducto\(producto\)\.oferta\)/);
   assert.match(carrito, /promo: items\.some/);
 });
+
+test("la atribución de venta usa el UUID y no el nombre visible", () => {
+  assert.match(
+    acciones,
+    /const referidoVenta = esRefVendedor\(referido\) \? referido : null;/,
+  );
+  assert.match(acciones, /referido: referidoVenta/);
+  assert.doesNotMatch(
+    acciones,
+    /urlVenta\(\{[\s\S]*?referido: referidoVisible/,
+  );
+});

@@ -133,6 +133,10 @@ export function AccionesProducto({
       ? limpiarNombreVendedor(vendedor?.nombre)
       : null
     : referido;
+  // El nombre visible no sirve como atribución: `/ventas/nueva` sólo acepta
+  // `ref` con UUID. Se conserva el UUID para la venta y el nombre sólo para
+  // el texto de WhatsApp.
+  const referidoVenta = esRefVendedor(referido) ? referido : null;
   const rutaVenta = `${rutaCanonica}${rutaCanonica.includes("?") ? "&" : "?"}vender=1`;
   const url = origen ? urlAbsoluta(rutaVenta, origen) : rutaVenta;
   // P5c: URL pública para copiar/compartir (sin `vender=1`).
@@ -148,7 +152,7 @@ export function AccionesProducto({
   // B3: link directo para que la vendedora/dueña cargue la venta.
   const linkVenta = urlVenta({
     productoId: producto.id,
-    referido: referidoVisible,
+    referido: referidoVenta,
     promo: Boolean(preciosProducto(producto).oferta),
     promoCuotas: producto.promo_cuotas,
     promoMonto: producto.promo_monto,
