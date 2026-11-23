@@ -275,7 +275,13 @@ function EquipoContenido() {
 
   const abrirComision = (miembro: MiembroEquipo) => {
     setComisionMiembro(miembro);
-    setPorcentajeComision(String(comisiones.get(miembro.usuarioId) ?? 0));
+    setPorcentajeComision(
+      String(
+        comisiones.get(miembro.usuarioId) ??
+          miembro.porcentajeComision ??
+          0,
+      ),
+    );
   };
 
   const guardarComision = async () => {
@@ -757,6 +763,15 @@ function EquipoContenido() {
                                 : "Perfil incompleto"}
                             </Badge>
                           ) : null}
+                          {miembro.rol === "revendedor" ? (
+                            <Badge tone="outline">
+                              Comisión{" "}
+                              {comisiones.get(miembro.usuarioId) ??
+                                miembro.porcentajeComision ??
+                                0}
+                              %
+                            </Badge>
+                          ) : null}
                         </div>
                         <p className="truncate text-sm text-ink-2">
                           {miembro.email ?? "Sin correo"}
@@ -774,8 +789,23 @@ function EquipoContenido() {
                       </div>
                     </div>
 
-                    {accion !== "ninguna" ? (
-                      <div className="flex shrink-0 sm:pl-3">
+                    {miembro.rol === "revendedor" || accion !== "ninguna" ? (
+                      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end sm:pl-3">
+                        {miembro.rol === "revendedor" ? (
+                          <Button
+                            variant="outline"
+                            onClick={() => abrirComision(miembro)}
+                            aria-label={`Editar la comisión de ${nombre}`}
+                            className="w-full gap-2 sm:w-auto"
+                          >
+                            <Percent
+                              className="h-4 w-4"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            Editar comisión
+                          </Button>
+                        ) : null}
                         {accion === "desactivar" ? (
                           <Button
                             variant="ghost"
@@ -791,7 +821,7 @@ function EquipoContenido() {
                             />
                             Desactivar acceso
                           </Button>
-                        ) : (
+                        ) : accion === "reactivar" ? (
                           <Button
                             variant="outline"
                             onClick={() => void cambiarEstado(miembro)}
@@ -806,7 +836,7 @@ function EquipoContenido() {
                             />
                             Reactivar
                           </Button>
-                        )}
+                        ) : null}
                       </div>
                     ) : null}
                   </li>
