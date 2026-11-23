@@ -230,6 +230,56 @@ export async function guardarPromo(params: {
   }
 }
 
+export async function actualizarPromo(params: {
+  promoId: string;
+  negocioId: string;
+  productoId: string;
+  iniciaEn: string;
+  terminaEn: string;
+  mensaje: string;
+  activa: boolean;
+  dias: number;
+  orden: number;
+  precioPromocional?: number | null;
+  descuentoPorcentaje?: number | null;
+  simultanea?: boolean;
+}): Promise<{ ok: boolean; noSql?: boolean; error?: string }> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, noSql: true, error: "Supabase no configurado." };
+
+  const mensaje = normalizarMensajePromo(params.mensaje, params.dias);
+  try {
+    const { error } = await cliente
+      .from("promociones_relampago")
+      .update({
+        negocio_id: params.negocioId,
+        producto_id: params.productoId,
+        inicia_en: params.iniciaEn,
+        termina_en: params.terminaEn,
+        mensaje,
+        activa: params.activa,
+        orden: params.orden,
+        precio_promocional: params.precioPromocional ?? null,
+        descuento_porcentaje: params.descuentoPorcentaje ?? null,
+        simultanea: params.simultanea === true,
+        actualizado_en: new Date().toISOString(),
+      })
+      .eq("id", params.promoId);
+
+    if (error) {
+      return esNoSql(error)
+        ? { ok: false, noSql: true, error: error.message }
+        : { ok: false, error: error.message };
+    }
+    return { ok: true };
+  } catch (fallo) {
+    return {
+      ok: false,
+      error: fallo instanceof Error ? fallo.message : "Error de red.",
+    };
+  }
+}
+
 export async function apagarPromo(
   promoId: string,
 ): Promise<{ ok: boolean; noSql?: boolean; error?: string }> {

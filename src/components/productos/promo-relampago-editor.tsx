@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarClock, Flame, ImageOff, Lock, Power, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, Flame, ImageOff, Lock, Pencil, Power, Plus, Search, Trash2, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/toast";
 import { precioCatalogo, preciosProducto } from "@/lib/catalogo";
 import { estaVisible } from "@/lib/producto";
 import {
+  actualizarPromo,
   apagarPromo,
   consultarPromosAdmin,
   eliminarPromo,
@@ -48,6 +49,24 @@ function estadoPromo(promo: PromoAdmin, ahora: number): string {
   return "En curso";
 }
 
+function normalizarBusqueda(valor: string): string {
+  return String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function diasDePromo(promo: PromoAdmin): number {
+  const inicio = new Date(promo.iniciaEn).getTime();
+  const fin = new Date(promo.terminaEn).getTime();
+  if (!Number.isFinite(inicio) || !Number.isFinite(fin) || fin <= inicio) {
+    return PROMO_DURACION_DEFAULT;
+  }
+  const dias = Math.round((fin - inicio) / (24 * 60 * 60 * 1000));
+  return Math.min(7, Math.max(1, dias || 1));
+}
+
 /**
  * Cola de promociones relámpago. Cada alta se programa después de la última
  * promo activa; la RPC pública elige automáticamente la que corresponde.
@@ -74,6 +93,8 @@ export function PromoRelampagoEditor({
   const [descuentoPorcentaje, setDescuentoPorcentaje] = useState("");
   const [precioPromocional, setPrecioPromocional] = useState("");
   const [simultanea, setSimultanea] = useState(false);
+  const [editandoId, setEditandoId] = useState<string | null>(null);
+  const [buscarProducto, setBuscarProducto] = useState("");
   const [error, setError] = useState("");
   const [aEliminar, setAEliminar] = useState<PromoAdmin | null>(null);
   const [eliminando, setEliminando] = useState(false);
@@ -87,11 +108,28 @@ export function PromoRelampagoEditor({
     [productos],
   );
 
+  const promosElegibles = useMemo(() => {
+    const termino = normalizarBusqueda(buscarProducto);
+    if (!termino) return elegibles;
+    return elegibles.filter((producto) => {
+      const texto = normalizarBusqueda(
+        `${producto.nombre} ${producto.categoria} ${producto.codigo ?? ""}`,
+      );
+      return texto.includes(termino);
+    });
+  }, [buscarProducto, elegibles]);
+
+  const promoEditada = promos.find((promo) => promo.id === editandoId) ?? null;
   const seleccionado = productos.find((producto) => producto.id === productoId);
   const precios = seleccionado ? preciosProducto(seleccionado) : null;
   const inicio = useMemo(
-    () => (simultanea ? new Date().toISOString() : inicioColaSiguiente(promos)),
-    [promos, simultanea],
+    () =>
+      promoEditada
+        ? promoEditada.iniciaEn
+        : simultanea
+          ? new Date().toISOString()
+          : inicioColaSiguiente(promos),
+    [promoEditada, promos, simultanea],
   );
   const fin = fechaFinDesdeInicio(inicio, dias);
   const descuentoVista = calcularDescuentoPromo(
@@ -129,6 +167,35 @@ export function PromoRelampagoEditor({
 
   if (!puedeGestionarPromo(esAdmin)) return null;
 
+  const limpiarFormulario = () => {
+    setEditandoId(null);
+    setBuscarProducto("");
+    setMensajeAutomatico(true);
+    setMensaje(mensajePromoSugerido(dias));
+    setDescuentoPorcentaje("");
+    setPrecioPromocional("");
+    setSimultanea(false);
+    setError("");
+    setProductoId(elegibles[0]?.id ?? "");
+  };
+
+  const editar = (promo: PromoAdmin) => {
+    setEditandoId(promo.id);
+    setProductoId(promo.productoId);
+    setDias(diasDePromo(promo));
+    setMensaje(promo.mensaje);
+    setMensajeAutomatico(false);
+    setDescuentoPorcentaje(
+      promo.descuentoPorcentaje ? String(promo.descuentoPorcentaje) : "",
+    );
+    setPrecioPromocional(
+      promo.precioPromocional ? String(promo.precioPromocional) : "",
+    );
+    setSimultanea(promo.simultanea);
+    setBuscarProducto("");
+    setError("");
+  };
+
   const agregar = async () => {
     if (!productoId) {
       toast({
@@ -159,21 +226,37 @@ export function PromoRelampagoEditor({
     setGuardando(true);
     setError("");
     const ahora = Date.now();
-    const orden =
-      Math.max(0, ...promos.map((promo) => promo.orden)) + 1;
-    const resultado = await guardarPromo({
-      negocioId,
-      productoId,
-      iniciaEn: inicio,
-      terminaEn: fin,
-      mensaje: normalizarMensajePromo(mensaje, dias),
-      activa: true,
-      dias,
-      orden,
-      precioPromocional: descuentoVista.promocional,
-      descuentoPorcentaje: descuentoVista.porcentaje,
-      simultanea,
-    });
+    const orden = promoEditada
+      ? promoEditada.orden
+      : Math.max(0, ...promos.map((promo) => promo.orden)) + 1;
+    const resultado = promoEditada
+      ? await actualizarPromo({
+          promoId: promoEditada.id,
+          negocioId,
+          productoId,
+          iniciaEn: promoEditada.iniciaEn,
+          terminaEn: fin,
+          mensaje: normalizarMensajePromo(mensaje, dias),
+          activa: promoEditada.activa,
+          dias,
+          orden,
+          precioPromocional: descuentoVista.promocional,
+          descuentoPorcentaje: descuentoVista.porcentaje,
+          simultanea,
+        })
+      : await guardarPromo({
+          negocioId,
+          productoId,
+          iniciaEn: inicio,
+          terminaEn: fin,
+          mensaje: normalizarMensajePromo(mensaje, dias),
+          activa: true,
+          dias,
+          orden,
+          precioPromocional: descuentoVista.promocional,
+          descuentoPorcentaje: descuentoVista.porcentaje,
+          simultanea,
+        });
     setGuardando(false);
 
     if (resultado.noSql) {
@@ -187,13 +270,19 @@ export function PromoRelampagoEditor({
 
     const enCola = new Date(inicio).getTime() > ahora + 1000;
     toast({
-      title: enCola ? "Promo agregada a la cola" : "Promoción publicada",
-      description: enCola
-        ? `Empieza el ${fechaLegible(inicio)}.`
-        : "Ya se muestra en la vidriera.",
+      title: promoEditada
+        ? "Promoción actualizada"
+        : enCola
+          ? "Promo agregada a la cola"
+          : "Promoción publicada",
+      description: promoEditada
+        ? "Los cambios ya están guardados."
+        : enCola
+          ? `Empieza el ${fechaLegible(inicio)}.`
+          : "Ya se muestra en la vidriera.",
       tone: "success",
     });
-    setMensajeAutomatico(true);
+    limpiarFormulario();
     await cargar();
   };
 
@@ -260,9 +349,11 @@ export function PromoRelampagoEditor({
 
         {noSql ? (
           <p className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-amber">
-            Aplicá la migración <code>20270115000000_promo_cola.sql</code> en
-            Supabase para habilitar la cola. Mientras tanto, el catálogo sigue
-            funcionando sin este cuadro.
+            Aplicá las migraciones{" "}
+            <code>20270115000000_promo_cola.sql</code> y{" "}
+            <code>20270116000000_promo_descuento_simultaneas.sql</code> en
+            Supabase para habilitar la cola y los descuentos. Mientras tanto, el
+            catálogo sigue funcionando sin este cuadro.
           </p>
         ) : null}
 
@@ -312,6 +403,15 @@ export function PromoRelampagoEditor({
                           type="button"
                           size="sm"
                           variant="outline"
+                          onClick={() => editar(promo)}
+                          iconLeft={<Pencil aria-hidden="true" className="h-3.5 w-3.5" />}
+                        >
+                          Editar
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
                           disabled={!promo.activa || apagandoId !== null}
                           loading={apagandoId === promo.id}
                           onClick={() => void apagar(promo)}
@@ -342,23 +442,65 @@ export function PromoRelampagoEditor({
 
             <div className="grid gap-4 border-t border-line pt-4 lg:grid-cols-[1.4fr_1fr]">
               <div className="space-y-3">
-                <label className="block text-sm font-semibold text-ink" htmlFor="promo-producto">
-                  Producto para la próxima promo
+                <label className="block text-sm font-semibold text-ink" htmlFor="promo-producto-buscar">
+                  Buscar producto para la promo
                 </label>
-                <select
-                  id="promo-producto"
-                  value={productoId}
-                  onChange={(evento) => setProductoId(evento.target.value)}
-                  disabled={cargando || guardando}
-                  className="focus-ring min-h-[44px] w-full rounded-md border border-line bg-surface px-3 text-sm text-ink"
-                >
-                  <option value="">Elegí un producto…</option>
-                  {elegibles.map((producto) => (
-                    <option key={producto.id} value={producto.id}>
-                      {producto.nombre} · {producto.stock_actual} en stock
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
+                  />
+                  <input
+                    id="promo-producto-buscar"
+                    type="search"
+                    value={buscarProducto}
+                    onChange={(evento) => setBuscarProducto(evento.target.value)}
+                    disabled={cargando || guardando}
+                    placeholder="Nombre, categoría o SKU…"
+                    className="focus-ring min-h-[44px] w-full rounded-md border border-line bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-ink-3"
+                  />
+                </div>
+                <div className="max-h-48 overflow-y-auto rounded-md border border-line bg-surface">
+                  {promosElegibles.length === 0 ? (
+                    <p className="px-3 py-3 text-xs text-ink-3">
+                      No encontramos productos con ese texto.
+                    </p>
+                  ) : (
+                    promosElegibles.map((producto) => {
+                      const activo = producto.id === productoId;
+                      return (
+                        <button
+                          key={producto.id}
+                          type="button"
+                          aria-pressed={activo}
+                          onClick={() => setProductoId(producto.id)}
+                          className={
+                            activo
+                              ? "focus-ring flex w-full items-center justify-between gap-2 border-b border-line bg-amber-soft/50 px-3 py-2 text-left last:border-b-0"
+                              : "focus-ring flex w-full items-center justify-between gap-2 border-b border-line px-3 py-2 text-left last:border-b-0 hover:bg-surface-2/60"
+                          }
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-medium text-ink">
+                              {producto.nombre}
+                            </span>
+                            <span className="block truncate text-[11px] text-ink-3">
+                              {producto.categoria}
+                              {producto.codigo ? ` · ${producto.codigo}` : ""}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-[11px] text-ink-3 tabular">
+                            {producto.stock_actual} en stock
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+                <p className="text-[11px] text-ink-3">
+                  {promosElegibles.length} de {elegibles.length} productos
+                  disponibles.
+                </p>
 
                 {seleccionado ? (
                   <div className="flex gap-3 rounded-lg border border-line bg-surface-2/50 p-3">
@@ -501,10 +643,30 @@ export function PromoRelampagoEditor({
                 disabled={guardando || cargando}
                 iconLeft={<Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />}
               >
-                {promos.some((promo) => promo.activa) ? "Agregar a la cola" : "Publicar promo"}
+                {promoEditada
+                  ? "Guardar cambios"
+                  : simultanea ||
+                      new Date(inicio).getTime() <= Date.now() + 1000
+                    ? "Publicar ahora"
+                    : "Agregar a la cola"}
               </Button>
+              {promoEditada ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={limpiarFormulario}
+                  disabled={guardando}
+                  iconLeft={<X aria-hidden="true" className="h-4 w-4" />}
+                >
+                  Cancelar edición
+                </Button>
+              ) : null}
               <span className="text-xs text-ink-3">
-                La RPC pública elige la promo vigente; al vencer pasa sola a la siguiente.
+                {promoEditada
+                  ? "Guardá sin borrar ni recrear la promo."
+                  : simultanea
+                    ? "Se publica ahora junto a las demás promos vigentes."
+                    : "Se programa detrás de la última promo activa."}
               </span>
             </div>
           </>
