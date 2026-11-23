@@ -1,0 +1,47 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+import { urlVenta } from "../src/lib/catalogo.ts";
+
+const venta = readFileSync(
+  new URL("../src/app/ventas/nueva/page.tsx", import.meta.url),
+  "utf8",
+);
+const acciones = readFileSync(
+  new URL("../src/components/catalogo/acciones-producto.tsx", import.meta.url),
+  "utf8",
+);
+const carrito = readFileSync(
+  new URL("../src/components/catalogo/carrito-consulta.tsx", import.meta.url),
+  "utf8",
+);
+
+const ID = "11111111-1111-4111-8111-111111111111";
+
+test("el link de venta preserva la marca de oferta relámpago", () => {
+  const conPromo = new URL(
+    `http://localhost${urlVenta({ productoId: ID, promo: true })}`,
+  );
+  assert.equal(conPromo.searchParams.get("producto_id"), ID);
+  assert.equal(conPromo.searchParams.get("promo"), "1");
+  assert.equal(
+    new URL(`http://localhost${urlVenta({ productoId: ID })}`).searchParams.get(
+      "promo",
+    ),
+    null,
+  );
+});
+
+test("Nueva venta detecta la promo y permite alternar el precio", () => {
+  assert.match(venta, /consultarPromosActivas/);
+  assert.match(venta, /calcularDescuentoPromo/);
+  assert.match(venta, /precioPromo/);
+  assert.match(venta, /alternarPrecioPromo/);
+  assert.match(venta, /precioUnitario/);
+});
+
+test("WhatsApp y consulta conservan la marca de promo en el link", () => {
+  assert.match(acciones, /promo: Boolean\(preciosProducto\(producto\)\.oferta\)/);
+  assert.match(carrito, /promo: items\.some/);
+});

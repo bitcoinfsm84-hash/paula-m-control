@@ -168,6 +168,12 @@ const PREFERENCIAS_INTENCION: Record<string, string[]> = {
   "para-mi": ["Perfumes", "Ropa", "Accesorios", "Calzado"],
   "para-regalar": ["Perfumes", "Accesorios", "Juguetes", "Regalos"],
   "hogar-familia": ["Hogar", "Bazar & Hogar", "Blanquería", "Cocina"],
+  "estilo-masculino": ["Ropa", "Calzado", "Accesorios", "Perfumes"],
+  "estilo-femenino": ["Ropa", "Calzado", "Accesorios", "Perfumes"],
+  unisex: ["Ropa", "Calzado", "Accesorios", "Perfumes"],
+  "solo-para-mi": ["Perfumes", "Accesorios", "Ropa"],
+  "en-pareja": ["Hogar", "Bazar & Hogar", "Blanquería"],
+  "padre-madre-familia": ["Hogar", "Juguetes", "Bebés", "Blanquería"],
 };
 
 function normalizarCategoria(valor: string | null | undefined): string {

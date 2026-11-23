@@ -26,9 +26,12 @@ test("la barra tiene acceso directo a Guardados y usa el filtro existente", () =
   assert.match(vidriera, /setSoloGuardados/);
 });
 
-test("¿Qué buscás? incluye intenciones rápidas locales", () => {
+test("¿Qué buscás? incluye intenciones y perfiles rápidos locales", () => {
   assert.match(intereses, /INTENCIONES_RAPIDAS/);
+  assert.match(intereses, /PERFILES_RAPIDOS/);
   assert.match(interesesDatos, /Para regalar|Para mí|Hogar y familia/);
+  assert.match(interesesDatos, /Estilo masculino|Estilo femenino|Unisex/);
+  assert.match(interesesDatos, /En pareja|Padre \/ Madre \/ Familia/);
   assert.match(intereses, /Se guarda sólo en este dispositivo/);
 });
 

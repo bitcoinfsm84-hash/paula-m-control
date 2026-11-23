@@ -121,6 +121,22 @@ test("guarda y limpia las intenciones rápidas del dispositivo", () => {
   borrarIntereses(almacen);
   assert.deepEqual(leerIntereses(almacen).intenciones, []);
 });
+
+test("acepta los chips de perfil y contexto opcionales", () => {
+  const almacen = almacenFalso();
+  guardarIntereses(
+    {
+      categorias: [],
+      intenciones: ["estilo-masculino", "en-pareja", "inventado"],
+      texto: "",
+    },
+    almacen,
+  );
+  assert.deepEqual(leerIntereses(almacen).intenciones, [
+    "estilo-masculino",
+    "en-pareja",
+  ]);
+});
 test("un JSON roto no rompe la lectura", () => {
   const almacen = almacenFalso();
   almacen.setItem(CLAVE_INTERESES, "{roto");

@@ -214,6 +214,7 @@ export function urlVenta(opciones: {
   referido?: string | null;
   cuotas?: number | null;
   monto?: number | null;
+  promo?: boolean;
 }): string {
   const uuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -251,6 +252,8 @@ export function urlVenta(opciones: {
 
   const ref = normalizarReferido(opciones.referido);
   if (ref) params.set("ref", ref);
+
+  if (opciones.promo === true) params.set("promo", "1");
 
   const cuotas = Math.trunc(Number(opciones.cuotas));
   const monto = Number(opciones.monto);

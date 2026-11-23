@@ -149,6 +149,7 @@ export function AccionesProducto({
   const linkVenta = urlVenta({
     productoId: producto.id,
     referido: referidoVisible,
+    promo: Boolean(preciosProducto(producto).oferta),
   });
   const mensaje = mensajeCompraProducto(
     producto.nombre,

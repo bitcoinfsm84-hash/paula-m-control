@@ -130,6 +130,7 @@ export function CarritoConsulta({
         cantidad: item.cantidad,
       })),
     referido,
+    promo: items.some((item) => Boolean(item.producto.precio_oferta)),
   });
 
   const mensaje = validacion.ok

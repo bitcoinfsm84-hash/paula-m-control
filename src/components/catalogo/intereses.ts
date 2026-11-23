@@ -19,6 +19,20 @@ export const INTENCIONES_RAPIDAS = [
   { id: "hogar-familia", etiqueta: "Hogar y familia", categorias: ["Hogar", "Bazar & Hogar", "Blanquería", "Cocina"] },
 ] as const;
 
+export const PERFILES_RAPIDOS = [
+  { id: "estilo-masculino", etiqueta: "Estilo masculino" },
+  { id: "estilo-femenino", etiqueta: "Estilo femenino" },
+  { id: "unisex", etiqueta: "Unisex" },
+  { id: "solo-para-mi", etiqueta: "Solo / para mí" },
+  { id: "en-pareja", etiqueta: "En pareja" },
+  { id: "padre-madre-familia", etiqueta: "Padre / Madre / Familia" },
+] as const;
+
+export const INTENCIONES_VALIDAS = [
+  ...INTENCIONES_RAPIDAS,
+  ...PERFILES_RAPIDOS,
+] as const;
+
 export interface InteresesComprador {
   categorias: string[];
   intenciones: string[];
@@ -64,7 +78,7 @@ export function normalizarIntereses(valor: unknown): InteresesComprador {
   const vistos = new Set<string>();
   const categorias: string[] = [];
   const intencionesValidas = new Set<string>(
-    INTENCIONES_RAPIDAS.map((intencion) => intencion.id),
+    INTENCIONES_VALIDAS.map((intencion) => intencion.id),
   );
   const intenciones = Array.isArray(fila.intenciones)
     ? Array.from(

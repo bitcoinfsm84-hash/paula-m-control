@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -48,6 +48,11 @@ import {
   describirVencimientos,
 } from "@/lib/cuotasCalculator";
 import { esUuid, planParaVenta, precioParaVenta } from "@/lib/catalogo";
+import { consultarPromosActivas } from "@/lib/promoNube";
+import {
+  calcularDescuentoPromo,
+  type PromoPublica,
+} from "@/lib/promoRelampago";
 import { FRECUENCIAS } from "@/lib/constants";
 import { listarEquipo } from "@/lib/negocioNube";
 import { formatDateShort, formatMoney, formatPhone } from "@/lib/format";
@@ -61,6 +66,11 @@ interface ItemCarrito {
   nombre: string;
   precioUnitario: number;
   cantidad: number;
+  /** Precio de lista para poder volver desde la oferta. */
+  precioLista?: number;
+  /** Precio de la oferta relámpago vigente, si existe. */
+  precioPromo?: number | null;
+  promoAplicada?: boolean;
 }
 
 const PRESTAMO_NOMBRE = "Préstamo de dinero";
@@ -115,9 +125,10 @@ export default function NuevaVentaPage() {
   const precargaHecha = useRef(false);
   const { toast } = useToast();
   // P5 (D2): la dueña puede atribuir la venta a quien la atendió.
-  const { acceso, esAdmin } = useAcceso();
+  const { acceso, esAdmin, slug } = useAcceso();
   const [atendio, setAtendio] = useState<string | null>(null);
   const [equipo, setEquipo] = useState<MiembroEquipo[]>([]);
+  const [promosVigentes, setPromosVigentes] = useState<PromoPublica[]>([]);
 
   useEffect(() => {
     if (!esAdmin) return;
@@ -177,6 +188,85 @@ export default function NuevaVentaPage() {
     () => new Map(productos.map((producto) => [producto.id, producto])),
     [productos],
   );
+  const promosPorProducto = useMemo(
+    () =>
+      new Map(
+        promosVigentes.map((promo) => [promo.producto.id, promo] as const),
+      ),
+    [promosVigentes],
+  );
+
+  useEffect(() => {
+    if (!slug) return;
+    let activo = true;
+    void consultarPromosActivas(slug)
+      .then((resultado) => {
+        if (!activo || resultado.estado !== "ok") return;
+        setPromosVigentes(
+          resultado.promos.filter(
+            (promo) => new Date(promo.terminaEn).getTime() > Date.now(),
+          ),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      activo = false;
+    };
+  }, [slug]);
+
+  const precioOfertaDe = useCallback(
+    (producto: Producto): number | null => {
+      const promo = promosPorProducto.get(producto.id);
+      if (!promo) return null;
+      const descuento = calcularDescuentoPromo(
+        producto.precio_venta,
+        promo.descuentoPorcentaje,
+        promo.precioPromocional,
+      );
+      if (!descuento) return null;
+      const lista = precioParaVenta(producto);
+      return descuento.promocional < lista ? descuento.promocional : null;
+    },
+    [promosPorProducto],
+  );
+
+  useEffect(() => {
+    if (promosVigentes.length === 0) return;
+    setItems((actuales) =>
+      actuales.map((item) => {
+        const producto = productoPorId.get(item.productoId);
+        if (!producto) return item;
+        const lista = item.precioLista ?? precioParaVenta(producto);
+        const promocional = precioOfertaDe(producto);
+        if (promocional == null || item.precioPromo != null) return item;
+        return {
+          ...item,
+          precioLista: lista,
+          precioPromo: promocional,
+          promoAplicada: true,
+          precioUnitario: promocional,
+        };
+      }),
+    );
+  }, [precioOfertaDe, productoPorId, promosVigentes.length]);
+
+  const alternarPrecioPromo = (productoId: string) => {
+    setItems((actuales) =>
+      actuales.map((item) => {
+        if (item.productoId !== productoId || item.precioPromo == null) {
+          return item;
+        }
+        const aplicar = !item.promoAplicada;
+        return {
+          ...item,
+          promoAplicada: aplicar,
+          precioUnitario: aplicar
+            ? item.precioPromo
+            : (item.precioLista ?? item.precioUnitario),
+        };
+      }),
+    );
+  };
 
   // Fase 33 / B3: deep link desde el catálogo. Precarga una sola vez los
   // productos (uno o varios) y, si viene, el cliente. No pisa un carrito
@@ -457,8 +547,12 @@ export default function NuevaVentaPage() {
         {
           productoId: producto.id,
           nombre: producto.nombre,
-          // E5: la venta usa el precio vigente del catálogo (oferta incluida).
-          precioUnitario: precioParaVenta(producto),
+          // E5: la venta usa el precio vigente del catálogo.
+          // Fase 76: si hay oferta relámpago, arranca aplicada y se puede alternar.
+          precioUnitario: precioOfertaDe(producto) ?? precioParaVenta(producto),
+          precioLista: precioParaVenta(producto),
+          precioPromo: precioOfertaDe(producto),
+          promoAplicada: precioOfertaDe(producto) != null,
           cantidad: 1,
         },
       ];
@@ -954,6 +1048,30 @@ export default function NuevaVentaPage() {
                               <p className="text-sm text-ink-3 tabular">
                                 {formatMoney(item.precioUnitario)} c/u
                               </p>
+                              {item.precioPromo != null ? (
+                                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                                  <span className="text-[11px] text-ink-3">
+                                    Lista{" "}
+                                    <span className="line-through">
+                                      {formatMoney(item.precioLista ?? item.precioUnitario)}
+                                    </span>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    aria-pressed={item.promoAplicada === true}
+                                    onClick={() => alternarPrecioPromo(item.productoId)}
+                                    className={
+                                      item.promoAplicada
+                                        ? "focus-ring rounded-full border border-danger/40 bg-danger-soft px-2 py-0.5 text-[10px] font-semibold text-danger"
+                                        : "focus-ring rounded-full border border-line bg-surface px-2 py-0.5 text-[10px] font-medium text-ink-2"
+                                    }
+                                  >
+                                    {item.promoAplicada
+                                      ? "Volver a precio de lista"
+                                      : "Usar oferta relámpago"}
+                                  </button>
+                                </div>
+                              ) : null}
                             </div>
                             <div className="flex items-center gap-1">
                               <Button

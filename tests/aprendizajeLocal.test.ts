@@ -54,6 +54,9 @@ test("las intenciones rápidas ajustan el orden local", () => {
   const datos = aprendizajeVacio();
   assert.ok(afinidadProducto(productos[2], datos, ["hogar-familia"]) > 0);
   assert.ok(afinidadProducto(productos[0], datos, ["para-regalar"]) > 0);
+  assert.ok(
+    afinidadProducto(productos[1], datos, ["estilo-femenino"]) > 0,
+  );
 });
 
 test("borrar aprendizaje deja el dispositivo limpio", () => {

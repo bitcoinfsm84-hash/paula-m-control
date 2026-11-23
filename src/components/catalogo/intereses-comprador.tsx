@@ -11,6 +11,7 @@ import {
   INTENCIONES_RAPIDAS,
   MAX_CATEGORIAS,
   MAX_TEXTO_INTERES,
+  PERFILES_RAPIDOS,
   borrarIntereses,
   guardarIntereses,
   interesesVacios,
@@ -251,7 +252,7 @@ export function InteresesComprador({
           ¿Para quién es? <span className="font-normal text-ink-3">(opcional)</span>
         </p>
         <div className="mt-1 flex flex-wrap gap-1.5">
-          {INTENCIONES_RAPIDAS.map((intencion) => {
+          {[...INTENCIONES_RAPIDAS, ...PERFILES_RAPIDOS].map((intencion) => {
             const activa = intenciones.includes(intencion.id);
             return (
               <button
