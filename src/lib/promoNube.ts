@@ -1,5 +1,6 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { getSupabasePublico } from "@/lib/supabase/publico";
+import { guardarCacheRpc, leerCacheRpc } from "@/lib/cacheRpcPublica";
 import { parseProducto } from "./catalogoNube.ts";
 import {
   normalizarMensajePromo,
@@ -57,6 +58,17 @@ function esNoSql(error: { code?: string | null; message?: string | null }): bool
 export async function consultarPromosActivas(
   slug: string,
 ): Promise<EstadoPromosPublicas> {
+  const clave = `promos:${slug}`;
+  const cache = leerCacheRpc<EstadoPromosPublicas>(clave);
+  if (cache) return cache;
+  const estado = await consultarPromosActivasSinCache(slug);
+  if (estado.estado !== "error") guardarCacheRpc(clave, estado);
+  return estado;
+}
+
+async function consultarPromosActivasSinCache(
+  slug: string,
+): Promise<EstadoPromosPublicas> {
   const cliente = getSupabasePublico();
   if (!cliente) return { estado: "no_sql" };
 
@@ -98,6 +110,17 @@ export async function consultarPromosActivas(
 }
 
 export async function consultarPromoActiva(
+  slug: string,
+): Promise<EstadoPromoPublica> {
+  const clave = `promo:${slug}`;
+  const cache = leerCacheRpc<EstadoPromoPublica>(clave);
+  if (cache) return cache;
+  const estado = await consultarPromoActivaSinCache(slug);
+  if (estado.estado !== "error") guardarCacheRpc(clave, estado);
+  return estado;
+}
+
+async function consultarPromoActivaSinCache(
   slug: string,
 ): Promise<EstadoPromoPublica> {
   const cliente = getSupabasePublico();

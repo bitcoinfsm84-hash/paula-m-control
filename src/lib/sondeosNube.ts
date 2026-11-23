@@ -1,5 +1,6 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { getSupabasePublico } from "@/lib/supabase/publico";
+import { guardarCacheRpc, leerCacheRpc } from "@/lib/cacheRpcPublica";
 import {
   parseSondeo,
   type SondeoPublico,
@@ -27,6 +28,17 @@ function esFuncionInexistente(error: { message?: string; code?: string }): boole
 }
 
 export async function consultarSondeoActivo(
+  slug: string,
+): Promise<EstadoSondeo> {
+  const clave = `sondeo:${slug}`;
+  const cache = leerCacheRpc<EstadoSondeo>(clave);
+  if (cache) return cache;
+  const estado = await consultarSondeoActivoSinCache(slug);
+  if (estado.estado !== "error") guardarCacheRpc(clave, estado);
+  return estado;
+}
+
+async function consultarSondeoActivoSinCache(
   slug: string,
 ): Promise<EstadoSondeo> {
   const cliente = getSupabasePublico();

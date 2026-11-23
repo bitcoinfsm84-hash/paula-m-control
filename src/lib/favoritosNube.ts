@@ -1,5 +1,6 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { getSupabasePublico } from "@/lib/supabase/publico";
+import { guardarCacheRpc, leerCacheRpc } from "@/lib/cacheRpcPublica";
 import { parseProducto } from "@/lib/catalogoNube";
 import {
   parseRankingFavoritos,
@@ -138,6 +139,19 @@ export async function consultarFavoritosTop(
   slug: string,
   limite = 8,
   umbral = 3,
+): Promise<EstadoFavoritosTop> {
+  const clave = `favoritos:${slug}:${limite}:${umbral}`;
+  const cache = leerCacheRpc<EstadoFavoritosTop>(clave);
+  if (cache) return cache;
+  const estado = await consultarFavoritosTopSinCache(slug, limite, umbral);
+  if (estado.estado !== "error") guardarCacheRpc(clave, estado);
+  return estado;
+}
+
+async function consultarFavoritosTopSinCache(
+  slug: string,
+  limite: number,
+  umbral: number,
 ): Promise<EstadoFavoritosTop> {
   const cliente = getSupabasePublico();
   if (!cliente) return { estado: "no_sql" };

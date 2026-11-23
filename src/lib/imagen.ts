@@ -1,21 +1,48 @@
 /**
- * Compresión de fotos para el perfil.
+ * Compresión de fotos para productos y perfil.
  *
- * Guardamos la imagen como data URL JPEG dentro de la configuración local
- * (IndexedDB). Achicarla evita llenar el almacenamiento y mantiene liviano el
- * comprobante que genera html2canvas.
+ * - Redimensiona por ancho (máximo recibido) y limita la altura para no subir
+ *   fotos gigantes.
+ * - Exporta WebP calidad 0.76 cuando el navegador lo soporta; si no, cae a
+ *   JPEG con el mismo tamaño.
+ * - `createImageBitmap(..., { imageOrientation: "from-image" })` respeta la
+ *   orientación EXIF de las fotos de cámara.
  */
+export type FormatoImagenSalida = "auto" | "webp" | "jpeg";
+
+let soporteWebp: boolean | null = null;
+
+function soportaWebp(): boolean {
+  if (soporteWebp !== null) return soporteWebp;
+  if (typeof document === "undefined") return false;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    soporteWebp = canvas.toDataURL("image/webp").startsWith("data:image/webp");
+  } catch {
+    soporteWebp = false;
+  }
+  return soporteWebp;
+}
+
 export async function comprimirFoto(
   archivo: File,
   maximo = 360,
   calidad = 0.82,
+  formato: FormatoImagenSalida = "auto",
 ): Promise<string> {
   if (typeof document === "undefined") {
     throw new Error("La foto solo se puede procesar en el navegador.");
   }
 
   const bitmap = await cargarBitmap(archivo);
-  const escala = Math.min(1, maximo / Math.max(bitmap.width, bitmap.height));
+  // `maximo` es el ancho máximo. También evitamos alturas excesivas.
+  const escala = Math.min(
+    1,
+    Math.max(1, maximo) / Math.max(1, bitmap.width),
+    1400 / Math.max(1, bitmap.height),
+  );
   const ancho = Math.max(1, Math.round(bitmap.width * escala));
   const alto = Math.max(1, Math.round(bitmap.height * escala));
 
@@ -29,12 +56,29 @@ export async function comprimirFoto(
   ctx.fillRect(0, 0, ancho, alto);
   ctx.drawImage(bitmap, 0, 0, ancho, alto);
 
-  return canvas.toDataURL("image/jpeg", calidad);
+  const usarWebp = formato !== "jpeg" && soportaWebp();
+  const tipo = usarWebp ? "image/webp" : "image/jpeg";
+  const dataUrl = canvas.toDataURL(tipo, calidad);
+
+  // Fallback limpio: si el navegador no produjo WebP, guardamos JPEG.
+  if (usarWebp && !dataUrl.startsWith("data:image/webp")) {
+    return canvas.toDataURL("image/jpeg", calidad);
+  }
+  return dataUrl;
 }
 
-function cargarBitmap(archivo: File): Promise<ImageBitmap | HTMLImageElement> {
+async function cargarBitmap(
+  archivo: File,
+): Promise<ImageBitmap | HTMLImageElement> {
   if (typeof createImageBitmap === "function") {
-    return createImageBitmap(archivo);
+    try {
+      return await createImageBitmap(archivo, {
+        imageOrientation: "from-image",
+      });
+    } catch {
+      // Navegadores viejos no aceptan las opciones o no soportan el formato.
+      return createImageBitmap(archivo);
+    }
   }
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(archivo);

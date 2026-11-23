@@ -32,8 +32,9 @@ function dataUrlABlob(dataUrl: string): Blob {
 /**
  * Sube la foto de un producto al bucket público `productos`.
  *
- * Convención de path: `<negocio_id>/<timestamp>-<aleatorio>.jpg` (las políticas
- * de Storage validan esa primera carpeta contra la membresía del usuario).
+ * Convención de path: `<negocio_id>/<timestamp>-<aleatorio>.webp` (o `.jpg`
+ * si el navegador no soporta WebP). Las políticas de Storage validan esa
+ * primera carpeta contra la membresía del usuario.
  * La imagen se comprime antes de subir para no mandar 8 MB desde el celular.
  *
  * Si la app corre sin Supabase configurado (modo local), devuelve la data URL
@@ -57,7 +58,9 @@ export async function subirImagenProducto(
 
   let dataUrl: string;
   try {
-    dataUrl = await comprimirFoto(archivo, 1600, 0.85);
+    // 1080 px de ancho, WebP 0.76 con fallback a JPEG. El navegador respeta
+    // la orientación EXIF en `comprimirFoto`.
+    dataUrl = await comprimirFoto(archivo, 1080, 0.76);
   } catch (error) {
     return {
       ok: false,
@@ -80,11 +83,13 @@ export async function subirImagenProducto(
     return { ok: false, error: "El identificador del negocio no es válido." };
   }
 
-  const path = `${negocioId}/${Date.now()}-${crypto.randomUUID()}.jpg`;
+  const path = `${negocioId}/${Date.now()}-${crypto.randomUUID()}.${
+    dataUrl.startsWith("data:image/webp") ? "webp" : "jpg"
+  }`;
   const blob = dataUrlABlob(dataUrl);
 
   const { error } = await cliente.storage.from(BUCKET).upload(path, blob, {
-    contentType: "image/jpeg",
+    contentType: blob.type || "image/jpeg",
     upsert: false,
     cacheControl: "31536000",
   });

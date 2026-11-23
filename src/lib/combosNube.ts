@@ -1,5 +1,6 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { getSupabasePublico } from "@/lib/supabase/publico";
+import { guardarCacheRpc, leerCacheRpc } from "@/lib/cacheRpcPublica";
 import { fechaHoyBaseDatos } from "@/lib/producto";
 import type { ComboCatalogo, ItemComboCatalogo } from "@/lib/combos";
 
@@ -104,6 +105,17 @@ export async function consultarCombosPublicos(
   catalogo?: readonly import("@/lib/catalogo").ProductoCatalogo[],
   negocioId?: string | null,
 ): Promise<EstadoCombos> {
+  const claveCache = `combos:${slug}:${negocioId ?? ""}`;
+  const cache = leerCacheRpc<EstadoCombos>(claveCache);
+  if (cache) return cache;
+
+  const responder = (estado: EstadoCombos): EstadoCombos => {
+    if (estado.estado === "ok" || estado.estado === "no_sql") {
+      guardarCacheRpc(claveCache, estado);
+    }
+    return estado;
+  };
+
   const cliente = getSupabasePublico();
   if (!cliente) return { estado: "no_sql" };
 
@@ -113,44 +125,32 @@ export async function consultarCombosPublicos(
     });
 
     if (error) {
-      // Respaldo: si la RPC no está disponible, leemos las tablas públicas
-      // (RLS sólo deja combos activos y sus ítems) y enriquecemos con el
-      // catálogo ya cargado. Así el combo aparece sin depender del schema
-      // cache de PostgREST.
-      const respaldo = await combosDesdeTablas(
-        negocioId,
-        catalogo,
-        cliente,
-      );
-      if (respaldo && respaldo.length > 0) {
-        return { estado: "ok", combos: respaldo };
+      // Respaldo sólo si falta la RPC/tabla. Un error transitorio no debe
+      // disparar dos consultas más en cada visita.
+      if (esFuncionInexistente(error)) {
+        const respaldo = await combosDesdeTablas(
+          negocioId,
+          catalogo,
+          cliente,
+        );
+        if (respaldo && respaldo.length > 0) {
+          return responder({ estado: "ok", combos: respaldo });
+        }
+        return responder({ estado: "no_sql" });
       }
-      return esFuncionInexistente(error)
-        ? { estado: "no_sql" }
-        : { estado: "error", error: error.message };
+      return { estado: "error", error: error.message };
     }
 
     const fila = comoObjeto(Array.isArray(data) ? data[0] : data);
-    if (!fila) return { estado: "ok", combos: [] };
+    if (!fila) return responder({ estado: "ok", combos: [] });
     const lista = Array.isArray(fila.combos) ? fila.combos : [];
     const parseados = lista
       .map(parseCombo)
       .filter((combo): combo is ComboCatalogo => combo !== null);
 
-    // Si la RPC devuelve vacío pero las tablas tienen combos activos, usar el
-    // respaldo (evita una vista vacía por datos/schema desactualizados).
-    if (parseados.length === 0) {
-      const respaldo = await combosDesdeTablas(
-        negocioId,
-        catalogo,
-        cliente,
-      );
-      if (respaldo && respaldo.length > 0) {
-        return { estado: "ok", combos: respaldo };
-      }
-    }
-
-    return { estado: "ok", combos: parseados };
+    // Un vacío de la RPC es un resultado legítimo: no repetimos la lectura
+    // de tablas en cada visita.
+    return responder({ estado: "ok", combos: parseados });
   } catch (fallo) {
     const respaldo = await combosDesdeTablas(
       negocioId,
@@ -158,7 +158,7 @@ export async function consultarCombosPublicos(
       getSupabasePublico(),
     ).catch(() => []);
     if (respaldo && respaldo.length > 0) {
-      return { estado: "ok", combos: respaldo };
+      return responder({ estado: "ok", combos: respaldo });
     }
     return {
       estado: "error",

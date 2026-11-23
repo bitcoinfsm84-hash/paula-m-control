@@ -163,7 +163,9 @@ export default async function CatalogoPublicoPage({
   // Fase 75: varias promos vigentes en simultáneo; fallback a la RPC anterior.
   const promosPublicas = await consultarPromosActivas(negocio.slug);
   let promos = promosPublicas.estado === "ok" ? promosPublicas.promos : [];
-  if (promos.length === 0) {
+  // Fallback al contrato viejo sólo si la RPC nueva no existe. Un array vacío
+  // es un resultado legítimo y no justifica una segunda consulta por visita.
+  if (promosPublicas.estado === "no_sql") {
     const promoAnterior = await consultarPromoActiva(negocio.slug);
     promos =
       promoAnterior.estado === "ok" && promoAnterior.promo
