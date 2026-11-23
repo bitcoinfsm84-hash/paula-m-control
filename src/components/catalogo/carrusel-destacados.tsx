@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
 
@@ -18,6 +18,7 @@ import {
   siguienteDestacado,
 } from "./carrusel";
 import { urlImagenVisible } from "./helpers";
+import { useVisible } from "@/hooks/useVisible";
 import { ImagenConRespaldo } from "./imagen-con-respaldo";
 
 /**
@@ -52,6 +53,8 @@ export function CarruselDestacados({
   const [indice, setIndice] = useState(0);
   const [pausado, setPausado] = useState(false);
   const [reducirMovimiento, setReducirMovimiento] = useState(false);
+  const contenedorRef = useRef<HTMLElement | null>(null);
+  const visible = useVisible(contenedorRef);
 
   const total = destacados.length;
   const cantidad = Math.min(
@@ -74,12 +77,12 @@ export function CarruselDestacados({
   }, []);
 
   useEffect(() => {
-    if (total <= visibles.length || pausado || reducirMovimiento) return;
+    if (total <= visibles.length || pausado || reducirMovimiento || !visible) return;
     const timer = window.setInterval(() => {
       setIndice((actual) => siguienteDestacado(actual, total));
     }, 6500);
     return () => window.clearInterval(timer);
-  }, [pausado, reducirMovimiento, total, visibles.length]);
+  }, [pausado, reducirMovimiento, total, visibles.length, visible]);
 
   useEffect(() => {
     if (visibles[0]) onActivoChange?.(visibles[0].id);
@@ -97,6 +100,7 @@ export function CarruselDestacados({
 
   return (
     <section
+      ref={contenedorRef}
       aria-label="Productos destacados"
       aria-roledescription="carrusel"
       className={cn(

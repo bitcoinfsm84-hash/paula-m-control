@@ -1,6 +1,6 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { getSupabasePublico } from "@/lib/supabase/publico";
-import { guardarCacheRpc, leerCacheRpc } from "@/lib/cacheRpcPublica";
+import { conRespaldoPublico } from "@/lib/cacheRpcPublica";
 import {
   itemTesteoDesde,
   parseTesteo,
@@ -50,12 +50,11 @@ function esFuncionInexistente(error: { message?: string; code?: string }): boole
 export async function consultarTesteoActivo(
   slug: string,
 ): Promise<EstadoTesteo> {
-  const clave = `testeo:${slug}`;
-  const cache = leerCacheRpc<EstadoTesteo>(clave);
-  if (cache) return cache;
-  const estado = await consultarTesteoActivoSinCache(slug);
-  if (estado.estado !== "error") guardarCacheRpc(clave, estado);
-  return estado;
+  return conRespaldoPublico(
+    `testeo:${slug}`,
+    () => consultarTesteoActivoSinCache(slug),
+    (mensaje) => ({ estado: "error", error: mensaje }),
+  );
 }
 
 async function consultarTesteoActivoSinCache(

@@ -1,6 +1,6 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { getSupabasePublico } from "@/lib/supabase/publico";
-import { guardarCacheRpc, leerCacheRpc } from "@/lib/cacheRpcPublica";
+import { guardarCacheRpc, leerCacheRpc, conTimeoutPublico, leerCacheRpcEmergencia } from "@/lib/cacheRpcPublica";
 import { fechaHoyBaseDatos } from "@/lib/producto";
 import type { ComboCatalogo, ItemComboCatalogo } from "@/lib/combos";
 
@@ -120,9 +120,10 @@ export async function consultarCombosPublicos(
   if (!cliente) return { estado: "no_sql" };
 
   try {
-    const { data, error } = await cliente.rpc("catalogo_combos", {
-      p_slug: slug,
-    });
+    const { data, error } = await conTimeoutPublico<{
+      data: unknown;
+      error: { code?: string; message?: string } | null;
+    }>(cliente.rpc("catalogo_combos", { p_slug: slug }));
 
     if (error) {
       // Respaldo sólo si falta la RPC/tabla. Un error transitorio no debe
@@ -138,7 +139,9 @@ export async function consultarCombosPublicos(
         }
         return responder({ estado: "no_sql" });
       }
-      return { estado: "error", error: error.message };
+      const emergencia = leerCacheRpcEmergencia<EstadoCombos>(claveCache);
+      if (emergencia) return emergencia;
+      return { estado: "error", error: error.message ?? "Error de red." };
     }
 
     const fila = comoObjeto(Array.isArray(data) ? data[0] : data);
@@ -152,14 +155,10 @@ export async function consultarCombosPublicos(
     // de tablas en cada visita.
     return responder({ estado: "ok", combos: parseados });
   } catch (fallo) {
-    const respaldo = await combosDesdeTablas(
-      negocioId,
-      catalogo,
-      getSupabasePublico(),
-    ).catch(() => []);
-    if (respaldo && respaldo.length > 0) {
-      return responder({ estado: "ok", combos: respaldo });
-    }
+    const emergencia = leerCacheRpcEmergencia<EstadoCombos>(claveCache);
+    if (emergencia) return emergencia;
+
+    // Un timeout/error de red no debe disparar dos consultas más a las tablas.
     return {
       estado: "error",
       error: fallo instanceof Error ? fallo.message : "Error de red.",

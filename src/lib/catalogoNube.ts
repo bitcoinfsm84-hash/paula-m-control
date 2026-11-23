@@ -16,7 +16,9 @@ import { normalizarModoCatalogo, normalizarTemaCatalogo } from "./temaCatalogo.t
 import {
   guardarCatalogoCache,
   leerCatalogoCache,
+  leerCatalogoCacheEmergencia,
 } from "./catalogoCache.ts";
+import { conTimeoutPublico } from "./cacheRpcPublica.ts";
 
 /**
  * Lectura del catálogo público contra las RPC de Supabase.
@@ -265,15 +267,27 @@ export async function consultarCatalogoPublico(
   }
 
   try {
-    const { data, error } = await cliente.rpc("catalogo_publico", {
-      p_slug: normalizado,
-    });
+    const { data, error } = await conTimeoutPublico<{
+      data: unknown;
+      error: ErrorRpc | null;
+    }>(
+      cliente.rpc("catalogo_publico", {
+        p_slug: normalizado,
+      }),
+    );
 
     const estado = interpretarRespuestaCatalogo(data, error);
     if (estado.estado === "ok") {
       guardarCatalogoCache(normalizado, estado.datos);
+      return estado;
     }
+
+    // Si Supabase falla pero tenemos una copia exitosa de los últimos
+    // 10 minutos, la usamos para no dejar al visitante en ErrorCatalogo.
     if (estado.estado === "error") {
+      const emergencia = leerCatalogoCacheEmergencia(normalizado);
+      if (emergencia) return { estado: "ok", datos: emergencia };
+
       console.warn(
         "[catálogo] catalogo_publico:",
         estado.motivo,
@@ -283,6 +297,9 @@ export async function consultarCatalogoPublico(
     }
     return estado;
   } catch (fallo) {
+    const emergencia = leerCatalogoCacheEmergencia(normalizado);
+    if (emergencia) return { estado: "ok", datos: emergencia };
+
     const detalle = fallo instanceof Error ? fallo.message : null;
     console.warn("[catálogo] no se pudo leer el catálogo:", detalle);
     return { estado: "error", motivo: "red", detalle };
@@ -330,15 +347,20 @@ export async function consultarProductoPublico(
     // Compatibilidad: una URL vieja con UUID se resuelve por id y la página
     // redirige a la URL con slug. Las URLs nuevas van por la RPC de slug.
     const porId = UUID.test(segmento);
-    const { data, error } = porId
-      ? await cliente.rpc("catalogo_producto_publico", {
-          p_slug: normalizado,
-          p_producto_id: segmento,
-        })
-      : await cliente.rpc("catalogo_producto_publico_por_slug", {
-          p_slug: normalizado,
-          p_producto_slug: segmento,
-        });
+    const { data, error } = await conTimeoutPublico<{
+      data: unknown;
+      error: ErrorRpc | null;
+    }>(
+      porId
+        ? cliente.rpc("catalogo_producto_publico", {
+            p_slug: normalizado,
+            p_producto_id: segmento,
+          })
+        : cliente.rpc("catalogo_producto_publico_por_slug", {
+            p_slug: normalizado,
+            p_producto_slug: segmento,
+          }),
+    );
 
     const estado = interpretarRespuestaProducto(data, error);
     if (estado.estado === "error") {

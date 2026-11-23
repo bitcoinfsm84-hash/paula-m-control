@@ -11,6 +11,7 @@ import type { CatalogoPublico } from "./catalogo.ts";
 export const CLAVE_CATALOGO_CACHE = "pm:catalogo:publico:v1";
 export const VERSION_CACHE_CATALOGO = 1;
 export const TTL_CATALOGO_MS = 90_000;
+export const TTL_EMERGENCIA_CATALOGO_MS = 10 * 60_000;
 const MAX_ENTRADAS = 4;
 
 export interface EntradaCatalogoCache {
@@ -26,6 +27,10 @@ export type AlmacenCatalogoCache = Pick<
 >;
 
 const memoria = new Map<string, EntradaCatalogoCache>();
+const memoriaEmergencia = new Map<
+  string,
+  { expiraEn: number; datos: CatalogoPublico }
+>();
 
 function almacenar(
   almacen?: AlmacenCatalogoCache | null,
@@ -100,6 +105,18 @@ export function guardarCatalogoCache(
   };
   memoria.set(clave, entrada);
 
+  // Copia de emergencia: no se usa mientras la caché fresca sea válida; sólo
+  // sirve para responder si Supabase falla o hace timeout.
+  memoriaEmergencia.set(clave, {
+    expiraEn: ahora + TTL_EMERGENCIA_CATALOGO_MS,
+    datos,
+  });
+  while (memoriaEmergencia.size > MAX_ENTRADAS) {
+    const primera = memoriaEmergencia.keys().next().value;
+    if (primera == null) break;
+    memoriaEmergencia.delete(primera);
+  }
+
   // La memoria del servidor también se poda para no crecer sin límite.
   while (memoria.size > MAX_ENTRADAS) {
     const primera = memoria.keys().next().value;
@@ -126,6 +143,21 @@ export function guardarCatalogoCache(
   return entrada;
 }
 
+export function leerCatalogoCacheEmergencia(
+  slug: string,
+  ahora: number = Date.now(),
+): CatalogoPublico | null {
+  const clave = String(slug ?? "").trim().toLowerCase();
+  if (!clave) return null;
+  const entrada = memoriaEmergencia.get(clave);
+  if (!entrada) return null;
+  if (entrada.expiraEn <= ahora) {
+    memoriaEmergencia.delete(clave);
+    return null;
+  }
+  return entrada.datos;
+}
+
 export function borrarCatalogoCache(
   slug?: string | null,
   almacen?: AlmacenCatalogoCache | null,
@@ -133,8 +165,10 @@ export function borrarCatalogoCache(
   const clave = String(slug ?? "").trim().toLowerCase();
   if (clave) {
     memoria.delete(clave);
+    memoriaEmergencia.delete(clave);
   } else {
     memoria.clear();
+    memoriaEmergencia.clear();
   }
 
   const store = almacenar(almacen);
@@ -156,4 +190,5 @@ export function borrarCatalogoCache(
 
 export function limpiarMemoriaCatalogoCache(): void {
   memoria.clear();
+  memoriaEmergencia.clear();
 }

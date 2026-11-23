@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useVisible } from "@/hooks/useVisible";
 import Link from "next/link";
 import { ArrowRight, Clock3, Flame } from "lucide-react";
 
@@ -41,12 +42,15 @@ export function PromoRelampago({
 }) {
   const [ahora, setAhora] = useState<number | null>(null);
   const avisoCierre = useRef(false);
+  const contenedorRef = useRef<HTMLElement | null>(null);
+  const visible = useVisible(contenedorRef);
 
   useEffect(() => {
+    if (!visible) return;
     setAhora(Date.now());
     const timer = window.setInterval(() => setAhora(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [visible]);
 
   const producto = promo?.producto;
   const cuenta = useMemo(() => {
@@ -82,6 +86,7 @@ export function PromoRelampago({
   if (compacto) {
     return (
       <section
+        ref={contenedorRef}
         aria-labelledby="promo-relampago"
         className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-amber/40 bg-surface p-1.5 shadow-sm"
       >
@@ -179,6 +184,7 @@ export function PromoRelampago({
   }
   return (
     <section
+      ref={contenedorRef}
       aria-labelledby="promo-relampago"
       className={cn(
         "mt-0 overflow-hidden rounded-xl border border-amber/40 bg-surface shadow-sm",

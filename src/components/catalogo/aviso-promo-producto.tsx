@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useVisible } from "@/hooks/useVisible";
 import { Clock3, Flame } from "lucide-react";
 
 import {
@@ -15,12 +16,15 @@ export function AvisoPromoProducto({
   promo: PromoPublica | null | undefined;
 }) {
   const [ahora, setAhora] = useState<number | null>(null);
+  const contenedorRef = useRef<HTMLElement | null>(null);
+  const visible = useVisible(contenedorRef);
 
   useEffect(() => {
+    if (!visible) return;
     setAhora(Date.now());
     const timer = window.setInterval(() => setAhora(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [visible]);
 
   const cuenta = useMemo(
     () => (promo && ahora != null ? cuentaRegresiva(promo.terminaEn, ahora) : null),
@@ -31,6 +35,7 @@ export function AvisoPromoProducto({
 
   return (
     <section
+      ref={contenedorRef}
       aria-label="Oferta relámpago"
       className="mb-4 rounded-xl border border-amber/40 bg-amber-soft/40 px-3 py-2.5"
     >

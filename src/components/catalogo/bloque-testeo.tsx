@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useVisible } from "@/hooks/useVisible";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Flame, Heart, MessageCircle, Share2 } from "lucide-react";
 
@@ -54,6 +55,8 @@ export function BloqueTesteo({
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState("");
   const [error, setError] = useState("");
+  const contenedorRef = useRef<HTMLElement | null>(null);
+  const visible = useVisible(contenedorRef);
 
   const total = items.length;
   const activo = Math.min(indice, Math.max(0, total - 1));
@@ -69,7 +72,7 @@ export function BloqueTesteo({
   }, []);
 
   useEffect(() => {
-    if (total <= 1 || pausado || reducirMovimiento) return;
+    if (total <= 1 || pausado || reducirMovimiento || !visible) return;
     const timer = window.setInterval(() => {
       setIndice((actual) => (actual + 1) % total);
       setMensaje("");
@@ -77,7 +80,7 @@ export function BloqueTesteo({
       setError("");
     }, 7000);
     return () => window.clearInterval(timer);
-  }, [pausado, reducirMovimiento, total]);
+  }, [pausado, reducirMovimiento, total, visible]);
 
   useEffect(() => {
     if (!item) return;
@@ -174,6 +177,7 @@ export function BloqueTesteo({
 
   return (
     <section
+      ref={contenedorRef}
       aria-label="Testeo de productos"
       className="mt-2 w-full max-w-xl"
       onPointerEnter={() => setPausado(true)}
