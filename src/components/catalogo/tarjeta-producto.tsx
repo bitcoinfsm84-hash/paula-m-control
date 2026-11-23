@@ -80,6 +80,11 @@ export function TarjetaProducto({
   // Fase 41: una sola regla para los dos precios (contado con oferta + cuotas).
   const { oferta } = preciosProducto(producto);
   const resumenCuotas = resumenCuotasCoherente(producto);
+  const href = urlProducto(
+    negocio.slug,
+    producto.slug ?? producto.id,
+    referido,
+  );
 
   const badges = [
     etiquetas.includes("nuevo") && {
@@ -108,7 +113,11 @@ export function TarjetaProducto({
     <article className="catalogo-card group flex h-full flex-col overflow-hidden rounded-xl border border-line shadow-sm transition-[border-color,box-shadow] duration-200 ease-paper hover:border-line-strong hover:shadow-md">
       <div className="relative">
         <Link
-          href={urlProducto(negocio.slug, producto.slug ?? producto.id, referido)}
+          href={href}
+          onClick={(evento) => {
+            evento.preventDefault();
+            window.location.assign(href);
+          }}
           className="focus-ring block overflow-hidden"
         >
           <ImagenProducto
@@ -159,12 +168,16 @@ export function TarjetaProducto({
         ) : null}
       </div>
 
-      <div className="flex flex-1 flex-col p-2.5 sm:p-3">
+      <div className="flex flex-1 flex-col p-2 sm:p-2.5">
         <Link
-          href={urlProducto(negocio.slug, producto.slug ?? producto.id, referido)}
+          href={href}
+          onClick={(evento) => {
+            evento.preventDefault();
+            window.location.assign(href);
+          }}
           className="focus-ring"
         >
-          <h3 className="line-clamp-2 min-h-[2.15rem] font-display text-[0.95rem] font-semibold leading-snug text-ink group-hover:underline group-hover:underline-offset-4">
+          <h3 className="line-clamp-2 min-h-[1.9rem] font-display text-[0.9rem] font-semibold leading-snug text-ink group-hover:underline group-hover:underline-offset-4">
             {producto.nombre}
           </h3>
         </Link>
@@ -183,12 +196,12 @@ export function TarjetaProducto({
               <span className="text-xs text-ink-3 line-through">
                 {precioCatalogo(producto.precio_venta)}
               </span>
-              <span className="amount text-[1.2rem] font-bold leading-none text-danger">
+              <span className="amount text-[1.1rem] font-bold leading-none text-danger">
                 {precioCatalogo(oferta)}
               </span>
             </span>
           ) : (
-            <span className="amount text-[1.2rem] font-bold leading-none text-ink">
+            <span className="amount text-[1.1rem] font-bold leading-none text-ink">
               {precioCatalogo(producto.precio_venta)}
             </span>
           )}
@@ -200,7 +213,7 @@ export function TarjetaProducto({
         </div>
 
         {resumenCuotas ? (
-          <p className="mt-0.5 text-[0.7rem] font-medium leading-tight text-ink-2">
+          <p className="mt-0.5 text-[0.68rem] font-medium leading-tight text-ink-2">
             En cuotas: {resumenCuotas}
           </p>
         ) : null}
@@ -219,6 +232,7 @@ export function TarjetaProducto({
               cantidad={cantidadEnCarrito}
               onAgregar={onAgregar}
               onRestar={onRestar}
+              compacto
               className="mt-auto"
             />
           ) : (

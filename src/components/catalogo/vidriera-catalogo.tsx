@@ -539,7 +539,7 @@ export function VidrieraCatalogo({
       <div
         className={
           promoVisible
-            ? "grid h-[27rem] w-full grid-cols-2 items-stretch gap-3 sm:h-[28rem] sm:max-w-2xl"
+            ? "grid h-[22rem] w-full grid-cols-2 items-stretch gap-3 sm:h-[24rem] sm:max-w-2xl"
             : "flex w-full flex-col gap-3 sm:max-w-sm"
         }
       >
@@ -941,7 +941,7 @@ export function VidrieraCatalogo({
                 ) : null}
               </button>
             </div>
-            <ul className="mt-3 grid grid-cols-2 gap-x-2.5 gap-y-4 md:grid-cols-3 md:gap-x-3 md:gap-y-6 xl:grid-cols-4">
+            <ul className="mt-3 grid grid-cols-2 gap-x-2.5 gap-y-3 md:grid-cols-3 md:gap-x-3 md:gap-y-4 xl:grid-cols-4">
               {(ocasionSeleccionada
                 ? productosGrupoOcasion
                 : productosGrupoOcasion.slice(0, 8)
@@ -981,7 +981,7 @@ export function VidrieraCatalogo({
               <p className="mt-0.5 text-xs text-ink-3">
                 Todos los demás productos disponibles, sin perder nada.
               </p>
-              <ul className="mt-3 grid grid-cols-2 gap-x-2.5 gap-y-4 md:grid-cols-3 md:gap-x-3 md:gap-y-6 xl:grid-cols-4">
+              <ul className="mt-3 grid grid-cols-2 gap-x-2.5 gap-y-3 md:grid-cols-3 md:gap-x-3 md:gap-y-4 xl:grid-cols-4">
                 {productosResto.map((producto) => tarjetaProducto(producto))}
               </ul>
             </section>
@@ -990,7 +990,7 @@ export function VidrieraCatalogo({
       ) : (
         <ul
           id={SECCIONES_CATALOGO.productos}
-          className="mt-3 grid scroll-mt-24 grid-cols-2 gap-x-2.5 gap-y-4 md:grid-cols-3 md:gap-x-3 md:gap-y-6 xl:grid-cols-4"
+          className="mt-3 grid scroll-mt-24 grid-cols-2 gap-x-2.5 gap-y-3 md:grid-cols-3 md:gap-x-3 md:gap-y-4 xl:grid-cols-4"
         >
           {filtrados.map((producto) => tarjetaProducto(producto))}
         </ul>

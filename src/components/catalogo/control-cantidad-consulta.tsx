@@ -17,12 +17,15 @@ export function ControlCantidadConsulta({
   onAgregar,
   onRestar,
   className,
+  compacto = false,
 }: {
   producto: ProductoCatalogo;
   cantidad: number;
   onAgregar: (producto: ProductoCatalogo) => void;
   onRestar: (producto: ProductoCatalogo) => void;
   className?: string;
+  /** Variante más baja para la grilla compacta. */
+  compacto?: boolean;
 }) {
   const estado = estadoControlCantidad(cantidad, producto.stock_actual);
 
@@ -34,7 +37,8 @@ export function ControlCantidadConsulta({
         disabled={!estado.puedeSumar}
         data-control-cantidad="agregar"
         className={cn(
-          "focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-2 text-xs font-semibold text-ink transition hover:border-line-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50",
+          "focus-ring inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-2 text-xs font-semibold text-ink transition hover:border-line-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50",
+          compacto ? "min-h-[38px]" : "min-h-[44px]",
           className,
         )}
       >
@@ -47,14 +51,14 @@ export function ControlCantidadConsulta({
   return (
     <div
       data-control-cantidad="control"
-      className={cn("flex min-h-[44px] items-stretch gap-1", className)}
+      className={cn("flex items-stretch gap-1", compacto ? "min-h-[38px]" : "min-h-[44px]", className)}
     >
       <button
         type="button"
         onClick={() => onRestar(producto)}
         aria-label={`Restar una unidad de ${producto.nombre}`}
         title="Restar una unidad"
-        className="focus-ring inline-flex w-10 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-2 transition hover:border-line-strong hover:bg-surface-2"
+        className="focus-ring inline-flex w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-2 transition hover:border-line-strong hover:bg-surface-2"
       >
         <Minus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
       </button>
@@ -80,7 +84,7 @@ export function ControlCantidadConsulta({
             : `${producto.nombre} alcanzó el stock disponible`
         }
         title={estado.puedeSumar ? "Sumar una unidad" : "Sin más stock"}
-        className="focus-ring inline-flex w-10 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-2 transition hover:border-line-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
+        className="focus-ring inline-flex w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-2 transition hover:border-line-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
       >
         <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
       </button>

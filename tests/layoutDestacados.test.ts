@@ -23,10 +23,22 @@ const detalle = readFileSync(
   new URL("../src/components/catalogo/detalle-producto-publico.tsx", import.meta.url),
   "utf8",
 );
+const tarjeta = readFileSync(
+  new URL("../src/components/catalogo/tarjeta-producto.tsx", import.meta.url),
+  "utf8",
+);
+const promoControl = readFileSync(
+  new URL(
+    "../src/components/catalogo/promo-relampago-carrusel.tsx",
+    import.meta.url,
+  ),
+  "utf8",
+);
 
-test("con promo activa el destacado muestra 1 y comparte fila", () => {
+test("con promo activa el destacado muestra 1 y comparte fila compacta", () => {
   assert.equal(cantidadDestacadosVisibles(true), 1);
-  assert.match(vidriera, /grid h-\[27rem\] w-full grid-cols-2 items-stretch gap-3/);
+  assert.match(vidriera, /grid h-\[22rem\] w-full grid-cols-2 items-stretch gap-3/);
+  assert.match(vidriera, /sm:h-\[24rem\]/);
   assert.match(vidriera, /cantidadDestacadosVisibles/);
   assert.match(vidriera, /PromoRelampagoCarrusel/);
   assert.match(carrusel, /h-full/);
@@ -69,4 +81,23 @@ test("el destacado conserva etiqueta superior, enlace y sólo título", () => {
   assert.match(carrusel, /aria-label=\{`Ver \$\{producto\.nombre\}`\}/);
   assert.match(carrusel, /producto\.nombre/);
   assert.doesNotMatch(carrusel, /precioCatalogo|preciosProducto|Ver producto/);
+});
+
+test("la insignia y el carrusel no se superponen ni se cortan", () => {
+  assert.match(promo, /max-w-\[52%\]/);
+  assert.match(promo, /whitespace-nowrap/);
+  assert.match(promo, /left-1\.5 top-1\.5 z-30/);
+  assert.match(promoControl, /right-1\.5 top-7 z-30/);
+  assert.match(promoControl, /h-7 w-7/);
+});
+
+test("las tarjetas del catálogo son más compactas sin perder el marco vertical", () => {
+  assert.match(tarjeta, /p-2 sm:p-2\.5/);
+  assert.match(tarjeta, /min-h-\[1\.9rem\]/);
+  assert.match(tarjeta, /text-\[0\.9rem\]/);
+  assert.match(tarjeta, /aspecto="4\/5"/);
+  assert.match(tarjeta, /compacto/);
+  assert.match(tarjeta, /const href = urlProducto/);
+  assert.match(tarjeta, /window\.location\.assign\(href\)/);
+  assert.match(vidriera, /gap-y-3/);
 });

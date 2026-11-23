@@ -73,7 +73,7 @@ export function PromoRelampagoCarrusel({
       />
 
       {total > 1 ? (
-        <div className="absolute right-2 top-2 z-30 flex items-center gap-1 rounded-full bg-black/35 px-1 py-0.5 text-white backdrop-blur-sm">
+        <div className="absolute right-1.5 top-7 z-30 flex items-center gap-0.5 rounded-full bg-black/35 px-1 py-0.5 text-white backdrop-blur-sm">
           <button
             type="button"
             aria-label="Oferta relámpago anterior"
@@ -85,7 +85,7 @@ export function PromoRelampagoCarrusel({
             <ChevronLeft aria-hidden="true" className="h-4 w-4" />
           </button>
           {etiqueta ? (
-            <span className="min-w-6 text-center text-[9px] font-semibold tabular">
+            <span className="min-w-4 text-center text-[8px] font-semibold tabular">
               {etiqueta}
             </span>
           ) : null}

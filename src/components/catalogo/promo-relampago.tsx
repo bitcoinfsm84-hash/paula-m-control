@@ -103,12 +103,12 @@ export function PromoRelampago({
           />
         </Link>
 
-        <span className="pointer-events-none absolute left-2 top-2 z-20 inline-flex items-center gap-1 rounded-full bg-amber px-2 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-ink shadow-sm">
-          <Flame aria-hidden="true" className="h-3 w-3" strokeWidth={2.2} />
+        <span className="pointer-events-none absolute left-1.5 top-1.5 z-30 inline-flex max-w-[52%] items-center gap-0.5 whitespace-nowrap rounded-full bg-amber px-1 py-0.5 text-[8px] font-bold uppercase tracking-[0.04em] text-ink shadow-sm">
+          <Flame aria-hidden="true" className="h-2.5 w-2.5 shrink-0" strokeWidth={2.2} />
           Relámpago
         </span>
 
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 z-10 p-2.5">
           <h2
             id="promo-relampago"
@@ -116,21 +116,21 @@ export function PromoRelampago({
           >
             {producto.nombre}
           </h2>
-          <p className="mt-0.5 text-lg font-bold leading-none text-white">
+          <p className="mt-0.5 text-base font-bold leading-none text-white">
             {precioCatalogo(precioPromo)}
           </p>
           {descuento ? (
-            <p className="mt-1 flex items-baseline gap-1.5 text-[11px]">
+            <p className="mt-0.5 flex items-baseline gap-1 text-[10px]">
               <span className="text-white/70 line-through">
                 {precioCatalogo(descuento.normal)}
               </span>
-              <span className="rounded-full bg-white/95 px-1.5 py-0.5 text-[9px] font-bold text-danger">
+              <span className="rounded-full bg-white/95 px-1 py-0.5 text-[8px] font-bold text-danger">
                 -{descuento.porcentaje}% OFF
               </span>
             </p>
           ) : null}
           <div
-            className="mt-1.5 flex items-center gap-1"
+            className="mt-1 flex items-center gap-0.5"
             role="timer"
             aria-live="off"
             aria-label="Tiempo restante de la promoción"
@@ -143,14 +143,14 @@ export function PromoRelampago({
             ].map((parte) => (
               <span
                 key={parte.etiqueta}
-                className="inline-flex min-w-8 flex-col items-center rounded-md border border-white/20 bg-black/35 px-1 py-1"
+                className="inline-flex min-w-7 flex-col items-center rounded border border-white/15 bg-black/25 px-0.5 py-0.5"
               >
-                <span className="tabular text-xs font-bold leading-none text-white">
+                <span className="tabular text-[10px] font-bold leading-none text-white">
                   {parte.valor == null
                     ? "--"
                     : String(parte.valor).padStart(2, "0")}
                 </span>
-                <span className="mt-0.5 text-[7px] uppercase tracking-wide text-white/70">
+                <span className="mt-0.5 text-[6px] uppercase tracking-wide text-white/70">
                   {parte.etiqueta}
                 </span>
               </span>
@@ -162,7 +162,7 @@ export function PromoRelampago({
               evento.preventDefault();
               window.location.assign(href);
             }}
-            className="focus-ring mt-2 inline-flex min-h-[36px] w-full items-center justify-center gap-1 rounded-md bg-white/95 px-2 text-xs font-semibold text-ink transition hover:bg-white"
+            className="focus-ring mt-1.5 inline-flex min-h-[32px] w-full items-center justify-center gap-1 rounded-md bg-white/95 px-2 text-xs font-semibold text-ink transition hover:bg-white"
           >
             Ver producto
             <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
