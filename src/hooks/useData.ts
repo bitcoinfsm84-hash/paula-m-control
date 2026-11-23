@@ -1437,6 +1437,7 @@ export async function crearVentaACreditoLocal(params: {
         {
           id: ventaId,
           user_id: userId,
+          creado_por: userId,
           cliente_id: params.clienteId,
           fecha: ahora,
           total,

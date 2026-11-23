@@ -81,12 +81,12 @@ export function SyncBadge({ className }: SyncBadgeProps) {
         ? "Subiendo cambios..."
         : autoSync === "ok"
           ? "Sincronizado"
-          : demorado
-            ? "Sincronización demorada"
-            : loading
-              ? "En línea"
-              : fallidos > 0
-                ? `${fallidos} con error`
+          : fallidos > 0
+            ? `${fallidos} con error`
+            : demorado
+              ? "Sincronización demorada"
+              : loading
+                ? "En línea"
                 : pendientes > 0
                   ? `${pendientes} por enviar`
                   : "Al día";
@@ -99,10 +99,10 @@ export function SyncBadge({ className }: SyncBadgeProps) {
         ? "Estamos subiendo tus cambios a la nube."
         : autoSync === "ok"
           ? "Cambios sincronizados."
-          : demorado
-            ? "La sincronización no confirmó en 15 segundos. Revisá la conexión o probá Sincronizar."
-            : fallidos > 0
-              ? `${fallidos} cambio(s) con error. Revisá la cola o probá Sincronizar.`
+          : fallidos > 0
+            ? `${fallidos} cambio(s) con error. Revisá la cola o probá Sincronizar.`
+            : demorado
+              ? "La sincronización no confirmó en 15 segundos. Revisá la conexión o probá Sincronizar."
               : pendientes > 0
                 ? `${pendientes} operación(es) esperando sincronización.`
                 : "Todo sincronizado";

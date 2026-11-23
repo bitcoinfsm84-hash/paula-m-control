@@ -395,7 +395,8 @@ export default function NuevaVentaPage() {
       if (producto && planParaVenta(producto)) setUsarPlan(true);
     }
 
-    if (clienteValido || nuevos.length > 0) setPaso(2);
+    if (clienteValido) setPaso(2);
+    else setPaso(1);
     precargaHecha.current = true;
   }, [
     cargandoClientes,
@@ -434,6 +435,19 @@ export default function NuevaVentaPage() {
   }, [esPrestamo, items, productos]);
 
   const planActivo = Boolean(usarPlan && planProducto && !planManual);
+  const promoDelItem = useMemo(
+    () =>
+      items.length === 1
+        ? (promosPorProducto.get(items[0].productoId) ?? null)
+        : null,
+    [items, promosPorProducto],
+  );
+  const planListaConPromoContado = Boolean(
+    planActivo &&
+      planProducto &&
+      promoDelItem &&
+      !(promoDelItem.cuotasCantidad && promoDelItem.montoCuota),
+  );
   const montoManualNumero = numeroDe(montoManual);
 
   // Si cambia el carrito y el plan deja de aplicar, se desactiva solo.
@@ -668,11 +682,12 @@ export default function NuevaVentaPage() {
         cuotas,
         notas,
         origenRef: esUuid(atendio) ? atendio : origenRef,
+        userId: acceso?.userId ?? undefined,
       });
 
       toast({
         title: esPrestamo ? "Préstamo registrado" : "Venta registrada",
-        description: `${cliente?.nombre ?? "El cliente"} · ${formatMoney(total)} en ${cantidadCuotas} ${
+        description: `${cliente?.nombre ?? "El cliente"} · ${formatMoney(total)} en ${cuotasDelPlan} ${
           NOMBRE_FRECUENCIA[frecuencia] ?? "cuotas"
         }.`,
         tone: "success",
@@ -692,7 +707,7 @@ export default function NuevaVentaPage() {
         producto: detalle || PRESTAMO_NOMBRE,
         totalVenta: total,
         numeroCuota: 1,
-        totalCuotas: cantidadCuotas,
+        totalCuotas: cuotasDelPlan,
         cuotas: cuotas.map((cuota) => ({
           numero: cuota.numeroCuota,
           monto: cuota.monto,
@@ -730,7 +745,7 @@ export default function NuevaVentaPage() {
   };
 
   const etiquetaCuotas =
-    cantidadCuotas === 1 ? "cuota" : "cuotas";
+    cuotasDelPlan === 1 ? "cuota" : "cuotas";
 
   const cerrarBoleta = () => {
     setReciboVenta(null);
@@ -1472,6 +1487,13 @@ export default function NuevaVentaPage() {
                           ? `Aproximado ${formatMoney(montoCuotaReferencia)} por cuota`
                           : "Elegí el monto primero"}
                     </p>
+                    {planListaConPromoContado ? (
+                      <p className="mt-1 text-xs leading-snug text-ink-2">
+                        La oferta relámpago es de contado. El plan mostrado
+                        corresponde al precio de lista; para un plan promocional,
+                        cargá cuotas en la oferta.
+                      </p>
+                    ) : null}
                   </div>
                   <div className="flex items-center gap-1">
                     <Button
@@ -1639,7 +1661,7 @@ export default function NuevaVentaPage() {
                         <span className="font-semibold tabular">
                           {formatMoney(total)}
                         </span>{" "}
-                        — {cantidadCuotas} {etiquetaCuotas} de{" "}
+                        — {cuotasDelPlan} {etiquetaCuotas} de{" "}
                         <span className="font-semibold tabular">
                           {formatMoney(montoCuotaReferencia)}
                         </span>
@@ -1823,7 +1845,7 @@ export default function NuevaVentaPage() {
               <div className="space-y-1">
                 <p className="text-sm text-ink-3 tabular">
                   {cuotas.length > 0
-                    ? `${cantidadCuotas} ${NOMBRE_FRECUENCIA[frecuencia] ?? "cuotas"} de ${formatMoney(montoCuotaReferencia)}`
+                    ? `${cuotasDelPlan} ${NOMBRE_FRECUENCIA[frecuencia] ?? "cuotas"} de ${formatMoney(montoCuotaReferencia)}`
                     : "Sin cronograma todavía."}
                 </p>
                 {cuotas.length > 0 ? (
