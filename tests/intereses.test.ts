@@ -38,16 +38,19 @@ function almacenFalso(): AlmacenIntereses & { datos: Map<string, string> } {
 test("normalizarIntereses tolera basura y devuelve vacío", () => {
   assert.deepEqual(normalizarIntereses(null), {
     categorias: [],
+    intenciones: [],
     texto: "",
     actualizadoEn: null,
   });
   assert.deepEqual(normalizarIntereses("no-es-objeto"), {
     categorias: [],
+    intenciones: [],
     texto: "",
     actualizadoEn: null,
   });
   assert.deepEqual(normalizarIntereses({ categorias: "no-array", texto: 123 }), {
     categorias: [],
+    intenciones: [],
     texto: "123",
     actualizadoEn: null,
   });
@@ -111,6 +114,13 @@ test("guardar, leer y borrar intereses", () => {
   assert.equal(almacen.datos.has(CLAVE_INTERESES), false);
 });
 
+test("guarda y limpia las intenciones rápidas del dispositivo", () => {
+  const almacen = almacenFalso();
+  guardarIntereses({ categorias: [], intenciones: ["para-regalar"], texto: "" }, almacen);
+  assert.deepEqual(leerIntereses(almacen).intenciones, ["para-regalar"]);
+  borrarIntereses(almacen);
+  assert.deepEqual(leerIntereses(almacen).intenciones, []);
+});
 test("un JSON roto no rompe la lectura", () => {
   const almacen = almacenFalso();
   almacen.setItem(CLAVE_INTERESES, "{roto");
@@ -121,6 +131,7 @@ test("sin navegador no hay intereses (no rompe)", () => {
   // En node no existe `window`: lectura vacía y guardado silencioso.
   assert.deepEqual(leerIntereses(), {
     categorias: [],
+    intenciones: [],
     texto: "",
     actualizadoEn: null,
   });
@@ -163,9 +174,9 @@ test("filtrarPorIntereses devuelve todo si no hay categorías", () => {
 });
 
 test("interesesVaciosDe distingue vacío de cargado", () => {
-  assert.equal(interesesVaciosDe({ categorias: [], texto: "", actualizadoEn: null }), true);
+  assert.equal(interesesVaciosDe({ categorias: [], intenciones: [], texto: "", actualizadoEn: null }), true);
   assert.equal(
-    interesesVaciosDe({ categorias: ["Accesorios"], texto: "", actualizadoEn: null }),
+    interesesVaciosDe({ categorias: ["Accesorios"], intenciones: [], texto: "", actualizadoEn: null }),
     false,
   );
 });

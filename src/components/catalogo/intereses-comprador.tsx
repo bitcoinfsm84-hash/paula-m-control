@@ -6,7 +6,9 @@ import { ChevronDown, Heart, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { borrarAprendizaje } from "@/lib/aprendizajeLocal";
 import {
+  INTENCIONES_RAPIDAS,
   MAX_CATEGORIAS,
   MAX_TEXTO_INTERES,
   borrarIntereses,
@@ -26,6 +28,7 @@ import {
 
 export interface SeleccionIntereses {
   categorias: string[];
+  intenciones: string[];
   palabrasClave: string[];
   etiqueta: string | null;
 }
@@ -62,6 +65,7 @@ export function InteresesComprador({
   const [intereses, setIntereses] = useState<Intereses>(interesesVacios());
   const [texto, setTexto] = useState("");
   const [elegidas, setElegidas] = useState<string[]>([]);
+  const [intenciones, setIntenciones] = useState<string[]>([]);
   const [abierto, setAbierto] = useState(abiertoInicial);
   const [excluidas, setExcluidas] = useState<string[]>([]);
 
@@ -83,6 +87,7 @@ export function InteresesComprador({
     const guardados = leerIntereses();
     setIntereses(guardados);
     setElegidas(guardados.categorias);
+    setIntenciones(guardados.intenciones);
     setTexto(guardados.texto);
   }, []);
 
@@ -97,10 +102,15 @@ export function InteresesComprador({
   };
 
   const guardar = () => {
-    const limpios = normalizarIntereses({ categorias: elegidas, texto });
+    const limpios = normalizarIntereses({
+      categorias: elegidas,
+      intenciones,
+      texto,
+    });
     const siguiente = guardarIntereses(limpios);
     setIntereses(siguiente);
     setElegidas(siguiente.categorias);
+    setIntenciones(siguiente.intenciones);
     setTexto(siguiente.texto);
     toast({
       title: "Intereses guardados",
@@ -113,14 +123,17 @@ export function InteresesComprador({
 
   const limpiar = () => {
     borrarIntereses();
+    borrarAprendizaje();
     setIntereses(interesesVacios());
     setElegidas([]);
+    setIntenciones([]);
     setTexto("");
     onVerTodo();
     setAbierto(false);
   };
 
-  const hayAlgo = elegidas.length > 0 || texto.trim().length > 0;
+  const hayAlgo =
+    elegidas.length > 0 || intenciones.length > 0 || texto.trim().length > 0;
 
   if (!abierto) {
     return (
@@ -234,6 +247,41 @@ export function InteresesComprador({
       </div>
 
       <div className="mt-3">
+        <p className="text-xs font-medium text-ink-2">
+          ¿Para quién es? <span className="font-normal text-ink-3">(opcional)</span>
+        </p>
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {INTENCIONES_RAPIDAS.map((intencion) => {
+            const activa = intenciones.includes(intencion.id);
+            return (
+              <button
+                key={intencion.id}
+                type="button"
+                aria-pressed={activa}
+                onClick={() =>
+                  setIntenciones((actual) =>
+                    activa
+                      ? actual.filter((valor) => valor !== intencion.id)
+                      : [...actual, intencion.id],
+                  )
+                }
+                className={
+                  activa
+                    ? "focus-ring rounded-full border border-accent bg-accent px-2.5 py-1 text-xs font-semibold text-surface"
+                    : "focus-ring rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 hover:border-line-strong"
+                }
+              >
+                {intencion.etiqueta}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-1 text-[11px] text-ink-3">
+          Se guarda sólo en este dispositivo y sólo ajusta el orden de las ideas.
+        </p>
+      </div>
+
+      <div className="mt-3">
         <label htmlFor="intereses-texto" className="sr-only">
           Contanos qué estás buscando
         </label>
@@ -317,6 +365,7 @@ export function InteresesComprador({
             setAbierto(false);
             onVerInteres({
               categorias: categoriasFinales,
+              intenciones,
               palabrasClave: expansion.palabrasClave,
               etiqueta: expansion.etiqueta,
             });

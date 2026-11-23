@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, ChevronDown, Heart, Layers, Search, SearchX, ShoppingBag, SlidersHorizontal, Sparkles, X } from "lucide-react";
 
@@ -26,6 +26,14 @@ import { CarritoConsulta } from "./carrito-consulta";
 import { useCarritoCatalogo } from "./useCarritoCatalogo";
 import { InteresesComprador, type SeleccionIntereses } from "./intereses-comprador";
 import { leerIntereses } from "./intereses";
+import {
+  aprendizajeVacio,
+  borrarAprendizaje,
+  leerAprendizaje,
+  ordenarPorAfinidad,
+  registrarAprendizaje,
+  type AprendizajeLocal,
+} from "@/lib/aprendizajeLocal";
 import { filtrarPorIntencion } from "@/lib/interesesCatalogo";
 import { conteosPorFiltro, filtrosVisibles, textoVacioFiltro } from "./filtros";
 import { SugerenciaDiscreta } from "./sugerencia-discreta";
@@ -149,12 +157,30 @@ export function VidrieraCatalogo({
     abierto: carritoAbierto,
     abrir,
     cerrar,
-    agregar,
+    agregar: agregarBase,
     restar,
     cambiarCantidad,
     quitar,
     vaciar,
   } = useCarritoCatalogo(negocio.id, visibles);
+
+  const agregar = useCallback(
+    (producto: ProductoCatalogo) => {
+      registrarAprendizaje("consulta", producto.id);
+      registrarAprendizaje("producto", producto.id);
+      const siguiente = registrarAprendizaje(
+        "categoria",
+        producto.categoria ?? "",
+      );
+      setAprendizaje(siguiente);
+      agregarBase(producto);
+    },
+    [agregarBase],
+  );
+
+  useEffect(() => {
+    setAprendizaje(leerAprendizaje());
+  }, []);
   // E4: favoritos persistidos en el dispositivo.
   const [favoritos, setFavoritos] = useState<string[]>([]);
   const [soloGuardados, setSoloGuardados] = useState(false);
@@ -164,6 +190,10 @@ export function VidrieraCatalogo({
   const [categoriasInteres, setCategoriasInteres] = useState<string[]>([]);
   const [palabrasClaveInteres, setPalabrasClaveInteres] = useState<string[]>([]);
   const [etiquetaInteres, setEtiquetaInteres] = useState<string | null>(null);
+  const [intencionesInteres, setIntencionesInteres] = useState<string[]>([]);
+  const [aprendizaje, setAprendizaje] = useState<AprendizajeLocal>(
+    aprendizajeVacio,
+  );
   // P5c-bis: intereses guardados para la micro-sugerencia.
   const [interesesGuardados, setInteresesGuardados] = useState<string[]>([]);
   // Fase 58: combo abierto en el modal público.
@@ -284,9 +314,14 @@ export function VidrieraCatalogo({
       categorias: categoriasInteres,
       palabrasClave: palabrasClaveInteres,
     });
-    return filtrarPorPromocion(
+    const filtradosBase = filtrarPorPromocion(
       filtrarCatalogo(porInteres, busqueda, categoria),
       filtroRapido,
+    );
+    return ordenarPorAfinidad(
+      filtradosBase,
+      aprendizaje,
+      intencionesInteres,
     );
   }, [
     visibles,
@@ -300,6 +335,8 @@ export function VidrieraCatalogo({
     sinFiltroExplicito,
     contextoCatalogo,
     ocasionSeleccionada,
+    aprendizaje,
+    intencionesInteres,
   ]);
 
   const productosGrupoOcasion = ocasionSeleccionada
@@ -378,11 +415,13 @@ export function VidrieraCatalogo({
     setCategoriasInteres([]);
     setPalabrasClaveInteres([]);
     setEtiquetaInteres(null);
+    setIntencionesInteres([]);
   };
 
   /** Buscar o elegir categoría invalida atajos que podían dejar la grilla vacía. */
   const verTodosOcasion = () => {
     if (!contextoCatalogo.ocasion) return;
+    registrarAprendizaje("ocasion", contextoCatalogo.ocasion.id);
     setOcasionFiltro(contextoCatalogo.ocasion.id);
     irASeccion(SECCIONES_CATALOGO.productos);
   };
@@ -397,21 +436,30 @@ export function VidrieraCatalogo({
   };
 
   const cambiarBusqueda = (valor: string) => {
+    const limpio = valor.trim();
+    if (limpio.length >= 3) {
+      setAprendizaje(registrarAprendizaje("busqueda", limpio));
+    }
     setBusqueda(valor);
     setFiltroRapido(null);
     setSoloGuardados(false);
     setCategoriasInteres([]);
     setPalabrasClaveInteres([]);
     setEtiquetaInteres(null);
+    setIntencionesInteres([]);
   };
 
   const elegirCategoria = (nombre: string | null) => {
+    if (nombre) {
+      setAprendizaje(registrarAprendizaje("categoria", nombre));
+    }
     setCategoria(nombre);
     setFiltroRapido(null);
     setSoloGuardados(false);
     setCategoriasInteres([]);
     setPalabrasClaveInteres([]);
     setEtiquetaInteres(null);
+    setIntencionesInteres([]);
     setMenuCategorias(false);
   };
 
@@ -553,6 +601,36 @@ export function VidrieraCatalogo({
             </span>
           </button>
         ) : null}
+
+        <button
+          type="button"
+          aria-pressed={soloGuardados}
+          onClick={() => {
+            setSoloGuardados((valor) => !valor);
+            setCategoria(null);
+            setFiltroRapido(null);
+            setBusqueda("");
+            setCategoriasInteres([]);
+            setPalabrasClaveInteres([]);
+            setEtiquetaInteres(null);
+            setIntencionesInteres([]);
+            irASeccion(SECCIONES_CATALOGO.productos);
+          }}
+          className={
+            soloGuardados
+              ? "focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-danger bg-danger px-2.5 text-xs font-semibold text-surface"
+              : "focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
+          }
+        >
+          <Heart
+            aria-hidden="true"
+            className={soloGuardados ? "h-4 w-4 fill-current" : "h-4 w-4"}
+          />
+          Guardados
+          <span className="tabular rounded-full bg-surface-2 px-1.5 text-[10px] font-semibold text-ink-3">
+            {favoritos.length}
+          </span>
+        </button>
 
         <button
           type="button"
@@ -794,6 +872,7 @@ export function VidrieraCatalogo({
               setCategoriasInteres([]);
               setPalabrasClaveInteres([]);
               setEtiquetaInteres(null);
+              setIntencionesInteres([]);
             }}
             className="focus-ring rounded-md px-2 py-1 text-sm font-semibold text-accent hover:underline"
           >
@@ -1063,14 +1142,24 @@ export function VidrieraCatalogo({
             setCategoriasInteres(seleccion.categorias);
             setPalabrasClaveInteres(seleccion.palabrasClave);
             setEtiquetaInteres(seleccion.etiqueta);
+            setIntencionesInteres(seleccion.intenciones);
+            for (const categoria of seleccion.categorias) {
+              setAprendizaje(registrarAprendizaje("categoria", categoria));
+            }
+            if (seleccion.etiqueta) {
+              setAprendizaje(
+                registrarAprendizaje("ocasion", seleccion.etiqueta),
+              );
+            }
             setSoloGuardados(false);
             setInteresesAbiertos(false);
             irASeccion(SECCIONES_CATALOGO.productos);
           }}
           onVerTodo={() => {
             setCategoriasInteres([]);
-    setPalabrasClaveInteres([]);
-    setEtiquetaInteres(null);
+            setPalabrasClaveInteres([]);
+            setEtiquetaInteres(null);
+            setIntencionesInteres([]);
             setInteresesAbiertos(false);
             irASeccion(SECCIONES_CATALOGO.productos);
           }}

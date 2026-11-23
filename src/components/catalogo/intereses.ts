@@ -13,8 +13,15 @@ export const MAX_CATEGORIAS = 10;
 export const MAX_TEXTO_INTERES = 200;
 const MAX_CATEGORIA = 40;
 
+export const INTENCIONES_RAPIDAS = [
+  { id: "para-mi", etiqueta: "Para mí", categorias: ["Perfumes", "Ropa", "Accesorios"] },
+  { id: "para-regalar", etiqueta: "Para regalar", categorias: ["Regalos", "Perfumes", "Accesorios", "Juguetes"] },
+  { id: "hogar-familia", etiqueta: "Hogar y familia", categorias: ["Hogar", "Bazar & Hogar", "Blanquería", "Cocina"] },
+] as const;
+
 export interface InteresesComprador {
   categorias: string[];
+  intenciones: string[];
   texto: string;
   actualizadoEn: string | null;
 }
@@ -23,7 +30,7 @@ export interface InteresesComprador {
 export type AlmacenIntereses = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export function interesesVacios(): InteresesComprador {
-  return { categorias: [], texto: "", actualizadoEn: null };
+  return { categorias: [], intenciones: [], texto: "", actualizadoEn: null };
 }
 
 /** Limpia un texto libre: sin control/HTML, espacios colapsados y tope. */
@@ -53,9 +60,21 @@ export function claveCategoria(valor: string | null | undefined): string {
 export function normalizarIntereses(valor: unknown): InteresesComprador {
   if (!valor || typeof valor !== "object") return interesesVacios();
 
-  const fila = valor as { categorias?: unknown; texto?: unknown; actualizadoEn?: unknown };
+  const fila = valor as { categorias?: unknown; intenciones?: unknown; texto?: unknown; actualizadoEn?: unknown };
   const vistos = new Set<string>();
   const categorias: string[] = [];
+  const intencionesValidas = new Set<string>(
+    INTENCIONES_RAPIDAS.map((intencion) => intencion.id),
+  );
+  const intenciones = Array.isArray(fila.intenciones)
+    ? Array.from(
+        new Set(
+          fila.intenciones
+            .map((item) => String(item ?? "").trim().toLowerCase())
+            .filter((item) => intencionesValidas.has(item)),
+        ),
+      ).slice(0, 4)
+    : [];
 
   if (Array.isArray(fila.categorias)) {
     for (const item of fila.categorias) {
@@ -74,12 +93,16 @@ export function normalizarIntereses(valor: unknown): InteresesComprador {
       ? fila.actualizadoEn.trim()
       : null;
 
-  return { categorias, texto, actualizadoEn };
+  return { categorias, intenciones, texto, actualizadoEn };
 }
 
 /** ¿No hay nada guardado? */
 export function interesesVaciosDe(intereses: InteresesComprador): boolean {
-  return intereses.categorias.length === 0 && !intereses.texto;
+  return (
+    intereses.categorias.length === 0 &&
+    intereses.intenciones.length === 0 &&
+    !intereses.texto
+  );
 }
 
 function almacenar(

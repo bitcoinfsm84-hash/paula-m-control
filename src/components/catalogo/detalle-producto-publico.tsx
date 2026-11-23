@@ -12,6 +12,7 @@ import { alternarFavorito, guardarFavoritos, leerFavoritos } from "@/components/
 import { leerIntereses } from "@/components/catalogo/intereses";
 import { registrarFavoritoPublico, favoritoYaContadoEnEsteDispositivo } from "@/lib/favoritosNube";
 import { contarFavoritos } from "@/lib/favoritosContador";
+import { registrarAprendizaje } from "@/lib/aprendizajeLocal";
 import { normalizarGaleria } from "@/lib/galeriaProducto";
 import { problemasProducto } from "@/lib/producto";
 import { SugerenciaDiscreta } from "@/components/catalogo/sugerencia-discreta";
@@ -152,6 +153,13 @@ export function DetalleProductoPublico({
     setFavoritos(leerFavoritos());
     setInteresesGuardados(leerIntereses().categorias);
   }, []);
+
+  useEffect(() => {
+    registrarAprendizaje("producto", producto.id);
+    if (producto.categoria) {
+      registrarAprendizaje("categoria", producto.categoria);
+    }
+  }, [producto.id, producto.categoria]);
 
   // Al cambiar de color, volver a la primera foto de la galería.
   useEffect(() => {
