@@ -60,9 +60,11 @@ test("la promo comparte fila y avisa al vencer para liberar el ancho", () => {
   assert.match(promo, /min-h-0/);
 });
 
-test("la promo prioriza foto, reloj y título, sin Agregar", () => {
-  assert.match(promo, /absolute inset-0/);
-  assert.match(promo, /bg-gradient-to-t/);
+test("la promo presenta foto arriba e información legible abajo", () => {
+  assert.match(promo, /flex h-full min-h-0 flex-col/);
+  assert.match(promo, /flex-\[1\.25\]/);
+  assert.match(promo, /text-ink/);
+  assert.match(promo, /bg-ink/);
   assert.match(promo, /role="timer"/);
   assert.match(promo, /Ver producto/);
   assert.doesNotMatch(promo, /ControlCantidadConsulta|onAgregar/);
@@ -102,10 +104,10 @@ test("las tarjetas del catálogo son más compactas sin perder el marco vertical
   assert.match(vidriera, /gap-y-4/);
 });
 
-test("la oferta relámpago refuerza contraste y separación sobre la foto", () => {
-  assert.match(promo, /from-black\/90 via-black\/35/);
-  assert.match(promo, /text-shadow/);
-  assert.match(promo, /bg-black\/40/);
-  assert.match(promo, /text-white\/85 line-through/);
+test("la oferta relámpago usa texto oscuro sobre superficie y no sobre la foto", () => {
+  assert.match(promo, /bg-surface-2/);
+  assert.match(promo, /text-ink-3 line-through/);
+  assert.match(promo, /bg-ink/);
+  assert.doesNotMatch(promo, /from-black\/90 via-black\/35/);
   assert.match(promoControl, /bg-black\/50/);
 });

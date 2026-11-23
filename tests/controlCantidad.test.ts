@@ -12,6 +12,13 @@ const promo = readFileSync(
   new URL("../src/components/catalogo/promo-relampago.tsx", import.meta.url),
   "utf8",
 );
+const control = readFileSync(
+  new URL(
+    "../src/components/catalogo/control-cantidad-consulta.tsx",
+    import.meta.url,
+  ),
+  "utf8",
+);
 
 test("el control vuelve a Agregar cuando la cantidad llega a cero", () => {
   assert.deepEqual(estadoControlCantidad(0, 5), {
@@ -52,4 +59,10 @@ test("la tarjeta usa el control compartido y la promo ya no muestra Agregar", ()
   assert.doesNotMatch(promo, /ControlCantidadConsulta/);
   assert.doesNotMatch(card, /Trash2/);
   assert.doesNotMatch(promo, /ShoppingBag/);
+});
+
+test("la carga rápida usa un carrito accesible en vez de texto", () => {
+  assert.match(control, /ShoppingBag/);
+  assert.match(control, /ml-auto h-10 w-10/);
+  assert.match(control, /aria-label=\{`Agregar \$\{producto\.nombre\} a la consulta`\}/);
 });
