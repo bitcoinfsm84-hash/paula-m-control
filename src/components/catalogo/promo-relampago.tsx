@@ -156,6 +156,11 @@ export function PromoRelampago({
               </span>
             ))}
           </div>
+          {promo.cuotasCantidad && promo.montoCuota ? (
+            <p className="mt-1 text-[9px] font-medium text-white/85">
+              {promo.cuotasCantidad} cuotas de {precioCatalogo(promo.montoCuota)}
+            </p>
+          ) : null}
           <Link
             href={href}
             onClick={(evento) => {
@@ -257,6 +262,13 @@ export function PromoRelampago({
           </div>
 
           <p className={compacto ? "hidden" : "mt-2 text-xs leading-snug text-ink-2"}>{mensaje}</p>
+
+          {promo.cuotasCantidad && promo.montoCuota ? (
+            <p className={compacto ? "hidden" : "mt-1 text-xs font-medium text-ink-2"}>
+              Plan de la oferta: {promo.cuotasCantidad} cuotas de{" "}
+              {precioCatalogo(promo.montoCuota)}.
+            </p>
+          ) : null}
 
           <div
             className="mt-3 flex flex-wrap items-center gap-2"

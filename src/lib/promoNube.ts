@@ -37,6 +37,11 @@ function numeroONull(valor: unknown): number | null {
   return Number.isFinite(numero) && numero > 0 ? numero : null;
 }
 
+function enteroONull(valor: unknown): number | null {
+  const numero = Number(valor);
+  return Number.isInteger(numero) && numero > 0 ? numero : null;
+}
+
 function esNoSql(error: { code?: string | null; message?: string | null }): boolean {
   const mensaje = String(error.message ?? "").toLowerCase();
   return (
@@ -79,6 +84,8 @@ export async function consultarPromosActivas(
         mensaje: texto(registro.mensaje) ?? "",
         precioPromocional: numeroONull(registro.precio_promocional),
         descuentoPorcentaje: numeroONull(registro.descuento_porcentaje),
+        cuotasCantidad: enteroONull(registro.cuotas_cantidad),
+        montoCuota: numeroONull(registro.monto_cuota),
       });
     }
     return { estado: "ok", promos };
@@ -124,6 +131,8 @@ export async function consultarPromoActiva(
         mensaje: texto(registro.mensaje) ?? "",
         precioPromocional: numeroONull(registro.precio_promocional),
         descuentoPorcentaje: numeroONull(registro.descuento_porcentaje),
+        cuotasCantidad: enteroONull(registro.cuotas_cantidad),
+        montoCuota: numeroONull(registro.monto_cuota),
       },
     };
   } catch (fallo) {
@@ -143,7 +152,7 @@ export async function consultarPromosAdmin(
   try {
     const { data, error } = await cliente
       .from("promociones_relampago")
-      .select("id, negocio_id, producto_id, inicia_en, termina_en, mensaje, activa, orden, precio_promocional, descuento_porcentaje, simultanea")
+      .select("id, negocio_id, producto_id, inicia_en, termina_en, mensaje, activa, orden, precio_promocional, descuento_porcentaje, cuotas_cantidad, monto_cuota, simultanea")
       .eq("negocio_id", negocioId)
       .order("inicia_en", { ascending: true })
       .order("orden", { ascending: true });
@@ -172,6 +181,8 @@ export async function consultarPromosAdmin(
         orden: Number.isFinite(Number(fila.orden)) ? Number(fila.orden) : 0,
         precioPromocional: numeroONull(fila.precio_promocional),
         descuentoPorcentaje: numeroONull(fila.descuento_porcentaje),
+        cuotasCantidad: enteroONull(fila.cuotas_cantidad),
+        montoCuota: numeroONull(fila.monto_cuota),
         simultanea: fila.simultanea === true,
       });
     }
@@ -195,6 +206,8 @@ export async function guardarPromo(params: {
   orden: number;
   precioPromocional?: number | null;
   descuentoPorcentaje?: number | null;
+  cuotasCantidad?: number | null;
+  montoCuota?: number | null;
   simultanea?: boolean;
 }): Promise<{ ok: boolean; noSql?: boolean; error?: string }> {
   const cliente = getSupabaseClient();
@@ -212,6 +225,8 @@ export async function guardarPromo(params: {
       orden: params.orden,
       precio_promocional: params.precioPromocional ?? null,
       descuento_porcentaje: params.descuentoPorcentaje ?? null,
+      cuotas_cantidad: params.cuotasCantidad ?? null,
+      monto_cuota: params.montoCuota ?? null,
       simultanea: params.simultanea === true,
       actualizado_en: new Date().toISOString(),
     });
@@ -242,6 +257,8 @@ export async function actualizarPromo(params: {
   orden: number;
   precioPromocional?: number | null;
   descuentoPorcentaje?: number | null;
+  cuotasCantidad?: number | null;
+  montoCuota?: number | null;
   simultanea?: boolean;
 }): Promise<{ ok: boolean; noSql?: boolean; error?: string }> {
   const cliente = getSupabaseClient();
@@ -261,6 +278,8 @@ export async function actualizarPromo(params: {
         orden: params.orden,
         precio_promocional: params.precioPromocional ?? null,
         descuento_porcentaje: params.descuentoPorcentaje ?? null,
+        cuotas_cantidad: params.cuotasCantidad ?? null,
+        monto_cuota: params.montoCuota ?? null,
         simultanea: params.simultanea === true,
         actualizado_en: new Date().toISOString(),
       })

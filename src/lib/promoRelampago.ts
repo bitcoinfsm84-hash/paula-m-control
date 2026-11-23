@@ -13,6 +13,8 @@ export interface PromoPublica {
   mensaje: string;
   precioPromocional: number | null;
   descuentoPorcentaje: number | null;
+  cuotasCantidad: number | null;
+  montoCuota: number | null;
 }
 
 export interface PromoAdmin {
@@ -26,6 +28,8 @@ export interface PromoAdmin {
   orden: number;
   precioPromocional: number | null;
   descuentoPorcentaje: number | null;
+  cuotasCantidad: number | null;
+  montoCuota: number | null;
   simultanea: boolean;
 }
 
@@ -65,7 +69,10 @@ export function calcularDescuentoPromo(
 
 export function aplicarPromoAProducto(
   producto: ProductoCatalogo,
-  promo: Pick<PromoPublica, "precioPromocional" | "descuentoPorcentaje">,
+  promo: Pick<
+    PromoPublica,
+    "precioPromocional" | "descuentoPorcentaje" | "cuotasCantidad" | "montoCuota"
+  >,
 ): ProductoCatalogo {
   const descuento = calcularDescuentoPromo(
     producto.precio_venta,
@@ -73,7 +80,12 @@ export function aplicarPromoAProducto(
     promo.precioPromocional,
   );
   return descuento
-    ? { ...producto, precio_oferta: descuento.promocional }
+    ? {
+        ...producto,
+        precio_oferta: descuento.promocional,
+        promo_cuotas: promo.cuotasCantidad,
+        promo_monto: promo.montoCuota,
+      }
     : producto;
 }
 

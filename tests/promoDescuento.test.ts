@@ -66,10 +66,14 @@ test("el precio promocional no modifica el precio base", () => {
     mensaje: "",
     precioPromocional: 8000,
     descuentoPorcentaje: 20,
+    cuotasCantidad: 3,
+    montoCuota: 2666.67,
   };
   const aplicado = aplicarPromoAProducto(producto, fila);
   assert.equal(aplicado.precio_venta, 10000);
   assert.equal(aplicado.precio_oferta, 8000);
+  assert.equal(aplicado.promo_cuotas, 3);
+  assert.equal(aplicado.promo_monto, 2666.67);
   assert.equal(producto.precio_oferta, null);
 });
 

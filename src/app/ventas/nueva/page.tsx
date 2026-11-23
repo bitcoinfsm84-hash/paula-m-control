@@ -123,6 +123,7 @@ export default function NuevaVentaPage() {
   const refUrl = searchParams.get("ref");
   const origenRef = esUuid(refUrl) ? refUrl!.trim() : null;
   const precargaHecha = useRef(false);
+  const planPromoAplicado = useRef<string | null>(null);
   const { toast } = useToast();
   // P5 (D2): la dueña puede atribuir la venta a quien la atendió.
   const { acceso, esAdmin, slug } = useAcceso();
@@ -158,6 +159,7 @@ export default function NuevaVentaPage() {
   const [clienteId, setClienteId] = useState("");
   const [buscarCliente, setBuscarCliente] = useState("");
   const [buscarProducto, setBuscarProducto] = useState("");
+  const [buscadorProductosAbierto, setBuscadorProductosAbierto] = useState(false);
   const [items, setItems] = useState<ItemCarrito[]>([]);
   const [montoPrestamo, setMontoPrestamo] = useState("");
   const [interes, setInteres] = useState("0");
@@ -177,6 +179,8 @@ export default function NuevaVentaPage() {
   const [reciboVenta, setReciboVenta] = useState<ReciboConTipo | null>(null);
 
   const esPrestamo = modo === "prestamo";
+  const ventaEnfocada =
+    Boolean(productoIdUrl) && !itemsUrl && !buscadorProductosAbierto;
   const interesNumero = Math.min(999, Math.max(0, numeroDe(interes)));
 
   const cliente = useMemo(
@@ -249,6 +253,29 @@ export default function NuevaVentaPage() {
       }),
     );
   }, [precioOfertaDe, productoPorId, promosVigentes.length]);
+
+  const promoDelPlan = useMemo(() => {
+    if (items.length !== 1) return null;
+    const promo = promosPorProducto.get(items[0].productoId);
+    return promo?.cuotasCantidad && promo.montoCuota ? promo : null;
+  }, [items, promosPorProducto]);
+
+  useEffect(() => {
+    if (!promoDelPlan || planPromoAplicado.current === promoDelPlan.producto.id) {
+      return;
+    }
+    planPromoAplicado.current = promoDelPlan.producto.id;
+    setCantidadCuotas(clampCuotas(promoDelPlan.cuotasCantidad ?? 1));
+    setPlanManual(true);
+    setMontoManual(String(promoDelPlan.montoCuota ?? ""));
+    setUsarPlan(false);
+  }, [promoDelPlan]);
+
+  const quitarPlanPromo = () => {
+    planPromoAplicado.current = null;
+    setPlanManual(false);
+    setMontoManual("");
+  };
 
   const alternarPrecioPromo = (productoId: string) => {
     setItems((actuales) =>
@@ -502,6 +529,25 @@ export default function NuevaVentaPage() {
     total > 0 &&
     cuotas.length > 0 &&
     !hayProblemaStock;
+
+  const motivoNoConfirmar = (() => {
+    if (!clienteId) return "Elegí un cliente en el Paso 1.";
+    if (!esPrestamo && items.length === 0) {
+      return "Agregá al menos un producto a la venta.";
+    }
+    if (!esPrestamo && hayProblemaStock) {
+      return "Revisá el stock: hay cantidades por encima de lo disponible.";
+    }
+    if (base <= 0) {
+      return esPrestamo
+        ? "Ingresá el monto del préstamo."
+        : "El monto de la venta debe ser mayor a cero.";
+    }
+    if (total <= 0 || cuotas.length === 0) {
+      return "Completá el plan de cuotas para poder confirmar.";
+    }
+    return null;
+  })();
 
   const PASOS = [
     { numero: 1, label: "Cliente" },
@@ -919,6 +965,28 @@ export default function NuevaVentaPage() {
                   </Badge>
                 </div>
 
+                {ventaEnfocada ? (
+                  <div className="rounded-md border border-line bg-surface-2/40 px-3 py-3">
+                    <p className="text-sm font-semibold text-ink">
+                      {items[0]?.nombre ?? "Producto precargado"}
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-ink-3">
+                      El catálogo completo queda oculto para cargar esta venta
+                      sin distracciones. Podés volver al precio de lista desde
+                      el ítem de abajo.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setBuscadorProductosAbierto(true)}
+                      className="mt-2 gap-2"
+                      iconLeft={<Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />}
+                    >
+                      Agregar otro producto
+                    </Button>
+                  </div>
+                ) : (
+                  <>
                 <Field label="Buscar producto" htmlFor="buscar-producto">
                   <div className="relative">
                     <Search
@@ -1022,6 +1090,9 @@ export default function NuevaVentaPage() {
                     })}
                   </ul>
                   </div>
+                )}
+
+                </>
                 )}
 
                 <div className="space-y-2">
@@ -1438,6 +1509,24 @@ export default function NuevaVentaPage() {
                   </div>
                 </div>
 
+                {promoDelPlan ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger/30 bg-danger-soft/40 px-3 py-2.5">
+                    <p className="text-sm text-ink">
+                      <span className="font-semibold">Plan de la oferta:</span>{" "}
+                      {promoDelPlan.cuotasCantidad} cuotas de{" "}
+                      {formatMoney(promoDelPlan.montoCuota ?? 0)}.
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={quitarPlanPromo}
+                    >
+                      Usar plan normal
+                    </Button>
+                  </div>
+                ) : null}
+
                 <div className="rounded-md border border-line px-3 py-3">
                   <label className="flex items-center justify-between gap-3">
                     <span className="text-sm font-semibold text-ink">
@@ -1747,6 +1836,21 @@ export default function NuevaVentaPage() {
 
               {paso === 3 ? (
                 <>
+                  {!puedeConfirmar && motivoNoConfirmar ? (
+                    <div
+                      role="status"
+                      className="flex items-start gap-2 rounded-md border border-amber/40 bg-amber-soft/45 px-3 py-2.5 text-left text-sm text-ink"
+                    >
+                      <AlertTriangle
+                        aria-hidden="true"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-amber"
+                      />
+                      <span>
+                        <strong>Para confirmar, falta:</strong>{" "}
+                        {motivoNoConfirmar}
+                      </span>
+                    </div>
+                  ) : null}
                   <Button
                     onClick={confirmarVenta}
                     disabled={!puedeConfirmar || enviando}

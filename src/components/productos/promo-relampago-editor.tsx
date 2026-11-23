@@ -92,6 +92,8 @@ export function PromoRelampagoEditor({
   const [mensajeAutomatico, setMensajeAutomatico] = useState(true);
   const [descuentoPorcentaje, setDescuentoPorcentaje] = useState("");
   const [precioPromocional, setPrecioPromocional] = useState("");
+  const [cuotasPromo, setCuotasPromo] = useState("");
+  const [montoCuotaPromo, setMontoCuotaPromo] = useState("");
   const [simultanea, setSimultanea] = useState(false);
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [buscarProducto, setBuscarProducto] = useState("");
@@ -137,6 +139,12 @@ export function PromoRelampagoEditor({
     Number(descuentoPorcentaje) || null,
     Number(precioPromocional) || null,
   );
+  const cuotasNumero = Math.max(
+    0,
+    Math.min(48, Math.trunc(Number(cuotasPromo) || 0)),
+  );
+  const montoCuotaNumero = Math.max(0, Number(montoCuotaPromo) || 0);
+  const totalPlanPromo = cuotasNumero * montoCuotaNumero;
 
   const cargar = useCallback(async () => {
     if (!esAdmin || !negocioId) return;
@@ -174,6 +182,8 @@ export function PromoRelampagoEditor({
     setMensaje(mensajePromoSugerido(dias));
     setDescuentoPorcentaje("");
     setPrecioPromocional("");
+    setCuotasPromo("");
+    setMontoCuotaPromo("");
     setSimultanea(false);
     setError("");
     setProductoId(elegibles[0]?.id ?? "");
@@ -190,6 +200,12 @@ export function PromoRelampagoEditor({
     );
     setPrecioPromocional(
       promo.precioPromocional ? String(promo.precioPromocional) : "",
+    );
+    setCuotasPromo(
+      promo.cuotasCantidad ? String(promo.cuotasCantidad) : "",
+    );
+    setMontoCuotaPromo(
+      promo.montoCuota ? String(promo.montoCuota) : "",
     );
     setSimultanea(promo.simultanea);
     setBuscarProducto("");
@@ -222,6 +238,15 @@ export function PromoRelampagoEditor({
       });
       return;
     }
+    if ((cuotasNumero > 0) !== (montoCuotaNumero > 0)) {
+      toast({
+        title: "Completá el plan de cuotas",
+        description:
+          "Ingresá cantidad de cuotas y monto por cuota, o dejá ambos vacíos.",
+        tone: "error",
+      });
+      return;
+    }
 
     setGuardando(true);
     setError("");
@@ -242,6 +267,8 @@ export function PromoRelampagoEditor({
           orden,
           precioPromocional: descuentoVista.promocional,
           descuentoPorcentaje: descuentoVista.porcentaje,
+          cuotasCantidad: cuotasNumero || null,
+          montoCuota: montoCuotaNumero || null,
           simultanea,
         })
       : await guardarPromo({
@@ -255,6 +282,8 @@ export function PromoRelampagoEditor({
           orden,
           precioPromocional: descuentoVista.promocional,
           descuentoPorcentaje: descuentoVista.porcentaje,
+          cuotasCantidad: cuotasNumero || null,
+          montoCuota: montoCuotaNumero || null,
           simultanea,
         });
     setGuardando(false);
@@ -350,9 +379,10 @@ export function PromoRelampagoEditor({
         {noSql ? (
           <p className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-amber">
             Aplicá las migraciones{" "}
-            <code>20270115000000_promo_cola.sql</code> y{" "}
-            <code>20270116000000_promo_descuento_simultaneas.sql</code> en
-            Supabase para habilitar la cola y los descuentos. Mientras tanto, el
+            <code>20270115000000_promo_cola.sql</code>,{" "}
+            <code>20270116000000_promo_descuento_simultaneas.sql</code> y{" "}
+            <code>20270117000000_promo_cuotas.sql</code> en Supabase para
+            habilitar la cola, los descuentos y las cuotas. Mientras tanto, el
             catálogo sigue funcionando sin este cuadro.
           </p>
         ) : null}
@@ -592,6 +622,59 @@ export function PromoRelampagoEditor({
                         descuentoVista.promocional,
                       )} · -${descuentoVista.porcentaje}% OFF`
                     : "Completá uno de los dos; el otro se calcula solo."}
+                </p>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label className="text-xs font-medium text-ink-2">
+                    Cuotas de la oferta{" "}
+                    <span className="font-normal text-ink-3">(opcional)</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="48"
+                      step="1"
+                      value={cuotasPromo}
+                      onChange={(evento) => {
+                        const valor = evento.target.value;
+                        setCuotasPromo(valor);
+                        const numero = Math.trunc(Number(valor) || 0);
+                        if (numero > 0 && descuentoVista) {
+                          setMontoCuotaPromo(
+                            String(
+                              Math.round(
+                                (descuentoVista.promocional / numero) * 100,
+                              ) / 100,
+                            ),
+                          );
+                        }
+                      }}
+                      disabled={cargando || guardando}
+                      placeholder="Ej. 3"
+                      className="focus-ring mt-1 min-h-[44px] w-full rounded-md border border-line bg-surface px-3 text-sm text-ink"
+                    />
+                  </label>
+                  <label className="text-xs font-medium text-ink-2">
+                    Monto por cuota
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={montoCuotaPromo}
+                      onChange={(evento) =>
+                        setMontoCuotaPromo(evento.target.value)
+                      }
+                      disabled={cargando || guardando}
+                      placeholder="Ej. 28333"
+                      className="focus-ring mt-1 min-h-[44px] w-full rounded-md border border-line bg-surface px-3 text-sm text-ink"
+                    />
+                  </label>
+                </div>
+                <p className="text-xs text-ink-3">
+                  {cuotasNumero > 0 && montoCuotaNumero > 0
+                    ? `${cuotasNumero} cuotas de ${precioCatalogo(
+                        montoCuotaNumero,
+                      )} = ${precioCatalogo(totalPlanPromo)}`
+                    : "Opcional: si no cargás cuotas, la venta usa el plan normal."}
                 </p>
 
                 <label className="flex items-start gap-2 rounded-md border border-line bg-surface-2/40 px-2.5 py-2 text-xs text-ink-2">
