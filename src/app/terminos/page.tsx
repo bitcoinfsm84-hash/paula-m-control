@@ -67,7 +67,7 @@ export default function TerminosPage() {
         {
           titulo: "Planes, prueba y saldo",
           parrafos: [
-            "El período de prueba es de 45 días. Los planes Emprendedor, Equipo y Mayorista tienen límites de equipo y un precio mensual en pesos argentinos que se muestra en “Mi suscripción”.",
+            "El período de prueba es de 15 días. Al finalizar, si no se contrata un plan, la cuenta queda en modo lectura: podés ver tus datos pero no registrar clientes, ventas ni cobros hasta regularizar la suscripción. Los planes Emprendedor, Equipo y Mayorista tienen límites de equipo y un precio mensual en pesos argentinos que se muestra en “Mi suscripción”.",
             "El saldo prepago se carga por transferencia y se acredita contra comprobante. No hay débito automático ni cobro con tarjeta dentro de la App. La falta de saldo o el vencimiento pueden bloquear el uso, sin perjuicio de los derechos que correspondan.",
             "Los precios, límites y condiciones pueden actualizarse. La versión vigente y el detalle aplicable se muestran en la App antes de contratar o recargar.",
           ],

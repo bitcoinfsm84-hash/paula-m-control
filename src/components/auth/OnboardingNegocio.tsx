@@ -22,6 +22,8 @@ import {
   mensajeExitoAlta,
 } from "@/lib/onboarding";
 import { cerrarSesionCompleta } from "@/lib/sesionSalida";
+import { leerBorrador, limpiarBorrador } from "@/lib/solicitudAcceso";
+import { vincularSolicitudNube } from "@/lib/solicitudAccesoNube";
 import { useAcceso } from "./AccesoProvider";
 
 /**
@@ -60,6 +62,16 @@ export function OnboardingNegocio() {
   const slugDescribedBy = errorSlug
     ? "onboarding-slug-error"
     : "onboarding-slug-hint";
+
+  // Prellena con lo que la persona cargó en /registro (si existe en este
+  // dispositivo). El nombre del negocio se puede ajustar antes de crear.
+  React.useEffect(() => {
+    const borrador = leerBorrador();
+    if (!borrador) return;
+    setNombre((actual) => actual || borrador.negocioNombre);
+    setTelefono((actual) => actual || borrador.whatsapp);
+    setSlug((actual) => actual || sugerirSlug(borrador.negocioNombre));
+  }, []);
 
   function cambiarNombre(valor: string) {
     setNombre(valor);
@@ -147,11 +159,17 @@ export function OnboardingNegocio() {
         tone: "success",
       });
 
+      // La solicitud ya cumplió su función: se ata a la cuenta y se limpia.
+      const borrador = leerBorrador();
+      limpiarBorrador();
+      if (borrador?.idNube) void vincularSolicitudNube(borrador.idNube);
+
       // Relee el acceso (el trigger ya creó la membresía admin) y recién ahí
       // recarga para abrir el dashboard con el negocio nuevo. Si la recarga
       // tarda, el formulario queda bloqueado para no crear dos negocios.
       await refrescar();
-      window.location.href = "/";
+      window.location.href =
+        window.location.pathname + window.location.search || "/";
     } catch (fallo) {
       setErrorGeneral(
         fallo instanceof Error && fallo.message.trim()

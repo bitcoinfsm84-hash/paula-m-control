@@ -1,0 +1,208 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { ArrowRight, Check } from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  DESCUENTO_POR_DURACION,
+  DURACIONES_PLAN,
+  etiquetaDuracion,
+  MESES_POR_DURACION,
+  precioPeriodo,
+  type DuracionPlan,
+  type PlanComercial,
+} from "@/lib/planesComerciales";
+import { formatMoney } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+/**
+ * Tarjetas de plan con selector de plazo.
+ *
+ * El precio sale del plan vigente (base + períodos); el CTA lleva a
+ * `/suscripcion?plan=<id>&dias=<n>` para contratar/pagar o canjear un código.
+ * La prueba de 15 días sigue disponible como acción secundaria.
+ */
+export function PlanesLanding({
+  planes,
+  capacidades,
+}: {
+  planes: readonly PlanComercial[];
+  capacidades: readonly string[];
+}) {
+  const [duracion, setDuracion] = useState<DuracionPlan>(30);
+
+  return (
+    <div>
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-2">
+          Plazo
+        </p>
+        <div
+          role="group"
+          aria-label="Elegir plazo del plan"
+          className="flex flex-wrap gap-1.5"
+        >
+          {DURACIONES_PLAN.map((dias) => {
+            const activo = duracion === dias;
+            const descuento = DESCUENTO_POR_DURACION[dias];
+            return (
+              <button
+                key={dias}
+                type="button"
+                aria-pressed={activo}
+                onClick={() => setDuracion(dias)}
+                className={cn(
+                  "focus-ring min-h-[40px] rounded-full border px-3 text-xs font-medium transition",
+                  activo
+                    ? "border-ink bg-ink text-paper"
+                    : "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink",
+                )}
+              >
+                {etiquetaDuracion(dias)}
+                {descuento > 0 ? (
+                  <span
+                    className={cn(
+                      "ml-1.5 rounded-full px-1.5 py-0.5 text-[10px]",
+                      activo
+                        ? "bg-paper/20 text-paper"
+                        : "bg-accent-soft text-accent",
+                    )}
+                  >
+                    -{Math.round(descuento * 100)}%
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div
+        className={cn(
+          "mt-6 grid gap-4 lg:gap-6 lg:pt-8",
+          planes.length >= 3
+            ? "md:grid-cols-3"
+            : planes.length === 2
+              ? "md:grid-cols-2"
+              : "md:grid-cols-1",
+        )}
+      >
+        {planes.map((plan) => {
+          const precio = precioPeriodo(plan, duracion);
+          const meses = MESES_POR_DURACION[duracion];
+          const porMes = Math.round(precio / meses);
+          const descuento = DESCUENTO_POR_DURACION[duracion];
+
+          return (
+            <article
+              key={plan.id}
+              className={cn(
+                "relative flex flex-col rounded-lg border bg-surface p-5 md:p-4 lg:p-6",
+                plan.destacado
+                  ? "plan-card-forward border-accent/60 lg:z-10 lg:-my-6"
+                  : "plan-card border-line hover:border-line-strong focus-within:border-line-strong dark:border-line-strong",
+              )}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="font-display text-title text-ink md:text-h2 lg:text-title">
+                    {plan.nombre}
+                  </h3>
+                  <p className="mt-1 text-xs font-medium text-ink-2">
+                    {plan.para}
+                  </p>
+                </div>
+                {plan.destacado ? (
+                  <Badge stamp tone="accent" tilt className="shrink-0">
+                    Recomendado
+                  </Badge>
+                ) : null}
+              </div>
+
+              <p className="mt-4 flex flex-wrap items-baseline gap-1.5">
+                <span className="amount text-[2rem] text-ink md:text-[1.6rem] lg:text-[2rem]">
+                  {formatMoney(precio)}
+                </span>
+                <span className="text-xs text-ink-2">
+                  /{duracion} días
+                </span>
+              </p>
+              <p className="text-xs text-ink-2">
+                {descuento > 0
+                  ? `Equivale a ${formatMoney(porMes)}/mes · ${Math.round(
+                      descuento * 100,
+                    )}% off`
+                  : "Precio mensual por negocio"}
+              </p>
+
+              <dl className="mt-4 grid gap-1.5 border-t border-line pt-4 text-sm md:text-xs lg:text-sm">
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-ink-2">Empleadas</dt>
+                  <dd className="tabular font-semibold text-ink">
+                    {plan.limiteEmpleados}
+                  </dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-ink-2">Revendedoras</dt>
+                  <dd className="tabular font-semibold text-ink">
+                    {plan.limiteRevendedores}
+                  </dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-ink-2">Plazo</dt>
+                  <dd className="font-semibold text-ink">
+                    {etiquetaDuracion(duracion)}
+                  </dd>
+                </div>
+              </dl>
+
+              <ul className="mt-4 flex-1 space-y-1.5 border-t border-line pt-4 text-sm md:text-xs lg:text-sm">
+                {capacidades.map((capacidad) => (
+                  <li key={capacidad} className="flex items-start gap-2">
+                    <Check
+                      aria-hidden="true"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+                      strokeWidth={2}
+                    />
+                    <span className="text-ink-2">{capacidad}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-5 space-y-2">
+                <Link
+                  href={`/suscripcion?plan=${encodeURIComponent(
+                    plan.id,
+                  )}&dias=${duracion}`}
+                  className={cn(
+                    buttonVariants({
+                      variant: plan.destacado ? "primary" : "outline",
+                      size: "md",
+                    }),
+                    "w-full gap-2",
+                  )}
+                >
+                  Contratar y pagar
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="h-4 w-4"
+                    strokeWidth={1.9}
+                  />
+                </Link>
+                <Link
+                  href="/registro"
+                  className="focus-ring inline-flex min-h-[40px] w-full items-center justify-center rounded-md text-xs font-semibold text-ink-2 underline-offset-4 hover:text-ink hover:underline"
+                >
+                  Probar 15 días gratis
+                </Link>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

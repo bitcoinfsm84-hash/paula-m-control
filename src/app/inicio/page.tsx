@@ -3,121 +3,250 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Banknote,
-  CalendarClock,
+  CalendarCheck,
   Check,
+  ChevronDown,
+  Download,
+  FileSpreadsheet,
+  LockKeyhole,
   MessageCircle,
-  Sparkles,
+  ReceiptText,
+  ShieldCheck,
   Store,
   Users,
-  Wallet,
+  WifiOff,
   type LucideIcon,
 } from "lucide-react";
 
 import { BrandMark } from "@/components/layout/brand-mark";
+import { PlanesLanding } from "@/components/landing/planes-landing";
+import { VideoYouTube } from "@/components/contenido/video-youtube";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { leerVideoLandingPublico } from "@/lib/contenidoLandingPublico";
+import { formatMoney } from "@/lib/format";
+import { combinarPlanes, DIAS_PRUEBA } from "@/lib/planesComerciales";
+import { leerPlanesPublicos } from "@/lib/planesPublicosNube";
 import { cn } from "@/lib/utils";
 
+/**
+ * Landing pública de Paula M control.
+ *
+ * Tesis: no es un anotador, es el mostrador completo de la boutique en una PWA
+ * que publica, comparte, cobra y cierra caja. La página recorre ese circuito en
+ * orden (catálogo → link de venta → cobro → comisión → cierre) en vez de listar
+ * features sueltas.
+ *
+ * Los precios salen de `planesComerciales` (fuente única) y se formatean con
+ * `formatMoney`; no se escriben montos a mano. La estética es la del sistema
+ * "Libreta": papel, tinta, un solo acento y sellos de estado.
+ */
+
 export const metadata: Metadata = {
-  title: "Paula M control — El sistema operativo de las boutiques",
+  title: "Paula M control — PWA de ventas y cobros para boutiques",
   description:
-    "Catálogo público, cuotas, clientes, equipo y cierre de caja en una sola libreta. Vendé a crédito con orden y probá 45 días gratis.",
+    "Catálogo vivo con ofertas relámpago, link de venta por WhatsApp, cuotas, comisiones, cierre de caja con Bóveda y modo offline. 15 días gratis.",
   alternates: { canonical: "/inicio" },
   openGraph: {
-    title: "Paula M control — El sistema operativo de las boutiques",
+    title: "Paula M control — PWA de ventas y cobros para boutiques",
     description:
-      "Catálogo público, cuotas, clientes, equipo y cierre de caja en una sola libreta. Probá 45 días gratis.",
+      "Publicá, compartí, cobrá y cerrá caja desde el celular. Catálogo vivo, link de venta por WhatsApp, comisiones y Bóveda. 15 días gratis.",
     type: "website",
     siteName: "Paula M control",
     locale: "es_AR",
   },
   twitter: {
     card: "summary",
-    title: "Paula M control — El sistema operativo de las boutiques",
+    title: "Paula M control — PWA de ventas y cobros para boutiques",
     description:
-      "Catálogo público, cuotas, clientes, equipo y cierre de caja en una sola libreta. Probá 45 días gratis.",
+      "Catálogo vivo, link de venta por WhatsApp, cuotas, comisiones y cierre de caja. 15 días gratis.",
   },
 };
 
-interface Feature {
+/**
+ * Los precios y el video se leen en cada request: si Superadmin cambia un plan
+ * o el video, la próxima visita ya lo ve. Sin caché estática de la landing.
+ */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+
+/* -------------------------------------------------------------------------- */
+/* Datos de la página                                                        */
+/* -------------------------------------------------------------------------- */
+
+const PRUEBAS_HERO = [
+  "Funciona sin señal",
+  "Se instala como app",
+  "Cada negocio aislado",
+  "Sin comisión por venta",
+] as const;
+
+const PASOS: ReadonlyArray<{
+  numero: string;
+  titulo: string;
+  texto: string;
+}> = [
+  {
+    numero: "01",
+    titulo: "Cargás el catálogo",
+    texto:
+      "Fotos, SKU, costo y plan de cuotas. Si ya tenés una planilla, la importás en Excel o CSV.",
+  },
+  {
+    numero: "02",
+    titulo: "Se publica",
+    texto:
+      "Link público con tu vidriera. Calendario estacional y ofertas relámpago de 1 a 7 días.",
+  },
+  {
+    numero: "03",
+    titulo: "Se comparte",
+    texto:
+      "Cada persona comparte con su link: el mensaje lleva precio, cuotas y la venta precargada.",
+  },
+  {
+    numero: "04",
+    titulo: "Se cobra",
+    texto:
+      "Cuotas del día y vencidas, pago parcial y recibo listo para mandar por WhatsApp.",
+  },
+  {
+    numero: "05",
+    titulo: "Se cierra",
+    texto:
+      "Caja del día con diferencia, Bóveda con PIN y las comisiones del equipo.",
+  },
+] as const;
+
+const CAPACIDADES_INCLUIDAS = [
+  "Catálogo público y ofertas",
+  "Link de venta por WhatsApp",
+  "Cuotas, cobros y recibos",
+  "Comisiones y cierre de caja",
+] as const;
+
+/** Duración de cada período de facturación del plan. */
+const DIAS_PERIODO = 30;
+
+interface FilaRol {
+  capacidad: string;
+  duena: string;
+  empleada: string;
+  revendedora: string;
+}
+
+const FILAS_ROLES: readonly FilaRol[] = [
+  {
+    capacidad: "Catálogo",
+    duena: "Edita",
+    empleada: "Edita, sin costo",
+    revendedora: "Solo lectura",
+  },
+  {
+    capacidad: "Costo y margen",
+    duena: "Ve",
+    empleada: "—",
+    revendedora: "—",
+  },
+  {
+    capacidad: "Clientes",
+    duena: "Todos",
+    empleada: "Todos",
+    revendedora: "Solo los suyos",
+  },
+  {
+    capacidad: "Ventas y cobros",
+    duena: "Todos",
+    empleada: "Todos",
+    revendedora: "Solo las suyas",
+  },
+  {
+    capacidad: "Ofertas y combos",
+    duena: "Sí",
+    empleada: "Combos",
+    revendedora: "—",
+  },
+  {
+    capacidad: "Caja y Bóveda",
+    duena: "Sí",
+    empleada: "—",
+    revendedora: "—",
+  },
+  {
+    capacidad: "Rendimiento y comisión",
+    duena: "Liquidaciones",
+    empleada: "—",
+    revendedora: "Su comisión",
+  },
+] as const;
+
+const OFFLINE: ReadonlyArray<{
   icon: LucideIcon;
   titulo: string;
   texto: string;
-}
+}> = [
+  {
+    icon: WifiOff,
+    titulo: "Sigue sin señal",
+    texto:
+      "La libreta vive en el dispositivo: si se corta internet, seguís viendo y cargando. Al volver, sincroniza.",
+  },
+  {
+    icon: Download,
+    titulo: "Se instala como app",
+    texto:
+      "Es una PWA: la agregás a la pantalla de inicio y abre como una app, sin tienda de aplicaciones.",
+  },
+  {
+    icon: ShieldCheck,
+    titulo: "Cada negocio aislado",
+    texto:
+      "RLS por negocio: tus clientas, tus ventas y tus números no se mezclan con los de otro local.",
+  },
+  {
+    icon: FileSpreadsheet,
+    titulo: "Tus datos salen",
+    texto:
+      "Exportá el catálogo a Excel o CSV cuando quieras. Lo cargado es tuyo, no queda encerrado.",
+  },
+] as const;
 
-const FEATURES: readonly Feature[] = [
+const FAQ: ReadonlyArray<{ pregunta: string; respuesta: string }> = [
   {
-    icon: Store,
-    titulo: "Catálogo público",
-    texto:
-      "Tu vidriera en un link. Fotos, precios, SKU y consulta directo por WhatsApp, sin que la clienta cree una cuenta.",
+    pregunta: "¿Funciona si me quedo sin internet?",
+    respuesta:
+      "Sí, con la app ya abierta: la libreta vive en el dispositivo y podés seguir viendo y cargando. Cuando vuelve la señal, sincroniza sola.",
   },
   {
-    icon: CalendarClock,
-    titulo: "Gestión de cuotas",
-    texto:
-      "Cobros del día, vencidas y próximas en una sola pantalla. Registrás el pago y el recibo queda listo.",
+    pregunta: "¿Puedo pasar mi catálogo actual?",
+    respuesta:
+      "Sí. Importás un Excel o CSV con nombre, SKU, precios, stock y plan de cuotas. Si algo no cierra, la app te muestra la fila exacta antes de escribir nada.",
   },
   {
-    icon: Users,
-    titulo: "Roles de empleados",
-    texto:
-      "Dueña, empleada y revendedora con permisos claros. Cada una ve lo que necesita para trabajar.",
+    pregunta: "¿Cómo se paga?",
+    respuesta:
+      "Por transferencia, con saldo prepago. No pedimos tarjeta ni débito automático. La prueba es de 15 días y después pagás mes a mes, sin permanencia.",
   },
   {
-    icon: Banknote,
-    titulo: "Cierre de caja",
-    texto:
-      "Arqueo diario, historial y balance. Sabés cuánto entró, cuánto falta cobrar y cómo viene el mes.",
+    pregunta: "¿Qué pasa cuando terminan los 15 días?",
+    respuesta:
+      "La cuenta queda en modo lectura: podés ver tus clientes, ventas y catálogo, pero no registrar movimientos hasta activar un plan. No se borra nada.",
   },
-];
+  {
+    pregunta: "¿Qué pasa si crece mi equipo?",
+    respuesta:
+      "Cambiás al plan que tenga el tope que necesitás. Todos los planes usan el mismo sistema: cambia cuántas empleadas y revendedoras podés sumar.",
+  },
+  {
+    pregunta: "¿Quién ve mis números?",
+    respuesta:
+      "Solo tu cuenta. Cada negocio queda aislado por RLS; el soporte entra únicamente con tu aprobación y queda registrado en tu perfil.",
+  },
+] as const;
 
-interface Plan {
-  nombre: string;
-  para: string;
-  precio: string;
-  bullets: readonly string[];
-  destacado?: boolean;
-}
-
-const PLANES: readonly Plan[] = [
-  {
-    nombre: "Emprendedor",
-    para: "Para arrancar sola",
-    precio: "$ 7.000",
-    bullets: [
-      "1 local con tu catálogo público",
-      "Hasta 1 empleada",
-      "Cuotas, cobros y cierre de caja",
-      "Recordatorios por WhatsApp",
-    ],
-  },
-  {
-    nombre: "Equipo",
-    para: "Para el local con equipo",
-    precio: "$ 15.000",
-    bullets: [
-      "Hasta 3 empleadas",
-      "Hasta 2 revendedoras",
-      "Roles y permisos por persona",
-      "Todo lo del plan Emprendedor",
-    ],
-    destacado: true,
-  },
-  {
-    nombre: "Mayorista",
-    para: "Para vender al por mayor",
-    precio: "$ 30.000",
-    bullets: [
-      "Hasta 8 empleadas",
-      "Hasta 5 revendedoras",
-      "Todo lo del plan Equipo",
-      "Acompañamiento prioritario",
-    ],
-  },
-];
+/* -------------------------------------------------------------------------- */
+/* Piezas                                                                    */
+/* -------------------------------------------------------------------------- */
 
 function BotonPrincipal({
   href,
@@ -140,7 +269,119 @@ function BotonPrincipal({
   );
 }
 
-export default function InicioPage() {
+/**
+ * La pila del mostrador: tres artefactos reales del producto (ficha de
+ * catálogo, mensaje de WhatsApp con link de venta y cierre de caja) apoyados
+ * uno sobre otro. Es la firma visual de la landing y reemplaza al dashboard
+ * genérico. Los datos son de ejemplo y están rotulados.
+ */
+function PilaDelMostrador() {
+  return (
+    <div className="relative mx-auto w-full max-w-full pr-3 pb-3 sm:max-w-sm">
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 translate-x-3 translate-y-3 rounded-lg border border-line bg-accent-soft/40"
+      />
+
+      <div className="relative space-y-3">
+        {/* 1. Ficha del catálogo público */}
+        <article className="surface -rotate-[1.2deg] p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="eyebrow">Catálogo público</p>
+              <p className="mt-1 truncate font-display text-h2 text-ink">
+                Conjunto de lino
+              </p>
+              <p className="text-sm text-ink-2">Ropa · CON-014</p>
+            </div>
+            <Badge stamp tone="amber" tilt className="shrink-0">
+              Oferta
+            </Badge>
+          </div>
+
+          <div className="mt-3 flex items-end justify-between gap-3 border-t border-line pt-3">
+            <div>
+              <p className="amount text-[1.6rem] text-ink">
+                {formatMoney(48_900)}
+              </p>
+              <p className="text-xs text-ink-2">
+                3 cuotas de {formatMoney(17_900)}
+              </p>
+            </div>
+            <p className="text-right text-[11px] font-semibold uppercase tracking-[0.1em] text-amber">
+              Quedan 2 días
+            </p>
+          </div>
+        </article>
+
+        {/* 2. Mensaje de WhatsApp con el link de venta */}
+        <article className="ml-5 rotate-[0.8deg] rounded-lg border border-line bg-surface-2/80 p-4 shadow-paper">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-2">
+            WhatsApp · Sofía, revendedora
+          </p>
+          <p className="mt-2 text-sm text-ink">
+            “Hola Pau, ¿me guardás el conjunto en 3 cuotas?”
+          </p>
+          <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-accent">
+            <MessageCircle
+              aria-hidden="true"
+              className="h-3.5 w-3.5"
+              strokeWidth={1.9}
+            />
+            Link de venta con su ref, listo para cargar
+          </p>
+        </article>
+
+        {/* 3. Cierre de caja */}
+        <article className="surface rotate-[0.6deg] p-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="eyebrow">Cierre del día</p>
+            <Badge stamp tone="accent" tilt>
+              Cerrado
+            </Badge>
+          </div>
+
+          <dl className="mt-3 space-y-1.5 text-sm">
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-ink-2">Cobrado</dt>
+              <dd className="tabular font-semibold text-ink">
+                {formatMoney(184_500)}
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-ink-2">Efectivo en caja</dt>
+              <dd className="tabular font-semibold text-ink">
+                {formatMoney(184_500)}
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3 border-t border-line pt-1.5">
+              <dt className="text-ink-2">Diferencia</dt>
+              <dd className="tabular font-semibold text-accent">
+                {formatMoney(0)}
+              </dd>
+            </div>
+          </dl>
+        </article>
+      </div>
+
+      <p className="mt-4 text-center text-[11px] text-ink-2">
+        Ejemplo con datos ficticios.
+      </p>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Página                                                                    */
+/* -------------------------------------------------------------------------- */
+
+export default async function InicioPage() {
+  const [planesNube, videoId] = await Promise.all([
+    leerPlanesPublicos(),
+    leerVideoLandingPublico(),
+  ]);
+  const planes = combinarPlanes(planesNube);
+
   return (
     <div className="relative pb-2">
       {/* Textura de libreta muy sutil, solo decorativa. */}
@@ -162,6 +403,18 @@ export default function InicioPage() {
           </Link>
 
           <nav aria-label="Acceso" className="flex items-center gap-1.5">
+            <a
+              href="#como-funciona"
+              className="focus-ring hidden min-h-[44px] items-center rounded-md px-3 text-sm font-semibold text-ink-2 hover:text-ink md:inline-flex"
+            >
+              Cómo funciona
+            </a>
+            <a
+              href="#precios"
+              className="focus-ring hidden min-h-[44px] items-center rounded-md px-3 text-sm font-semibold text-ink-2 hover:text-ink sm:inline-flex"
+            >
+              Precios
+            </a>
             <Link
               href="/login"
               className="focus-ring inline-flex min-h-[44px] items-center rounded-md px-3 text-sm font-semibold text-ink-2 hover:text-ink"
@@ -172,38 +425,32 @@ export default function InicioPage() {
               href="/registro"
               className="focus-ring hidden min-h-[44px] items-center rounded-md bg-accent px-3 text-sm font-semibold text-surface hover:bg-accent-ink sm:inline-flex"
             >
-              Crear cuenta
+              Probar {DIAS_PRUEBA} días
             </Link>
           </nav>
         </header>
 
+        {/* HERO ------------------------------------------------------------ */}
         <section
           aria-labelledby="hero-titulo"
-          className="grid gap-10 pt-10 sm:pt-14 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-center lg:gap-14 lg:pt-20"
+          className="grid gap-12 pt-8 sm:pt-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center lg:gap-14 lg:pt-20"
         >
           <div className="motion-safe:animate-rise">
-            <p className="eyebrow flex items-center gap-2">
-              <Sparkles
-                aria-hidden="true"
-                className="h-3.5 w-3.5 text-accent"
-                strokeWidth={1.75}
-              />
-              Software para boutiques
-            </p>
             <h1
               id="hero-titulo"
-              className="mt-4 max-w-3xl font-display text-display-sm text-ink text-balance sm:text-display"
+              className="max-w-3xl font-display text-display-sm text-ink text-balance sm:text-display"
             >
-              El sistema operativo de las boutiques
+              Tu boutique, de la vidriera al cierre de caja.
             </h1>
             <p className="mt-5 max-w-prose text-body text-ink-2">
-              Catálogo, cuotas, clientes, equipo y caja en una sola libreta.
-              Vendé a crédito con orden, compartí tu vidriera por WhatsApp y
-              cerrá el día sin planillas.
+              Publicá el catálogo, compartí un link de venta por WhatsApp, cobrá
+              las cuotas y cerrá la caja con tu equipo y sus comisiones. Si se
+              corta la señal, seguís.
             </p>
+
             <div className="mt-7 flex flex-col gap-2 sm:flex-row">
               <BotonPrincipal href="/registro">
-                Crear mi cuenta gratis
+                Empezar {DIAS_PRUEBA} días gratis
               </BotonPrincipal>
               <Link
                 href="/demo"
@@ -212,224 +459,594 @@ export default function InicioPage() {
                   "w-full gap-2 sm:w-auto",
                 )}
               >
-                Ver demo interactiva
+                Ver la demo
               </Link>
             </div>
-            <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
-              <span className="inline-flex items-center gap-1.5">
-                <Check
-                  aria-hidden="true"
-                  className="h-3.5 w-3.5 text-accent"
-                  strokeWidth={2}
-                />
-                45 días gratis
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Check
-                  aria-hidden="true"
-                  className="h-3.5 w-3.5 text-accent"
-                  strokeWidth={2}
-                />
-                Sin tarjeta
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Check
-                  aria-hidden="true"
-                  className="h-3.5 w-3.5 text-accent"
-                  strokeWidth={2}
-                />
-                Tus datos, tuyos
-              </span>
+
+            <p className="mt-3 text-xs text-ink-2">
+              Sin tarjeta · Sin comisión por venta · Hecho en Argentina
             </p>
+
+            <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-ink-2">
+              {PRUEBAS_HERO.map((prueba) => (
+                <li key={prueba} className="inline-flex items-center gap-1.5">
+                  <Check
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 text-accent"
+                    strokeWidth={2}
+                  />
+                  {prueba}
+                </li>
+              ))}
+            </ul>
           </div>
 
-          <div className="relative mx-auto w-full max-w-sm motion-safe:animate-rise motion-safe:[animation-delay:120ms]">
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 translate-x-3 translate-y-3 rounded-lg border border-line bg-accent-soft/50"
-            />
-            <div className="relative rounded-lg border border-line bg-surface p-5 shadow-paper sm:p-6">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="eyebrow">Hoy</p>
-                  <p className="mt-1 text-xs text-ink-3">Vista de ejemplo</p>
-                </div>
-                <Badge stamp tone="accent">
-                  Al día
-                </Badge>
-              </div>
-
-              <p className="amount mt-5 text-[2.4rem] text-ink">
-                $ 42.500
-              </p>
-              <p className="text-sm text-ink-3">a cobrar en 6 cuotas</p>
-
-              <ul className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
-                {[
-                  ["Marta G.", "$ 9.800"],
-                  ["Lucía P.", "$ 12.300"],
-                  ["Sofía R.", "$ 20.400"],
-                ].map(([nombre, monto]) => (
-                  <li
-                    key={nombre}
-                    className="flex items-center justify-between gap-3"
-                  >
-                    <span className="text-ink-2">{nombre}</span>
-                    <span className="tabular font-semibold text-ink">
-                      {monto}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="mt-4 flex items-center gap-2 border-t border-line pt-3 text-xs text-ink-3">
-                <MessageCircle
-                  aria-hidden="true"
-                  className="h-4 w-4 text-accent"
-                  strokeWidth={1.75}
-                />
-                3 recordatorios listos para mandar
-              </div>
-            </div>
+          <div className="motion-safe:animate-rise motion-safe:[animation-delay:120ms]">
+            <PilaDelMostrador />
           </div>
         </section>
 
+        {/* EL PROBLEMA ---------------------------------------------------- */}
         <section
-          aria-labelledby="features-titulo"
-          className="mt-16 border-t border-line pt-10 sm:mt-20 lg:mt-24 lg:pt-14"
+          aria-labelledby="problema-titulo"
+          className="mt-12 border-t border-line pt-8 sm:mt-16 lg:mt-24 lg:pt-14"
         >
-          <p className="eyebrow">Todo en una libreta</p>
-          <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-            <h2
-              id="features-titulo"
-              className="max-w-2xl font-display text-title text-ink sm:text-[2.1rem]"
-            >
-              Menos planillas, más tiempo para vender.
-            </h2>
-            <p className="max-w-sm text-sm text-ink-2">
-              La dueña, la empleada y la revendedora trabajan con la misma
-              información, cada una con su rol.
-            </p>
-          </div>
-
-          <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {FEATURES.map(({ icon: Icono, titulo, texto }) => (
-              <Card
-                key={titulo}
-                className="group h-full transition-transform duration-200 ease-paper hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-              >
-                <div className="flex h-full flex-col p-5">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-md border border-line bg-accent-soft/60 text-accent">
-                    <Icono
-                      aria-hidden="true"
-                      className="h-5 w-5"
-                      strokeWidth={1.75}
-                    />
-                  </span>
-                  <h3 className="mt-4 text-h2 text-ink">{titulo}</h3>
-                  <p className="mt-1.5 text-sm text-ink-2">{texto}</p>
-                </div>
-              </Card>
-            ))}
-          </div>
-        </section>
-
-        <section
-          aria-labelledby="planes-titulo"
-          className="mt-16 border-t border-line pt-10 sm:mt-20 lg:mt-24 lg:pt-14"
-        >
-          <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-14">
             <div>
-              <p className="eyebrow">Planes</p>
               <h2
-                id="planes-titulo"
-                className="mt-2 font-display text-title text-ink"
+                id="problema-titulo"
+                className="max-w-xl font-display text-title text-ink sm:text-[2.1rem]"
               >
-                Un plan para cada etapa
+                Lo que hoy vive en tres lugares.
               </h2>
             </div>
+
+            <div>
+              <ul>
+                <li className="ledger-row grid gap-1 py-3 sm:grid-cols-[9rem_1fr] sm:items-baseline sm:gap-4">
+                  <span className="font-semibold text-ink">El cuaderno</span>
+                  <span className="text-sm text-ink-2">
+                    Se pierde el stock y la cuota que vence.
+                  </span>
+                </li>
+                <li className="ledger-row grid gap-1 py-3 sm:grid-cols-[9rem_1fr] sm:items-baseline sm:gap-4">
+                  <span className="font-semibold text-ink">La planilla</span>
+                  <span className="text-sm text-ink-2">
+                    La comisión de tu equipo no cierra nunca.
+                  </span>
+                </li>
+                <li className="ledger-row grid gap-1 py-3 sm:grid-cols-[9rem_1fr] sm:items-baseline sm:gap-4">
+                  <span className="font-semibold text-ink">El WhatsApp suelto</span>
+                  <span className="text-sm text-ink-2">
+                    La venta no queda atribuida a quien la trajo.
+                  </span>
+                </li>
+              </ul>
+
+              <p className="mt-4 max-w-prose text-body text-ink">
+                Paula M control junta las tres cosas en una sola libreta que
+                además vende, atribuye y cierra el día.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* EL CIRCUITO ---------------------------------------------------- */}
+        <section
+          id="como-funciona"
+          aria-labelledby="circuito-titulo"
+          className="mt-12 border-t border-line pt-8 sm:mt-16 lg:mt-24 lg:pt-14"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <h2
+              id="circuito-titulo"
+              className="max-w-2xl font-display text-title text-ink sm:text-[2.1rem]"
+            >
+              Del catálogo al cierre, en el mismo lugar.
+            </h2>
             <p className="max-w-sm text-sm text-ink-2">
-              45 días gratis en todos. Después pagás mes a mes, sin
-              permanencia.
+              Cinco pasos que hoy hacés en cuatro herramientas distintas.
             </p>
           </div>
 
-          <div className="mt-7 grid gap-3 lg:grid-cols-3">
-            {PLANES.map((plan) => (
-              <div
-                key={plan.nombre}
-                className={cn(
-                  "relative flex h-full flex-col rounded-lg border p-5 sm:p-6",
-                  plan.destacado
-                    ? "border-accent/40 bg-accent-soft/30"
-                    : "border-line bg-surface",
-                )}
-              >
-                {plan.destacado ? (
-                  <Badge stamp tone="accent" tilt className="self-start">
-                    Recomendado
-                  </Badge>
-                ) : (
-                  <span aria-hidden="true" className="h-[19px]" />
-                )}
+          <div className="mt-8 overflow-hidden rounded-lg border border-line bg-line shadow-paper">
+            <ol className="grid gap-px sm:grid-cols-2 lg:grid-cols-5">
+              {PASOS.map((paso, indice) => (
+                <li
+                  key={paso.numero}
+                  className={cn(
+                    "min-w-0 bg-surface p-5",
+                    indice === PASOS.length - 1 &&
+                      "sm:col-span-2 lg:col-span-1",
+                  )}
+                >
+                  <p className="font-display text-[1.35rem] font-semibold text-accent">
+                    {paso.numero}
+                  </p>
+                  <h3 className="mt-1 text-h2 text-ink">{paso.titulo}</h3>
+                  <p className="mt-1.5 text-sm text-ink-2">{paso.texto}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
 
-                <p className="eyebrow mt-3">{plan.para}</p>
-                <h3 className="mt-1 font-display text-title text-ink">
-                  {plan.nombre}
+        {/* TRES PROFUNDIDADES -------------------------------------------- */}
+        <section
+          aria-labelledby="profundidades-titulo"
+          className="mt-12 border-t border-line pt-8 sm:mt-16 lg:mt-24 lg:pt-14"
+        >
+          <h2
+            id="profundidades-titulo"
+            className="max-w-2xl font-display text-title text-ink sm:text-[2.1rem]"
+          >
+            Tres cosas que un anotador no puede hacer.
+          </h2>
+
+          <div className="mt-7 grid gap-3 lg:grid-cols-12">
+            {/* A. Catálogo vivo */}
+            <article className="rounded-lg border border-line bg-surface p-5 shadow-paper sm:p-6 lg:col-span-7">
+              <span className="flex h-10 w-10 items-center justify-center rounded-md border border-line bg-accent-soft/60 text-accent">
+                <Store aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
+              </span>
+              <h3 className="mt-4 font-display text-title text-ink">
+                Un catálogo que cambia con la fecha
+              </h3>
+              <p className="mt-2 max-w-prose text-sm text-ink-2">
+                Día de la Madre, Navidad, Reyes: el catálogo se arma para la
+                ocasión. Sumá ofertas relámpago de 1 a 7 días con cuenta
+                regresiva, combos y lo que tus clientas guardaron en favoritos.
+              </p>
+
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                <Badge stamp tone="amber" tilt>
+                  Oferta relámpago
+                </Badge>
+                <span className="text-xs text-ink-2">
+                  termina en 2 días · 3 cuotas de {formatMoney(17_900)}
+                </span>
+              </div>
+            </article>
+
+            {/* B. WhatsApp con atribución */}
+            <article className="rounded-lg border border-line bg-surface p-5 shadow-paper sm:p-6 lg:col-span-5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-md border border-line bg-accent-soft/60 text-accent">
+                <MessageCircle
+                  aria-hidden="true"
+                  className="h-5 w-5"
+                  strokeWidth={1.75}
+                />
+              </span>
+              <h3 className="mt-4 font-display text-title text-ink">
+                WhatsApp que atribuye la venta
+              </h3>
+              <p className="mt-2 text-sm text-ink-2">
+                Cada integrante comparte con su link. La venta queda a nombre de
+                quien la trajo aunque la cargues vos, así las comisiones y las
+                liquidaciones salen sin planillas.
+              </p>
+              <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-accent">
+                <Users
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5"
+                  strokeWidth={1.9}
+                />
+                Dueña, empleada y revendedora, cada una con su link
+              </p>
+            </article>
+
+            {/* C. Caja y Bóveda */}
+            <article className="mt-3 grid gap-6 rounded-lg border border-line bg-surface p-5 shadow-paper sm:p-6 lg:col-span-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-center">
+              <div>
+                <span className="flex h-10 w-10 items-center justify-center rounded-md border border-line bg-accent-soft/60 text-accent">
+                  <LockKeyhole
+                    aria-hidden="true"
+                    className="h-5 w-5"
+                    strokeWidth={1.75}
+                  />
+                </span>
+                <h3 className="mt-4 font-display text-title text-ink">
+                  Caja cerrada y bajo llave
                 </h3>
-                <p className="mt-4 flex items-end gap-1.5">
-                  <span className="amount text-[2.25rem] text-ink">
-                    {plan.precio}
-                  </span>
-                  <span className="pb-1 text-sm text-ink-3">/mes</span>
+                <p className="mt-2 max-w-prose text-sm text-ink-2">
+                  Cierre del día con diferencia, historial y Bóveda con PIN y
+                  biometría. El soporte solo entra con tu aprobación y queda
+                  auditado en tu perfil.
                 </p>
-
-                <ul className="mt-4 flex-1 space-y-2 border-t border-line pt-4 text-sm">
-                  {plan.bullets.map((bullet) => (
-                    <li key={bullet} className="flex items-start gap-2">
+                <ul className="mt-4 grid gap-1.5 text-sm text-ink-2 sm:grid-cols-2">
+                  {[
+                    "PIN y biometría local",
+                    "Diferencia del día",
+                    "Historial de cierres",
+                    "Registro de accesos",
+                  ].map((item) => (
+                    <li key={item} className="flex items-center gap-2">
                       <Check
                         aria-hidden="true"
-                        className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+                        className="h-4 w-4 shrink-0 text-accent"
                         strokeWidth={2}
                       />
-                      <span className="text-ink-2">{bullet}</span>
+                      {item}
                     </li>
                   ))}
                 </ul>
-
-                <Link
-                  href="/registro"
-                  className={cn(
-                    buttonVariants({
-                      variant: plan.destacado ? "primary" : "outline",
-                      size: "md",
-                    }),
-                    "mt-6 w-full gap-2",
-                  )}
-                >
-                  Probar 45 días gratis
-                </Link>
               </div>
+
+              <div className="surface-flat bg-surface-2/50 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="eyebrow">Cierre del día</p>
+                  <Badge stamp tone="accent" tilt>
+                    Cerrado
+                  </Badge>
+                </div>
+                <dl className="mt-3 space-y-1.5 text-sm">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <dt className="text-ink-2">Cobrado</dt>
+                    <dd className="tabular font-semibold text-ink">
+                      {formatMoney(184_500)}
+                    </dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <dt className="text-ink-2">Efectivo en caja</dt>
+                    <dd className="tabular font-semibold text-ink">
+                      {formatMoney(184_500)}
+                    </dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3 border-t border-line pt-1.5">
+                    <dt className="text-ink-2">Diferencia</dt>
+                    <dd className="tabular font-semibold text-accent">
+                      {formatMoney(0)}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        {/* ROLES ---------------------------------------------------------- */}
+        <section
+          id="roles"
+          aria-labelledby="roles-titulo"
+          className="mt-12 border-t border-line pt-8 sm:mt-16 lg:mt-24 lg:pt-14"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <h2
+              id="roles-titulo"
+              className="max-w-2xl font-display text-title text-ink sm:text-[2.1rem]"
+            >
+              Cada rol ve lo que necesita.
+            </h2>
+            <p className="max-w-sm text-sm text-ink-2">
+              Los permisos se aplican en la interfaz y en la base. Nadie ve de
+              más por error.
+            </p>
+          </div>
+
+          {/* Desktop: matriz */}
+          <div className="mt-7 hidden overflow-hidden rounded-lg border border-line bg-surface shadow-paper md:block">
+            <table className="w-full text-left text-sm">
+              <caption className="sr-only">
+                Capacidades por rol: dueña, empleada y revendedora
+              </caption>
+              <thead>
+                <tr className="border-b border-line bg-surface-2/50">
+                  <th
+                    scope="col"
+                    className="w-[38%] px-4 py-3 text-micro font-semibold uppercase tracking-[0.12em] text-ink-2"
+                  >
+                    Capacidad
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-4 py-3 text-micro font-semibold uppercase tracking-[0.12em] text-ink-2"
+                  >
+                    Dueña
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-4 py-3 text-micro font-semibold uppercase tracking-[0.12em] text-ink-2"
+                  >
+                    Empleada
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-4 py-3 text-micro font-semibold uppercase tracking-[0.12em] text-ink-2"
+                  >
+                    Revendedora
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {FILAS_ROLES.map((fila) => (
+                  <tr key={fila.capacidad} className="border-b border-line last:border-0">
+                    <th
+                      scope="row"
+                      className="px-4 py-3 font-semibold text-ink"
+                    >
+                      {fila.capacidad}
+                    </th>
+                    <td className="px-4 py-3 text-ink-2">{fila.duena}</td>
+                    <td className="px-4 py-3 text-ink-2">{fila.empleada}</td>
+                    <td className="px-4 py-3 text-ink-2">{fila.revendedora}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile: un bloque por rol */}
+          <div className="mt-7 grid gap-3 md:hidden">
+            {(
+              [
+                ["Dueña", "duena"],
+                ["Empleada", "empleada"],
+                ["Revendedora", "revendedora"],
+              ] as const
+            ).map(([rol, clave]) => (
+              <article
+                key={rol}
+                className="rounded-lg border border-line bg-surface p-4"
+              >
+                <h3 className="font-display text-h2 text-ink">{rol}</h3>
+                <dl className="mt-2 space-y-1.5 text-sm">
+                  {FILAS_ROLES.map((fila) => (
+                    <div
+                      key={fila.capacidad}
+                      className="flex items-baseline justify-between gap-3 border-b border-line pb-1.5 last:border-0 last:pb-0"
+                    >
+                      <dt className="text-ink-2">{fila.capacidad}</dt>
+                      <dd className="text-right font-medium text-ink">
+                        {fila[clave] === "—" ? "No" : fila[clave]}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </article>
             ))}
           </div>
         </section>
 
+        {/* OFFLINE / PWA / DATOS ----------------------------------------- */}
         <section
+          aria-labelledby="offline-titulo"
+          className="mt-12 border-t border-line pt-8 sm:mt-16 lg:mt-24 lg:pt-14"
+        >
+          <h2
+            id="offline-titulo"
+            className="max-w-2xl font-display text-title text-ink sm:text-[2.1rem]"
+          >
+            La libreta vive en el celular, no en una pestaña.
+          </h2>
+
+          <ul className="mt-7 grid gap-px overflow-hidden rounded-lg border border-line bg-line shadow-paper sm:grid-cols-2 lg:grid-cols-4">
+            {OFFLINE.map(({ icon: Icono, titulo, texto }) => (
+              <li key={titulo} className="bg-surface p-5">
+                <Icono
+                  aria-hidden="true"
+                  className="h-5 w-5 text-accent"
+                  strokeWidth={1.75}
+                />
+                <h3 className="mt-2 text-h2 text-ink">{titulo}</h3>
+                <p className="mt-1 text-sm text-ink-2">{texto}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* PRUEBA -------------------------------------------------------- */}
+        <section
+          id="prueba"
+          aria-labelledby="prueba-titulo"
+          className="mt-12 border-t border-line pt-8 sm:mt-16 lg:mt-24 lg:pt-14"
+        >
+          <div className="overflow-hidden rounded-lg border border-accent/30 bg-accent-soft/40 shadow-paper">
+            <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-10">
+              <div>
+                <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent">
+                  <CalendarCheck
+                    aria-hidden="true"
+                    className="h-4 w-4"
+                    strokeWidth={1.9}
+                  />
+                  Prueba
+                </p>
+                <h2
+                  id="prueba-titulo"
+                  className="mt-2 max-w-2xl font-display text-title text-ink sm:text-[2.1rem]"
+                >
+                  {DIAS_PRUEBA} días para probarlo todo.
+                </h2>
+                <p className="mt-2 max-w-prose text-sm text-ink-2">
+                  Acceso completo al sistema, sin tarjeta y sin comisión por
+                  venta. Si te sirve, seguís con facturación mensual y sin
+                  permanencia.
+                </p>
+                <p className="mt-2 max-w-prose text-sm text-ink-2">
+                  Si no activás un plan al día {DIAS_PRUEBA}, tu cuenta queda en
+                  modo lectura: ves tus datos, pero no cargás ventas ni clientes
+                  hasta regularizar la suscripción.
+                </p>
+                <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-2">
+                  {[
+                    "Sin tarjeta",
+                    "Sin comisión por venta",
+                    `Facturación mensual (${DIAS_PERIODO} días)`,
+                    "Sin permanencia",
+                  ].map((item) => (
+                    <li key={item} className="inline-flex items-center gap-2">
+                      <Check
+                        aria-hidden="true"
+                        className="h-4 w-4 shrink-0 text-accent"
+                        strokeWidth={2}
+                      />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:flex-col lg:items-stretch">
+                <Link
+                  href="/registro"
+                  className={cn(
+                    buttonVariants({ variant: "primary", size: "lg" }),
+                    "w-full gap-2 sm:w-auto lg:w-full",
+                  )}
+                >
+                  Empezar la prueba
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="h-4 w-4"
+                    strokeWidth={1.9}
+                  />
+                </Link>
+                <p className="text-center text-xs text-ink-2">
+                  Después, desde{" "}
+                  {formatMoney(planes[0].precioArs)}/mes
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* TARIFARIO ------------------------------------------------------ */}
+        <section
+          id="precios"
+          aria-labelledby="precios-titulo"
+          className="mt-12 border-t border-line pt-8 sm:mt-16 lg:mt-24 lg:pt-14"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <h2
+              id="precios-titulo"
+              className="max-w-2xl font-display text-title text-ink sm:text-[2.1rem]"
+            >
+              Precio por negocio, no por persona.
+            </h2>
+            <p className="max-w-sm text-sm text-ink-2">
+              {DIAS_PRUEBA} días gratis. Después, facturación mensual sin
+              permanencia. Todos los planes incluyen el sistema completo.
+            </p>
+          </div>
+
+          <PlanesLanding
+            planes={planes}
+            capacidades={CAPACIDADES_INCLUIDAS}
+          />
+
+          <p className="mt-6 rounded-lg border border-accent/20 bg-accent-soft/35 px-4 py-3 text-sm text-ink-2">
+            Al contratar y pagar tu plan incluimos{" "}
+            <strong className="font-semibold text-ink">
+              acompañamiento personalizado
+            </strong>
+            : online o presencial en zona con movilidad cubierta.
+          </p>
+
+          <p className="mt-8 text-xs text-ink-2">
+            Precio por negocio (una dueña), no por persona. Los límites cuentan
+            personas activas del equipo. Facturado en pesos; la referencia en
+            dólares es al tipo de cambio del día. La duración indicada en cada
+            plan corresponde a un período mensual.
+          </p>
+        </section>
+
+        {/* FAQ ------------------------------------------------------------ */}
+        <section
+          id="preguntas"
+          aria-labelledby="faq-titulo"
+          className="mt-12 border-t border-line pt-8 sm:mt-16 lg:mt-24 lg:pt-14"
+        >
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-14">
+            <h2
+              id="faq-titulo"
+              className="font-display text-title text-ink sm:text-[2.1rem]"
+            >
+              Lo que suelen preguntar antes de empezar.
+            </h2>
+
+            <div>
+              {FAQ.map((item) => (
+                <details
+                  key={item.pregunta}
+                  className="group border-b border-line py-4 first:border-t"
+                >
+                  <summary className="focus-ring flex cursor-pointer list-none items-center justify-between gap-4 rounded-sm text-body font-semibold text-ink">
+                    {item.pregunta}
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0 text-ink-2 transition-transform duration-[var(--dur)] ease-paper group-open:rotate-180 motion-reduce:transition-none"
+                      strokeWidth={1.9}
+                    />
+                  </summary>
+                  <p className="mt-2 max-w-prose text-sm text-ink-2">
+                    {item.respuesta}
+                  </p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* VIDEO ---------------------------------------------------------- */}
+        {videoId ? (
+          <section
+            id="video"
+            aria-labelledby="video-titulo"
+            className="mt-12 border-t border-line pt-8 sm:mt-16 lg:mt-24 lg:pt-14"
+          >
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-center lg:gap-12">
+              <div>
+                <h2
+                  id="video-titulo"
+                  className="font-display text-title text-ink sm:text-[2.1rem]"
+                >
+                  Conocé la app en 2 minutos.
+                </h2>
+                <p className="mt-3 max-w-prose text-sm text-ink-2">
+                  La dueña muestra cómo publica, comparte el catálogo, cobra y
+                  cierra la caja. Sin sonido obligatorio: podés mirarlo con los
+                  subtítulos.
+                </p>
+                <Link
+                  href="/registro"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "md" }),
+                    "mt-5 gap-2",
+                  )}
+                >
+                  Empezar la prueba
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="h-4 w-4"
+                    strokeWidth={1.9}
+                  />
+                </Link>
+              </div>
+              <VideoYouTube
+                videoId={videoId}
+                titulo="Cómo funciona Paula M control"
+              />
+            </div>
+          </section>
+        ) : null}
+
+        {/* DEMO ----------------------------------------------------------- */}
+        <section
+          id="demo"
           aria-labelledby="demo-titulo"
-          className="mt-16 overflow-hidden rounded-lg border border-accent/30 bg-accent p-6 text-surface sm:mt-20 sm:p-10 lg:mt-24"
+          className="mt-12 overflow-hidden rounded-lg border border-accent/30 bg-accent p-6 text-surface sm:mt-16 sm:p-10 lg:mt-24"
         >
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <p className="eyebrow text-accent-soft/80">Demo</p>
               <h2
                 id="demo-titulo"
-                className="mt-2 font-display text-title text-surface sm:text-[2.1rem]"
+                className="font-display text-title text-surface sm:text-[2.1rem]"
               >
                 Probalo vos misma, sin crear cuenta.
               </h2>
               <p className="mt-2 max-w-prose text-sm text-accent-soft/90">
                 Un recorrido corto por la libreta de una boutique: cobros del
-                día, clientes, catálogo y cierre de caja.
+                día, catálogo, equipo y cierre de caja.
               </p>
             </div>
             <Link
@@ -449,13 +1066,12 @@ export default function InicioPage() {
           </div>
         </section>
 
-        <footer className="mt-14 border-t border-line pt-6 sm:mt-20">
+        {/* FOOTER --------------------------------------------------------- */}
+        <footer className="mt-12 border-t border-line pt-6 sm:mt-16">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 text-ink-3">
+            <div className="flex items-center gap-2 text-ink-2">
               <BrandMark className="h-5 w-5" />
-              <span className="text-xs font-semibold">
-                Paula M control
-              </span>
+              <span className="text-xs font-semibold">Paula M control</span>
             </div>
 
             <nav
@@ -494,8 +1110,8 @@ export default function InicioPage() {
               </Link>
             </nav>
           </div>
-          <p className="mt-4 flex flex-wrap items-center gap-x-2 text-xs text-ink-3">
-            <Wallet aria-hidden="true" className="h-3.5 w-3.5" />
+          <p className="mt-4 flex flex-wrap items-center gap-x-2 text-xs text-ink-2">
+            <ReceiptText aria-hidden="true" className="h-3.5 w-3.5" />
             © {new Date().getFullYear()} Paula M control. Hecho para boutiques
             de verdad.
           </p>

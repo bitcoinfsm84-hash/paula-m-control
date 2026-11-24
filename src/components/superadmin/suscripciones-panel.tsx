@@ -16,6 +16,7 @@ import {
 } from "@/lib/suscripcionNube";
 import { CargarSaldoSheet } from "./suscripciones/cargar-saldo-sheet";
 import { NegociosCard } from "./suscripciones/negocios-card";
+import { PeriodosCard } from "./suscripciones/periodos-card";
 import { PlanesCard } from "./suscripciones/planes-card";
 import { ReciboSheet, type ReciboPago } from "./suscripciones/recibo-sheet";
 import { pareceFaltaSql } from "./suscripciones/panelHelpers";
@@ -196,6 +197,8 @@ export function SuscripcionesPanel() {
         sinSql={sinSqlPlanes}
         onRecargar={cargarPlanes}
       />
+
+      <PeriodosCard />
 
       <NegociosCard
         negocios={negocios}

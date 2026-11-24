@@ -30,6 +30,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { ContratarPlan } from "@/components/suscripcion/contratar-plan";
 import { canjearCupon } from "@/lib/cuponesNube";
 import { formatDateShort } from "@/lib/format";
 import {
@@ -141,7 +142,7 @@ export default function SuscripcionPage() {
         resultado.montoAgregado
           ? ` y ${formatearArs(resultado.montoAgregado)} de saldo`
           : ""
-      }.`,
+      }${resultado.planNombre ? ` · plan ${resultado.planNombre}` : ""}.`,
       tone: "success",
     });
     await refrescar();
@@ -215,6 +216,8 @@ export default function SuscripcionPage() {
   return (
     <div className="space-y-5 pb-8">
       {header}
+
+      <ContratarPlan negocioNombre={nombreDelNegocio ?? null} cobro={COBRO} />
 
       {sinSql ? (
         <Card tone="amber">
@@ -510,7 +513,7 @@ export default function SuscripcionPage() {
                     Cargar Saldo
                   </Button>
                 )}
-                <Card>
+                <Card id="codigo-prepago" className="scroll-mt-24">
         <div className="space-y-4 p-4 md:p-5">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">

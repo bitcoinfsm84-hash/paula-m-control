@@ -6,6 +6,7 @@ export interface CuponCreado {
   montoSaldo: number;
   usosTotales: number;
   usosRestantes: number;
+  planNombre?: string | null;
 }
 
 function texto(valor: unknown): string | null {
@@ -21,16 +22,27 @@ export async function generarCupon(
   dias: number,
   monto: number,
   usos: number,
-): Promise<{ ok: boolean; cupon?: CuponCreado; error?: string }> {
+  planId?: string | null,
+): Promise<{ ok: boolean; cupon?: CuponCreado; error?: string; sinSql?: boolean }> {
   const cliente = getSupabaseClient();
   if (!cliente) return { ok: false, error: "Supabase no configurado." };
+  const conPlan = Boolean(planId);
   try {
-    const { data, error } = await cliente.rpc("admin_generar_cupon", {
-      p_dias: dias,
-      p_monto: monto,
-      p_usos: usos,
-    });
-    if (error) return { ok: false, error: error.message };
+    const { data, error } = await cliente.rpc(
+      conPlan ? "admin_generar_cupon_plan" : "admin_generar_cupon",
+      conPlan
+        ? { p_dias: dias, p_monto: monto, p_usos: usos, p_plan_id: planId }
+        : { p_dias: dias, p_monto: monto, p_usos: usos },
+    );
+    if (error) {
+      return {
+        ok: false,
+        sinSql: /PGRST202|does not exist|could not find the function/i.test(
+          error.message,
+        ),
+        error: error.message,
+      };
+    }
     if (typeof data !== "object" || data === null) {
       return { ok: false, error: "Respuesta inesperada." };
     }
@@ -48,6 +60,7 @@ export async function generarCupon(
         montoSaldo: numero(fila.monto_saldo),
         usosTotales: Math.trunc(numero(fila.usos_totales)),
         usosRestantes: Math.trunc(numero(fila.usos_restantes)),
+        planNombre: texto(fila.plan_nombre),
       },
     };
   } catch (error) {
@@ -66,6 +79,7 @@ export async function canjearCupon(
   diasAgregados?: number;
   montoAgregado?: number;
   saldoDisponible?: number;
+  planNombre?: string | null;
   error?: string;
 }> {
   const cliente = getSupabaseClient();
@@ -85,6 +99,7 @@ export async function canjearCupon(
       diasAgregados: Math.trunc(numero(fila.dias_agregados)),
       montoAgregado: numero(fila.monto_agregado),
       saldoDisponible: numero(fila.saldo_disponible),
+      planNombre: texto(fila.plan_nombre),
       error:
         fila.ok === false
           ? texto(fila.motivo) ?? "Código inválido."

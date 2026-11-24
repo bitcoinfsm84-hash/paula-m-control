@@ -48,6 +48,11 @@
     /* Profundidad */
     --shadow-paper: 0 1px 0 rgb(25 23 18 / 0.03), 0 10px 30px -24px rgb(25 23 18 / 0.4);
     --shadow-sheet: 0 32px 80px -32px rgb(25 23 18 / 0.45);
+    /* Tarjetas de plan: sombra visible sobre papel claro y sobre fondo noche. */
+    --shadow-card: 0 2px 4px rgb(25 23 18 / 0.07), 0 20px 38px -16px rgb(25 23 18 / 0.6);
+    --shadow-card-hover: 0 4px 8px rgb(25 23 18 / 0.09), 0 32px 54px -18px rgb(25 23 18 / 0.68);
+    --shadow-card-forward: 0 0 0 1px rgb(var(--accent) / 0.32), 0 3px 6px rgb(25 23 18 / 0.08), 0 42px 72px -22px rgb(25 23 18 / 0.7);
+    --shadow-card-forward-hover: 0 0 0 1px rgb(var(--accent) / 0.4), 0 6px 12px rgb(25 23 18 / 0.1), 0 54px 90px -24px rgb(25 23 18 / 0.76);
 
     /* Movimiento */
     --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -86,6 +91,11 @@
 
     --shadow-paper: 0 1px 0 rgb(0 0 0 / 0.3), 0 10px 30px -24px rgb(0 0 0 / 0.8);
     --shadow-sheet: 0 32px 80px -32px rgb(0 0 0 / 0.9);
+    /* En noche la sombra negra no se lee: se tiñe con el acento. */
+    --shadow-card: 0 1px 0 rgb(255 255 255 / 0.06), 0 30px 56px -24px rgb(var(--accent) / 0.4);
+    --shadow-card-hover: 0 1px 0 rgb(255 255 255 / 0.08), 0 40px 70px -26px rgb(var(--accent) / 0.5);
+    --shadow-card-forward: 0 0 0 1px rgb(var(--accent) / 0.45), 0 1px 0 rgb(255 255 255 / 0.09), 0 50px 88px -28px rgb(var(--accent) / 0.48);
+    --shadow-card-forward-hover: 0 0 0 1px rgb(var(--accent) / 0.58), 0 1px 0 rgb(255 255 255 / 0.12), 0 60px 102px -30px rgb(var(--accent) / 0.56);
   }
 
   /* --------------------------------------------------------------------------
@@ -633,6 +643,60 @@
   .surface {
     @apply rounded-lg border border-line bg-surface;
     box-shadow: var(--shadow-paper);
+  }
+
+  /* Tarjetas de plan de la landing: relieve visible en Día y Noche.
+     El movimiento se apaga con prefers-reduced-motion; la sombra no. */
+  .plan-card,
+  .plan-card-forward {
+    transition: box-shadow var(--dur) var(--ease);
+  }
+
+  .plan-card {
+    box-shadow: var(--shadow-card);
+  }
+
+  .plan-card-forward {
+    box-shadow: var(--shadow-card-forward);
+  }
+
+  .plan-card:focus-within {
+    box-shadow: var(--shadow-card-hover);
+  }
+
+  .plan-card-forward:focus-within {
+    box-shadow: var(--shadow-card-forward-hover);
+  }
+
+  @media (hover: hover) {
+    .plan-card:hover {
+      box-shadow: var(--shadow-card-hover);
+    }
+
+    .plan-card-forward:hover {
+      box-shadow: var(--shadow-card-forward-hover);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .plan-card,
+    .plan-card-forward {
+      transition:
+        box-shadow var(--dur) var(--ease),
+        transform var(--dur) var(--ease);
+    }
+
+    .plan-card:focus-within,
+    .plan-card-forward:focus-within {
+      transform: translateY(-4px);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) {
+    .plan-card:hover,
+    .plan-card-forward:hover {
+      transform: translateY(-4px);
+    }
   }
 
   .surface-flat {

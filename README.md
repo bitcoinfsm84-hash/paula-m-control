@@ -126,8 +126,10 @@ entrar y las pantallas de la libreta quedan cerradas.
    [`ONBOARDING-Y-EQUIPO.md`](./ONBOARDING-Y-EQUIPO.md).
 6. Y para vender el producto, ejecutá
    [`supabase/sql/fase4-suscripciones.sql`](./supabase/sql/fase4-suscripciones.sql):
-   planes, prueba gratis de 45 días, límites de equipo, saldo prepago y las RPC
-   del superadmin. Configurá además `NEXT_PUBLIC_ALIAS_COBRO`,
+   planes, prueba gratis de 15 días, límites de equipo, saldo prepago y las RPC
+   del superadmin. Para que el trial nuevo sea de 15 días aplicá después
+   [`fase74-prueba-15-dias.sql`](./supabase/sql/fase74-prueba-15-dias.sql)
+   (la Fase 4 sola crea 45). Configurá además `NEXT_PUBLIC_ALIAS_COBRO`,
    `NEXT_PUBLIC_CBU_COBRO` y `NEXT_PUBLIC_WHATSAPP_COBRO`. Ver
    [`SUSCRIPCIONES.md`](./SUSCRIPCIONES.md).
 7. Para que todos los roles vean la misma identidad, ejecutá

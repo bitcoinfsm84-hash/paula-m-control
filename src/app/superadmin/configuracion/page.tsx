@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SeccionSeguridad } from "@/components/superadmin/fase1";
+import { ContenidoLandingCard } from "@/components/superadmin/contenido-landing-card";
 import {
   resumirVerificacion,
   verificarFunciones,
@@ -36,6 +37,8 @@ export default function ConfiguracionTecnicaPage() {
         title="Configuración técnica"
         subtitle="Verificación de funciones, seguridad de la sesión y herramientas internas de QA."
       />
+
+      <ContenidoLandingCard />
 
       <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <Card className="p-4 sm:p-5">

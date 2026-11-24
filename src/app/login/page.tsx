@@ -24,6 +24,7 @@ import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import { sincronizarAhora } from "@/db/syncEngine";
 import { rutaSegura } from "@/lib/authRoutes";
+import { DIAS_PRUEBA } from "@/lib/planesComerciales";
 import { cerrarSesionCompleta } from "@/lib/sesionSalida";
 import {
   getSupabaseClient,
@@ -294,6 +295,15 @@ export default function LoginPage() {
             Para usarla, entrá con tu cuenta de Google. Es la única forma de
             acceder: así tus clientes, ventas y cobros quedan guardados en tu
             cuenta y no en el navegador de turno.
+          </p>
+          <p className="text-sm">
+            ¿Es tu primera vez?{" "}
+            <Link
+              href="/registro"
+              className="font-semibold text-accent underline underline-offset-4"
+            >
+              Empezá los {DIAS_PRUEBA} días gratis
+            </Link>
           </p>
         </div>
       </header>

@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 import type { MetricasSaas } from "@/lib/metricasNube";
 
 export const DEMO_METRICAS: MetricasSaas = {
-  mrrUsd: 4_500_000,
+  // Coherente con el tarifario de la Fase 73 (ARS) y con el desglose por plan.
+  mrrUsd: 4_000_000,
   negociosTotal: 60,
   negociosActivos: 50,
   negociosTrial: 10,
@@ -16,9 +17,9 @@ export const DEMO_METRICAS: MetricasSaas = {
   clientesTotal: 890,
   productosTotal: 320,
   planes: [
-    { nombre: "Emprendedor", precioUsd: 7000, negocios: 25, mrrUsd: 1_750_000 },
-    { nombre: "Equipo", precioUsd: 15000, negocios: 20, mrrUsd: 3_000_000 },
-    { nombre: "Mayorista", precioUsd: 29000, negocios: 5, mrrUsd: 1_450_000 },
+    { nombre: "Emprendedor", precioUsd: 50000, negocios: 25, mrrUsd: 1_250_000 },
+    { nombre: "Equipo", precioUsd: 100000, negocios: 20, mrrUsd: 2_000_000 },
+    { nombre: "Mayorista", precioUsd: 150000, negocios: 5, mrrUsd: 750_000 },
   ],
 };
 

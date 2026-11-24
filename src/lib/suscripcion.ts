@@ -147,7 +147,7 @@ export function estaVencida(
  *
  * Regla (igual que el SQL): una suscripción vencida bloquea; una `activa` con
  * saldo 0 también (hay que recargar). El **trial** no se bloquea por saldo:
- * los 45 días son gratuitos.
+ * los 15 días son gratuitos.
  */
 export function evaluarSuscripcion(
   datos: {

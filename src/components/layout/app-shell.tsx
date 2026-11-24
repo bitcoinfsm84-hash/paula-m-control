@@ -24,7 +24,7 @@ export interface AppShellProps {
   children: React.ReactNode;
 }
 
-function FooterLegal() {
+function FooterLegal({ mostrarLinkCatalogo = false }: { mostrarLinkCatalogo?: boolean }) {
   return (
     <footer className="mt-10 border-t border-line pt-4 text-center text-xs text-ink-3">
       <nav
@@ -47,7 +47,7 @@ function FooterLegal() {
           Aviso legal
         </Link>
       </nav>
-      <p className="mt-2">
+      <p className="mt-2 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5">
         <a
           href="https://www.instagram.com/jacinto.cards"
           target="_blank"
@@ -56,17 +56,33 @@ function FooterLegal() {
         >
           creado por @jacinto.cards
         </a>
+        {mostrarLinkCatalogo ? (
+          <>
+            <span aria-hidden="true" className="text-ink-3">
+              ·
+            </span>
+            <Link
+              href="/inicio"
+              className="focus-ring rounded-sm text-xs font-medium text-accent underline-offset-4 transition-colors hover:text-ink hover:underline"
+            >
+              Creá tu catálogo
+            </Link>
+          </>
+        ) : null}
       </p>
     </footer>
   );
-
 }
 
 /** Pantallas que se pueden ver sin cuenta (login, legales, PWA). */
 function PublicShell({
   children,
   mostrarFooter = true,
-}: AppShellProps & { mostrarFooter?: boolean }) {
+  mostrarLinkCatalogo = false,
+}: AppShellProps & {
+  mostrarFooter?: boolean;
+  mostrarLinkCatalogo?: boolean;
+}) {
   return (
     <div className="min-h-dvh bg-paper">
       <main
@@ -74,7 +90,9 @@ function PublicShell({
         className="mx-auto w-full max-w-content px-3 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pl-[calc(0.75rem+env(safe-area-inset-left))] pr-[calc(0.75rem+env(safe-area-inset-right))] pt-[calc(1.5rem+env(safe-area-inset-top))] sm:pl-[calc(1rem+env(safe-area-inset-left))] sm:pr-[calc(1rem+env(safe-area-inset-right))] lg:pl-[calc(1.5rem+env(safe-area-inset-left))] lg:pr-[calc(1.5rem+env(safe-area-inset-right))]"
       >
         {children}
-        {mostrarFooter ? <FooterLegal /> : null}
+        {mostrarFooter ? (
+          <FooterLegal mostrarLinkCatalogo={mostrarLinkCatalogo} />
+        ) : null}
       </main>
     </div>
   );
@@ -152,8 +170,13 @@ export function AppShell({ children }: AppShellProps) {
   if (esRutaPublica(pathname)) {
     // Landing y demo traen su propio footer comercial; evitamos duplicarlo.
     const mostrarFooter = !["/login", "/inicio", "/demo"].includes(pathname);
+    const esCatalogoPublico =
+      pathname === "/catalogo" || pathname.startsWith("/catalogo/");
     return (
-      <PublicShell mostrarFooter={mostrarFooter}>
+      <PublicShell
+        mostrarFooter={mostrarFooter}
+        mostrarLinkCatalogo={esCatalogoPublico}
+      >
         {children}
       </PublicShell>
     );

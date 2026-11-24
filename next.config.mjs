@@ -1,4 +1,10 @@
 /** @type {import('next').NextConfig} */
+const esDesarrollo = process.env.NODE_ENV !== "production";
+
+// En `next dev` React Refresh usa eval; sin `unsafe-eval` la hidratación se
+// rompe (la página queda estática). En producción la CSP sigue estricta.
+const scriptSrc = `'self' 'unsafe-inline'${esDesarrollo ? " 'unsafe-eval'" : ""}`;
+
 const nextConfig = {
   reactStrictMode: true,
   devIndicators: false,
@@ -49,7 +55,7 @@ const nextConfig = {
           {
             key: "Content-Security-Policy",
             value:
-              "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; form-action 'self'",
+              `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com https://www.youtube.com; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; form-action 'self'`,
           },
         ],
       },

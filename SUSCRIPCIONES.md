@@ -1,7 +1,7 @@
 # Suscripciones y billetera prepaga (Fase 4)
 
 La app pasa a comercializarse: cada negocio tiene un **plan**, una **prueba
-gratis de 45 días**, **límites de equipo** según el plan y un **saldo prepago**
+gratis de 15 días**, **límites de equipo** según el plan y un **saldo prepago**
 que administra el superadmin. Cuando la suscripción vence (o una cuenta activa
 se queda sin saldo), se bloquean las altas de clientes y ventas hasta cargar
 saldo.
@@ -18,6 +18,14 @@ saldo.
 | Migración formal (idéntica) | [`supabase/migrations/20261118000000_suscripciones.sql`](./supabase/migrations/20261118000000_suscripciones.sql) |
 | SQL de licencias Founder (Fase A) | [`supabase/sql/fase40-founders-lifetime.sql`](./supabase/sql/fase40-founders-lifetime.sql) |
 | Migración formal de licencias | [`supabase/migrations/20261221000000_founders_lifetime.sql`](./supabase/migrations/20261221000000_founders_lifetime.sql) |
+| Precios vigentes (Fase 73) | [`supabase/sql/fase73-precios-planes.sql`](./supabase/sql/fase73-precios-planes.sql) · [`20270118000000_precios_planes.sql`](./supabase/migrations/20270118000000_precios_planes.sql) |
+| Prueba de 15 días (Fase 74) | [`supabase/sql/fase74-prueba-15-dias.sql`](./supabase/sql/fase74-prueba-15-dias.sql) · [`20270119000000_prueba_15_dias.sql`](./supabase/migrations/20270119000000_prueba_15_dias.sql) |
+| Precios públicos de la landing (Fase 76) | [`supabase/sql/fase76-planes-publicos.sql`](./supabase/sql/fase76-planes-publicos.sql) · [`20270121000000_planes_publicos.sql`](./supabase/migrations/20270121000000_planes_publicos.sql) |
+| Video de la landing (Fase 77) | [`supabase/sql/fase77-contenido-landing.sql`](./supabase/sql/fase77-contenido-landing.sql) · [`20270122000000_contenido_landing.sql`](./supabase/migrations/20270122000000_contenido_landing.sql) |
+| Precios por plazo 30/90/180/365 (Fase 78) | [`supabase/sql/fase78-planes-periodos.sql`](./supabase/sql/fase78-planes-periodos.sql) · [`20270123000000_planes_periodos.sql`](./supabase/migrations/20270123000000_planes_periodos.sql) |
+| Detalle de rubro "Otro" en leads (Fase 79) | [`supabase/sql/fase79-rubro-detalle.sql`](./supabase/sql/fase79-rubro-detalle.sql) · [`20270124000000_rubro_detalle.sql`](./supabase/migrations/20270124000000_rubro_detalle.sql) |
+| Códigos prepago que activan plan (Fase 80) | [`supabase/sql/fase80-cupones-con-plan.sql`](./supabase/sql/fase80-cupones-con-plan.sql) · [`20270125000000_cupones_con_plan.sql`](./supabase/migrations/20270125000000_cupones_con_plan.sql) |
+| Tarifario de la landing | [`src/lib/planesComerciales.ts`](./src/lib/planesComerciales.ts) |
 | Verificación SQL | [`supabase/tests/local/60_suscripciones.sql`](./supabase/tests/local/60_suscripciones.sql) · [`240_founders_lifetime.sql`](./supabase/tests/local/240_founders_lifetime.sql) |
 | Pantalla cliente | [`src/app/suscripcion/page.tsx`](./src/app/suscripcion/page.tsx) |
 | Contexto / guardián | [`SuscripcionProvider.tsx`](./src/components/auth/SuscripcionProvider.tsx) · [`suscripcionActual.ts`](./src/lib/suscripcionActual.ts) |
@@ -25,6 +33,20 @@ saldo.
 | Datos de cobro | [`src/lib/pagosInfo.ts`](./src/lib/pagosInfo.ts) |
 | Superadmin | [`src/components/superadmin/`](./src/components/superadmin) |
 | Recibo (captura/share) | [`src/lib/captura.ts`](./src/lib/captura.ts) |
+
+> **Precios y video en la landing:** desde la Fase 76, `/inicio` lee los
+> planes activos con `planes_publicos()` (solo nombre, precio y límites) y cae
+> a [`planesComerciales.ts`](./src/lib/planesComerciales.ts) si la RPC no está
+> aplicada. La página es dinámica (`force-dynamic`, `no-store`), así que un
+> cambio en Superadmin se ve en la próxima visita. La Fase 77 agrega el video
+> de YouTube administrado desde Superadmin, con lectura pública acotada y carga
+> bajo demanda.
+>
+> **Plazos:** la Fase 78 agrega `planes.precios_periodos` con 30/90/180/365
+> días. Referencia inicial: 90 días -5%, 180 días -9%, 365 días -15%. El
+> panel de Ingresos los edita y la landing los muestra en cada tarjeta.
+> Los **códigos prepago** de la Fase 80 pueden llevar un plan: al canjearlos
+> suman días/saldo y activan ese plan (los códigos sin plan solo suman).
 
 ---
 
@@ -40,22 +62,37 @@ Crea:
 | `planes` | `nombre`, `precio_usd`, `limite_empleados`, `limite_revendedores`, `dias_duracion` (30), `activo`. |
 | `suscripciones` | Una por negocio: `plan_id`, `estado` (`trial`/`activo`/`vencido`), `fecha_inicio`, `fecha_vencimiento`, `saldo_disponible`. |
 | `billetera_movimientos` | `monto`, `tipo` (`recarga`/`descuento_mensual`), `comprobante_url`, `creado_por` (superadmin). |
-| Trigger trial | Al crear un negocio se le asigna **trial de 45 días** con el plan base y saldo 0. |
-| Backfill | Los negocios existentes reciben un trial de 45 días desde la migración (así producción no queda bloqueada). |
+| Trigger trial | Al crear un negocio se le asigna **trial de 15 días** con el plan base y saldo 0. |
+| Backfill | Los negocios existentes reciben un trial de 15 días desde la migración (así producción no queda bloqueada). |
 | `invitar_miembro` | Se reemplaza la de Fase 3 para validar los **límites del plan**. |
 | `mi_suscripcion()` | RPC para la app: plan, estado, días, saldo, uso y límites. |
 | `cargar_saldo_negocio(...)` | RPC de superadmin: suma saldo, pasa a `activo` y extiende el vencimiento. |
 | `admin_negocios()` | RPC de superadmin: todos los negocios con dueño, plan, saldo y uso. |
 
+> **Trial de 15 días:** requiere aplicar también
+> [`fase74-prueba-15-dias.sql`](./supabase/sql/fase74-prueba-15-dias.sql). Sin
+> esa migración, la Fase 4 sigue creando trials de 45 días.
+
 ### Planes base
 
-| Plan | Precio | Empleadas | Revendedoras | Duración |
-| --- | --- | --- | --- | --- |
-| Emprendedor | US$ 7 | 1 | 2 | 30 días |
-| Equipo | US$ 15 | 3 | 8 | 30 días |
-| Mayorista | US$ 30 | 10 | 25 | 30 días |
+> La columna `planes.precio_usd` conserva ese nombre por compatibilidad, pero
+> **desde la Fase 65 contiene pesos argentinos**. Desde la Fase 73 el tarifario
+> arranca por encima de **USD 25 por negocio/mes** (referencia USD 50/100/150 a
+> $1.000).
+
+| Plan | Precio (ARS) | Referencia USD | Empleadas | Revendedoras | Duración |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Emprendedor | $ 50.000 | USD 50 | 1 | 2 | 30 días |
+| Equipo | $ 100.000 | USD 100 | 3 | 8 | 30 días |
+| Mayorista | $ 150.000 | USD 150 | 10 | 25 | 30 días |
 
 Se pueden editar desde el panel de superadmin (precio, límites, días, pausar).
+Para subir el tarifario en bloque está
+[`fase73-precios-planes.sql`](./supabase/sql/fase73-precios-planes.sql): es
+idempotente y **solo sube** precios (no toca límites, saldos ni suscripciones).
+La landing pública lee los mismos números de
+[`src/lib/planesComerciales.ts`](./src/lib/planesComerciales.ts); un test
+verifica nombres y límites contra este seed.
 
 ### 1.1 Fase A — Licencias Founder / Lifetime
 
@@ -88,8 +125,9 @@ Fase 24 (`es_lifetime`, `modulos`).
   vence (`dias_restantes = 9999`), no se bloquea por vencimiento ni por saldo
   (`motivo: ok`) y **no admite recarga** (`motivo: es_founder`). Un Founder
   nunca aparece como "trial por vencer" ni como "sin saldo".
-- **Trial (45 días):** gratis. Aunque el saldo sea 0, **no se bloquea** la app;
-  es la ventana para probar el producto.
+- **Trial (15 días):** gratis. Aunque el saldo sea 0, **no se bloquea** la app;
+  es la ventana para probar el producto. Al vencer, la cuenta pasa a modo
+  lectura hasta que se active un plan.
 - **Activa:** se bloquea si el saldo llega a 0 (`motivo: sin_saldo`).
 - **Vencida:** se bloquea siempre (`motivo: vencida`), aunque quede saldo.
 - **Cargar saldo:** suma el monto, marca `activo` y extiende el vencimiento
@@ -211,6 +249,7 @@ bloqueado y la RPC devuelve `motivo: es_founder` sin tocar nada.
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase2-1-catalogo-publico.sql -Name mt_sus
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase3-equipo-invitaciones.sql -Name mt_sus
 .\.pgtest\pg.ps1 exec -File supabase\sql\fase4-suscripciones.sql -Name mt_sus
+.\.pgtest\pg.ps1 exec -File supabase\sql\fase74-prueba-15-dias.sql -Name mt_sus
 .\.pgtest\pg.ps1 exec -File supabase\tests\local\60_suscripciones.sql -Name mt_sus
 
 # Código

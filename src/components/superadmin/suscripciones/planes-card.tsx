@@ -33,7 +33,7 @@ interface FormularioPlan {
 const FORM_VACIO: FormularioPlan = {
   id: null,
   nombre: "",
-  precioUsd: "7000",
+  precioUsd: "50000",
   limiteEmpleados: "1",
   limiteRevendedores: "2",
   diasDuracion: "30",

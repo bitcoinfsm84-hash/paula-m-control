@@ -11,8 +11,9 @@
 --   5. supabase/sql/fase2-1-catalogo-publico.sql
 --   6. supabase/sql/fase3-equipo-invitaciones.sql
 --   7. supabase/sql/fase4-suscripciones.sql   (dos veces: idempotencia)
+--   8. supabase/sql/fase74-prueba-15-dias.sql (trial de 15 días)
 --
--- Qué verifica: planes base y RLS, trial de 45 días (backfill + trigger de
+-- Qué verifica: planes base y RLS, trial de 15 días (backfill + trigger de
 -- onboarding), mi_suscripcion (incluida la regla "el trial con saldo 0 NO se
 -- bloquea"), límites de invitar_miembro por plan, cargar_saldo_negocio (solo
 -- superadmin, extensión de vencimiento y movimiento), admin_negocios, reglas de
@@ -103,7 +104,7 @@ begin
     perform pg_temp.ok(v_base = v_plan_emprendedor,
         'f4_plan_base devuelve el plan activo más barato (Emprendedor)');
 
-    -- 1.2 Backfill: cada negocio del seed tiene su trial de 45 días.
+    -- 1.2 Backfill: cada negocio del seed tiene su trial de 15 días.
     select count(*) into v_c from public.suscripciones;
     perform pg_temp.ok(v_c = 2,
         'backfill: los 2 negocios existentes tienen suscripción');
@@ -126,8 +127,8 @@ begin
     perform pg_temp.ok(v_susc_id is not null, 'el negocio de Paula tiene suscripción del backfill');
     perform pg_temp.ok(v_estado = 'trial', 'el backfill crea estado trial');
     perform pg_temp.ok(v_saldo = 0, 'el backfill crea saldo 0');
-    perform pg_temp.ok(v_dias between 44 and 46,
-        'el backfill crea un trial de 45 días (±1)');
+    perform pg_temp.ok(v_dias between 14 and 16,
+        'el backfill crea un trial de 15 días (±1)');
     perform pg_temp.ok(
         (select plan_id from public.suscripciones where id = v_susc_id) = v_plan_emprendedor,
         'el backfill usa el plan base (Emprendedor)');
@@ -446,8 +447,8 @@ begin
         'onboarding: el trial del negocio nuevo NO está bloqueado');
     select (s.fecha_vencimiento::date - current_date) into v_dias
       from public.suscripciones s where s.negocio_id = v_id_nuevo;
-    perform pg_temp.ok(v_dias between 44 and 46,
-        'onboarding: trial de 45 días (±1)');
+    perform pg_temp.ok(v_dias between 14 and 16,
+        'onboarding: trial de 15 días (±1)');
 
     -- 3.4 Invitar 1 empleada + 1 revendedora (dentro del plan Emprendedor).
     execute 'set local role authenticated';
