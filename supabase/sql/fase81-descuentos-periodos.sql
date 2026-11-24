@@ -74,7 +74,7 @@ returns table (
   descuentos_periodos jsonb
 )
 language sql
-stable
+volatile
 security definer
 set search_path = public
 as $$

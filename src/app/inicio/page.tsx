@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Download,
   FileSpreadsheet,
+  Home,
   LockKeyhole,
   MessageCircle,
   ReceiptText,
@@ -400,6 +401,15 @@ export default async function InicioPage() {
             <span className="font-display text-[1.0625rem] font-semibold tracking-tight text-ink">
               Paula M control
             </span>
+          </Link>
+
+          <Link
+            href="/"
+            className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-ink-2 hover:text-ink"
+            aria-label="Volver al inicio"
+          >
+            <Home aria-hidden="true" className="h-4 w-4" />
+            <span className="hidden sm:inline">Inicio</span>
           </Link>
 
           <nav aria-label="Acceso" className="flex items-center gap-1.5">

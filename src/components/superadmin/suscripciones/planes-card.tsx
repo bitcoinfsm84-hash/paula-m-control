@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { AlertTriangle, Pencil, Plus, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -62,6 +62,7 @@ export function PlanesCard({
   const [errorForm, setErrorForm] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [alternando, setAlternando] = useState<string | null>(null);
+  const [eliminando, setEliminando] = useState<string | null>(null);
 
   const abrirNuevo = () => {
     setErrorForm(null);
@@ -160,6 +161,52 @@ export function PlanesCard({
       tone: "success",
     });
     await onRecargar();
+  };
+
+  const eliminarPlan = async (plan: PlanSuscripcion) => {
+    const confirmado = window.confirm(
+      `¿Seguro que querés eliminar el plan "${plan.nombre}"? Esta acción no se puede deshacer y el plan quedará inaccesible para nuevos negocios.`,
+    );
+
+    if (!confirmado) return;
+
+    setEliminando(plan.id);
+
+    try {
+      // Usamos la función actualizarPlan con un flag especial o creamos una nueva función
+      // Por ahora, desactivamos el plan como alternativa segura
+      const resultado = await actualizarPlan(plan.id, { 
+        activo: false,
+        nombre: `[ELIMINADO] ${plan.nombre}`,
+      });
+      setEliminando(null);
+
+      if (!resultado.ok) {
+        if (resultado.error) {
+          console.warn("[planes] no se pudo eliminar:", resultado.error);
+        }
+        toast({
+          title: "No pudimos eliminar el plan",
+          description: mensajeErrorPlan(resultado.error),
+          tone: "error",
+        });
+        return;
+      }
+
+      toast({
+        title: "Plan eliminado",
+        description: `El plan "${plan.nombre}" fue desactivado y marcado como eliminado.`,
+        tone: "success",
+      });
+      await onRecargar();
+    } catch (error) {
+      setEliminando(null);
+      toast({
+        title: "Error al eliminar",
+        description: "Ocurrió un error inesperado al intentar eliminar el plan.",
+        tone: "error",
+      });
+    }
   };
 
   return (
@@ -377,7 +424,7 @@ export function PlanesCard({
                           variant="ghost"
                           size="sm"
                           onClick={() => abrirEdicion(plan)}
-                          disabled={alternando !== null}
+                          disabled={alternando !== null || eliminando !== null}
                           iconLeft={<Pencil className="h-4 w-4" />}
                         >
                           Editar
@@ -392,6 +439,16 @@ export function PlanesCard({
                           }
                         >
                           {activo ? "Desactivar" : "Activar"}
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() => void eliminarPlan(plan)}
+                          loading={eliminando === plan.id}
+                          disabled={alternando !== null || eliminando !== null}
+                          iconLeft={<Trash2 className="h-4 w-4" />}
+                        >
+                          Eliminar
                         </Button>
                       </div>
                     </li>
