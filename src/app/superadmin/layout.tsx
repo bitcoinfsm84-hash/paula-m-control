@@ -26,6 +26,7 @@ import {
   SuperadminDemoProvider,
   SuperadminDemoToggle,
 } from "@/components/superadmin/demo";
+import { DemoEditor } from "@/components/superadmin/demo-editor";
 import {
   SuperadminThemeProvider,
   SuperadminThemeToggle,
@@ -244,6 +245,7 @@ export default function SuperadminLayout({
     <SuperadminDemoProvider>
       <SuperadminThemeProvider>
         <Shell>{children}</Shell>
+        <DemoEditor />
       </SuperadminThemeProvider>
     </SuperadminDemoProvider>
   );

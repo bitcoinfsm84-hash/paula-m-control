@@ -629,7 +629,7 @@ export function DemoCatalogo() {
                   aria-pressed={activo}
                   disabled={vacio}
                   onClick={() =>
-                    setFiltro(activo ? null : opcionFiltro.valor)
+                    setFiltro(activo ? null : (opcionFiltro.valor as FiltroPromocion))
                   }
                   className={cn(
                     "focus-ring min-h-[36px] rounded-full border px-3 text-xs",

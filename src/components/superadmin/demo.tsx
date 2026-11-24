@@ -1,10 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { FlaskConical } from "lucide-react";
+import { useState, createContext, useCallback, useContext } from "react";
+import { FlaskConical, Info } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import type { MetricasSaas } from "@/lib/metricasNube";
+import { Button } from "@/components/ui/button";
 
 export const DEMO_METRICAS: MetricasSaas = {
   // Coherente con el tarifario de la Fase 73 (ARS) y con el desglose por plan.
@@ -26,16 +28,20 @@ export const DEMO_METRICAS: MetricasSaas = {
 interface DemoContextValue {
   demo: boolean;
   toggle: () => void;
+  isEditorOpen: boolean;
+  openEditor: () => void;
+  closeEditor: () => void;
 }
 
-const DemoContext = React.createContext<DemoContextValue | null>(null);
+const DemoContext = createContext<DemoContextValue | null>(null);
 
 export function SuperadminDemoProvider({
   children,
 }: {
   children: React.ReactNode;
 }): React.ReactElement {
-  const [demo, setDemo] = React.useState(false);
+  const [demo, setDemo] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
 
   React.useEffect(() => {
     try {
@@ -45,7 +51,7 @@ export function SuperadminDemoProvider({
     }
   }, []);
 
-  const toggle = React.useCallback(() => {
+  const toggle = useCallback(() => {
     setDemo((actual) => {
       const siguiente = !actual;
       try {
@@ -57,15 +63,23 @@ export function SuperadminDemoProvider({
     });
   }, []);
 
+  const openEditor = useCallback(() => {
+    setEditorOpen(true);
+  }, []);
+
+  const closeEditor = useCallback(() => {
+    setEditorOpen(false);
+  }, []);
+
   return (
-    <DemoContext.Provider value={{ demo, toggle }}>
+    <DemoContext.Provider value={{ demo, toggle, isEditorOpen: editorOpen, openEditor, closeEditor }}>
       {children}
     </DemoContext.Provider>
   );
 }
 
 export function useSuperadminDemo(): DemoContextValue {
-  const contexto = React.useContext(DemoContext);
+  const contexto = useContext(DemoContext);
   if (!contexto) {
     throw new Error("useSuperadminDemo debe usarse dentro de SuperadminDemoProvider");
   }
@@ -81,7 +95,7 @@ export function SuperadminDemoToggle({ className }: { className?: string }) {
       onClick={toggle}
       aria-pressed={demo}
       className={cn(
-        "focus-ring inline-flex min-h-[40px] items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition",
+        "inline-flex min-h-[40px] items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition",
         demo
           ? "border-amber/40 bg-amber-soft text-amber"
           : "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink",

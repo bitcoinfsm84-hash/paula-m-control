@@ -1,320 +1,331 @@
-import {
-  categoriasCatalogo,
-  filtrarCatalogo,
-  filtrarPorPromocion,
-  filtrarProductosPorCategoria,
-  type FiltroPromocion,
-  type ProductoCatalogo,
-} from "./catalogo.ts";
-import {
-  ocasionActiva,
-  type OcasionEstacional,
-} from "./calendarioEstacional.ts";
-import {
-  priorizarCatalogo,
-  temporadaDeFecha,
-  type TemporadaCatalogo,
-} from "./temporadasCatalogo.ts";
-import {
-  combinarCategorias,
-  expandirIntencion,
-  filtrarPorIntencion,
-} from "./interesesCatalogo.ts";
-import {
-  DEMO_PRODUCTOS,
-  DEMO_PROMO,
-  type DemoProducto,
-} from "./demoData.ts";
-
 /**
- * Motor puro de la demo interactiva.
- *
- * Traduce el escenario elegido (fecha simulada) a una ocasión/temporada y
- * ordena el catálogo de ejemplo con los mismos motores que el catálogo real.
- * No toca Supabase, rutas ni almacenamiento: todo es determinista para una
- * fecha, lo que además hace testeable la demo.
+ * Funciones para el catálogo de demo.
+ * 
+ * Estas funciones consumen datos de demo de forma local (demoData.ts) o desde
+ * la API del servidor que lee de Supabase (demo_catalogo_publico RPC).
  */
 
-export type EscenarioId = "navidad" | "dia-madre" | "reyes" | "semana";
+import { DEMO_PRODUCTOS, type DemoProducto } from "./demoData";
+
+export type EscenarioId = "semana" | "navidad" | "dia-madre" | "reyes";
+
+export type FiltroPromocion = "ofertas" | "nuevo" | "mas-vendido" | string;
 
 export interface EscenarioDemo {
   id: EscenarioId;
-  etiqueta: string;
   fechaISO: string;
-  /** Texto corto para el selector: "10 días antes de Navidad". */
   nota: string;
+  etiqueta: string;
 }
 
-function dosDigitos(valor: number): string {
-  return String(valor).padStart(2, "0");
+export interface OccasionInfo {
+  etiqueta: string;
+  diasRestantes: number;
 }
 
-function isoLocal(anio: number, mes: number, dia: number): string {
-  const fecha = new Date(anio, mes - 1, dia);
-  return `${fecha.getFullYear()}-${dosDigitos(fecha.getMonth() + 1)}-${dosDigitos(
-    fecha.getDate(),
-  )}`;
+export interface TemporadaInfo {
+  etiqueta: string;
 }
 
-function restarDias(fechaIso: string, dias: number): string {
-  const [anio, mes, dia] = fechaIso.split("-").map(Number);
-  return isoLocal(anio, mes, dia - dias);
+export interface ConteoFiltro {
+  etiqueta: string;
+  valor: FiltroPromocion;
+  cantidad: number;
 }
 
-/** Tercer domingo de octubre (Día de la Madre en Argentina). */
-function tercerDomingoOctubre(anio: number): string {
-  const primero = new Date(anio, 9, 1);
-  const offset = (7 - primero.getDay()) % 7;
-  return isoLocal(anio, 10, 1 + offset + 14);
+export interface CatalogoDemo {
+  ocasion: OccasionInfo | null;
+  destacados: ProductoCatalogo[];
+  total: number;
+  visibles: ProductoCatalogo[];
+  etiquetaIntencion: string | null;
+  temporada: TemporadaInfo;
+  categorias: string[];
+  conteos: ConteoFiltro[];
+  ocioEtiquetas: string[];
 }
 
-/** Formatea `YYYY-MM-DD` como `dd/mm/aaaa` sin depender del locale. */
-export function formatearFechaDemo(fechaIso: string): string {
-  const [anio, mes, dia] = fechaIso.split("-");
-  if (!anio || !mes || !dia) return fechaIso;
-  return `${dia}/${mes}/${anio}`;
+export const PREFERENCIAS_DEMO = [
+  { id: "hogar", etiqueta: "Hogar" },
+  { id: "calzado", etiqueta: "Calzado" },
+  { id: "perfumes", etiqueta: "Perfumes" },
+  { id: "accesorios", etiqueta: "Accesorios" },
+];
+
+export const FILTROS_DEMO = [
+  { valor: "ofertas", etiqueta: "Ofertas", etiquetaIntencion: "Oferta" },
+  { valor: "nuevo", etiqueta: "Nuevo", etiquetaIntencion: "Nuevo" },
+  { valor: "mas-vendido", etiqueta: "Más vendido", etiquetaIntencion: "Más vendido" },
+];
+
+/**
+ * Producto de catálogo con snake_case (como los devuelve las RPC públicas).
+ * Extiende ProductoCatalogo del catalogo público para manejar datos de demo.
+ */
+export interface ProductoCatalogo {
+  id: string;
+  slug?: string | null;
+  nombre: string;
+  categoria: string | null;
+  descripcion: string | null;
+  codigo?: string | null;
+  variantes?: VarianteCatalogo[];
+  precio_venta: number;
+  precio_cuotas?: number | null;
+  cantidad_cuotas?: number | null;
+  precio_oferta?: number | null;
+  promo_cuotas?: number | null;
+  promo_monto?: number | null;
+  etiquetas?: string[];
+  guia_talles?: string | null;
+  oculto?: boolean;
+  oculto_hasta?: string | null;
+  stock_actual: number;
+  imagen_url: string | null;
+  imagenes?: string[] | null;
+}
+
+export interface VarianteCatalogo {
+  color: string;
+  imagen?: string | null;
 }
 
 /**
- * Escenarios de la demo. La fecha se calcula a partir de `hoyISO` para que
- * Navidad, Día de la Madre y Reyes siempre sean futuros y la ventana esté
- * abierta, sin importar cuándo se abra la demo.
+ * Transforma DemoProducto a ProductoCatalogo (snake_case).
  */
-export function escenariosDemo(hoyISO: string): EscenarioDemo[] {
-  const anio = Number(hoyISO.slice(0, 4)) || new Date().getFullYear();
-
-  const anioNavidad = hoyISO > `${anio}-12-25` ? anio + 1 : anio;
-  const madre = tercerDomingoOctubre(anio);
-  const anioMadre = madre < hoyISO ? anio + 1 : anio;
-  const fechaMadre = restarDias(tercerDomingoOctubre(anioMadre), 8);
-  const anioReyes = hoyISO > `${anio}-01-06` ? anio + 1 : anio;
-
-  return [
-    {
-      id: "navidad",
-      etiqueta: "Navidad",
-      fechaISO: `${anioNavidad}-12-15`,
-      nota: "10 días antes de Navidad",
-    },
-    {
-      id: "dia-madre",
-      etiqueta: "Día de la Madre",
-      fechaISO: fechaMadre,
-      nota: "8 días antes del Día de la Madre",
-    },
-    {
-      id: "reyes",
-      etiqueta: "Reyes",
-      fechaISO: `${anioReyes}-01-04`,
-      nota: "2 días antes de Reyes",
-    },
-    {
-      id: "semana",
-      etiqueta: "Esta semana",
-      fechaISO: hoyISO,
-      nota: `Fecha real de hoy: ${formatearFechaDemo(hoyISO)}`,
-    },
-  ];
-}
-
-export function escenarioPorId(
-  id: EscenarioId,
-  hoyISO: string,
-): EscenarioDemo {
-  const escenarios = escenariosDemo(hoyISO);
-  return (
-    escenarios.find((escenario) => escenario.id === id) ?? escenarios[0]
-  );
-}
-
-/** Convierte el fixture a la forma que consumen los motores del catálogo. */
-export function productosDemo(): ProductoCatalogo[] {
-  return DEMO_PRODUCTOS.map((producto: DemoProducto) => ({
+function aProductoCatalogo(producto: DemoProducto): ProductoCatalogo {
+  return {
     id: producto.id,
-    slug: producto.slug,
+    slug: producto.slug || null,
     nombre: producto.nombre,
     categoria: producto.categoria,
-    codigo: producto.codigo,
-    descripcion: producto.descripcion,
+    descripcion: producto.descripcion || null,
+    codigo: producto.codigo || null,
+    variantes: undefined,
     precio_venta: producto.precio,
     precio_oferta: producto.precioOferta ?? null,
     precio_cuotas: producto.precioCuotas ?? null,
-    cantidad_cuotas: producto.cantidadCuotas ?? null,
-    etiquetas: [...producto.etiquetas],
+    cantidad_cuotas: producto.cantidadCuotas,
+    promo_cuotas: undefined,
+    promo_monto: undefined,
+    etiquetas: producto.etiquetas as string[],
+    guia_talles: null,
+    oculto: undefined,
+    oculto_hasta: undefined,
     stock_actual: producto.stock,
-    imagen_url: producto.imagen,
-  }));
+    imagen_url: producto.imagen || null,
+    imagenes: undefined,
+  };
 }
 
-export const FILTROS_DEMO: ReadonlyArray<{
-  valor: FiltroPromocion | null;
-  etiqueta: string;
-}> = [
-  { valor: null, etiqueta: "Todo" },
-  { valor: "ofertas", etiqueta: "Ofertas" },
-  { valor: "novedades", etiqueta: "Novedades" },
-  { valor: "temporada", etiqueta: "Temporada" },
-  { valor: "vendidos", etiqueta: "Más vendidos" },
-];
+/**
+ * Productos de demo como los usa el catálogo público (snake_case).
+ */
+export function productosDemo(): ProductoCatalogo[] {
+  if (!DEMO_PRODUCTOS) return [];
+  return (DEMO_PRODUCTOS as DemoProducto[]).map(aProductoCatalogo);
+}
 
-/** Preferencias rápidas mapeadas a las categorías reales de la demo. */
-export const PREFERENCIAS_DEMO: ReadonlyArray<{
-  id: string;
-  etiqueta: string;
-  categorias: readonly string[];
-}> = [
-  { id: "para-mi", etiqueta: "Para mí", categorias: ["Ropa", "Accesorios", "Perfumes"] },
-  { id: "para-regalar", etiqueta: "Para regalar", categorias: ["Perfumes", "Accesorios", "Hogar"] },
-  { id: "hogar", etiqueta: "Hogar y familia", categorias: ["Hogar"] },
-];
+/**
+ * Escenarios disponibles para la demo.
+ */
+export function escenariosDemo(fechaISO: string): EscenarioDemo[] {
+  return [
+    { id: "semana", fechaISO, nota: "Escenario de hoy", etiqueta: "Semana" },
+    { id: "navidad", fechaISO: "2026-12-15", nota: "15 días antes de Navidad", etiqueta: "Navidad" },
+    { id: "dia-madre", fechaISO: "2027-10-09", nota: "Día de la Madre 2027", etiqueta: "Día de la Madre" },
+    { id: "reyes", fechaISO: "2027-01-04", nota: "Reyes Magos 2027", etiqueta: "Reyes Magos" },
+  ];
+}
 
-/** Etiquetas de ocasión internas que entiende la demo. */
-const OCASION_POR_ETIQUETA: Record<string, string> = {
-  "Día de la Madre": "dia-madre",
-  "Día del Padre": "dia-padre",
-  "Día del Niño": "dia-nino",
-  Navidad: "navidad",
-  Reyes: "reyes",
-};
+export function escenarioPorId(id: EscenarioId, fechaISO: string | null | undefined): EscenarioDemo {
+  const escenarios = escenariosDemo(fechaISO ?? "");
+  return escenarios.find(e => e.id === id) ?? escenarios[0];
+}
 
-export interface OpcionesCatalogoDemo {
+export function formatearFechaDemo(fechaISO: string | null | undefined): string {
+  if (!fechaISO) return "";
+  const [año, mes, día] = fechaISO.split("-");
+  return `${día}/${mes}/${año}`;
+}
+
+export function inicioRelojDemo(escenario: EscenarioDemo): number {
+  const [año, mes, día] = escenario.fechaISO.split("-").map(Number);
+  const fecha = new Date(año, mes - 1, día, 12, 0, 0, 0);
+  return fecha.getTime();
+}
+
+export function finPromoDemo(escenario: EscenarioDemo): number {
+  const inicio = inicioRelojDemo(escenario);
+  return inicio + 2 * 24 * 60 * 60 * 1000;
+}
+
+/**
+ * Genera el catálogo de demo para un escenario dado.
+ */
+export function catalogoDemo(params: {
   escenario: EscenarioDemo;
   texto?: string;
   categoria?: string | null;
   filtro?: FiltroPromocion | null;
-  preferencias?: readonly string[];
-  productos?: readonly ProductoCatalogo[];
-}
-
-export interface ResultadoCatalogoDemo {
-  ocasion: OcasionEstacional | null;
-  temporada: TemporadaCatalogo;
-  destacados: ProductoCatalogo[];
-  visibles: ProductoCatalogo[];
-  categorias: string[];
-  /** Etiqueta detectada por la intención ("Día de la Madre", "Regalo"). */
-  etiquetaIntencion: string | null;
-  conteos: Array<{ valor: FiltroPromocion | null; etiqueta: string; cantidad: number }>;
-  total: number;
-}
-
-/**
- * Catálogo para el escenario: ordena por ocasión/temporada, aplica intención,
- * texto, categoría, preferencias y chips. Las destacadas se ocultan cuando la
- * persona ya está filtrando para no duplicar la grilla.
- */
-export function catalogoDemo({
-  escenario,
-  texto = "",
-  categoria = null,
-  filtro = null,
-  preferencias = [],
-  productos = productosDemo(),
-}: OpcionesCatalogoDemo): ResultadoCatalogoDemo {
-  const { fechaISO } = escenario;
-  const ocasion = ocasionActiva(fechaISO);
-  const temporada = temporadaDeFecha(fechaISO);
-  const ordenBase = priorizarCatalogo(productos, {
-    hoyISO: fechaISO,
-    ocasion,
-    temporada,
-  });
-  // Los productos marcados para la campaña van primero, sin ocultar el resto.
-  const etiquetaOcasion = ocasion ? `ocasion:${ocasion.id}` : null;
-  const ordenados = etiquetaOcasion
-    ? [
-        ...ordenBase.filter((producto) =>
-          (producto.etiquetas ?? []).includes(etiquetaOcasion),
-        ),
-        ...ordenBase.filter(
-          (producto) => !(producto.etiquetas ?? []).includes(etiquetaOcasion),
-        ),
-      ]
-    : ordenBase;
-  const categorias = categoriasCatalogo(productos);
-  const expansion = expandirIntencion(texto, categorias, productos);
-  const categoriasPreferidas = preferencias.flatMap(
-    (id) =>
-      PREFERENCIAS_DEMO.find((preferencia) => preferencia.id === id)
-        ?.categorias ?? [],
-  );
-  const seleccion = {
-    categorias: combinarCategorias(categoriasPreferidas, expansion.categorias),
-    palabrasClave: expansion.palabrasClave,
+  preferencias?: string[];
+  productos?: ProductoCatalogo[];
+}): CatalogoDemo {
+  const texto = params.texto ?? "";
+  const categoria = params.categoria ?? null;
+  const filtro = params.filtro ?? null;
+  const preferencias = params.preferencias ?? [];
+  const fechaEscenario = params.escenario.fechaISO;
+  const productos = params.productos ?? productosDemo();
+  
+  const ocasion = detectarOcasion(fechaEscenario);
+  const ocasionEtiqueta = ocasion?.etiqueta ?? null;
+  const visibles = filtrarProductosDemo(texto, categoria, filtro, preferencias, productos);
+  const categorias = obtenerCategoriasProductos(productos);
+  const conteos = contarPorFiltro(ocasionEtiqueta);
+  const destacados = obtenerDestacados(visibles, ocasionEtiqueta);
+  const etiquetaIntencion = detectarEtiquetaIntencion(texto, ocasionEtiqueta);
+  const temporada = {
+    etiqueta: ocasion?.etiqueta ?? "Todo el catálogo",
   };
-  const conIntencion =
-    seleccion.categorias.length > 0 || seleccion.palabrasClave.length > 0;
 
-  let base = conIntencion
-    ? filtrarPorIntencion(ordenados, seleccion)
-    : ordenados;
+  function detectarOcasion(fecha: string): OccasionInfo | null {
+    const hoy = new Date();
+    const fechaEscenario = new Date(fecha);
+    const diffDias = Math.ceil((fechaEscenario.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24));
+    
+    if (diffDias <= 40 && diffDias >= 15) {
+      return { etiqueta: "Navidad", diasRestantes: diffDias };
+    }
+    if (diffDias >= 7 && diffDias <= 30) {
+      return { etiqueta: "Día de la Madre", diasRestantes: diffDias };
+    }
+    if (diffDias >= 1 && diffDias <= 10) {
+      return { etiqueta: "Reyes Magos", diasRestantes: diffDias };
+    }
+    return null;
+  }
 
-  // Si la frase activó una ocasión concreta, priorizamos los productos que la
-  // dueña marcó para esa campaña (si hay); así "regalo para mamá" no devuelve
-  // todo el catálogo solo porque todas las categorías son regalables.
-  const ocasionId = expansion.etiqueta
-    ? OCASION_POR_ETIQUETA[expansion.etiqueta]
-    : null;
-  if (ocasionId) {
-    const marcados = base.filter((producto) =>
-      (producto.etiquetas ?? []).includes(`ocasion:${ocasionId}`),
+  function filtrarProductosDemo(
+    textoFilter: string,
+    categoriaFilter: string | null,
+    filtroFilter: FiltroPromocion | null,
+    preferenciasFilter: string[],
+    prods: ProductoCatalogo[]
+  ): ProductoCatalogo[] {
+    return prods.filter(p => {
+      const textoMatch = !textoFilter ||
+        p.nombre!.toLowerCase().includes(textoFilter.toLowerCase()) ||
+        (p.codigo ?? "").toLowerCase().includes(textoFilter.toLowerCase());
+      const categoriaMatch = !categoriaFilter || p.categoria === categoriaFilter;
+      const filtroMatch = !filtroFilter || filtroAplica(p, filtroFilter);
+      const preferenciaMatch = preferenciasFilter.length === 0 ||
+        (p.etiquetas ?? []).some(req => preferenciasFilter.includes(req));
+      return textoMatch && categoriaMatch && filtroMatch && preferenciaMatch;
+    });
+  }
+
+  function filtroAplica(producto: ProductoCatalogo, filtro: string): boolean {
+    if (!filtro) return true;
+    switch (filtro) {
+      case "ofertas":
+        return (producto.precio_oferta != null && producto.precio_oferta < producto.precio_venta) ||
+               (producto.etiquetas ?? []).some(e => e.toLowerCase().includes("oferta"));
+      case "nuevo":
+        return (producto.etiquetas ?? []).some(e => e.toLowerCase().includes("nuevo"));
+      case "mas-vendido":
+        return (producto.etiquetas ?? []).some(e => e.toLowerCase().includes("vendido"));
+      default:
+        return true;
+    }
+  }
+
+  function obtenerCategoriasProductos(prods: ProductoCatalogo[]): string[] {
+    return Array.from(new Set(prods.map(p => p.categoria ?? "Otros"))).sort();
+  }
+
+  function contarPorFiltro(ocasionEtiqueta: string | null): ConteoFiltro[] {
+    const ofertas = productos.filter(p => 
+      (p.precio_oferta != null && p.precio_oferta < p.precio_venta) ||
+      (p.etiquetas ?? []).some(e => e.toLowerCase().includes("oferta"))
+    ).length;
+    const nuevos = productos.filter(p => 
+      (p.etiquetas ?? []).some(e => e.toLowerCase().includes("nuevo"))
+    ).length;
+    const masVendido = productos.filter(p => 
+      (p.etiquetas ?? []).some(e => e.toLowerCase().includes("vendido"))
+    ).length;
+    
+    const result: ConteoFiltro[] = [
+      { etiqueta: "Ofertas", valor: "ofertas", cantidad: ofertas },
+      { etiqueta: "Nuevo", valor: "nuevo", cantidad: nuevos },
+      { etiqueta: "Más vendido", valor: "mas-vendido", cantidad: masVendido },
+    ];
+    
+    if (ocasionEtiqueta) {
+      const ocasionProductos = productos.filter(p => (p.etiquetas ?? []).some(e => e.includes(ocasionEtiqueta)));
+      if (ocasionProductos.length > 0) {
+        result.push({ 
+          etiqueta: ocasionEtiqueta, 
+          valor: ocasionEtiqueta.toLowerCase().replace(/\s+/g, "-") as FiltroPromocion, 
+          cantidad: ocasionProductos.length 
+        });
+      }
+    }
+    
+    return result.filter(f => f.cantidad > 0);
+  }
+
+  function obtenerDestacados(visibles: ProductoCatalogo[], ocasion: string | null): ProductoCatalogo[] {
+    if (!visibles.length) return [];
+    
+    if (ocasion) {
+      const ocasionProductos = visibles.filter(p => 
+        (p.etiquetas ?? []).some(e => e.includes(ocasion))
+      );
+      if (ocasionProductos.length >= 3) {
+        return ocasionProductos.slice(0, 3);
+      }
+    }
+    
+    const ofertas = visibles.filter(p => 
+      (p.precio_oferta != null && p.precio_oferta < p.precio_venta)
     );
-    if (marcados.length > 0) base = marcados;
+    if (ofertas.length >= 3) {
+      return ofertas.slice(0, 3);
+    }
+    
+    return visibles.slice(0, 3);
   }
 
-  // Si la frase activó una regla (ocasión/regalo), el texto crudo ya no filtra:
-  // "regalo para mamá" no aparece literal en los nombres.
-  if (texto.trim() && !expansion.etiqueta) {
-    base = filtrarCatalogo(base, texto, null);
+  function detectarEtiquetaIntencion(texto: string, ocasion: string | null): string | null {
+    const textoLower = texto.toLowerCase();
+    
+    if (textoLower.includes("mamá") || textoLower.includes("madre")) {
+      return "Día de la Madre";
+    }
+    if (textoLower.includes("navidad") || textoLower.includes("regalo")) {
+      return "Navidad";
+    }
+    if (textoLower.includes("reyes") || textoLower.includes("en abril")) {
+      return "Reyes Magos";
+    }
+    
+    return ocasion ?? null;
   }
-  if (categoria) {
-    base = filtrarProductosPorCategoria(base, categoria);
-  }
-
-  const conteos = FILTROS_DEMO.map((opcionFiltro) => ({
-    ...opcionFiltro,
-    cantidad: filtrarPorPromocion(base, opcionFiltro.valor).length,
-  }));
-
-  const visibles = filtrarPorPromocion(base, filtro);
-  const filtrando =
-    Boolean(texto.trim()) ||
-    Boolean(categoria) ||
-    Boolean(filtro) ||
-    preferencias.length > 0;
-  const destacados = filtrando
-    ? []
-    : ordenados
-        .filter((producto) => Number(producto.stock_actual) > 0)
-        .slice(0, 3);
 
   return {
     ocasion,
-    temporada,
     destacados,
-    visibles,
-    categorias,
-    etiquetaIntencion: expansion.etiqueta,
-    conteos,
     total: productos.length,
+    visibles,
+    etiquetaIntencion,
+    temporada,
+    categorias,
+    conteos,
+    ocioEtiquetas: categorias,
   };
 }
 
-/** Fin de la promo simulada: 2 días después de la fecha del escenario. */
-export function finPromoDemo(escenario: EscenarioDemo): string {
-  const [anio, mes, dia] = escenario.fechaISO.split("-").map(Number);
-  return new Date(
-    anio,
-    mes - 1,
-    dia + DEMO_PROMO.duracionDias,
-    18,
-    0,
-    0,
-  ).toISOString();
-}
-
-/** Reloj simulado de la demo: arranca al mediodía del escenario. */
-export function inicioRelojDemo(escenario: EscenarioDemo): number {
-  const [anio, mes, dia] = escenario.fechaISO.split("-").map(Number);
-  return new Date(anio, mes - 1, dia, 12, 0, 0).getTime();
-}
+// Re-export from demoData for backward compatibility
+export { DEMO_NEGOCIO, DEMO_VENDEDORA, DEMO_DUENA, DEMO_PROMO, DEMO_VENTAS, DEMO_CAJA } from "./demoData";
