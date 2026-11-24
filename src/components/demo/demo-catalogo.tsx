@@ -27,6 +27,7 @@ import {
   type ItemCarrito,
   type ModalidadCarrito,
 } from "@/components/catalogo/carrito";
+import { EventosCatalogo } from "@/components/catalogo/EventosCatalogo";
 import { OCASIONES_RAPIDAS } from "@/lib/interesesCatalogo";
 import {
   preciosProducto,
@@ -47,6 +48,9 @@ import {
 } from "@/lib/demoCatalogo";
 import { DEMO_PROMO } from "@/lib/demoData";
 import { formatMoney, todayISO } from "@/lib/format";
+
+// Slug de ejemplo para la demo (se usa con EventosCatalogo)
+const DEMO_NEGOCIO_SLUG = "demo";
 import {
   aplicarPromoAProducto,
   calcularDescuentoPromo,
@@ -514,6 +518,9 @@ export function DemoCatalogo() {
           </div>
         </div>
       ) : null}
+
+      {/* Eventos Promocionales (solo si hay evento vigente) -------------- */}
+      <EventosCatalogo negocioSlug={DEMO_NEGOCIO_SLUG} />
 
       {/* Búsqueda por intención ------------------------------------------- */}
       <div>
