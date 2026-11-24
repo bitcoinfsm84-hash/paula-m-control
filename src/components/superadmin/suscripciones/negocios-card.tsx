@@ -141,8 +141,9 @@ export function NegociosCard({
                       className="flex flex-col gap-4 py-4 xl:flex-row xl:items-center xl:justify-between"
                     >
                       <div className="min-w-0 space-y-1">
+                        {/* Fila 1: Nombre del negocio + badges de estado */}
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="min-w-0 truncate font-display text-h2 text-ink">
+                          <p className="font-display text-h2 text-ink">
                             {negocio.nombreNegocio}
                           </p>
                           {sus.esLifetime ? (
@@ -162,12 +163,7 @@ export function NegociosCard({
                           ) : null}
                         </div>
 
-                        {negocio.slug ? (
-                          <p className="truncate font-mono text-xs text-ink-3">
-                            /catalogo/{negocio.slug}
-                          </p>
-                        ) : null}
-
+                        {/* Fila 2: Dueño */}
                         <p className="text-sm text-ink-2">
                           <span className="font-medium text-ink">
                             {negocio.dueno.nombre ?? "Sin nombre"}
@@ -184,6 +180,11 @@ export function NegociosCard({
                         {sus.esLifetime ? (
                           <p className="text-xs font-semibold text-amber">
                             {textoLicencia(sus)}
+                          </p>
+                        ) : null}
+                        {negocio.slug ? (
+                          <p className="truncate font-mono text-xs text-ink-3">
+                            /catalogo/{negocio.slug}
                           </p>
                         ) : null}
                       </div>
