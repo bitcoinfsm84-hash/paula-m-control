@@ -196,8 +196,19 @@ export function NuevoProductoModal({
   const [precioOferta, setPrecioOferta] = useState(
     producto?.precio_oferta != null ? String(producto.precio_oferta) : "",
   );
-  // Bloque 3: plan en cuotas obligatorio = N x $M (se exige al guardar).
+  // Modo de cuotas: "solo-contado" | "con-cuotas"
+  const [modoCuotas, setModoCuotas] = useState<"solo-contado" | "con-cuotas">(() => {
+    if (producto?.cantidad_cuotas != null && producto.cantidad_cuotas > 0) {
+      return "con-cuotas";
+    }
+    if (producto?.precio_cuotas != null && producto.precio_cuotas > 0) {
+      return "con-cuotas";
+    }
+    return "solo-contado";
+  });
+  // Bloque 3: plan en cuotas obligatorio = N x $M (se exige al guardar solo en modo "con-cuotas").
   const [cantidadCuotas, setCantidadCuotas] = useState(() => {
+    if (modoCuotas === "solo-contado") return "";
     if (producto?.cantidad_cuotas != null && producto.cantidad_cuotas > 0) {
       return String(producto.cantidad_cuotas);
     }
@@ -209,6 +220,7 @@ export function NuevoProductoModal({
     return "";
   });
   const [montoCuota, setMontoCuota] = useState(() => {
+    if (modoCuotas === "solo-contado") return "";
     if (producto?.precio_cuotas == null || producto.precio_cuotas <= 0) return "";
     const partes =
       producto.cantidad_cuotas != null && producto.cantidad_cuotas > 0
@@ -224,10 +236,11 @@ export function NuevoProductoModal({
   const costoNumero = numeroDe(costo);
   const ventaNumero = numeroDe(precioVenta);
   const stockNumero = Math.floor(numeroDe(stock));
-  // Bloque 3: plan N x $M; al guardar se validan los dos juntos.
+  // Bloque 3: plan N x $M; al guardar se validan los dos juntos (solo en modo "con-cuotas").
   const cantidadNumero = Math.trunc(numeroDe(cantidadCuotas));
   const montoNumero = numeroDe(montoCuota);
   const tienePlan =
+    modoCuotas === "con-cuotas" &&
     cantidadCuotas.trim() !== "" &&
     montoCuota.trim() !== "" &&
     cantidadNumero > 0 &&
@@ -409,37 +422,39 @@ export function NuevoProductoModal({
       setError("El costo no puede ser negativo.");
       return;
     }
-    // Bloque 3: el plan de cuotas es obligatorio (contado + N + monto).
-    const hayCantidad = cantidadCuotas.trim() !== "";
-    const hayMonto = montoCuota.trim() !== "";
-    if (!hayCantidad || !hayMonto) {
-      setError(
-        "El plan de cuotas es obligatorio: completá la cantidad de cuotas y el monto de cada cuota.",
-      );
-      return;
-    }
-    {
-      const cantidadCruda = Number(cantidadCuotas.trim().replace(",", "."));
-      if (
-        !Number.isFinite(cantidadCruda) ||
-        !Number.isInteger(cantidadCruda) ||
-        cantidadCruda < 1 ||
-        cantidadCruda > 48
-      ) {
-        setError("La cantidad de cuotas tiene que ser un entero entre 1 y 48.");
+    // Bloque 3: el plan de cuotas es obligatorio solo en modo "con-cuotas".
+    if (modoCuotas === "con-cuotas") {
+      const hayCantidad = cantidadCuotas.trim() !== "";
+      const hayMonto = montoCuota.trim() !== "";
+      if (!hayCantidad || !hayMonto) {
+        setError(
+          "El plan de cuotas es obligatorio: completá la cantidad de cuotas y el monto de cada cuota.",
+        );
         return;
       }
-      if (!(montoNumero > 0)) {
-        setError("El monto por cuota tiene que ser mayor a 0.");
-        return;
-      }
-      if (totalCuotas > 9_999_999_999) {
-        setError("El total en cuotas es demasiado alto.");
-        return;
-      }
-      if (ventaNumero > 0 && totalCuotas < ventaNumero) {
-        setError("El total en cuotas no puede ser menor al precio de contado.");
-        return;
+      {
+        const cantidadCruda = Number(cantidadCuotas.trim().replace(",", "."));
+        if (
+          !Number.isFinite(cantidadCruda) ||
+          !Number.isInteger(cantidadCruda) ||
+          cantidadCruda < 1 ||
+          cantidadCruda > 48
+        ) {
+          setError("La cantidad de cuotas tiene que ser un entero entre 1 y 48.");
+          return;
+        }
+        if (!(montoNumero > 0)) {
+          setError("El monto por cuota tiene que ser mayor a 0.");
+          return;
+        }
+        if (totalCuotas > 9_999_999_999) {
+          setError("El total en cuotas es demasiado alto.");
+          return;
+        }
+        if (ventaNumero > 0 && totalCuotas < ventaNumero) {
+          setError("El total en cuotas no puede ser menor al precio de contado.");
+          return;
+        }
       }
     }
     if (stockNumero < 0) {
@@ -515,8 +530,8 @@ export function NuevoProductoModal({
         ? costoNumero
         : (producto?.precio_costo ?? 0),
       precio_venta: ventaNumero,
-      precio_cuotas: totalCuotas,
-      cantidad_cuotas: cantidadNumero,
+      precio_cuotas: modoCuotas === "con-cuotas" ? totalCuotas : null,
+      cantidad_cuotas: modoCuotas === "con-cuotas" ? cantidadNumero : null,
       stock_actual: stockNumero,
       imagen_url: imagenUrl.trim() || null,
       imagenes,
@@ -965,48 +980,121 @@ export function NuevoProductoModal({
             </Field>
           </div>
 
-          <Field
-            label="Cantidad de cuotas"
-            htmlFor="producto-cuotas-n"
-            hint="Ej. 3. Vacío = sólo contado."
-          >
-            <Input
-              id="producto-cuotas-n"
-              type="number"
-              min="1"
-              max="48"
-              step="1"
-              inputMode="numeric"
-              value={cantidadCuotas}
-              onChange={(evento) => setCantidadCuotas(evento.target.value)}
-              placeholder="3"
-            />
-          </Field>
+          {/* Toggle modo de cuotas */}
+          <div className="sm:col-span-2">
+            <Field
+              label="¿Cómo se vende?"
+              htmlFor="producto-modo-cuotas"
+              hint="Elegí si el producto tiene plan en cuotas o se vende solo al contado."
+            >
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="producto-modo-cuotas-label">
+                <label id="producto-modo-cuotas-label" className="sr-only">Modo de cuotas</label>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={modoCuotas === "solo-contado"}
+                  aria-label="Solo de contado (sin cuotas)"
+                  onClick={() => {
+                    setModoCuotas("solo-contado");
+                    setCantidadCuotas("");
+                    setMontoCuota("");
+                  }}
+                  className={
+                    modoCuotas === "solo-contado"
+                      ? "focus-ring inline-flex items-center gap-2 rounded-full border border-accent bg-accent-soft px-3 py-2 text-sm font-semibold text-accent"
+                      : "focus-ring inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-2 hover:border-line-strong"
+                  }
+                >
+                  <span
+                    className={
+                      modoCuotas === "solo-contado"
+                        ? "h-3 w-3 shrink-0 rounded-full border border-accent bg-accent"
+                        : "h-3 w-3 shrink-0 rounded-full border border-line-strong"
+                    }
+                    aria-hidden="true"
+                  />
+                  Solo de contado
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={modoCuotas === "con-cuotas"}
+                  aria-label="Contado + cuotas"
+                  onClick={() => setModoCuotas("con-cuotas")}
+                  className={
+                    modoCuotas === "con-cuotas"
+                      ? "focus-ring inline-flex items-center gap-2 rounded-full border border-accent bg-accent-soft px-3 py-2 text-sm font-semibold text-accent"
+                      : "focus-ring inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-2 hover:border-line-strong"
+                  }
+                >
+                  <span
+                    className={
+                      modoCuotas === "con-cuotas"
+                        ? "h-3 w-3 shrink-0 rounded-full border border-accent bg-accent"
+                        : "h-3 w-3 shrink-0 rounded-full border border-line-strong"
+                    }
+                    aria-hidden="true"
+                  />
+                  Contado + cuotas
+                </button>
+              </div>
+            </Field>
+          </div>
 
-          <Field
-            label="Monto por cuota"
-            htmlFor="producto-cuotas-monto"
-            hint="Lo que paga la clienta en cada cuota."
-          >
-            <Input
-              id="producto-cuotas-monto"
-              type="number"
-              min="0"
-              step="0.01"
-              inputMode="decimal"
-              value={montoCuota}
-              onChange={(evento) => setMontoCuota(evento.target.value)}
-              placeholder="0"
-            />
-          </Field>
+          {modoCuotas === "con-cuotas" ? (
+            <>
+              <Field
+                label="Cantidad de cuotas"
+                htmlFor="producto-cuotas-n"
+                hint="Ej. 3. Obligatorio en este modo."
+              >
+                <Input
+                  id="producto-cuotas-n"
+                  type="number"
+                  min="1"
+                  max="48"
+                  step="1"
+                  inputMode="numeric"
+                  value={cantidadCuotas}
+                  onChange={(evento) => setCantidadCuotas(evento.target.value)}
+                  placeholder="3"
+                  required
+                />
+              </Field>
+
+              <Field
+                label="Monto por cuota"
+                htmlFor="producto-cuotas-monto"
+                hint="Lo que paga la clienta en cada cuota. Obligatorio en este modo."
+              >
+                <Input
+                  id="producto-cuotas-monto"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={montoCuota}
+                  onChange={(evento) => setMontoCuota(evento.target.value)}
+                  placeholder="0"
+                  required
+                />
+              </Field>
+            </>
+          ) : (
+            <p className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink">
+              <strong>Solo de contado:</strong> no se guarda plan en cuotas. La clienta verá
+              solo el precio de contado en el catálogo, carrito y WhatsApp.
+            </p>
+          )}
+
+          {modoCuotas === "con-cuotas" && tienePlan ? (
+            <p className="rounded-md border border-line bg-surface-2/50 px-3 py-2 text-sm text-ink-2 tabular">
+              {cantidadNumero} x {formatMoney(montoNumero)} · Total{" "}
+              {formatMoney(totalCuotas)}
+            </p>
+          ) : null}
+
         </div>
-
-        {tienePlan ? (
-          <p className="rounded-md border border-line bg-surface-2/50 px-3 py-2 text-sm text-ink-2 tabular">
-            {cantidadNumero} x {formatMoney(montoNumero)} · Total{" "}
-            {formatMoney(totalCuotas)}
-          </p>
-        ) : null}
 
         {/* Bloque exclusivo de la dueña: alimenta el Balance. */}
         {esAdmin ? (

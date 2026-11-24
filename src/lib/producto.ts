@@ -124,6 +124,10 @@ export interface ProblemaProducto {
  *
  * Los usa la bandeja "Revisar catálogo" y el modal de combos para avisar antes
  * de publicar. No bloquea: solo describe qué falta corregir.
+ *
+ * @param soloContado — `true` cuando el producto se marcó intencionalmente
+ *   como "solo de contado". En ese caso no se reporta "sin_cuotas" ni
+ *   "cuotas_invalidas".
  */
 export function problemasProducto(producto: {
   precio_venta?: number | null;
@@ -135,7 +139,7 @@ export function problemasProducto(producto: {
   imagenes?: string[] | null;
   cantidad_cuotas?: number | null;
   precio_cuotas?: number | null;
-} | null | undefined): ProblemaProducto[] {
+} | null | undefined, soloContado = false): ProblemaProducto[] {
   if (!producto) return [];
   const problemas: ProblemaProducto[] = [];
   const precio = Number(producto.precio_venta);
@@ -157,20 +161,22 @@ export function problemasProducto(producto: {
     problemas.push({ clave: "sin_imagen", etiqueta: "Sin imagen" });
   }
 
-  // Bloque 3 (B1a): el plan de cuotas es obligatorio.
-  const cuotas = Number(producto.cantidad_cuotas);
-  const monto = Number(producto.precio_cuotas);
-  const cuotasValidas =
-    Number.isInteger(cuotas) && cuotas >= 1 && cuotas <= 48 && cuotas > 0;
-  const montoValido = Number.isFinite(monto) && monto > 0;
+  // Bloque 3 (B1a): el plan de cuotas es obligatorio salvo que sea solo de contado.
+  if (!soloContado) {
+    const cuotas = Number(producto.cantidad_cuotas);
+    const monto = Number(producto.precio_cuotas);
+    const cuotasValidas =
+      Number.isInteger(cuotas) && cuotas >= 1 && cuotas <= 48 && cuotas > 0;
+    const montoValido = Number.isFinite(monto) && monto > 0;
 
-  if (!cuotasValidas || !montoValido) {
-    problemas.push({ clave: "sin_cuotas", etiqueta: "Sin plan de cuotas" });
-  } else if (Number.isFinite(precio) && precio > 0 && monto < precio) {
-    problemas.push({
-      clave: "cuotas_invalidas",
-      etiqueta: "Plan de cuotas menor al contado",
-    });
+    if (!cuotasValidas || !montoValido) {
+      problemas.push({ clave: "sin_cuotas", etiqueta: "Sin plan de cuotas" });
+    } else if (Number.isFinite(precio) && precio > 0 && monto < precio) {
+      problemas.push({
+        clave: "cuotas_invalidas",
+        etiqueta: "Plan de cuotas menor al contado",
+      });
+    }
   }
 
   return problemas;
