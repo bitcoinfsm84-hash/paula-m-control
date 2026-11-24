@@ -43,6 +43,7 @@ import {
   useClientes,
   useProductos,
 } from "@/hooks/useData";
+import { NuevoClienteModal } from "@/components/clientes/NuevoClienteModal";
 import {
   calcularPlanCuotas,
   describirVencimientos,
@@ -156,6 +157,7 @@ export default function NuevaVentaPage() {
 
   const [modo, setModo] = useState<Modo>("producto");
   const [paso, setPaso] = useState(1);
+  const [modalClienteAbierto, setModalClienteAbierto] = useState(false);
   const [clienteId, setClienteId] = useState("");
   const [buscarCliente, setBuscarCliente] = useState("");
   const [buscarProducto, setBuscarProducto] = useState("");
@@ -955,17 +957,28 @@ export default function NuevaVentaPage() {
 
                 <p className="text-sm text-ink-3">
                   ¿Cliente nuevo?{" "}
-                  <Link
-                    href="/clientes"
+                  <button
+                    type="button"
+                    onClick={() => setModalClienteAbierto(true)}
                     className="font-semibold text-accent underline-offset-4 hover:underline focus-ring"
                   >
-                    Registralo en Clientes
-                  </Link>{" "}
-                  y volvé a empezar la operación.
+                    Registralo acá
+                  </button>{" "}
+                  y elegí al cliente recién creado.
                 </p>
               </div>
             </Card>
           ) : null}
+
+          {/* Modal de Nuevo Cliente - permite crear sin salir del flujo */}
+          <NuevoClienteModal
+            isOpen={modalClienteAbierto}
+            onClose={() => setModalClienteAbierto(false)}
+            onSuccess={(cliente) => {
+              setClienteId(cliente.id);
+              setModalClienteAbierto(false);
+            }}
+          />
 
           {/* PASO 2 — PRODUCTOS (venta) */}
           {paso === 2 && !esPrestamo ? (
