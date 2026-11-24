@@ -65,6 +65,7 @@ import {
   cantidadDestacadosVisibles,
   type PromoPublica,
 } from "@/lib/promoRelampago";
+import { EventosCatalogo } from "@/components/catalogo/EventosCatalogo";
 import { consultarPromosActivas } from "@/lib/promoNube";
 
 export interface VidrieraCatalogoProps {
@@ -153,7 +154,7 @@ export function VidrieraCatalogo({
     const siguiente = await consultarPromosActivas(negocio.slug);
     if (siguiente.estado === "ok") {
       const vigentes = siguiente.promos.filter(
-        (fila) => new Date(fila.terminaEn).getTime() > Date.now() + 300,
+        (fila: { terminaEn: string }) => new Date(fila.terminaEn).getTime() > Date.now() + 300,
       );
       setPromosActuales(vigentes);
     }
@@ -569,6 +570,13 @@ export function VidrieraCatalogo({
           />
         ) : null}
       </div>
+
+      {/* Eventos promocionales (solo si hay evento vigente) */}
+      <EventosCatalogo
+        negocioSlug={negocio.slug}
+        maxItems={4}
+        productosCatalogo={visibles}
+      />
 
       <BloqueTesteo
         negocio={negocio}

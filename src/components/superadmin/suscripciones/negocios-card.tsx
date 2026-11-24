@@ -138,33 +138,33 @@ export function NegociosCard({
                   return (
                     <li
                       key={negocio.id}
-                      className="flex flex-col gap-4 py-4 xl:flex-row xl:items-center xl:justify-between"
+                      className="flex flex-col gap-4 py-4 xl:flex-row xl:items-start xl:justify-between xl:gap-6"
                     >
-                      <div className="min-w-0 space-y-1">
+                      <div className="min-w-0 flex-1 space-y-1 xl:min-w-[280px]">
                         {/* Fila 1: Nombre del negocio + badges de estado */}
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-display text-h2 text-ink">
+                          <p className="font-display text-h2 text-ink truncate">
                             {negocio.nombreNegocio}
                           </p>
                           {sus.esLifetime ? (
                             <Badge
                               tone="amber"
-                              className="border border-amber/40"
+                              className="border border-amber/40 shrink-0"
                               title={textoLicencia(sus)}
                             >
                               FOUNDER
                             </Badge>
                           ) : null}
-                          <Badge tone={tonoEstado(sus.estadoEfectivo)}>
+                          <Badge tone={tonoEstado(sus.estadoEfectivo)} className="shrink-0">
                             {etiquetaEstadoSuscripcion(sus.estadoEfectivo)}
                           </Badge>
                           {bloqueo ? (
-                            <Badge tone="danger">{bloqueo}</Badge>
+                            <Badge tone="danger" className="shrink-0">{bloqueo}</Badge>
                           ) : null}
                         </div>
 
                         {/* Fila 2: Dueño */}
-                        <p className="text-sm text-ink-2">
+                        <p className="text-sm text-ink-2 truncate">
                           <span className="font-medium text-ink">
                             {negocio.dueno.nombre ?? "Sin nombre"}
                           </span>
@@ -173,12 +173,12 @@ export function NegociosCard({
                             : " · Sin email"}
                         </p>
                         {negocio.dueno.telefono ? (
-                          <p className="text-xs text-ink-3">
+                          <p className="text-xs text-ink-3 truncate">
                             WhatsApp {negocio.dueno.telefono}
                           </p>
                         ) : null}
                         {sus.esLifetime ? (
-                          <p className="text-xs font-semibold text-amber">
+                          <p className="text-xs font-semibold text-amber truncate">
                             {textoLicencia(sus)}
                           </p>
                         ) : null}
@@ -189,11 +189,11 @@ export function NegociosCard({
                         ) : null}
                       </div>
 
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between xl:shrink-0 xl:justify-end xl:gap-6">
-                        <dl className="grid grid-cols-2 gap-x-5 gap-y-2 text-sm sm:grid-cols-4 xl:min-w-[460px]">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between xl:flex-col xl:items-end xl:gap-4 w-full xl:w-auto xl:min-w-[320px]">
+                        <dl className="grid grid-cols-2 gap-x-5 gap-y-2 text-sm xl:grid-cols-4 xl:min-w-[420px] w-full">
                           <div className="min-w-0">
                             <dt className="text-ink-3">Plan</dt>
-                            <dd className="font-medium text-ink-2">
+                            <dd className="font-medium text-ink-2 truncate">
                               {plan
                                 ? sus.esLifetime
                                   ? `${plan.nombre} · sin cargo`
@@ -201,21 +201,21 @@ export function NegociosCard({
                                 : "Sin plan"}
                             </dd>
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <dt className="text-ink-3">Saldo</dt>
-                            <dd className="font-medium text-ink tabular">
+                            <dd className="font-medium text-ink tabular truncate">
                               {sus.esLifetime
                                 ? "Sin cargo"
                                 : formatearArs(sus.saldoDisponible)}
                             </dd>
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <dt className="text-ink-3">Vencimiento</dt>
                             <dd
                               className={
                                 vencida
-                                  ? "font-medium text-danger"
-                                  : "font-medium text-ink-2"
+                                  ? "font-medium text-danger truncate"
+                                  : "font-medium text-ink-2 truncate"
                               }
                             >
                               {sus.esLifetime
@@ -230,7 +230,7 @@ export function NegociosCard({
                           </div>
                           <div className="min-w-0">
                             <dt className="text-ink-3">Equipo</dt>
-                            <dd className="font-medium text-ink-2">
+                            <dd className="font-medium text-ink-2 truncate">
                               {textoUso(negocio.uso)}
                             </dd>
                           </div>
@@ -246,7 +246,7 @@ export function NegociosCard({
                               ? "Licencia Founder: no requiere ni admite recarga de saldo."
                               : undefined
                           }
-                          className="w-full shrink-0 sm:w-auto"
+                          className="w-full shrink-0 xl:w-auto"
                           iconLeft={<Wallet className="h-4 w-4" />}
                         >
                           {sus.esLifetime ? "Founder · sin recarga" : "Cargar saldo"}

@@ -5,29 +5,44 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useCatalogoPublico } from "@/hooks/useCatalogoPublico";
 import type { EventoPromocional, EventoProducto, ProductoCatalogo } from "@/lib/eventosCatalogo";
+import { precioCatalogo } from "@/lib/catalogo";
 
 interface EventosCatalogoProps {
   negocioSlug?: string | null;
   maxItems?: number; // Máximo número de items a mostrar (default: 4)
+  /** Lista de productos del catálogo para enriquecer los productos del evento */
+  productosCatalogo?: ProductoCatalogo[];
 }
 
-export function EventosCatalogo({ negocioSlug, maxItems = 4 }: EventosCatalogoProps) {
+export function EventosCatalogo({ 
+  negocioSlug, 
+  maxItems = 4,
+  productosCatalogo = [],
+}: EventosCatalogoProps) {
   const { evento, cargando } = useCatalogoPublico(negocioSlug);
   
+  const productosMap = useMemo(
+    () => new Map(productosCatalogo.map((p) => [p.id, p])),
+    [productosCatalogo],
+  );
+
   const productosEvento = useMemo(() => {
     if (!evento?.productos) return [];
     
-    return evento.productos.slice(0, maxItems);
-  }, [evento, maxItems]);
+    return evento.productos.slice(0, maxItems).map((pe) => ({
+      ...pe,
+      producto: productosMap.get(pe.producto_id),
+    }));
+  }, [evento, maxItems, productosMap]);
 
   if (cargando) return null;
   
   if (!evento) return null;
 
   return (
-    <section className="mb-6">
+    <section className="mb-6" aria-labelledby="evento-titulo">
       <div className="mb-4 flex items-center justify-between gap-2">
-        <h2 className="font-display text-lg text-ink">
+        <h2 id="evento-titulo" className="font-display text-lg text-ink">
           {evento.nombre}
           {evento.fecha_fin && (
             <span className="block text-sm font-normal text-ink-2">
@@ -39,11 +54,11 @@ export function EventosCatalogo({ negocioSlug, maxItems = 4 }: EventosCatalogoPr
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {productosEvento.map((productoEvento) => (
+        {productosEvento.map((pe) => (
           <TarjetaEvento
-            key={productoEvento.producto_id}
+            key={pe.producto_id}
             evento={evento}
-            productoEvento={productoEvento}
+            productoEvento={pe}
           />
         ))}
       </div>
@@ -56,6 +71,11 @@ export function EventosCatalogo({ negocioSlug, maxItems = 4 }: EventosCatalogoPr
             size="sm"
             onClick={() => {
               // Abrir modal/vista completa del evento
+              window.dispatchEvent(
+                new CustomEvent("evento:abrir-completo", {
+                  detail: { evento, productosCatalogo },
+                }),
+              );
             }}
           >
             Ver todos los {Math.max(0, evento.productos?.length ?? 0)} productos de {evento.nombre}
@@ -68,36 +88,66 @@ export function EventosCatalogo({ negocioSlug, maxItems = 4 }: EventosCatalogoPr
 
 interface TarjetaEventoProps {
   evento: EventoPromocional;
-  productoEvento: EventoProducto;
+  productoEvento: EventoProducto & { producto?: ProductoCatalogo };
 }
 
 function TarjetaEvento({ evento, productoEvento }: TarjetaEventoProps) {
+  const producto = productoEvento.producto;
+  const precioBase = producto?.precio_venta ?? 0;
+  const precioPromo = productoEvento.precio_promocional ?? 
+    (evento.porcentaje_descuento ? Math.round(precioBase * (1 - evento.porcentaje_descuento / 100)) : null);
+
   return (
-    <div className="rounded-lg border border-line bg-surface p-3">
-      <div className="flex items-start gap-3">
-        <div className="relative h-20 w-20 rounded-md bg-surface-2 overflow-hidden">
+    <article className="rounded-lg border border-line bg-surface p-3 flex flex-col">
+      <div className="relative h-24 w-full rounded-md bg-surface-2 overflow-hidden">
+        {producto?.imagen_url ? (
+          <img
+            src={producto.imagen_url}
+            alt={producto.nombre}
+            className="h-full w-full object-cover"
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
           <div className="flex h-full w-full items-center justify-center text-ink-3 text-lg">
-            {productoEvento.producto_id.slice(0, 8).toUpperCase()}
+            {producto?.nombre.slice(0, 1).toUpperCase()}
           </div>
-        </div>
-        <div className="flex-1 min-w-0">
-          <h3 className="font-display text-sm text-ink">
-            Producto {productoEvento.producto_id.slice(0, 8)}
-          </h3>
-          <div className="mt-1.5 flex items-baseline gap-1.5">
-            {productoEvento.precio_promocional && (
-              <span className="font-display text-sm text-ink">
-                ${productoEvento.precio_promocional.toLocaleString("es-AR")}
+        )}
+        {evento.porcentaje_descuento && (
+          <span className="absolute left-2 top-2 z-10">
+            <Badge tone="accent" className="text-xs">
+              -{evento.porcentaje_descuento}%
+            </Badge>
+          </span>
+        )}
+      </div>
+      <div className="mt-2 flex-1 min-w-0 flex flex-col">
+        <h3 className="font-display text-sm text-ink line-clamp-1">
+          {producto?.nombre ?? `Producto ${productoEvento.producto_id.slice(0, 8)}`}
+        </h3>
+        <div className="mt-auto flex items-baseline gap-1.5">
+          {precioPromo != null && precioPromo < precioBase && (
+            <>
+              <span className="text-xs text-ink-2 line-through">
+                {precioCatalogo(precioBase)}
               </span>
-            )}
-            {evento.porcentaje_descuento && (
-              <Badge tone="accent" className="text-xs">
-                -{evento.porcentaje_descuento}%
-              </Badge>
-            )}
-          </div>
+              <span className="font-display text-sm text-ink">
+                {precioCatalogo(precioPromo)}
+              </span>
+            </>
+          )}
+          {precioPromo == null && (
+            <span className="font-display text-sm text-ink">
+              {precioCatalogo(precioBase)}
+            </span>
+          )}
+          {evento.porcentaje_descuento && (
+            <Badge tone="accent" className="text-xs">
+              -{evento.porcentaje_descuento}%
+            </Badge>
+          )}
         </div>
       </div>
-    </div>
+    </article>
   );
 }

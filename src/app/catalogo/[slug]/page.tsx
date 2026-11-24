@@ -26,6 +26,7 @@ import { consultarFavoritosTop } from "@/lib/favoritosNube";
 import { consultarSondeoActivo } from "@/lib/sondeosNube";
 import { consultarPromoActiva, consultarPromosActivas } from "@/lib/promoNube";
 import { consultarTesteoActivo } from "@/lib/testeosNube";
+import { EventosCatalogo } from "@/components/catalogo/EventosCatalogo";
 import { obtenerDatosVendedor } from "@/lib/vendedoresNube";
 
 /**
@@ -185,6 +186,13 @@ export default async function CatalogoPublicoPage({
         negocio={negocio}
         cantidadProductos={visibles.length}
         vendedorNombre={vendedorNombre}
+      />
+
+      {/* Eventos promocionales (solo si hay evento vigente) */}
+      <EventosCatalogo
+        negocioSlug={negocio.slug}
+        maxItems={4}
+        productosCatalogo={visibles}
       />
 
       {visibles.length === 0 ? (

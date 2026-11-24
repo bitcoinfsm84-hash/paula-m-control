@@ -520,7 +520,11 @@ export function DemoCatalogo() {
       ) : null}
 
       {/* Eventos Promocionales (solo si hay evento vigente) -------------- */}
-      <EventosCatalogo negocioSlug={DEMO_NEGOCIO_SLUG} />
+      <EventosCatalogo
+        negocioSlug={DEMO_NEGOCIO_SLUG}
+        maxItems={4}
+        productosCatalogo={resultado.visibles}
+      />
 
       {/* Búsqueda por intención ------------------------------------------- */}
       <div>

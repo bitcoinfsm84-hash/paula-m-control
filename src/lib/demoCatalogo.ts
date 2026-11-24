@@ -5,7 +5,7 @@
  * la API del servidor que lee de Supabase (demo_catalogo_publico RPC).
  */
 
-import { DEMO_PRODUCTOS, type DemoProducto } from "./demoData";
+import { DEMO_PRODUCTOS, type DemoProducto } from "./demoData.ts";
 
 export type EscenarioId = "semana" | "navidad" | "dia-madre" | "reyes";
 
