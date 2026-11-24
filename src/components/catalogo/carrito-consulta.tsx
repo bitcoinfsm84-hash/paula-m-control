@@ -88,6 +88,8 @@ export function CarritoConsulta({
   const [copiado, setCopiado] = useState(false);
   const [proponiendo, setProponiendo] = useState(false);
   const [propuestaEnviada, setPropuestaEnviada] = useState(false);
+  /** Honeypot: si un bot lo completa, descartamos el envío sin error visible. */
+  const [trampa, setTrampa] = useState("");
 
   useEffect(() => {
     if (!open) {
@@ -152,6 +154,7 @@ export function CarritoConsulta({
   const whatsapp = validacion.ok && destino ? linkWhatsapp(destino.telefono, mensaje) : null;
 
   const enviarCopiando = async () => {
+    if (trampa.trim().length > 0) return;
     const ok = await copiar(mensaje);
     if (ok) {
       setCopiado(true);
