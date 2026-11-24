@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, RefreshCw, RotateCcw, Save } from "lucide-react";
+import { AlertTriangle, Check, RefreshCw, RotateCcw, Save } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import {
   listarPeriodosAdminV2,
   type PeriodosPlanAdmin,
 } from "@/lib/periodosNube";
+import { cn } from "@/lib/utils";
 
 interface FilaPeriodo {
   descuento: string;
@@ -100,6 +101,7 @@ export function PeriodosCard() {
   const [editores, setEditores] = useState<Record<string, EditorPlan>>({});
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState<string | null>(null);
+  const [guardadoExitoso, setGuardadoExitoso] = useState<string | null>(null);
   const [sinSql, setSinSql] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -266,6 +268,8 @@ export function PeriodosCard() {
     }
 
     setGuardando(plan.planId);
+    setError(null);
+    setGuardadoExitoso(null);
     const resultado = await guardarPeriodosPlanV2(
       plan.planId,
       Math.round(base),
@@ -275,17 +279,16 @@ export function PeriodosCard() {
     setGuardando(null);
 
     if (!resultado.ok) {
-      setSinSql(Boolean(resultado.sinSql));
-      if (!resultado.sinSql) {
-        toast({
-          title: "No pudimos guardar",
-          description: resultado.error,
-          tone: "error",
-        });
-      }
+      setError(resultado.error ?? "No pudimos guardar la matriz.");
+      toast({
+        title: "No pudimos guardar",
+        description: resultado.error,
+        tone: "error",
+      });
       return;
     }
 
+    setGuardadoExitoso(plan.planId);
     setPlanes((actual) =>
       actual.map((item) =>
         item.planId === plan.planId
@@ -394,7 +397,23 @@ export function PeriodosCard() {
                         cambiarBase(plan.planId, evento.target.value)
                       }
                       disabled={bloqueado || guardando !== null}
-                      className="mt-1 h-10 font-mono"
+                      className="focus-ring h-11 w-full rounded-md border border-line bg-surface px-3 text-body text-ink placeholder:text-ink-3"
+                    />
+                  </div>
+
+                  <div className="w-full max-w-[190px]">
+                    <label
+                      htmlFor={`actualizado-${plan.planId}`}
+                      className="text-[11px] font-medium text-ink-2"
+                    >
+                      Última actualización
+                    </label>
+                    <Input
+                      id={`actualizado-${plan.planId}`}
+                      type="text"
+                      value={plan.actualizado_en ? new Date(plan.actualizado_en).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'}
+                      disabled
+                      className="mt-1 h-10 font-mono bg-surface-2/50 text-ink-3"
                     />
                   </div>
                 </div>
@@ -404,23 +423,24 @@ export function PeriodosCard() {
                     const fila = editor.filas[String(dias)];
                     const precio = Number(fila?.precio);
                     const meses = MESES_POR_DURACION[dias];
+                    const descuentoPct = Number(fila?.descuento);
                     return (
                       <div
                         key={dias}
                         className="grid gap-2 rounded-md border border-line bg-surface p-2 sm:grid-cols-[1.1fr_0.8fr_1fr_1fr_auto] sm:items-end"
                       >
-                        <div>
+                        <div className="bg-surface-2/50 rounded-md p-2">
+                          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-2">
+                            Plazo
+                          </p>
                           <p className="text-sm font-semibold text-ink">
                             {etiquetaDuracion(dias)}
-                          </p>
-                          <p className="text-[11px] text-ink-3">
-                            {meses} {meses === 1 ? "mes" : "meses"}
                           </p>
                         </div>
 
                         <label className="block">
-                          <span className="text-[11px] font-medium text-ink-2">
-                            % descuento
+                          <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-2">
+                            % Descuento
                           </span>
                           <Input
                             type="number"
@@ -445,8 +465,8 @@ export function PeriodosCard() {
                         </label>
 
                         <label className="block">
-                          <span className="text-[11px] font-medium text-ink-2">
-                            Total ARS
+                          <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-2">
+                            Total ARS — Se ve en landing
                           </span>
                           <Input
                             type="number"
@@ -469,23 +489,25 @@ export function PeriodosCard() {
                           />
                         </label>
 
-                        <div>
-                          <p className="text-[11px] font-medium text-ink-2">
-                            Equivalente
-                          </p>
-                          <p className="mt-2 text-sm font-semibold tabular text-ink">
+                        <label className="block">
+                          <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-2">
+                            Equivalente/mes
+                          </span>
+                          <div className="mt-1 h-10 flex items-center font-mono text-sm tabular text-ink-2 bg-surface-2/50 rounded-md px-3">
                             {Number.isFinite(precio) && precio > 0
                               ? `${formatMoney(
                                   Math.round(precio / meses),
                                 )}/mes`
                               : "—"}
-                          </p>
-                        </div>
+                          </div>
+                        </label>
 
                         <div className="flex items-center gap-1.5 sm:justify-end">
                           {fila?.manual ? (
                             <>
-                              <Badge tone="amber">Manual</Badge>
+                              <Badge tone="amber" className="text-[10px]">
+                                Manual
+                              </Badge>
                               <Button
                                 type="button"
                                 variant="ghost"
@@ -515,9 +537,28 @@ export function PeriodosCard() {
                     onClick={() => void guardar(plan)}
                     loading={guardando === plan.planId}
                     disabled={bloqueado || guardando !== null}
-                    iconLeft={<Save className="h-4 w-4" />}
+                    variant={guardadoExitoso === plan.planId ? "success" : "primary"}
+                    className={cn(
+                      guardadoExitoso === plan.planId
+                        ? "bg-blue-600 text-white hover:bg-blue-700"
+                        : "",
+                    )}
+                    iconLeft={
+                      guardadoExitoso === plan.planId ? (
+                        <>
+                          <Check className="h-4 w-4" />
+                          ✓ Guardado
+                        </>
+                      ) : (
+                        <Save className="h-4 w-4" />
+                      )
+                    }
                   >
-                    Guardar {plan.nombre}
+                    {guardando === plan.planId
+                      ? "Guardando..."
+                      : guardadoExitoso === plan.planId
+                      ? "✓ Guardado"
+                      : `Guardar ${plan.nombre}`}
                   </Button>
                 </div>
               </div>

@@ -346,10 +346,15 @@ export function combinarPlanes(
   // tarifario de respaldo antes que una landing vacía o con datos viejos
   // incoherentes (por ejemplo, un seed anterior a la Fase 73).
   if (combinados.length === 0) return base;
-  const precios = combinados.map((plan) => plan.precioArs);
-  const ordenados = [...precios].sort((a, b) => a - b);
-  if (precios.some((precio, indice) => precio !== ordenados[indice])) {
-    return base;
+  // No validamos orden ascendente: confiamos en que la base es la fuente de verdad.
+  // Si los precios no son estrictamente ascendentes, solo logueamos warning
+  // en desarrollo y usamos los datos de la nube (fuente de verdad).
+  if (process.env.NODE_ENV !== "production") {
+    const precios = combinados.map((plan) => plan.precioArs);
+    const ordenados = [...precios].sort((a, b) => a - b);
+    if (precios.some((precio, indice) => precio !== ordenados[indice])) {
+      console.warn("[planes] precios de la nube no son ascendentes:", precios);
+    }
   }
 
   return combinados;

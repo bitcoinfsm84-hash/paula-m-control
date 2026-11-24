@@ -318,7 +318,7 @@ test("los plazos publicados son 30/90/120/180/365", () => {
   assert.equal(descuentoPeriodo(PLANES_COMERCIALES[0], 365), 0.15);
 });
 
-test("si los precios de la base no son ascendentes, usa el respaldo", () => {
+test("si los precios de la base no son ascendentes, usa los precios de la nube (no el respaldo)", () => {
   const planes = combinarPlanes([
     {
       nombre: "Emprendedor",
@@ -343,10 +343,11 @@ test("si los precios de la base no son ascendentes, usa el respaldo", () => {
     },
   ]);
 
-  assert.deepEqual(
-    planes,
-    PLANES_COMERCIALES.map((plan) => ({ ...plan })),
-  );
+  // Con el nuevo comportamiento, usa los precios de la nube aunque no sean ascendentes
+  assert.equal(planes.length, 3);
+  assert.equal(planes[0].precioArs, 30_000);
+  assert.equal(planes[1].precioArs, 600_000);
+  assert.equal(planes[2].precioArs, 100_000);
 });
 
 test("la landing no vuelve a hardcodear los precios viejos", () => {

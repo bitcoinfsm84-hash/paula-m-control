@@ -15,6 +15,7 @@ export interface PeriodosPlanAdmin {
   precioBase?: number;
   precios: Record<string, number>;
   descuentos?: Record<string, number>;
+  actualizado_en?: string;
 }
 
 export interface ResultadoPeriodos {
