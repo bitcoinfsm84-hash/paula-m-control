@@ -7,10 +7,10 @@ import { ArrowRight, Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
-  DESCUENTO_POR_DURACION,
   DURACIONES_PLAN,
-  etiquetaDuracion,
   MESES_POR_DURACION,
+  descuentoPeriodo,
+  etiquetaDuracion,
   precioPeriodo,
   type DuracionPlan,
   type PlanComercial,
@@ -47,7 +47,6 @@ export function PlanesLanding({
         >
           {DURACIONES_PLAN.map((dias) => {
             const activo = duracion === dias;
-            const descuento = DESCUENTO_POR_DURACION[dias];
             return (
               <button
                 key={dias}
@@ -62,18 +61,6 @@ export function PlanesLanding({
                 )}
               >
                 {etiquetaDuracion(dias)}
-                {descuento > 0 ? (
-                  <span
-                    className={cn(
-                      "ml-1.5 rounded-full px-1.5 py-0.5 text-[10px]",
-                      activo
-                        ? "bg-paper/20 text-paper"
-                        : "bg-accent-soft text-accent",
-                    )}
-                  >
-                    -{Math.round(descuento * 100)}%
-                  </span>
-                ) : null}
               </button>
             );
           })}
@@ -94,7 +81,7 @@ export function PlanesLanding({
           const precio = precioPeriodo(plan, duracion);
           const meses = MESES_POR_DURACION[duracion];
           const porMes = Math.round(precio / meses);
-          const descuento = DESCUENTO_POR_DURACION[duracion];
+          const descuento = descuentoPeriodo(plan, duracion);
 
           return (
             <article

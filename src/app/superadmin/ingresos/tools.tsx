@@ -141,7 +141,7 @@ export function CuponesPanel() {
 
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-ink-2">Plazos rápidos:</span>
-          {[30, 90, 180, 365].map((opcion) => (
+          {[30, 90, 120, 180, 365].map((opcion) => (
             <button
               key={opcion}
               type="button"

@@ -41,6 +41,21 @@ export function normalizarPlanesPublicos(data: unknown): PlanPublico[] {
       }
     }
 
+    const descuentosCrudos =
+      fila.descuentos_periodos &&
+      typeof fila.descuentos_periodos === "object"
+        ? (fila.descuentos_periodos as Record<string, unknown>)
+        : null;
+    const descuentosPeriodos: Record<string, number> = {};
+    if (descuentosCrudos) {
+      for (const [clave, valor] of Object.entries(descuentosCrudos)) {
+        const numero = Number(valor);
+        if (Number.isFinite(numero) && numero >= 0 && numero <= 100) {
+          descuentosPeriodos[clave] = numero;
+        }
+      }
+    }
+
     if (!nombre) continue;
     if (!Number.isFinite(precioArs) || precioArs <= 0) continue;
 
@@ -52,6 +67,10 @@ export function normalizarPlanesPublicos(data: unknown): PlanPublico[] {
       diasDuracion,
       preciosPeriodos:
         Object.keys(preciosPeriodos).length > 0 ? preciosPeriodos : undefined,
+      descuentosPeriodos:
+        Object.keys(descuentosPeriodos).length > 0
+          ? descuentosPeriodos
+          : undefined,
     });
   }
 

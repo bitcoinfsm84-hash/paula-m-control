@@ -132,6 +132,12 @@ entrar y las pantallas de la libreta quedan cerradas.
    (la Fase 4 sola crea 45). Configurá además `NEXT_PUBLIC_ALIAS_COBRO`,
    `NEXT_PUBLIC_CBU_COBRO` y `NEXT_PUBLIC_WHATSAPP_COBRO`. Ver
    [`SUSCRIPCIONES.md`](./SUSCRIPCIONES.md).
+   Para la landing, el video y los códigos con plan, aplicá después, en este
+   orden: `fase73-precios-planes.sql`, `fase76-planes-publicos.sql`,
+   `fase77-contenido-landing.sql`, `fase78-planes-periodos.sql`,
+   `fase81-descuentos-periodos.sql`, `fase80-cupones-con-plan.sql`. Los leads de
+   `/registro` requieren `fase75-solicitudes-acceso.sql` y
+   `fase79-rubro-detalle.sql`.
 7. Para que todos los roles vean la misma identidad, ejecutá
    [`supabase/sql/fase5-identidad-negocio.sql`](./supabase/sql/fase5-identidad-negocio.sql):
    agrega `negocios.logo_url`, hace backfill con la foto del dueño y verifica

@@ -86,7 +86,7 @@ sello de estado que ya identifica a la app.
 - Los precios se leen de `planes_publicos()` (Fase 76) y caen a
   `src/lib/planesComerciales.ts`; nunca se escriben a mano en la página. La
   landing es dinámica para no publicar un precio viejo.
-- Las tarjetas de plan eligen plazo (30/90/180/365) y llevan a
+- Las tarjetas de plan eligen plazo (30/90/120/180/365) y llevan a
   `/suscripcion?plan=…&dias=…`; la prueba de 15 días queda como acción
   secundaria. El acompañamiento personalizado se menciona al contratar/pagar.
 - El bloque de video (Fase 77) solo existe si Superadmin cargó un link válido;

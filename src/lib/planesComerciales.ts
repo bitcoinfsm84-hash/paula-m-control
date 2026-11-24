@@ -34,13 +34,14 @@ export const DIAS_PRUEBA = 15;
 export type PlanComercialId = "emprendedor" | "equipo" | "mayorista";
 
 /** Plazos publicados. El precio de 30 días es el mensual base. */
-export const DURACIONES_PLAN = [30, 90, 180, 365] as const;
+export const DURACIONES_PLAN = [30, 90, 120, 180, 365] as const;
 export type DuracionPlan = (typeof DURACIONES_PLAN)[number];
 
 /** Meses que representa cada plazo para calcular el proporcional. */
 export const MESES_POR_DURACION: Record<DuracionPlan, number> = {
   30: 1,
   90: 3,
+  120: 4,
   180: 6,
   365: 12,
 };
@@ -49,6 +50,7 @@ export const MESES_POR_DURACION: Record<DuracionPlan, number> = {
 export const DESCUENTO_POR_DURACION: Record<DuracionPlan, number> = {
   30: 0,
   90: 0.05,
+  120: 0.08,
   180: 0.09,
   365: 0.15,
 };
@@ -74,8 +76,10 @@ export interface PlanComercial {
   limiteRevendedores: number;
   /** Días de duración del período (si la base lo informa). */
   diasDuracion?: number;
-  /** Precios por plazo (30/90/180/365), con descuento por mayor plazo. */
+  /** Precios por plazo (30/90/120/180/365), con descuento por mayor plazo. */
   periodos: readonly PlanPeriodo[];
+  /** Descuento aplicado por plazo, como fracción (0.09 = 9%). */
+  descuentos: Record<DuracionPlan, number>;
   /** Plan que se destaca en la grilla. */
   destacado?: boolean;
 }
@@ -89,37 +93,56 @@ export interface PlanPublico {
   diasDuracion: number;
   /** Mapa `{ "30": 50000, "90": 142500, ... }` si la base lo informa. */
   preciosPeriodos?: Record<string, number>;
+  /** Mapa de porcentajes `{ "30": 0, "90": 5, ... }` si la base lo informa. */
+  descuentosPeriodos?: Record<string, number>;
 }
 
 /** Precio proporcional con descuento por plazo. */
-export function calcularPeriodos(precioMensual: number): PlanPeriodo[] {
+export function calcularPeriodos(
+  precioMensual: number,
+  descuentos: Partial<Record<DuracionPlan, number>> = DESCUENTO_POR_DURACION,
+): PlanPeriodo[] {
   const base = Number.isFinite(precioMensual) && precioMensual > 0
     ? precioMensual
     : 0;
 
-  return DURACIONES_PLAN.map((dias) => ({
-    dias,
-    precioArs: Math.round(
-      base * MESES_POR_DURACION[dias] * (1 - DESCUENTO_POR_DURACION[dias]),
-    ),
-  }));
+  return DURACIONES_PLAN.map((dias) => {
+    const descuento = Number(descuentos[dias]);
+    const seguro = Number.isFinite(descuento)
+      ? Math.min(0.95, Math.max(0, descuento))
+      : DESCUENTO_POR_DURACION[dias];
+    return {
+      dias,
+      precioArs: Math.round(
+        base * MESES_POR_DURACION[dias] * (1 - seguro),
+      ),
+    };
+  });
 }
 
 /** Precio de un plan para un plazo; cae al proporcional si falta el dato. */
 export function precioPeriodo(
-  plan: Pick<PlanComercial, "precioArs" | "periodos">,
+  plan: Pick<PlanComercial, "precioArs" | "periodos" | "descuentos">,
   dias: DuracionPlan,
 ): number {
   return (
     plan.periodos.find((periodo) => periodo.dias === dias)?.precioArs ??
-    calcularPeriodos(plan.precioArs).find((periodo) => periodo.dias === dias)
-      ?.precioArs ??
+    calcularPeriodos(plan.precioArs, plan.descuentos).find(
+      (periodo) => periodo.dias === dias,
+    )?.precioArs ??
     plan.precioArs
   );
 }
 
-export function descuentoPeriodo(dias: DuracionPlan): number {
-  return DESCUENTO_POR_DURACION[dias] ?? 0;
+/** Descuento (fracción) del plan para un plazo. */
+export function descuentoPeriodo(
+  plan: Pick<PlanComercial, "descuentos">,
+  dias: DuracionPlan,
+): number {
+  const valor = Number(plan.descuentos?.[dias]);
+  return Number.isFinite(valor)
+    ? Math.min(0.95, Math.max(0, valor))
+    : DESCUENTO_POR_DURACION[dias] ?? 0;
 }
 
 export function etiquetaDuracion(dias: DuracionPlan): string {
@@ -133,7 +156,9 @@ export function etiquetaDuracion(dias: DuracionPlan): string {
  * Tarifario vigente: USD 50 / 100 / 150 (a la referencia de $1.000).
  * Todos superan el piso comercial de USD 25 por negocio/mes.
  */
-const PLANES_BASE: ReadonlyArray<Omit<PlanComercial, "periodos">> = [
+const PLANES_BASE: ReadonlyArray<
+  Omit<PlanComercial, "periodos" | "descuentos">
+> = [
   {
     id: "emprendedor",
     nombre: "Emprendedor",
@@ -165,7 +190,11 @@ const PLANES_BASE: ReadonlyArray<Omit<PlanComercial, "periodos">> = [
 ];
 
 export const PLANES_COMERCIALES: readonly PlanComercial[] = PLANES_BASE.map(
-  (plan) => ({ ...plan, periodos: calcularPeriodos(plan.precioArs) }),
+  (plan) => ({
+    ...plan,
+    periodos: calcularPeriodos(plan.precioArs),
+    descuentos: { ...DESCUENTO_POR_DURACION },
+  }),
 );
 
 /** Precio mínimo en ARS que habilita el piso comercial. */
@@ -218,11 +247,31 @@ function filaPublicaValida(fila: PlanPublico): boolean {
   );
 }
 
+function normalizarDescuentos(
+  descuentos: Record<string, number> | undefined,
+): Record<DuracionPlan, number> {
+  const salida = {} as Record<DuracionPlan, number>;
+
+  for (const dias of DURACIONES_PLAN) {
+    const crudo = Number(descuentos?.[String(dias)]);
+    salida[dias] =
+      Number.isFinite(crudo) && crudo >= 0 && crudo <= 100
+        ? crudo / 100
+        : DESCUENTO_POR_DURACION[dias];
+  }
+
+  return salida;
+}
+
 function normalizarPreciosPeriodos(
   precios: Record<string, number> | undefined,
   precioMensual: number,
+  descuentos: Record<DuracionPlan, number>,
 ): Record<DuracionPlan, number> {
-  const calculados = calcularPeriodos(precioMensual);
+  const precio30 = Number(precios?.["30"]);
+  const base =
+    Number.isFinite(precio30) && precio30 > 0 ? precio30 : precioMensual;
+  const calculados = calcularPeriodos(base, descuentos);
   const salida = {} as Record<DuracionPlan, number>;
 
   for (const { dias, precioArs } of calculados) {
@@ -266,9 +315,11 @@ export function combinarPlanes(
       );
     if (!fila) continue;
 
+    const descuentos = normalizarDescuentos(fila.descuentosPeriodos);
     const precios = normalizarPreciosPeriodos(
       fila.preciosPeriodos,
       fila.precioArs,
+      descuentos,
     );
     const periodos = DURACIONES_PLAN.map((dias) => ({
       dias,
@@ -287,10 +338,19 @@ export function combinarPlanes(
       limiteRevendedores: fila.limiteRevendedores,
       diasDuracion: fila.diasDuracion,
       periodos,
+      descuentos,
     });
   }
 
   // Si ninguna fila se pudo cruzar (nombres/límites distintos), mostramos el
-  // tarifario de respaldo antes que una landing vacía.
-  return combinados.length > 0 ? combinados : base;
+  // tarifario de respaldo antes que una landing vacía o con datos viejos
+  // incoherentes (por ejemplo, un seed anterior a la Fase 73).
+  if (combinados.length === 0) return base;
+  const precios = combinados.map((plan) => plan.precioArs);
+  const ordenados = [...precios].sort((a, b) => a - b);
+  if (precios.some((precio, indice) => precio !== ordenados[indice])) {
+    return base;
+  }
+
+  return combinados;
 }

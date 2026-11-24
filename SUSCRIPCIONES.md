@@ -22,7 +22,8 @@ saldo.
 | Prueba de 15 días (Fase 74) | [`supabase/sql/fase74-prueba-15-dias.sql`](./supabase/sql/fase74-prueba-15-dias.sql) · [`20270119000000_prueba_15_dias.sql`](./supabase/migrations/20270119000000_prueba_15_dias.sql) |
 | Precios públicos de la landing (Fase 76) | [`supabase/sql/fase76-planes-publicos.sql`](./supabase/sql/fase76-planes-publicos.sql) · [`20270121000000_planes_publicos.sql`](./supabase/migrations/20270121000000_planes_publicos.sql) |
 | Video de la landing (Fase 77) | [`supabase/sql/fase77-contenido-landing.sql`](./supabase/sql/fase77-contenido-landing.sql) · [`20270122000000_contenido_landing.sql`](./supabase/migrations/20270122000000_contenido_landing.sql) |
-| Precios por plazo 30/90/180/365 (Fase 78) | [`supabase/sql/fase78-planes-periodos.sql`](./supabase/sql/fase78-planes-periodos.sql) · [`20270123000000_planes_periodos.sql`](./supabase/migrations/20270123000000_planes_periodos.sql) |
+| Precios por plazo base 30/90/180/365 (Fase 78) | [`supabase/sql/fase78-planes-periodos.sql`](./supabase/sql/fase78-planes-periodos.sql) · [`20270123000000_planes_periodos.sql`](./supabase/migrations/20270123000000_planes_periodos.sql) |
+| Matriz de descuentos por plazo (Fase 81) | [`supabase/sql/fase81-descuentos-periodos.sql`](./supabase/sql/fase81-descuentos-periodos.sql) · [`20270126000000_descuentos_periodos.sql`](./supabase/migrations/20270126000000_descuentos_periodos.sql) |
 | Detalle de rubro "Otro" en leads (Fase 79) | [`supabase/sql/fase79-rubro-detalle.sql`](./supabase/sql/fase79-rubro-detalle.sql) · [`20270124000000_rubro_detalle.sql`](./supabase/migrations/20270124000000_rubro_detalle.sql) |
 | Códigos prepago que activan plan (Fase 80) | [`supabase/sql/fase80-cupones-con-plan.sql`](./supabase/sql/fase80-cupones-con-plan.sql) · [`20270125000000_cupones_con_plan.sql`](./supabase/migrations/20270125000000_cupones_con_plan.sql) |
 | Tarifario de la landing | [`src/lib/planesComerciales.ts`](./src/lib/planesComerciales.ts) |
@@ -43,7 +44,9 @@ saldo.
 > bajo demanda.
 >
 > **Plazos:** la Fase 78 agrega `planes.precios_periodos` con 30/90/180/365
-> días. Referencia inicial: 90 días -5%, 180 días -9%, 365 días -15%. El
+> días. La Fase 81 suma **120 días** y la matriz `descuentos_periodos`
+> (30/90/120/180/365). Referencia inicial: 90 días -5%, 120 días -8%,
+> 180 días -9%, 365 días -15%. El
 > panel de Ingresos los edita y la landing los muestra en cada tarjeta.
 > Los **códigos prepago** de la Fase 80 pueden llevar un plan: al canjearlos
 > suman días/saldo y activan ese plan (los códigos sin plan solo suman).

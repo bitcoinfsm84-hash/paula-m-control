@@ -9,6 +9,7 @@ import {
   PRECIO_MINIMO_USD,
   calcularPeriodos,
   combinarPlanes,
+  descuentoPeriodo,
   etiquetaDuracion,
   etiquetaLimites,
   pisoArs,
@@ -114,15 +115,15 @@ test("la prueba comunicada es de 15 días", () => {
 test("los precios por plazo son proporcionales y con descuento", () => {
   assert.deepEqual(
     calcularPeriodos(50_000).map((periodo) => periodo.precioArs),
-    [50_000, 142_500, 273_000, 510_000],
+    [50_000, 142_500, 184_000, 273_000, 510_000],
   );
   assert.deepEqual(
     PLANES_COMERCIALES[1].periodos.map((periodo) => periodo.precioArs),
-    [100_000, 285_000, 546_000, 1_020_000],
+    [100_000, 285_000, 368_000, 546_000, 1_020_000],
   );
   assert.deepEqual(
     PLANES_COMERCIALES[2].periodos.map((periodo) => periodo.precioArs),
-    [150_000, 427_500, 819_000, 1_530_000],
+    [150_000, 427_500, 552_000, 819_000, 1_530_000],
   );
 
   assert.equal(etiquetaDuracion(30), "1 mes (30 días)");
@@ -160,7 +161,7 @@ test("combinarPlanes respeta los precios por plazo de la base", () => {
   assert.equal(planes[0].precioUsdRef, 52);
   assert.deepEqual(
     planes[0].periodos.map((periodo) => periodo.precioArs),
-    [52_000, 150_000, 300_000, 520_000],
+    [52_000, 150_000, 191_360, 300_000, 520_000],
   );
 });
 
@@ -280,8 +281,7 @@ test("si renombran un plan, lo cruza por límites de equipo", () => {
   assert.equal(planes[0].precioUsdRef, 110);
 });
 
-test("ignora filas inválidas o con precios en cero", () => {
-  const planes = combinarPlanes([
+test("ignora filas inválidas o con precios en cero", () => {  const planes = combinarPlanes([
     {
       nombre: "Emprendedor",
       precioArs: 0,
@@ -306,6 +306,47 @@ test("ignora filas inválidas o con precios en cero", () => {
   ]);
 
   assert.deepEqual(planes, PLANES_COMERCIALES.map((p) => ({ ...p })));
+});
+
+test("los plazos publicados son 30/90/120/180/365", () => {
+  assert.deepEqual(
+    PLANES_COMERCIALES[0].periodos.map((periodo) => periodo.dias),
+    [30, 90, 120, 180, 365],
+  );
+  assert.equal(descuentoPeriodo(PLANES_COMERCIALES[0], 120), 0.08);
+  assert.equal(descuentoPeriodo(PLANES_COMERCIALES[0], 180), 0.09);
+  assert.equal(descuentoPeriodo(PLANES_COMERCIALES[0], 365), 0.15);
+});
+
+test("si los precios de la base no son ascendentes, usa el respaldo", () => {
+  const planes = combinarPlanes([
+    {
+      nombre: "Emprendedor",
+      precioArs: 30_000,
+      limiteEmpleados: 1,
+      limiteRevendedores: 2,
+      diasDuracion: 30,
+    },
+    {
+      nombre: "Equipo",
+      precioArs: 600_000,
+      limiteEmpleados: 3,
+      limiteRevendedores: 8,
+      diasDuracion: 30,
+    },
+    {
+      nombre: "Mayorista",
+      precioArs: 100_000,
+      limiteEmpleados: 10,
+      limiteRevendedores: 25,
+      diasDuracion: 30,
+    },
+  ]);
+
+  assert.deepEqual(
+    planes,
+    PLANES_COMERCIALES.map((plan) => ({ ...plan })),
+  );
 });
 
 test("la landing no vuelve a hardcodear los precios viejos", () => {
@@ -461,5 +502,26 @@ test("la migración 80 es idéntica al SQL del editor", () => {
   assert.equal(
     leer("supabase/migrations/20270125000000_cupones_con_plan.sql").trim(),
     leer("supabase/sql/fase80-cupones-con-plan.sql").trim(),
+  );
+});
+
+test("la Fase 81 agrega la matriz de descuentos y la RPC v2", () => {
+  const sql = leer("supabase/sql/fase81-descuentos-periodos.sql");
+  const plano = sql.toLowerCase().replace(/\s+/g, " ");
+
+  assert.match(plano, /add column if not exists descuentos_periodos jsonb/);
+  assert.match(plano, /'120', round\(p\.precio_usd \* 4 \* 0\.92\)/);
+  assert.match(plano, /descuentos_periodos = jsonb_build_object/);
+  assert.match(plano, /planes_periodos_admin_v2\(\)/);
+  assert.match(plano, /guardar_plan_periodos_v2\(/);
+  assert.match(plano, /p_descuentos ->> v_clave/);
+  assert.match(plano, /descuentos_periodos jsonb/);
+  assert.match(plano, /notify pgrst, 'reload schema'/);
+});
+
+test("la migración 81 es idéntica al SQL del editor", () => {
+  assert.equal(
+    leer("supabase/migrations/20270126000000_descuentos_periodos.sql").trim(),
+    leer("supabase/sql/fase81-descuentos-periodos.sql").trim(),
   );
 });

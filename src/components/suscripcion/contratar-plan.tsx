@@ -141,8 +141,8 @@ export function ContratarPlan({
             </p>
             <p className="text-xs text-ink-2">
               Al acreditar el pago te enviamos el código para activar este plan
-              y plazo. También podés canjear un código de 30, 90, 180 o 365 días
-              si ya lo tenés.
+              y plazo. También podés canjear un código de 30, 90, 120, 180 o 365
+              días si ya lo tenés.
             </p>
           </div>
         ) : (
