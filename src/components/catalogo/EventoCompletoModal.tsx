@@ -78,14 +78,16 @@ export function EventoCompletoModal({
     ? formatearContadorCompleto(evento.fecha_fin)
     : { dias: 0, horas: 0, minutos: 0, segundos: 0, texto: "", vencido: true };
 
-  const copiarLinkProducto = async (productoId: string, nombre: string) => {
+  const copiarLinkProducto = async (producto: ProductoCatalogo, nombre: string) => {
+    // Usar slug del producto si existe, sino ID (igual que la ficha pública)
+    const productoPath = producto.slug ? encodeURIComponent(producto.slug) : encodeURIComponent(producto.id);
     const url = typeof window !== "undefined" 
-      ? window.location.origin + "/catalogo/" + encodeURIComponent(negocio.slug) + "/" + encodeURIComponent(productoId) + (referido ? "?ref=" + encodeURIComponent(referido) : "")
+      ? window.location.origin + "/catalogo/" + encodeURIComponent(negocio.slug) + "/" + productoPath + (referido ? "?ref=" + encodeURIComponent(referido) : "")
       : "";
     
     try {
       await navigator.clipboard.writeText(url);
-      setCopiado(productoId);
+      setCopiado(producto.id);
       toast({ title: "Link copiado", description: nombre + " listo para compartir", tone: "success" });
       window.setTimeout(() => setCopiado(null), 2000);
     } catch {
@@ -103,9 +105,15 @@ export function EventoCompletoModal({
 
     const precioBase = producto.precio_venta;
     const precioFinal = precioPromo ?? precioBase;
+    // Usar slug del producto si existe, sino ID (igual que la ficha pública)
+    const productoPath = producto.slug ? encodeURIComponent(producto.slug) : encodeURIComponent(producto.id);
+    const urlProducto = typeof window !== "undefined" 
+      ? window.location.origin + "/catalogo/" + encodeURIComponent(negocio.slug) + "/" + productoPath + (referido ? "?ref=" + encodeURIComponent(referido) : "")
+      : "";
+    
     const mensaje = "¡Hola! Me interesa *" + producto.nombre + "*" + (
       precioPromo ? " (en promo: " + formatMoney(precioFinal) + " vs " + formatMoney(precioBase) + ")" : " (" + formatMoney(precioFinal) + ")"
-    ) + " — " + (evento?.nombre ?? "") + (contadorActual.vencido ? " (finalizado)" : " (" + contadorActual.texto + ")");
+    ) + " — " + (evento?.nombre ?? "") + (contadorActual.vencido ? " (finalizado)" : " (" + contadorActual.texto + ")") + "\nLink: " + urlProducto;
     
     const link = linkWhatsapp(destino.telefono, mensaje);
     if (link) window.open(link, "_blank", "noopener,noreferrer");
@@ -200,7 +208,7 @@ export function EventoCompletoModal({
                 variant="ghost"
                 size="sm"
                 className="flex-1 gap-1.5"
-                onClick={() => copiarLinkProducto(producto.id, producto.nombre)}
+                onClick={() => copiarLinkProducto(producto, producto.nombre)}
                 disabled={contadorActual.vencido}
                 title={contadorActual.vencido ? "Evento finalizado" : "Copiar link del producto"}
                 iconLeft={copiado === producto.id ? (

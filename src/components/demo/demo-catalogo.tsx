@@ -261,14 +261,33 @@ function DetalleDemo({
   );
 }
 
+interface DemoCatalogoProps {
+  demoPublicado?: {
+    productos: ProductoCatalogo[];
+    negocio?: {
+      nombre_negocio: string;
+      slug: string;
+      telefono: string | null;
+      logo_url: string | null;
+      tema_catalogo?: string | null;
+      modo_catalogo?: "dia" | "noche" | null;
+      instagram_url?: string | null;
+      envios_texto?: string | null;
+    };
+  } | null;
+}
+
 /**
  * Catálogo vivo de la demo.
  *
  * Todo el estado vive en memoria: escenario (fecha simulada), filtros,
  * preferencias, carrito y consulta. No escribe en Supabase, IndexedDB ni
  * `localStorage`; el mensaje de WhatsApp se muestra y se copia, nunca se envía.
+ * 
+ * Si se pasa `demoPublicado`, usa esos datos (versión publicada por Superadmin).
+ * Si no, usa los datos hardcodeados de `demoData` (fallback graceful).
  */
-export function DemoCatalogo() {
+export function DemoCatalogo({ demoPublicado }: DemoCatalogoProps) {
   const hoyISO = todayISO();
   const [escenarioId, setEscenarioId] = useState<EscenarioId>("navidad");
   const escenarios = useMemo(() => escenariosDemo(hoyISO), [hoyISO]);
@@ -276,7 +295,29 @@ export function DemoCatalogo() {
     () => escenarioPorId(escenarioId, hoyISO),
     [escenarioId, hoyISO],
   );
-  const productos = useMemo(() => productosDemo(), []);
+  
+  // Usar productos publicados si existen, sino fallback a demoData
+  const productos = useMemo(() => {
+    if (demoPublicado?.productos?.length) {
+      // Mapear campos del API al tipo ProductoCatalogo
+      return demoPublicado.productos.map((p) => ({
+        ...p,
+        variantes: undefined, // API no trae variantes
+        precio_cuotas: p.precio_cuotas ?? null,
+        cantidad_cuotas: p.cantidad_cuotas ?? null,
+        precio_oferta: p.precio_oferta ?? null,
+        promo_cuotas: p.promo_cuotas ?? null,
+        promo_monto: p.promo_monto ?? null,
+        etiquetas: p.etiquetas ?? [],
+        codigo: p.codigo ?? null,
+        slug: p.slug ?? null,
+        guia_talles: p.guia_talles ?? null,
+        oculto: p.oculto ?? false,
+        oculto_hasta: p.oculto_hasta ?? null,
+      })) as ProductoCatalogo[];
+    }
+    return productosDemo();
+  }, [demoPublicado]);
 
   const [texto, setTexto] = useState("");
   const [categoria, setCategoria] = useState<string | null>(null);
@@ -521,7 +562,7 @@ export function DemoCatalogo() {
 
       {/* Eventos Promocionales (solo si hay evento vigente) -------------- */}
       <EventosCatalogo
-        negocioSlug={DEMO_NEGOCIO_SLUG}
+        negocioSlug={demoPublicado?.negocio?.slug ?? DEMO_NEGOCIO_SLUG}
         maxItems={4}
         productosCatalogo={resultado.visibles}
       />

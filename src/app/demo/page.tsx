@@ -15,8 +15,25 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function DemoPage() {
+// Fetch publicado desde la API con caché de 60s
+async function obtenerDemoPublicado() {
+  try {
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+    const response = await fetch(`${baseUrl}/api/superadmin/demo?public=true`, {
+      next: { revalidate: 60 }, // ISR: revalidar cada 60s
+      headers: { "Cache-Control": "public, max-age=60, s-maxage=60" },
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return data || null;
+  } catch {
+    return null;
+  }
+}
+
+export default async function DemoPage() {
   const planBase = PLANES_COMERCIALES[0];
+  const demoPublicado = await obtenerDemoPublicado();
 
   return (
     <div className="min-h-dvh bg-paper text-ink">
@@ -69,7 +86,7 @@ export default function DemoPage() {
           </p>
         </div>
 
-        <DemoPanel />
+        <DemoPanel demoPublicado={demoPublicado} />
 
         <div className="mt-8 flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-2xl">

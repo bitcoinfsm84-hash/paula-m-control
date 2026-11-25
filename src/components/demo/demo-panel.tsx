@@ -26,12 +26,48 @@ const PESTANAS: Array<{ id: Pestana; label: string; icono: typeof ShoppingBag }>
   { id: "caja", label: "Caja", icono: Wallet },
 ];
 
+interface DemoPanelProps {
+  demoPublicado?: {
+    productos: Array<{
+      id: string;
+      nombre: string;
+      categoria: string | null;
+      descripcion: string | null;
+      precio_venta: number;
+      precio_cuotas?: number | null;
+      cantidad_cuotas?: number | null;
+      precio_oferta?: number | null;
+      promo_cuotas?: number | null;
+      promo_monto?: number | null;
+      stock_actual: number;
+      imagen_url: string | null;
+      imagenes?: string[] | null;
+      etiquetas?: string[];
+      codigo?: string | null;
+      slug?: string | null;
+      guia_talles?: string | null;
+      oculto?: boolean;
+      oculto_hasta?: string | null;
+    }>;
+    negocio?: {
+      nombre_negocio: string;
+      slug: string;
+      telefono: string | null;
+      logo_url: string | null;
+      tema_catalogo?: string | null;
+      modo_catalogo?: "dia" | "noche" | null;
+      instagram_url?: string | null;
+      envios_texto?: string | null;
+    };
+  } | null;
+}
+
 /**
  * Sandbox de la demo. Todo es estático y de solo lectura: no hay Supabase,
  * IndexedDB ni escrituras. La pestaña Catálogo es la experiencia interactiva;
  * Ventas y Caja muestran el resto del día con cifras ficticias.
  */
-export function DemoPanel() {
+export function DemoPanel({ demoPublicado }: DemoPanelProps) {
   const [pestana, setPestana] = useState<Pestana>("catalogo");
 
   return (
@@ -87,7 +123,7 @@ export function DemoPanel() {
           aria-label="Catálogo vivo de la demo"
           className={pestana === "catalogo" ? undefined : "hidden"}
         >
-          <DemoCatalogo />
+          <DemoCatalogo demoPublicado={demoPublicado} />
         </section>
 
         {pestana === "ventas" ? (

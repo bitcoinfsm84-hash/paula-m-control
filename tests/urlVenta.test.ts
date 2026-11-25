@@ -81,6 +81,8 @@ test("el mensaje de compra agrega la segunda línea de venta", () => {
     null,
     `/ventas/nueva?producto_id=${A}&ref=${REF}`,
   );
-  assert.match(mensaje, /Para cargar la venta: \/ventas\/nueva/);
+  // Validar que el mensaje NO contiene la ruta /ventas/nueva expuesta al cliente
+  assert.doesNotMatch(mensaje, /\/ventas\/nueva/);
   assert.match(mensaje, /Contado/);
+  assert.match(mensaje, /Link: \/catalogo/);
 });
