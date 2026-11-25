@@ -49,6 +49,11 @@ function estadoPromo(promo: PromoAdmin, ahora: number): string {
   return "En curso";
 }
 
+/** Ya terminó su ventana: se puede ocultar de la lista y limpiar en lote. */
+function estaExpirada(promo: PromoAdmin, ahora: number): boolean {
+  return new Date(promo.terminaEn).getTime() <= ahora;
+}
+
 function normalizarBusqueda(valor: string): string {
   return String(valor ?? "")
     .normalize("NFD")
@@ -100,6 +105,9 @@ export function PromoRelampagoEditor({
   const [error, setError] = useState("");
   const [aEliminar, setAEliminar] = useState<PromoAdmin | null>(null);
   const [eliminando, setEliminando] = useState(false);
+  const [mostrarVencidas, setMostrarVencidas] = useState(false);
+  const [limpiarAbierto, setLimpiarAbierto] = useState(false);
+  const [limpiando, setLimpiando] = useState(false);
 
   const elegibles = useMemo(
     () =>
@@ -349,6 +357,43 @@ export function PromoRelampagoEditor({
     toast({ title: "Promoción eliminada", tone: "success" });
   };
 
+  const ahoraMs = Date.now();
+  const expiradas = promos.filter((promo) => estaExpirada(promo, ahoraMs));
+  const visibles = promos.filter(
+    (promo) => mostrarVencidas || !estaExpirada(promo, ahoraMs),
+  );
+
+  const limpiarVencidas = async () => {
+    if (expiradas.length === 0) return;
+    setLimpiando(true);
+    let fallos = 0;
+    let faltaSql = false;
+    for (const promo of expiradas) {
+      const resultado = await eliminarPromo(promo.id);
+      if (resultado.noSql) {
+        faltaSql = true;
+        break;
+      }
+      if (!resultado.ok) fallos += 1;
+    }
+    setLimpiando(false);
+    setLimpiarAbierto(false);
+    if (faltaSql) {
+      setNoSql(true);
+      return;
+    }
+    await cargar();
+    toast(
+      fallos > 0
+        ? {
+            title: "Limpieza incompleta",
+            description: `${fallos} promoción(es) no se pudieron borrar.`,
+            tone: "error",
+          }
+        : { title: "Promociones vencidas eliminadas", tone: "success" },
+    );
+  };
+
   return (
     <Card className="border-amber/30">
       <div className="space-y-4 p-4 md:p-5">
@@ -396,74 +441,125 @@ export function PromoRelampagoEditor({
         {!noSql ? (
           <>
             {promos.length > 0 ? (
-              <ul className="space-y-2">
-                {promos.map((promo) => {
-                  const producto = productos.find((fila) => fila.id === promo.productoId);
-                  return (
-                    <li
-                      key={promo.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2/40 p-2.5"
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface">
-                          {producto?.imagen_url ?? producto?.imagenes?.[0] ? (
-                            <img
-                              src={producto?.imagen_url ?? producto?.imagenes?.[0] ?? ""}
-                              alt=""
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <ImageOff aria-hidden="true" className="h-4 w-4 text-ink-3" />
-                          )}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-ink">
-                            {producto?.nombre ?? "Producto eliminado"}
-                          </p>
-                          <p className="text-[11px] text-ink-3">
-                            {fechaLegible(promo.iniciaEn)} → {fechaLegible(promo.terminaEn)}
-                          </p>
+              <>
+                <ul className="space-y-2">
+                  {visibles.map((promo) => {
+                    const producto = productos.find(
+                      (fila) => fila.id === promo.productoId,
+                    );
+                    const archivado = !producto;
+                    const nombreProducto =
+                      producto?.nombre ??
+                      promo.productoNombre ??
+                      "Producto archivado";
+                    return (
+                      <li
+                        key={promo.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2/40 p-2.5"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface">
+                            {producto?.imagen_url ?? producto?.imagenes?.[0] ? (
+                              <img
+                                src={
+                                  producto?.imagen_url ??
+                                  producto?.imagenes?.[0] ??
+                                  ""
+                                }
+                                alt=""
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <ImageOff aria-hidden="true" className="h-4 w-4 text-ink-3" />
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-ink">
+                              {nombreProducto}
+                            </p>
+                            <p className="text-[11px] text-ink-3">
+                              {fechaLegible(promo.iniciaEn)} →{" "}
+                              {fechaLegible(promo.terminaEn)}
+                            </p>
+                          </div>
+                          {archivado ? (
+                            <Badge tone="outline" className="shrink-0">
+                              Archivado
+                            </Badge>
+                          ) : null}
                         </div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Badge tone={promo.activa ? "accent" : "neutral"}>
-                          {estadoPromo(promo, Date.now())}
-                        </Badge>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => editar(promo)}
-                          iconLeft={<Pencil aria-hidden="true" className="h-3.5 w-3.5" />}
-                        >
-                          Editar
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={!promo.activa || apagandoId !== null}
-                          loading={apagandoId === promo.id}
-                          onClick={() => void apagar(promo)}
-                          iconLeft={<Power aria-hidden="true" className="h-3.5 w-3.5" />}
-                        >
-                          Apagar
-                        </Button>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          aria-label="Eliminar promo"
-                          onClick={() => setAEliminar(promo)}
-                          className="text-ink-3 hover:text-danger"
-                        >
-                          <Trash2 aria-hidden="true" className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+                        <div className="flex items-center gap-1.5">
+                          <Badge tone={promo.activa ? "accent" : "neutral"}>
+                            {estadoPromo(promo, ahoraMs)}
+                          </Badge>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => editar(promo)}
+                            disabled={archivado}
+                            title={
+                              archivado
+                                ? "El producto ya no está en el catálogo; podés eliminar la promo."
+                                : undefined
+                            }
+                            iconLeft={<Pencil aria-hidden="true" className="h-3.5 w-3.5" />}
+                          >
+                            Editar
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={!promo.activa || apagandoId !== null}
+                            loading={apagandoId === promo.id}
+                            onClick={() => void apagar(promo)}
+                            iconLeft={<Power aria-hidden="true" className="h-3.5 w-3.5" />}
+                          >
+                            Apagar
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label="Eliminar promo"
+                            onClick={() => setAEliminar(promo)}
+                            className="text-ink-3 hover:text-danger"
+                          >
+                            <Trash2 aria-hidden="true" className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {expiradas.length > 0 ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface-2/30 px-3 py-2 text-xs text-ink-2">
+                    <button
+                      type="button"
+                      onClick={() => setMostrarVencidas((valor) => !valor)}
+                      className="focus-ring rounded-sm font-semibold text-accent hover:underline"
+                    >
+                      {mostrarVencidas
+                        ? "Ocultar vencidas"
+                        : `Ver vencidas (${expiradas.length})`}
+                    </button>
+                    {mostrarVencidas ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setLimpiarAbierto(true)}
+                        disabled={limpiando}
+                        iconLeft={<Trash2 aria-hidden="true" className="h-3.5 w-3.5" />}
+                      >
+                        Limpiar vencidas
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </>
             ) : (
               <p className="rounded-md border border-line bg-surface-2/40 px-3 py-2 text-xs text-ink-3">
                 Todavía no hay promociones. Creá la primera abajo.
@@ -765,6 +861,23 @@ export function PromoRelampagoEditor({
         loading={eliminando}
         onConfirm={() => void eliminar()}
         onClose={() => setAEliminar(null)}
+      />
+
+      <ConfirmDialog
+        open={limpiarAbierto}
+        title={
+          expiradas.length === 1
+            ? "¿Eliminar la promoción vencida?"
+            : `¿Eliminar ${expiradas.length} promociones vencidas?`
+        }
+        description="Solo se borran las que ya terminaron. Las promociones vigentes y las apagadas se conservan."
+        confirmLabel="Limpiar vencidas"
+        tone="danger"
+        loading={limpiando}
+        onConfirm={() => void limpiarVencidas()}
+        onClose={() => {
+          if (!limpiando) setLimpiarAbierto(false);
+        }}
       />
     </Card>
   );

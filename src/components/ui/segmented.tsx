@@ -31,9 +31,19 @@ export function Segmented({
   ariaLabel = "Filtro",
 }: SegmentedProps) {
   const groupRef = React.useRef<HTMLDivElement>(null);
+  const activoRef = React.useRef<HTMLButtonElement | null>(null);
   const renderedValue = options.some((option) => option.value === value)
     ? value
     : options[0]?.value;
+
+  // Al cambiar de sección, la pestaña activa se acomoda dentro de la barra:
+  // evita que quede cortada contra el borde en pantallas angostas.
+  React.useEffect(() => {
+    activoRef.current?.scrollIntoView({
+      block: "nearest",
+      inline: "nearest",
+    });
+  }, [renderedValue]);
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
@@ -72,7 +82,7 @@ export function Segmented({
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
       className={cn(
-        "no-scrollbar flex items-stretch gap-5 overflow-x-auto border-b border-line",
+        "no-scrollbar flex items-stretch gap-3 overflow-x-auto scroll-px-2 border-b border-line sm:gap-5",
         className,
       )}
     >
@@ -92,9 +102,10 @@ export function Segmented({
             aria-checked={active}
             tabIndex={isOnlyKeyboardStop ? 0 : -1}
             data-segmented-item
+            ref={active ? activoRef : undefined}
             onClick={() => onChange(option.value)}
             className={cn(
-              "relative flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap border-b-2 pb-2.5 pt-2 text-sm font-semibold transition-colors duration-[var(--dur)] ease-paper focus-ring",
+              "relative flex min-h-[44px] shrink-0 scroll-mx-1 items-center gap-2 whitespace-nowrap border-b-2 pb-2.5 pt-2 text-sm font-semibold transition-colors duration-[var(--dur)] ease-paper focus-ring",
               active
                 ? "border-accent text-ink"
                 : "border-transparent text-ink-2 hover:text-ink",

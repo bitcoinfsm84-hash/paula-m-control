@@ -641,7 +641,7 @@ export default async function InicioPage() {
                   className="h-3.5 w-3.5"
                   strokeWidth={1.9}
                 />
-                Dueña, empleada y revendedora, cada una con su link
+                Dueño/a, empleado/a y revendedor/a, cada uno con su link
               </p>
             </article>
 
@@ -737,7 +737,7 @@ export default async function InicioPage() {
           <div className="mt-7 hidden overflow-hidden rounded-lg border border-line bg-surface shadow-paper md:block">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">
-                Capacidades por rol: dueña, empleada y revendedora
+                Capacidades por rol: dueño/a, empleado/a y revendedor/a
               </caption>
               <thead>
                 <tr className="border-b border-line bg-surface-2/50">
@@ -751,19 +751,19 @@ export default async function InicioPage() {
                     scope="col"
                     className="px-4 py-3 text-micro font-semibold uppercase tracking-[0.12em] text-ink-2"
                   >
-                    Dueña
+                    Dueño/a
                   </th>
                   <th
                     scope="col"
                     className="px-4 py-3 text-micro font-semibold uppercase tracking-[0.12em] text-ink-2"
                   >
-                    Empleada
+                    Empleado/a
                   </th>
                   <th
                     scope="col"
                     className="px-4 py-3 text-micro font-semibold uppercase tracking-[0.12em] text-ink-2"
                   >
-                    Revendedora
+                    Revendedor/a
                   </th>
                 </tr>
               </thead>
@@ -789,9 +789,9 @@ export default async function InicioPage() {
           <div className="mt-7 grid gap-3 md:hidden">
             {(
               [
-                ["Dueña", "duena"],
-                ["Empleada", "empleada"],
-                ["Revendedora", "revendedora"],
+                ["Dueño/a", "duena"],
+                ["Empleado/a", "empleada"],
+                ["Revendedor/a", "revendedora"],
               ] as const
             ).map(([rol, clave]) => (
               <article

@@ -25,14 +25,29 @@ export type AccionMiembro = "ninguna" | "desactivar" | "reactivar";
 /**
  * Etiqueta de la fila. Sólo el `dueno_id` real es "Dueña"; un admin invitado
  * es "Co-admin", aunque tenga el mismo rol técnico `admin`.
+ *
+ * `genero` es opcional: sin argumento devuelve la forma femenina histórica
+ * (los tests y llamadas viejas siguen igual). Con `"m"` usa "Dueño"/"Empleado"/
+ * "Revendedor" y con `"n"` cae a "Titular"/"Integrante"/"Vendedor(a)".
  */
 export function etiquetaMiembro(
   miembro: Pick<MiembroPanel, "rol" | "esDueno">,
+  genero: "f" | "m" | "n" = "f",
 ): string {
-  if (miembro.esDueno) return "Dueña";
+  if (miembro.esDueno) {
+    return genero === "m" ? "Dueño" : genero === "n" ? "Titular" : "Dueña";
+  }
   if (miembro.rol === "admin") return "Co-admin";
-  if (miembro.rol === "empleado") return "Empleada";
-  if (miembro.rol === "revendedor") return "Revendedora";
+  if (miembro.rol === "empleado") {
+    return genero === "m" ? "Empleado" : genero === "n" ? "Integrante" : "Empleada";
+  }
+  if (miembro.rol === "revendedor") {
+    return genero === "m"
+      ? "Revendedor"
+      : genero === "n"
+        ? "Vendedor(a)"
+        : "Revendedora";
+  }
   return "Sin rol";
 }
 

@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Fingerprint, KeyRound, LockKeyhole, ShieldCheck } from "lucide-react";
 
 import { useAcceso } from "@/components/auth/AccesoProvider";
@@ -8,6 +16,21 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import {
+  BOVEDA_TICK_MS,
+  BOVEDA_TTL_MS,
+  claveEstado,
+  claveHasPin,
+  estadoAlDesbloquear,
+  estadoVencido,
+  leerHasPinCache,
+  marcarActividad,
+  minutosRestantes,
+  parsearEstado,
+  serializarEstado,
+  serializarHasPin,
+  type EstadoBoveda,
+} from "@/lib/bovedaSesion";
 import {
   actualizarPinSeguridad,
   enviarEmailRecuperacionPin,
@@ -20,20 +43,66 @@ import {
   desbloquearConBiometria,
 } from "@/lib/webauthnBoveda";
 
-const CLAVE_SESION = "pm.boveda.unlocked.";
+/** Contexto para que el shell del Balance pueda bloquear la bóveda. */
+export interface BovedaContexto {
+  /** Vuelve a pedir el PIN y limpia la sesión de la bóveda. */
+  bloquear: (motivo?: "manual" | "tiempo" | "inactividad") => void;
+  /** Minutos que le quedan a la sesión (0 si está bloqueada). */
+  minutos: number;
+  desbloqueado: boolean;
+}
 
-function leerDesbloqueado(usuarioId: string | null | undefined): boolean {
-  if (typeof window === "undefined" || !usuarioId) return false;
+const BovedaContext = createContext<BovedaContexto | null>(null);
+
+/** Hook para el botón "Bloquear ahora" del panel de administración. */
+export function useBoveda(): BovedaContexto | null {
+  return useContext(BovedaContext);
+}
+
+function leerEstado(usuarioId: string, ahora: number): EstadoBoveda | null {
+  if (typeof window === "undefined") return null;
   try {
-    return window.sessionStorage.getItem(`${CLAVE_SESION}${usuarioId}`) === "1";
+    const estado = parsearEstado(
+      window.sessionStorage.getItem(claveEstado(usuarioId)),
+    );
+    if (!estado || estadoVencido(estado, ahora)) return null;
+    return estado;
   } catch {
-    return false;
+    return null;
   }
 }
 
-function guardarDesbloqueo(usuarioId: string): void {
+function guardarEstado(usuarioId: string, estado: EstadoBoveda): void {
   try {
-    window.sessionStorage.setItem(`${CLAVE_SESION}${usuarioId}`, "1");
+    window.sessionStorage.setItem(claveEstado(usuarioId), serializarEstado(estado));
+  } catch {
+    /* almacenamiento bloqueado */
+  }
+}
+
+function borrarEstado(usuarioId: string): void {
+  try {
+    window.sessionStorage.removeItem(claveEstado(usuarioId));
+  } catch {
+    /* almacenamiento bloqueado */
+  }
+}
+
+function leerHasPin(usuarioId: string): boolean | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return leerHasPinCache(window.sessionStorage.getItem(claveHasPin(usuarioId)));
+  } catch {
+    return null;
+  }
+}
+
+function guardarHasPin(usuarioId: string, valor: boolean): void {
+  try {
+    window.sessionStorage.setItem(
+      claveHasPin(usuarioId),
+      serializarHasPin({ valor, at: Date.now() }),
+    );
   } catch {
     /* almacenamiento bloqueado */
   }
@@ -43,11 +112,10 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
   const { acceso } = useAcceso();
   const { toast } = useToast();
   const usuarioId = acceso?.userId ?? null;
-  const email = acceso?.email ?? "";
-  const nombre = acceso?.nombre ?? "Dueña";
 
   const [listo, setListo] = useState(false);
-  const [desbloqueado, setDesbloqueado] = useState(false);
+  const [sesion, setSesion] = useState<EstadoBoveda | null>(null);
+  const [minutos, setMinutos] = useState(0);
   const [tienePin, setTienePin] = useState<boolean | null>(null);
   const [pin, setPin] = useState("");
   const [pinConfirmacion, setPinConfirmacion] = useState("");
@@ -56,6 +124,46 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
   const [puedeBiometria, setPuedeBiometria] = useState(false);
   const [modoRecuperacion, setModoRecuperacion] = useState(false);
   const intentoBiometrico = useRef(false);
+  const sesionRef = useRef<EstadoBoveda | null>(null);
+  const avisoVencimiento = useRef(false);
+
+  const desbloqueado = sesion !== null;
+
+  useEffect(() => {
+    sesionRef.current = sesion;
+    if (!sesion) {
+      setMinutos(0);
+      return;
+    }
+    setMinutos(minutosRestantes(sesion));
+  }, [sesion]);
+
+  /** Bloquea la bóveda: borra la sesión guardada y pide el PIN otra vez. */
+  const bloquear = useCallback(
+    (motivo: "manual" | "tiempo" | "inactividad" = "manual") => {
+      if (!usuarioId) return;
+      sesionRef.current = null;
+      setSesion(null);
+      borrarEstado(usuarioId);
+      setPin("");
+      setPinConfirmacion("");
+      setError(null);
+      if (motivo === "manual") {
+        toast({ title: "Balance bloqueado", tone: "success" });
+      } else {
+        avisoVencimiento.current = true;
+        toast({
+          title: "Balance bloqueado por seguridad",
+          description:
+            motivo === "inactividad"
+              ? "Pasaron 15 minutos sin actividad. Ingresá tu PIN para volver a entrar."
+              : "Pasó 1 hora desde el desbloqueo. Ingresá tu PIN para volver a entrar.",
+          tone: "info",
+        });
+      }
+    },
+    [toast, usuarioId],
+  );
 
   useEffect(() => {
     if (!usuarioId) return;
@@ -70,14 +178,28 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
     } catch {
       /* URL inválida */
     }
+
+    const ahora = Date.now();
+    const guardada = leerEstado(usuarioId, ahora);
+    if (guardada) {
+      sesionRef.current = guardada;
+      setSesion(guardada);
+      setListo(true);
+      // La biometría ya no hace falta: la sesión sigue vigente.
+      return;
+    }
+    borrarEstado(usuarioId);
+
     let activo = true;
+    const cache = leerHasPin(usuarioId);
+    if (cache !== null) {
+      setTienePin(cache);
+      setPuedeBiometria(cache && biometriaRegistrada(usuarioId));
+      setListo(true);
+      return;
+    }
+
     (async () => {
-      const estado = EstadoInicial(usuarioId);
-      if (activo && estado) {
-        setDesbloqueado(true);
-        setListo(true);
-        return;
-      }
       const resultado = await estadoPinSeguridad();
       if (!activo) return;
       if (!resultado.ok) {
@@ -85,6 +207,7 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
         setTienePin(false);
       } else {
         setTienePin(resultado.hasPin);
+        guardarHasPin(usuarioId, resultado.hasPin);
         setPuedeBiometria(resultado.hasPin && biometriaRegistrada(usuarioId));
       }
       setListo(true);
@@ -94,8 +217,98 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
     };
   }, [usuarioId]);
 
-  // Intento silencioso: si la credencial está registrada, el navegador muestra
-  // el prompt nativo. Si el navegador exige un gesto, queda el botón visible.
+  // Vigilancia de la sesión: tope absoluto + inactividad, y cierre al volver.
+  useEffect(() => {
+    if (!usuarioId || !sesion) return;
+
+    const revisar = (motivo: "tiempo" | "inactividad") => {
+      const actual = sesionRef.current;
+      if (!actual) return;
+      if (estadoVencido(actual)) {
+        bloquear(motivo);
+      }
+    };
+
+    const intervalo = window.setInterval(() => {
+      const actual = sesionRef.current;
+      if (!actual) return;
+      // Persistimos la última actividad para no perderla al recargar.
+      guardarEstado(usuarioId, actual);
+      if (estadoVencido(actual)) {
+        const porTope = actual.at + BOVEDA_TTL_MS <= Date.now();
+        revisar(porTope ? "tiempo" : "inactividad");
+      } else {
+        setMinutos(minutosRestantes(actual));
+      }
+    }, BOVEDA_TICK_MS);
+
+    const marcar = () => {
+      const actual = sesionRef.current;
+      if (!actual) return;
+      sesionRef.current = marcarActividad(actual, Date.now());
+    };
+
+    const alVolver = () => {
+      if (document.visibilityState === "hidden") {
+        const actual = sesionRef.current;
+        if (actual) guardarEstado(usuarioId, actual);
+        return;
+      }
+      revisar("inactividad");
+    };
+
+    const alCambiarStorage = (evento: StorageEvent) => {
+      if (evento.key !== claveEstado(usuarioId)) return;
+      if (!evento.newValue) {
+        // Otra pestaña bloqueó: acá también cerramos, sin aviso duplicado.
+        sesionRef.current = null;
+        setSesion(null);
+        setPin("");
+        setPinConfirmacion("");
+        return;
+      }
+      const estado = parsearEstado(evento.newValue);
+      if (estado && !estadoVencido(estado)) {
+        sesionRef.current = estado;
+        setSesion(estado);
+      }
+    };
+
+    const eventos: Array<[string, EventListener]> = [
+      ["pointerdown", marcar],
+      ["keydown", marcar],
+      ["touchstart", marcar],
+      ["scroll", marcar],
+    ];
+    for (const [evento, manejador] of eventos) {
+      window.addEventListener(evento, manejador, { passive: true });
+    }
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("storage", alCambiarStorage);
+
+    return () => {
+      window.clearInterval(intervalo);
+      for (const [evento, manejador] of eventos) {
+        window.removeEventListener(evento, manejador);
+      }
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("storage", alCambiarStorage);
+    };
+  }, [bloquear, sesion, usuarioId]);
+
+  const desbloquear = useCallback(() => {
+    if (!usuarioId) return;
+    const ahora = Date.now();
+    const estado = estadoAlDesbloquear(ahora);
+    sesionRef.current = estado;
+    setSesion(estado);
+    guardarEstado(usuarioId, estado);
+    guardarHasPin(usuarioId, true);
+    setTienePin(true);
+    avisoVencimiento.current = false;
+  }, [usuarioId]);
+
+  // Intento silencioso de biometría al abrir, solo si hay PIN y no hay sesión.
   useEffect(() => {
     if (
       !listo ||
@@ -111,14 +324,7 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
     void desbloquearConBiometria(usuarioId).then((resultado) => {
       if (resultado.ok) desbloquear();
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listo, desbloqueado, tienePin, usuarioId, puedeBiometria]);
-
-  const desbloquear = () => {
-    if (!usuarioId) return;
-    guardarDesbloqueo(usuarioId);
-    setDesbloqueado(true);
-  };
+  }, [desbloquear, listo, desbloqueado, tienePin, usuarioId, puedeBiometria]);
 
   const creandoPin = tienePin === false || modoRecuperacion;
   const pinValido = /^\d{4,6}$/.test(pin);
@@ -170,6 +376,7 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
       return;
     }
     setError(null);
+    setPin("");
     desbloquear();
   };
 
@@ -213,7 +420,18 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
     [puedeBiometria, usuarioId],
   );
 
-  if (desbloqueado) return <>{children}</>;
+  const contexto = useMemo<BovedaContexto>(
+    () => ({ bloquear, minutos, desbloqueado }),
+    [bloquear, minutos, desbloqueado],
+  );
+
+  if (desbloqueado) {
+    return (
+      <BovedaContext.Provider value={contexto}>
+        {children}
+      </BovedaContext.Provider>
+    );
+  }
 
   if (!listo) {
     return (
@@ -241,6 +459,16 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="space-y-4 p-5">
+          {avisoVencimiento.current ? (
+            <p
+              role="status"
+              className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink-2"
+            >
+              La bóveda se bloqueó para proteger el Balance. Ingresá el PIN para
+              continuar.
+            </p>
+          ) : null}
+
           <Field
             label={
               creandoPin
@@ -352,8 +580,4 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
       </Card>
     </div>
   );
-}
-
-function EstadoInicial(usuarioId: string): boolean {
-  return leerDesbloqueado(usuarioId);
 }

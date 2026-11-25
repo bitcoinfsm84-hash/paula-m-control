@@ -43,6 +43,17 @@ function enteroONull(valor: unknown): number | null {
   return Number.isInteger(numero) && numero > 0 ? numero : null;
 }
 
+/**
+ * Nombre del producto que viene en el recurso embebido `productos(nombre)`.
+ * PostgREST puede devolver un objeto o un array según la cardinalidad: se
+ * aceptan las dos formas.
+ */
+function nombreProductoEmbebido(valor: unknown): string | null {
+  if (Array.isArray(valor)) return nombreProductoEmbebido(valor[0]);
+  const fila = objeto(valor);
+  return fila ? texto(fila.nombre) : null;
+}
+
 function esNoSql(error: { code?: string | null; message?: string | null }): boolean {
   const mensaje = String(error.message ?? "").toLowerCase();
   return (
@@ -164,19 +175,48 @@ async function consultarPromoActivaSinCache(
   }
 }
 
+const SELECT_PROMO_BASE =
+  "id, negocio_id, producto_id, inicia_en, termina_en, mensaje, activa, orden, precio_promocional, descuento_porcentaje, cuotas_cantidad, monto_cuota, simultanea";
+const SELECT_PROMO_CON_PRODUCTO = `${SELECT_PROMO_BASE}, productos(nombre)`;
+
+/** El embed falla si PostgREST no conoce la relación: no rompemos el panel. */
+function esErrorDeRelacion(error: {
+  code?: string | null;
+  message?: string | null;
+}): boolean {
+  const mensaje = String(error.message ?? "").toLowerCase();
+  return (
+    error.code === "PGRST200" ||
+    error.code === "PGRST204" ||
+    mensaje.includes("could not find a relationship") ||
+    mensaje.includes("schema cache")
+  );
+}
+
 export async function consultarPromosAdmin(
   negocioId: string,
 ): Promise<EstadoPromosAdmin> {
   const cliente = getSupabaseClient();
   if (!cliente) return { estado: "no_sql" };
 
-  try {
-    const { data, error } = await cliente
+  const consultar = (select: string) =>
+    cliente
       .from("promociones_relampago")
-      .select("id, negocio_id, producto_id, inicia_en, termina_en, mensaje, activa, orden, precio_promocional, descuento_porcentaje, cuotas_cantidad, monto_cuota, simultanea")
+      .select(select)
       .eq("negocio_id", negocioId)
       .order("inicia_en", { ascending: true })
       .order("orden", { ascending: true });
+
+  try {
+    let { data, error } = await consultar(SELECT_PROMO_CON_PRODUCTO);
+
+    // Compatibilidad: si el embed `productos(nombre)` no está disponible,
+    // reintentamos sin él (el panel sigue funcionando y muestra el archivado).
+    if (error && !esNoSql(error) && esErrorDeRelacion(error)) {
+      const reintento = await consultar(SELECT_PROMO_BASE);
+      data = reintento.data;
+      error = reintento.error;
+    }
 
     if (error) {
       return esNoSql(error)
@@ -185,7 +225,9 @@ export async function consultarPromosAdmin(
     }
 
     const promos: PromoAdmin[] = [];
-    for (const fila of (data ?? []) as Array<Record<string, unknown>>) {
+    for (const fila of (data ?? []) as unknown as Array<
+      Record<string, unknown>
+    >) {
       const id = texto(fila.id);
       const productoId = texto(fila.producto_id);
       const iniciaEn = texto(fila.inicia_en);
@@ -195,6 +237,7 @@ export async function consultarPromosAdmin(
         id,
         negocioId,
         productoId,
+        productoNombre: nombreProductoEmbebido(fila.productos),
         iniciaEn,
         terminaEn,
         mensaje: texto(fila.mensaje) ?? "",

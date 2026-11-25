@@ -15,9 +15,16 @@ import {
   type LiquidacionRevendedora,
   type RendimientoRevendedora,
 } from "@/lib/rendimientoNube";
+import { useGeneroRol } from "@/hooks/useGeneroRol";
+import {
+  etiquetaPluralRolGenero,
+  resolverGenero,
+} from "@/lib/rolGenero";
 
 export default function RendimientoPage() {
   const { acceso, cargando, rol } = useAcceso();
+  const { genero } = useGeneroRol();
+  const generoResuelto = resolverGenero(genero, acceso?.nombre);
   const [rendimiento, setRendimiento] = useState<RendimientoRevendedora | null>(null);
   const [liquidaciones, setLiquidaciones] = useState<LiquidacionRevendedora[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +60,14 @@ export default function RendimientoPage() {
   }
 
   if (rol !== "revendedor") {
-    return <SinPermiso motivo="Mi rendimiento es solo para revendedoras." />;
+    return (
+      <SinPermiso
+        motivo={`Mi rendimiento es solo para ${etiquetaPluralRolGenero(
+          "revendedor",
+          generoResuelto,
+        ).toLowerCase()}.`}
+      />
+    );
   }
 
   return (
@@ -61,7 +75,7 @@ export default function RendimientoPage() {
       <PageHeader
         eyebrow="Mis ventas"
         title="Mi rendimiento"
-        subtitle="Tu comisión y el saldo que tenés que transferirle a la dueña."
+        subtitle="Tu comisión y el saldo que tenés que transferirle a la persona a cargo del negocio."
       />
 
       {error ? (

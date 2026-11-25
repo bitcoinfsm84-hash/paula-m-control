@@ -47,6 +47,12 @@ import {
   nombreDesdeEmail,
 } from "@/lib/negocio";
 import { cn } from "@/lib/utils";
+import { useGeneroRol } from "@/hooks/useGeneroRol";
+import { conTimeout } from "@/lib/conTimeout";
+import {
+  etiquetaRolGenero,
+  resolverGenero,
+} from "@/lib/rolGenero";
 import {
   accionMiembro,
   etiquetaMiembro,
@@ -74,8 +80,8 @@ import { InvitacionesPendientesCard } from "./invitaciones-pendientes-card";
  */
 
 const OPCIONES_ROL: Array<{ value: "empleado" | "revendedor"; label: string }> = [
-  { value: "empleado", label: "Empleada" },
-  { value: "revendedor", label: "Revendedora" },
+  { value: "empleado", label: "Empleado/a" },
+  { value: "revendedor", label: "Revendedor/a" },
 ];
 
 const ESTILOS_TONO: Record<TonoMensajeEquipo, string> = {
@@ -120,7 +126,8 @@ function AvisoPanel({
 
 /** La regla de rol se resuelve antes de montar la pantalla con datos. */
 export default function EquipoPage() {
-  const { cargando, esAdmin } = useAcceso();
+  const { cargando, esAdmin, acceso } = useAcceso();
+  const { genero } = useGeneroRol();
 
   if (cargando) {
     return (
@@ -138,7 +145,11 @@ export default function EquipoPage() {
 
   // Empleadas, revendedoras y superadmin (sin negocio) no entran.
   if (!esAdmin) {
-    return <SinPermiso motivo="El equipo es solo para la dueña." />;
+    const titular = etiquetaRolGenero(
+      "admin",
+      resolverGenero(genero, acceso?.nombre),
+    ).toLowerCase();
+    return <SinPermiso motivo={`El equipo es solo para ${titular}.`} />;
   }
 
   return <EquipoContenido />;
@@ -147,6 +158,7 @@ export default function EquipoPage() {
 function EquipoContenido() {
   const { toast } = useToast();
   const { nombreNegocio } = useAcceso();
+  const { genero } = useGeneroRol();
   const {
     uso: usoPlan,
     limites: limitesPlan,
@@ -190,7 +202,7 @@ function EquipoContenido() {
     setErrorCarga(null);
 
     try {
-      const resultado = await listarEquipo();
+      const resultado = await conTimeout(listarEquipo(), 8_000);
 
       if (resultado.motivo === "sin_sql") {
         setSinSql(true);
@@ -228,9 +240,13 @@ function EquipoContenido() {
   }, [cargar]);
 
   useEffect(() => {
-    void listarComisionesEquipo().then((resultado) => {
-      if (resultado.ok) setComisiones(resultado.comisiones);
-    });
+    void conTimeout(listarComisionesEquipo(), 8_000)
+      .then((resultado) => {
+        if (resultado.ok) setComisiones(resultado.comisiones);
+      })
+      .catch(() => {
+        // Sin comisiones: la lista de equipo igual se muestra.
+      });
   }, []);
 
   /**
@@ -244,7 +260,7 @@ function EquipoContenido() {
     setCargandoPendientes(true);
 
     try {
-      const resultado = await listarInvitacionesPendientes();
+      const resultado = await conTimeout(listarInvitacionesPendientes(), 8_000);
 
       if (!resultado.ok) {
         if (resultado.motivo !== "sin_sql" && resultado.error) {
@@ -749,7 +765,10 @@ function EquipoContenido() {
                           <Badge
                             tone={miembro.esDueno ? "accent" : "neutral"}
                           >
-                            {etiquetaMiembro(miembro)}
+                            {etiquetaMiembro(
+                              miembro,
+                              resolverGenero(genero, miembro.nombre),
+                            )}
                           </Badge>
                           <Badge tone={miembro.activo ? "accent" : "danger"}>
                             {etiquetaEstado(miembro.activo)}

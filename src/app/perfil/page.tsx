@@ -24,6 +24,8 @@ import { RegistroAccesos } from "@/components/cuenta/registro-accesos";
 import { BiometriaConfig } from "@/components/perfil/biometria-config";
 import { comprimirFoto } from "@/lib/imagen";
 import { initials } from "@/lib/format";
+import { useGeneroRol } from "@/hooks/useGeneroRol";
+import { OPCIONES_GENERO, type GeneroRol } from "@/lib/rolGenero";
 import {
   MODOS_CATALOGO,
   MODO_CATALOGO_DEFAULT,
@@ -76,6 +78,7 @@ export default function PerfilPage() {
   const { settings, updateSettings, isLoading } = useSettings();
   const { theme, setTheme } = useTheme();
   const { esAdmin, negocio, refrescar } = useAcceso();
+  const { genero, setGenero } = useGeneroRol();
   const [form, setForm] = useState<FormularioPerfil>(VACIO);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
@@ -366,6 +369,23 @@ export default function PerfilPage() {
               </div>
             </Field>
 
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium text-ink-2">
+                Cómo llamarte en los roles
+              </p>
+              <Segmented
+                value={genero}
+                onChange={(valor) => setGenero(valor as GeneroRol)}
+                options={[...OPCIONES_GENERO]}
+                ariaLabel="Género para los rótulos de rol"
+              />
+              <p className="text-xs text-ink-3">
+                Con “Automático” usamos tu nombre para elegir “Dueña/Dueño”,
+                “Empleada/Empleado” o “Revendedora/Revendedor”. Si hay dudas,
+                mostramos una forma neutra. Se guarda solo en este dispositivo.
+              </p>
+            </div>
+
             <Field label="Email de contacto (opcional)" htmlFor="perfil-email">
               <div className="relative">
                 <Mail
@@ -388,7 +408,7 @@ export default function PerfilPage() {
             <Field
               label="Teléfono personal"
               htmlFor="perfil-telefono-personal"
-              hint="Obligatorio para empleadas y revendedoras: lo usa la dueña para contactarte. No es el teléfono del negocio."
+              hint="Obligatorio para empleadas, empleados y personas revendedoras: lo usa la persona a cargo del negocio para contactarte. No es el teléfono del negocio."
             >
               <div className="relative">
                 <Phone

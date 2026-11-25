@@ -21,6 +21,8 @@ export interface PromoAdmin {
   id: string;
   negocioId: string;
   productoId: string;
+  /** Nombre del producto que trae la RPC (útil si el producto ya no está). */
+  productoNombre?: string | null;
   iniciaEn: string;
   terminaEn: string;
   mensaje: string;

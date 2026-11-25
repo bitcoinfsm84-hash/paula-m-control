@@ -24,6 +24,7 @@ import {
   Minus,
   Plus,
   CheckCircle2,
+  LockKeyhole,
   X,
   Sheet as SheetIcon,
 } from "lucide-react";
@@ -32,7 +33,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SectionHeading } from "@/components/ui/section";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { SinPermiso } from "@/components/auth/SinPermiso";
-import { BalanceVault } from "@/components/balance/balance-vault";
+import { BalanceVault, useBoveda } from "@/components/balance/balance-vault";
 import { GastosProveedores } from "@/components/admin/gastos-proveedores";
 import { VentasPorLink } from "@/components/admin/ventas-por-link";
 import { InteresCatalogo } from "@/components/admin/interes-catalogo";
@@ -142,6 +143,7 @@ function textoFecha(valor: unknown): string {
 function AdminContenido({ negocioId }: { negocioId: string | null }) {
   const [seccion, setSeccion] = useState<Seccion>("balance");
   const [mostrarCerrarDia, setMostrarCerrarDia] = useState(false);
+  const boveda = useBoveda();
 
   return (
     <div className="space-y-6 pb-8">
@@ -156,6 +158,8 @@ function AdminContenido({ negocioId }: { negocioId: string | null }) {
           value={seccion}
           onChange={(valor) => setSeccion(valor as Seccion)}
           options={SECCIONES}
+          className="w-full xl:w-auto"
+          ariaLabel="Secciones de administración"
         />
         <div className="flex flex-wrap items-center gap-2">
           <Link
@@ -165,6 +169,17 @@ function AdminContenido({ negocioId }: { negocioId: string | null }) {
             <Users className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             Mi equipo
           </Link>
+          {boveda ? (
+            <Button
+              variant="outline"
+              onClick={() => boveda.bloquear("manual")}
+              title={`La bóveda se bloquea sola en ${boveda.minutos} min`}
+              className="gap-2 min-h-10"
+            >
+              <LockKeyhole className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              Bloquear ahora
+            </Button>
+          ) : null}
           <Button
             onClick={() => setMostrarCerrarDia(true)}
             variant="primary"
@@ -176,7 +191,14 @@ function AdminContenido({ negocioId }: { negocioId: string | null }) {
         </div>
       </div>
 
-      {seccion === "balance" ? <SeccionBalance /> : null}
+      {/* El Balance queda montado al cambiar de pestaña: volver es instantáneo
+          y no se repite el escaneo de IndexedDB. */}
+      <div
+        className={seccion === "balance" ? "contents" : "hidden"}
+        aria-hidden={seccion !== "balance"}
+      >
+        <SeccionBalance />
+      </div>
       {seccion === "proveedores" ? <GastosProveedores /> : null}
       {seccion === "reportes" ? <SeccionReportes /> : null}
       {seccion === "links" ? <VentasPorLink /> : null}
