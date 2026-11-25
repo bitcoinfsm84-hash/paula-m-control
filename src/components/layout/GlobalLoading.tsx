@@ -109,7 +109,9 @@ export function GlobalLoadingIndicator() {
       aria-live="polite"
       aria-label="Cargando"
       className={cn(
-        "fixed inset-0 z-[9999] grid place-items-center bg-paper/90 backdrop-blur-sm transition-opacity ease-paper",
+        // Mismo material que modales y avisos (Fase 90), pero como velo:
+        // alfa alto para tapar el contenido y blur suave para no costar GPU.
+        "fixed inset-0 z-[9999] grid place-items-center bg-paper/85 backdrop-blur-[var(--glass-blur-suave)] transition-opacity ease-paper",
         fading && "opacity-0 pointer-events-none",
         !fading && "opacity-100"
       )}

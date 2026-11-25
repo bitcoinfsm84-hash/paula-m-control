@@ -77,7 +77,7 @@ export function MonedaInicialGate() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="moneda-inicial-titulo"
-        className="w-full max-w-md rounded-lg border border-line bg-surface p-5 shadow-sheet"
+        className="glass-panel w-full max-w-md rounded-lg border border-line p-5 shadow-sheet"
       >
         <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-accent">
           {etiquetaPasoMoneda()}

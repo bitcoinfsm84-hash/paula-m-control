@@ -102,7 +102,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <div
               key={item.id}
               className={cn(
-                "animate-rise pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-lg border bg-surface p-3.5 shadow-sheet",
+                "glass-panel animate-rise pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-lg border p-3.5 shadow-sheet",
                 styles.borderClass,
               )}
             >

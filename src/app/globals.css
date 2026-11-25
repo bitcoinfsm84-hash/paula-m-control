@@ -58,6 +58,16 @@
     --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
     --dur: 180ms;
 
+    /* Vidrio (Fase 90): material translúcido derivado de los tokens del tema.
+       Sólo cambia el alfa y el brillo del borde entre Día y Noche: los colores
+       salen siempre de --surface / --line, así funciona en las 5 paletas. */
+    --glass-alpha: 0.66;
+    --glass-alpha-fuerte: 0.9;
+    --glass-blur: 12px;
+    --glass-blur-suave: 2px;
+    --glass-sat: 1.04;
+    --glass-hi: 0.55;
+
     /* Tipografía del comprobante: se resuelve con el tema activo para que
        html2canvas capture la misma letra que ve la persona en la app. */
     --receipt-display: var(--font-display);
@@ -91,6 +101,10 @@
 
     --shadow-paper: 0 1px 0 rgb(0 0 0 / 0.3), 0 10px 30px -24px rgb(0 0 0 / 0.8);
     --shadow-sheet: 0 32px 80px -32px rgb(0 0 0 / 0.9);
+    /* En Noche el vidrio es más transparente y el borde brillante, sutil. */
+    --glass-alpha: 0.62;
+    --glass-alpha-fuerte: 0.85;
+    --glass-hi: 0.08;
     /* En noche la sombra negra no se lee: se tiñe con el acento. */
     --shadow-card: 0 1px 0 rgb(255 255 255 / 0.06), 0 30px 56px -24px rgb(var(--accent) / 0.4);
     --shadow-card-hover: 0 1px 0 rgb(255 255 255 / 0.08), 0 40px 70px -26px rgb(var(--accent) / 0.5);
@@ -562,6 +576,9 @@
     --success-soft: 6 78 59;
     --shadow-paper: 0 4px 10px -6px rgb(0 0 0 / 0.65), 0 16px 30px -26px rgb(0 0 0 / 0.8);
     --shadow-sheet: 0 32px 80px -32px rgb(0 0 0 / 0.9);
+    --glass-alpha: 0.62;
+    --glass-alpha-fuerte: 0.85;
+    --glass-hi: 0.08;
   }
 
   /* El panel usa tarjetas de alto contraste, no el papel cálido de la libreta. */
@@ -643,6 +660,78 @@
   .surface {
     @apply rounded-lg border border-line bg-surface;
     box-shadow: var(--shadow-paper);
+  }
+
+  /**
+   * Vidrio liviano (Fase 90).
+   *
+   * Un solo material para modales, avisos y la tarjeta de ingreso. Los colores
+   * salen de los tokens del tema activo (`--surface`, `--line`): sólo cambian
+   * el alfa y el brillo del borde entre Día y Noche, así funciona igual en las
+   * 5 paletas y en el panel del Superadmin.
+   *
+   * No lleva `bg-*` propio: los componentes que lo usan no deben declarar
+   * `bg-surface` (si no, la utilidad gana y el vidrio no se ve).
+   */
+  .glass-panel {
+    position: relative;
+    background-color: rgb(var(--surface) / var(--glass-alpha, 0.72));
+    -webkit-backdrop-filter: blur(var(--glass-blur, 12px))
+      saturate(var(--glass-sat, 1.04));
+    backdrop-filter: blur(var(--glass-blur, 12px))
+      saturate(var(--glass-sat, 1.04));
+  }
+
+  /* Filo de luz superior: da el "grosor" del vidrio sin sumar otra sombra. */
+  .glass-panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / var(--glass-hi, 0.55));
+  }
+
+  /* Fondo ambiental: sin esto el blur no tiene nada detrás sobre `--paper`.
+     Estático a propósito (sin animación) para no costar frames en celular. */
+  .ambiente-vidrio {
+    position: fixed;
+    inset: 0;
+    z-index: -10;
+    pointer-events: none;
+    background-image:
+      radial-gradient(
+        58% 46% at 12% 0%,
+        rgb(var(--accent) / 0.15),
+        transparent 70%
+      ),
+      radial-gradient(
+        46% 42% at 96% 38%,
+        rgb(var(--accent) / 0.1),
+        transparent 72%
+      );
+  }
+
+  /* Fallback: navegadores sin `backdrop-filter` (WebViews viejos) → opaco. */
+  @supports not (
+    (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+  ) {
+    .glass-panel {
+      background-color: rgb(var(--surface));
+    }
+  }
+
+  /* Accesibilidad: quien pide menos transparencia recibe superficie sólida. */
+  @media (prefers-reduced-transparency: reduce) {
+    .glass-panel {
+      background-color: rgb(var(--surface));
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+
+    .glass-panel::before {
+      box-shadow: none;
+    }
   }
 
   /* Tarjetas de plan de la landing: relieve visible en Día y Noche.

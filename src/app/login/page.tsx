@@ -277,7 +277,11 @@ export default function LoginPage() {
   const sesionActiva = Boolean(emailSesion) && !salidaForzada;
 
   return (
-    <div className="space-y-8 py-6 sm:py-10">
+    <div className="relative isolate space-y-8 py-6 sm:py-10">
+      {/* Fondo ambiental: le da algo al vidrio para desenfocar. Decorativo,
+          estático y sin capturar eventos (no cuesta frames al scrollear). */}
+      <div aria-hidden="true" className="ambiente-vidrio" />
+
       <header className="space-y-4">
         <div className="flex items-center gap-2 text-accent">
           <BrandMark className="h-7 w-7" />
@@ -319,7 +323,7 @@ export default function LoginPage() {
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-start">
-        <Card className="order-2 lg:order-1">
+        <Card tone="glass" className="order-2 lg:order-1">
           <div className="space-y-4 p-4 md:p-5">
             <h2 className="text-h2 text-ink">Qué te da la cuenta</h2>
 
@@ -363,7 +367,7 @@ export default function LoginPage() {
 
         <div className="order-1 space-y-4 lg:order-2">
           {!configurado ? (
-            <Card>
+            <Card tone="glass">
               <div className="space-y-4 p-4 md:p-5">
                 <div className="flex items-center gap-2">
                   <AlertTriangle
@@ -396,7 +400,7 @@ export default function LoginPage() {
               </div>
             </Card>
           ) : sesionActiva ? (
-            <Card>
+            <Card tone="glass">
               <div className="space-y-4 p-4 md:p-5">
                 <div className="flex items-center gap-2">
                   <CheckCircle2
@@ -455,7 +459,7 @@ export default function LoginPage() {
               </div>
             </Card>
           ) : (
-            <Card>
+            <Card tone="glass">
               <div className="space-y-4 p-4 md:p-5">
                 <div className="space-y-1.5">
                   <h2 className="text-h2 text-ink">Entrá con Google</h2>

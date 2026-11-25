@@ -220,7 +220,7 @@ export function Sheet({
           aria-label={title ? undefined : "Diálogo"}
           tabIndex={-1}
           className={cn(
-            "relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-xl border border-line bg-surface shadow-sheet outline-none sm:max-h-[86dvh] sm:rounded-xl",
+            "glass-panel relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-xl border border-line shadow-sheet outline-none sm:max-h-[86dvh] sm:rounded-xl",
             closing ? "animate-sheet-out" : "animate-sheet",
             sizeClasses[size],
             className,
@@ -269,7 +269,7 @@ export function Sheet({
           ) : null}
 
           {footer ? (
-            <div className="shrink-0 border-t border-line bg-surface px-5 pt-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))] sm:pb-4">
+            <div className="shrink-0 border-t border-line bg-surface/85 px-5 pt-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))] sm:pb-4">
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&>*]:w-full sm:[&>*]:w-auto">
                 {footer}
               </div>

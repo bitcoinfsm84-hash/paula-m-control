@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export type CardTone = "default" | "flat" | "accent" | "amber" | "danger";
+export type CardTone = "default" | "flat" | "accent" | "amber" | "danger" | "glass";
 
 const cardTones: Record<CardTone, string> = {
   default: "bg-surface border-line shadow-paper",
@@ -9,6 +9,8 @@ const cardTones: Record<CardTone, string> = {
   accent: "bg-accent-soft/50 border-accent/25",
   amber: "bg-amber-soft/55 border-amber/30",
   danger: "bg-danger-soft/55 border-danger/30",
+  /** Vidrio liviano (Fase 90): sin `bg-*`, el material lo pone `.glass-panel`. */
+  glass: "glass-panel border-line/80 shadow-paper",
 };
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
