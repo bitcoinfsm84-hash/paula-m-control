@@ -18,6 +18,7 @@ export interface EventoPromocional {
   porcentaje_descuento: number | null;
   mensaje: string | null;
   productos: EventoProducto[] | null;
+  slug: string | null;
 }
 
 export interface EventoProducto {
