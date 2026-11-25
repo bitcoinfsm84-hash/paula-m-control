@@ -267,6 +267,17 @@ export function leerBorrador(): BorradorSolicitud | null {
   }
 }
 
+/**
+ * Id de la solicitud que quedó pendiente de vincular a la cuenta (Fase 88).
+ * `null` si no hay borrador o ya se vinculó.
+ */
+export function idSolicitudPendiente(
+  borrador: BorradorSolicitud | null | undefined,
+): string | null {
+  const id = (borrador?.idNube ?? "").trim();
+  return id || null;
+}
+
 /** Guarda el borrador (sin el consentimiento). */
 export function guardarBorrador(
   datos: DatosSolicitud,

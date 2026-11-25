@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   SOLICITUD_VACIA,
   deserializarSolicitud,
+  idSolicitudPendiente,
   normalizarSolicitud,
   normalizarTrabajos,
   normalizarWhatsapp,
@@ -192,4 +193,21 @@ test("un borrador roto o incompleto no inventa datos", () => {
 test("serializar acepta datos parciales sin romper", () => {
   const crudo = serializarSolicitud(SOLICITUD_VACIA);
   assert.equal(deserializarSolicitud(crudo), null);
+});
+
+test("idSolicitudPendiente sólo devuelve ids válidos y recortados", () => {
+  const conId = deserializarSolicitud(
+    serializarSolicitud(COMPLETA, " 11111111-2222-3333-4444-555555555555 "),
+  );
+  assert.equal(
+    idSolicitudPendiente(conId),
+    "11111111-2222-3333-4444-555555555555",
+  );
+
+  const sinId = deserializarSolicitud(serializarSolicitud(COMPLETA));
+  assert.equal(sinId?.idNube, null);
+  assert.equal(idSolicitudPendiente(sinId), null);
+  assert.equal(idSolicitudPendiente(null), null);
+  assert.equal(idSolicitudPendiente(undefined), null);
+  assert.equal(idSolicitudPendiente({ ...COMPLETA, idNube: "   " }), null);
 });

@@ -97,6 +97,28 @@ test("todos los planes superan el piso de USD 25 por negocio", () => {
   }
 });
 
+test("el piso acepta el ARS calculado con el blue real", () => {
+  // Fase 89: la base es USD y el ARS se guarda al blue, así que el importe
+  // deja de ser un múltiplo fijo de $1.000.
+  const alBlue = { ...PLANES_COMERCIALES[0], precioArs: 75_000 }; // USD 50 × 1.500
+  assert.ok(planCumplePiso(alBlue), "un plan al blue tiene que pasar el piso");
+
+  // Cualquier valor por encima del nominal también es válido.
+  const masCaro = { ...PLANES_COMERCIALES[0], precioArs: 90_000 };
+  assert.ok(planCumplePiso(masCaro));
+
+  // Por debajo del piso comercial (USD 25 → $25.000) se rechaza.
+  const bajo = { ...PLANES_COMERCIALES[0], precioArs: 20_000 };
+  assert.equal(planCumplePiso(bajo), false);
+
+  // Importes basura o USD por debajo del mínimo, también.
+  assert.equal(planCumplePiso({ ...PLANES_COMERCIALES[0], precioArs: 0 }), false);
+  assert.equal(
+    planCumplePiso({ ...PLANES_COMERCIALES[0], precioUsdRef: 10, precioArs: 50_000 }),
+    false,
+  );
+});
+
 test("el tarifario vigente es $ 50.000 / $ 100.000 / $ 150.000", () => {
   assert.deepEqual(
     PLANES_COMERCIALES.map((plan) => plan.precioArs),
@@ -666,6 +688,38 @@ test("la Fase 87 agrega la confirmación de moneda sin tocar datos", () => {
     /update public\.negocios set moneda_confirmada_en = coalesce\(moneda_confirmada_en, timezone\('utc', now\(\)\)\)/,
   );
   assert.doesNotMatch(plano, /delete from|truncate|drop column/i);
+  assert.match(plano, /notify pgrst, 'reload schema'/);
+});
+
+test("la migración 88 es idéntica al SQL del editor", () => {
+  assert.equal(
+    leer("supabase/migrations/20270133000000_notificaciones_auditoria.sql").trim(),
+    leer("supabase/sql/fase88-notificaciones-auditoria.sql").trim(),
+  );
+});
+
+test("la Fase 88 audita equipo, negocios y leads sin tocar datos", () => {
+  const sql = leer("supabase/sql/fase88-notificaciones-auditoria.sql");
+  const plano = sql.toLowerCase().replace(/\s+/g, " ");
+
+  // Triggers nuevos sobre las tablas correctas.
+  assert.match(plano, /create trigger trg_audit_negocios/);
+  assert.match(plano, /create trigger trg_audit_miembros_negocio/);
+  assert.match(plano, /create trigger trg_audit_solicitudes_acceso/);
+  assert.match(plano, /after insert on auth\.users/);
+  assert.match(plano, /exception when others then/);
+
+  // RPCs de novedades y auditoría, con guard de superadmin.
+  assert.match(plano, /create or replace function public\.admin_novedades/);
+  assert.match(plano, /create or replace function public\.admin_auditoria/);
+  assert.match(plano, /create or replace function public\.purgar_auditoria/);
+  assert.match(plano, /if not public\.es_superadmin\(\) then/);
+
+  // Resumen v2 sin la tabla legacy y purga manual.
+  assert.match(plano, /from auth\.users u/);
+  assert.doesNotMatch(plano, /from public\.usuarios u/);
+  assert.match(plano, /make_interval\(days => v_dias\)/);
+  assert.doesNotMatch(plano, /grant (update|delete) on table public\.audit_log/i);
   assert.match(plano, /notify pgrst, 'reload schema'/);
 });
 

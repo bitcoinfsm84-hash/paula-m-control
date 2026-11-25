@@ -30,10 +30,8 @@ import {
   useSuperadminDemo,
 } from "@/components/superadmin/demo";
 import { DemoEditor } from "@/components/superadmin/demo-editor";
-import {
-  SuperadminThemeProvider,
-  SuperadminThemeToggle,
-} from "@/components/superadmin/theme";
+import { SuperadminThemeProvider, SuperadminThemeToggle } from "@/components/superadmin/theme";
+import { useNovedadesSuperadmin } from "@/hooks/useNovedadesSuperadmin";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -54,7 +52,8 @@ function Shell({ children }: { children: React.ReactNode }) {
   const actual = NAV.find(
     (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
   );
-  const { openEditor } = useSuperadminDemo();
+  const { openEditor, demo } = useSuperadminDemo();
+  const novedades = useNovedadesSuperadmin(!demo);
 
   const abrirPitch = () => {
     setPitch(true);
@@ -104,6 +103,12 @@ function Shell({ children }: { children: React.ReactNode }) {
                   strokeWidth={1.8}
                 />
                 {label}
+                {href === "/superadmin/solicitudes" &&
+                novedades.novedades.leadsPendientes > 0 ? (
+                  <span className="ml-auto rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                    {novedades.novedades.leadsPendientes}
+                  </span>
+                ) : null}
               </Link>
             );
           })}
@@ -178,6 +183,12 @@ function Shell({ children }: { children: React.ReactNode }) {
               >
                 <Icon aria-hidden="true" className="h-3.5 w-3.5" />
                 {label}
+                {href === "/superadmin/solicitudes" &&
+                novedades.novedades.leadsPendientes > 0 ? (
+                  <span className="ml-auto rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                    {novedades.novedades.leadsPendientes}
+                  </span>
+                ) : null}
               </Link>
             );
           })}

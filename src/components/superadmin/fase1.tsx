@@ -14,7 +14,7 @@ import {
 import { SectionHeading } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Stat } from "@/components/ui/stat";
 import { useToast } from "@/components/ui/toast";
@@ -28,6 +28,7 @@ import {
   etiquetaAccion,
   listarAuditoria,
   registrarEvento,
+  tonoAccion,
   verResumenCuenta,
   type EstadoSeguridad,
   type EventoAuditoria,
@@ -35,14 +36,6 @@ import {
 } from "@/lib/auditoriaNube";
 import { iniciarImpersonacionConCodigo } from "@/lib/impersonacionNube";
 import { crearSolicitudSoportePorUsuario } from "@/lib/soporteConsentimientoNube";
-
-/** Tono del badge según la familia de la acción. */
-function tonoAccion(accion: string): BadgeTone {
-  if (accion.includes("baja") || accion.includes("pausada")) return "danger";
-  if (accion.startsWith("cuenta_rol") || accion.startsWith("cuenta_app")) return "amber";
-  if (accion.startsWith("soporte")) return "accent";
-  return "neutral";
-}
 
 /** Resume el detalle JSON en una línea legible. */
 function detalleCorto(detalle: Record<string, unknown>): string {
@@ -78,24 +71,39 @@ export function SeccionAuditoria({ apps }: { apps: AppNube[] }) {
   const [cargando, setCargando] = useState(false);
   const [accion, setAccion] = useState("");
   const [texto, setTexto] = useState("");
+  const [hayMas, setHayMas] = useState(false);
 
-  const cargar = useCallback(async () => {
-    setCargando(true);
-    const resultado = await listarAuditoria({ accion, texto, limite: 150 });
-    setCargando(false);
+  const cargar = useCallback(
+    async (mas = false, antesDe: number | null = null) => {
+      setCargando(true);
+      const resultado = await listarAuditoria({
+        accion,
+        texto,
+        limite: 50,
+        antesDe,
+      });
+      setCargando(false);
 
-    if (!resultado.ok) {
-      setError(resultado.error ?? "No pudimos leer la auditoría.");
-      setEventos([]);
-      return;
-    }
+      if (!resultado.ok) {
+        setError(resultado.error ?? "No pudimos leer la auditoría.");
+        setEventos([]);
+        setHayMas(false);
+        return;
+      }
 
-    setError(null);
-    setEventos(resultado.eventos);
-  }, [accion, texto]);
+      setError(null);
+      setHayMas(resultado.hayMas === true);
+      setEventos((previos) =>
+        mas && previos
+          ? [...previos, ...resultado.eventos]
+          : resultado.eventos,
+      );
+    },
+    [accion, texto],
+  );
 
   useEffect(() => {
-    void cargar();
+    void cargar(false, null);
   }, [cargar]);
 
   const nombreApp = (id: string | null): string | null => {
@@ -200,6 +208,21 @@ export function SeccionAuditoria({ apps }: { apps: AppNube[] }) {
             })}
           </ul>
         )}
+
+        {hayMas && !cargando ? (
+          <div className="flex justify-center pt-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                void cargar(true, eventos?.[eventos.length - 1]?.id ?? null)
+              }
+              loading={cargando}
+            >
+              Ver más
+            </Button>
+          </div>
+        ) : null}
       </Card>
     </section>
   );

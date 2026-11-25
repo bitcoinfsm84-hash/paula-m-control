@@ -1,5 +1,8 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
 import {
+  idSolicitudPendiente,
+  leerBorrador,
+  limpiarBorrador,
   normalizarSolicitud,
   type DatosSolicitud,
 } from "./solicitudAcceso";
@@ -140,4 +143,18 @@ export async function vincularSolicitudNube(
   } catch {
     return false;
   }
+}
+
+/**
+ * Vincula el lead del formulario de la landing a la cuenta recién logueada
+ * (Fase 88). Best-effort: una vez por dispositivo, sin queries extra.
+ */
+export async function vincularSolicitudPendiente(): Promise<boolean> {
+  const borrador = leerBorrador();
+  const id = idSolicitudPendiente(borrador);
+  if (!id) return false;
+
+  const ok = await vincularSolicitudNube(id);
+  if (ok) limpiarBorrador();
+  return ok;
 }
