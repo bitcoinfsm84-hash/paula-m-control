@@ -15,6 +15,11 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { formatearArs } from "@/lib/suscripcion";
+import {
+  convertirDesdeArs,
+  formatearMoneda,
+} from "@/lib/monedas";
+import { SelectorMonedaVista, useMonedaVista } from "@/components/superadmin/moneda-vista";
 import { calcularUnitEconomics } from "@/lib/saasMetricas";
 import { ActividadEnVivo } from "./actividad-en-vivo";
 import { TraficoGlobal } from "./trafico-global";
@@ -301,6 +306,7 @@ export function CommandCenter() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cac, setCac] = useState(0);
+  const [moneda, setMoneda] = useMonedaVista();
 
   useEffect(() => {
     try {
@@ -394,9 +400,12 @@ export function CommandCenter() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-2 text-xs text-ink-2">
-          <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
-          Actualizado ahora
+        <div className="flex flex-wrap items-center gap-2">
+          <SelectorMonedaVista value={moneda} onChange={setMoneda} tono="claro" />
+          <div className="flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-2 text-xs text-ink-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+            Actualizado ahora
+          </div>
         </div>
       </header>
 
@@ -410,7 +419,7 @@ export function CommandCenter() {
       <section aria-label="Indicadores principales" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Kpi
           etiqueta="MRR"
-          valor={formatearArs(mrr)}
+          valor={formatearMoneda(convertirDesdeArs(mrr, moneda), moneda)}
           detalle="Ingreso recurrente sin Founders"
           icono={TrendingUp}
           oscuro
@@ -436,7 +445,7 @@ export function CommandCenter() {
         />
         <Kpi
           etiqueta="Cobrado del mes"
-          valor={formatearArs(mrr)}
+          valor={formatearMoneda(convertirDesdeArs(mrr, moneda), moneda)}
           detalle="según planes activos (sin Founders)"
           icono={Banknote}
         />
@@ -451,7 +460,7 @@ export function CommandCenter() {
             ARR
           </p>
           <p className="tabular mt-1 font-display text-2xl text-ink">
-            {formatearArs(unit.arrUsd)}
+            {formatearMoneda(convertirDesdeArs(unit.arrUsd, moneda), moneda)}
           </p>
           <p className="mt-1 text-xs text-ink-3">MRR × 12 meses</p>
         </div>
@@ -489,10 +498,15 @@ export function CommandCenter() {
                   : "text-ink",
             )}
           >
-            {formatearArs(unit.ltvUsd)}
+            {formatearMoneda(convertirDesdeArs(unit.ltvUsd, moneda), moneda)}
           </p>
           <p className="mt-1 text-xs text-ink-3">
-            ticket {formatearArs(unit.ticketPromedioUsd)} × {unit.mesesRetencion.toFixed(0)} meses
+            ticket{" "}
+            {formatearMoneda(
+              convertirDesdeArs(unit.ticketPromedioUsd, moneda),
+              moneda,
+            )}{" "}
+            × {unit.mesesRetencion.toFixed(0)} meses
           </p>
         </div>
 

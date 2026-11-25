@@ -194,15 +194,15 @@ export function TarjetaProducto({
           {oferta ? (
             <span className="flex flex-wrap items-baseline gap-1.5">
               <span className="text-xs text-ink-3 line-through">
-                {precioCatalogo(producto.precio_venta)}
+                {precioCatalogo(producto.precio_venta, negocio.moneda)}
               </span>
               <span className="amount text-[1.15rem] font-bold leading-none text-danger">
-                {precioCatalogo(oferta)}
+                {precioCatalogo(oferta, negocio.moneda)}
               </span>
             </span>
           ) : (
             <span className="amount text-[1.15rem] font-bold leading-none text-ink">
-              {precioCatalogo(producto.precio_venta)}
+              {precioCatalogo(producto.precio_venta, negocio.moneda)}
             </span>
           )}
           {escasez ? (

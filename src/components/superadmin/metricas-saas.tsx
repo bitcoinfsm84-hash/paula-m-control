@@ -6,7 +6,12 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
-import { formatearArs } from "@/lib/suscripcion";
+import {
+  convertirDesdeArs,
+  formatearMoneda,
+  type Moneda,
+} from "@/lib/monedas";
+import { SelectorMonedaVista, useMonedaVista } from "./moneda-vista";
 import {
   obtenerMetricasSaas,
   type MetricasSaas as MetricasSaasData,
@@ -259,9 +264,11 @@ function DonutNegocios({ metricas }: { metricas: MetricasSaasData }) {
 function BarrasPlanes({
   planes,
   usaMrr,
+  moneda,
 }: {
   planes: PlanMetricaSaas[];
   usaMrr: boolean;
+  moneda: Moneda;
 }) {
   if (planes.length === 0) {
     return (
@@ -299,7 +306,7 @@ function BarrasPlanes({
               </span>
               <span className="tabular text-sm font-semibold text-paper">
                 {usaMrr
-                  ? formatearArs(plan.mrrUsd)
+                  ? formatearMoneda(convertirDesdeArs(plan.mrrUsd, moneda), moneda)
                   : formatearEntero(plan.negocios)}
               </span>
             </div>
@@ -322,7 +329,13 @@ function BarrasPlanes({
   );
 }
 
-function Contenido({ metricas }: { metricas: MetricasSaasData }) {
+function Contenido({
+  metricas,
+  moneda,
+}: {
+  metricas: MetricasSaasData;
+  moneda: Moneda;
+}) {
   const usaMrr = metricas.planes.some((plan) => plan.mrrUsd > 0);
 
   return (
@@ -333,7 +346,7 @@ function Contenido({ metricas }: { metricas: MetricasSaasData }) {
             MRR
           </dt>
           <dd className="tabular mt-1.5 font-display text-[clamp(1.5rem,3vw,2rem)] font-semibold leading-none text-accent-soft">
-            {formatearArs(metricas.mrrUsd)}
+            {formatearMoneda(convertirDesdeArs(metricas.mrrUsd, moneda), moneda)}
           </dd>
           <dd className="mt-1.5 text-xs text-paper/60">
             Ingreso recurrente mensual
@@ -390,7 +403,7 @@ function Contenido({ metricas }: { metricas: MetricasSaasData }) {
             {usaMrr ? "MRR por plan" : "Negocios por plan"}
           </p>
           <div className="mt-3">
-            <BarrasPlanes planes={metricas.planes} usaMrr={usaMrr} />
+            <BarrasPlanes planes={metricas.planes} usaMrr={usaMrr} moneda={moneda} />
           </div>
         </div>
       </div>
@@ -429,6 +442,7 @@ export function MetricasSaas() {
   const { toast } = useToast();
   const [cargando, setCargando] = useState(true);
   const [resultado, setResultado] = useState<ResultadoMetricasSaas | null>(null);
+  const [moneda, setMoneda] = useMonedaVista();
 
   const cargar = useCallback(
     async (avisar = false) => {
@@ -480,16 +494,19 @@ export function MetricasSaas() {
               plataforma.
             </p>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void cargar(true)}
-            loading={cargando}
-            className={BOTON_OSCURO}
-            iconLeft={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
-          >
-            Actualizar
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <SelectorMonedaVista value={moneda} onChange={setMoneda} />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void cargar(true)}
+              loading={cargando}
+              className={BOTON_OSCURO}
+              iconLeft={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
+            >
+              Actualizar
+            </Button>
+          </div>
         </div>
 
         {cargando && !resultado ? (
@@ -503,7 +520,7 @@ export function MetricasSaas() {
         ) : metricas && vacio ? (
           <EstadoVacio />
         ) : metricas ? (
-          <Contenido metricas={metricas} />
+          <Contenido metricas={metricas} moneda={moneda} />
         ) : (
           <EstadoError
             onReintentar={() => void cargar(true)}

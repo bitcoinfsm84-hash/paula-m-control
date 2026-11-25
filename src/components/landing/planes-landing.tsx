@@ -15,7 +15,13 @@ import {
   type DuracionPlan,
   type PlanComercial,
 } from "@/lib/planesComerciales";
-import { formatMoney } from "@/lib/format";
+import {
+  MONEDAS,
+  convertirDesdeArs,
+  etiquetaMoneda,
+  formatearMoneda,
+  type Moneda,
+} from "@/lib/monedas";
 import { cn } from "@/lib/utils";
 
 /**
@@ -33,6 +39,7 @@ export function PlanesLanding({
   capacidades: readonly string[];
 }) {
   const [duracion, setDuracion] = useState<DuracionPlan>(30);
+  const [moneda, setMoneda] = useState<Moneda>("ARS");
 
   return (
     <div>
@@ -67,6 +74,32 @@ export function PlanesLanding({
         </div>
       </div>
 
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <label
+          htmlFor="landing-moneda"
+          className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-2"
+        >
+          Moneda
+        </label>
+        <select
+          id="landing-moneda"
+          value={moneda}
+          onChange={(evento) => setMoneda(evento.target.value as Moneda)}
+          className="focus-ring min-h-[36px] rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink-2"
+        >
+          {MONEDAS.map((codigo) => (
+            <option key={codigo} value={codigo}>
+              {codigo} · {etiquetaMoneda(codigo)}
+            </option>
+          ))}
+        </select>
+        {moneda !== "ARS" ? (
+          <span className="text-xs text-ink-3">
+            Precio de referencia; el cobro se hace en ARS.
+          </span>
+        ) : null}
+      </div>
+
       <div
         className={cn(
           "mt-6 grid gap-4 lg:gap-6 lg:pt-8",
@@ -82,6 +115,16 @@ export function PlanesLanding({
           const meses = MESES_POR_DURACION[duracion];
           const porMes = Math.round(precio / meses);
           const descuento = descuentoPeriodo(plan, duracion);
+          // Fase 85: la base es ARS; la moneda elegida es una equivalencia de
+          // referencia (no se cobra en otra moneda).
+          const precioMostrado = formatearMoneda(
+            convertirDesdeArs(precio, moneda),
+            moneda,
+          );
+          const porMesMostrado = formatearMoneda(
+            convertirDesdeArs(porMes, moneda),
+            moneda,
+          );
 
           return (
             <article
@@ -111,7 +154,7 @@ export function PlanesLanding({
 
               <p className="mt-4 flex flex-wrap items-baseline gap-1.5">
                 <span className="amount text-[2rem] text-ink md:text-[1.6rem] lg:text-[2rem]">
-                  {formatMoney(precio)}
+                  {precioMostrado}
                 </span>
                 <span className="text-xs text-ink-2">
                   /{duracion} días
@@ -119,7 +162,7 @@ export function PlanesLanding({
               </p>
               <p className="text-xs text-ink-2">
                 {descuento > 0
-                  ? `Equivale a ${formatMoney(porMes)}/mes · ${Math.round(
+                  ? `Equivale a ${porMesMostrado}/mes · ${Math.round(
                       descuento * 100,
                     )}% off`
                   : "Precio mensual por negocio"}

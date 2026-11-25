@@ -1,11 +1,14 @@
+import { formatearMoneda, type Moneda } from "./monedas.ts";
+
 /**
  * Helpers puros del catálogo público.
  *
  * Este módulo no toca Supabase ni React: lo comparten las páginas del catálogo,
  * el panel privado (links y botones de compartir) y los tests con `node --test`.
- * Por eso es **autocontenido** (sin imports de valor ni aliases `@/`): el
- * normalizador de teléfono replica `whatsappPhone` de `lib/format.ts` y hay un
- * test que verifica que ambos coincidan.
+ * Por eso no usa aliases `@/`: sólo importa helpers puros con extensión `.ts`
+ * (`monedas.ts` para el formato). El normalizador de teléfono replica
+ * `whatsappPhone` de `lib/format.ts` y hay un test que verifica que ambos
+ * coincidan.
  *
  * Regla de oro: **nunca** se arma un link de WhatsApp sin teléfono válido ni un
  * mensaje sin el nombre del producto. Ante la duda, se devuelve `null` y la UI
@@ -57,6 +60,8 @@ export interface NegocioCatalogo {
   instagram_url?: string | null;
   /** Fase 52: texto de envíos editable (default si está vacío). */
   envios_texto?: string | null;
+  /** Fase 85: moneda de trabajo del negocio (sólo formato). */
+  moneda?: Moneda | null;
 }
 
 /** Producto tal como lo devuelve la RPC pública (sin costos ni user_id). */
@@ -562,11 +567,12 @@ export function mensajeCompartirProducto(
   precio: number,
   url: string,
   resumenCuotas?: string | null,
+  moneda: Moneda | null | undefined = "ARS",
 ): string {
   const cuotasTxt = (resumenCuotas ?? "").trim();
   const detalle = cuotasTxt
-    ? `Contado ${precioCatalogo(precio)} · en cuotas ${cuotasTxt}`
-    : precioCatalogo(precio);
+    ? `Contado ${precioCatalogo(precio, moneda)} · en cuotas ${cuotasTxt}`
+    : precioCatalogo(precio, moneda);
   return `¡Hola! Mirá este producto en mi catálogo: ${nombreProducto.trim()} - ${detalle}. Link: ${url.trim()}`;
 }
 
@@ -590,6 +596,7 @@ export function mensajeCompraProducto(
   resumenCuotas?: string | null,
   referenciaInterna?: string | null,
   urlVentaLink?: string | null,
+  moneda: Moneda | null | undefined = "ARS",
 ): string {
   const nombre = nombreProducto.trim();
   const sku = (codigo ?? "").trim();
@@ -601,8 +608,8 @@ export function mensajeCompraProducto(
   // Con plan: contado + resumen N x $M.
   const cuotasTxt = (resumenCuotas ?? "").trim();
   const bloquePrecio = cuotasTxt
-    ? `Contado ${precioCatalogo(precio)} · en cuotas ${cuotasTxt}.`
-    : `Precio: ${precioCatalogo(precio)}.`;
+    ? `Contado ${precioCatalogo(precio, moneda)} · en cuotas ${cuotasTxt}.`
+    : `Precio: ${precioCatalogo(precio, moneda)}.`;
 
   const base = colorLimpio
     ? `¡Hola! Quiero comprar ${nombre} en color ${colorLimpio}${sku ? ` (${sku})` : ""}. ${bloquePrecio} Link: ${url.trim()}`
@@ -969,15 +976,18 @@ export function productosVisibles(
   );
 }
 
-/** Precio para mostrar en la vidriera. */
-export function precioCatalogo(precio: number): string {
+/**
+ * Precio para mostrar en la vidriera.
+ *
+ * `moneda` es opcional y por defecto ARS: así los llamados históricos y los
+ * tests no cambian. La moneda del negocio (Fase 85) se pasa explícitamente.
+ */
+export function precioCatalogo(
+  precio: number,
+  moneda: Moneda | null | undefined = "ARS",
+): string {
   const valor = Number.isFinite(precio) ? Math.max(0, precio) : 0;
-  return valor.toLocaleString("es-AR", {
-    style: "currency",
-    currency: "ARS",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  });
+  return formatearMoneda(valor, moneda);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1015,10 +1025,11 @@ export function precioCuota(
 export function textoCuotas(
   precioCuotas: number | null | undefined,
   cantidad: number = CUOTAS_REFERENCIA,
+  moneda: Moneda | null | undefined = "ARS",
 ): string {
   const monto = precioCuota(precioCuotas, cantidad);
   if (monto <= 0) return "";
-  return `${Math.trunc(cantidad)} x ${precioCatalogo(monto)}`;
+  return `${Math.trunc(cantidad)} x ${precioCatalogo(monto, moneda)}`;
 }
 
 /** Precios normalizados de un producto del catálogo (contado + plan N x $M). */

@@ -47,7 +47,6 @@ import {
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
-import { formatMoney } from "@/lib/format";
 import { registrarEventoCatalogo } from "@/lib/traficoNube";
 import { cn } from "@/lib/utils";
 
@@ -230,8 +229,13 @@ export function DetalleProductoPublico({
     oferta,
     cuotas: totalCuotas,
     cantidadCuotas,
-    resumenCuotas,
+    resumenCuotas: resumenCuotasBase,
   } = preciosProducto(producto);
+  // Fase 85: el resumen de cuotas se rearma en la moneda del negocio.
+  const resumenCuotas =
+    totalCuotas != null && cantidadCuotas != null
+      ? textoCuotas(totalCuotas, cantidadCuotas, negocio.moneda)
+      : resumenCuotasBase;
 
   return (
     <div className="mt-6 grid gap-6 lg:mt-9 lg:grid-cols-[minmax(0,56fr)_minmax(0,44fr)] lg:items-start lg:gap-12">
@@ -338,10 +342,10 @@ export function DetalleProductoPublico({
             {oferta ? (
               <p className="mt-1 flex flex-wrap items-baseline gap-3">
                 <span className="text-lg text-ink-3 line-through">
-                  {precioCatalogo(producto.precio_venta)}
+                  {precioCatalogo(producto.precio_venta, negocio.moneda)}
                 </span>
                 <span className="amount text-[2.25rem] font-bold text-danger lg:text-[2.75rem]">
-                  {precioCatalogo(oferta)}
+                  {precioCatalogo(oferta, negocio.moneda)}
                 </span>
                 {promo ? (
                   <span className="rounded-full bg-danger-soft px-2 py-1 text-[10px] font-bold text-danger">
@@ -358,7 +362,7 @@ export function DetalleProductoPublico({
               </p>
             ) : (
               <p className="amount mt-1 text-[2.25rem] font-bold text-ink lg:text-[2.75rem]">
-                {precioCatalogo(producto.precio_venta)}
+                {precioCatalogo(producto.precio_venta, negocio.moneda)}
               </p>
             )}
           </div>
@@ -373,7 +377,7 @@ export function DetalleProductoPublico({
                 {cantidadCuotas && totalCuotas ? (
                   <span className="text-ink-3">
                     {" "}
-                    · Total {precioCatalogo(totalCuotas)}
+                    · Total {precioCatalogo(totalCuotas, negocio.moneda)}
                   </span>
                 ) : null}
               </p>
@@ -512,7 +516,7 @@ export function DetalleProductoPublico({
             datos={{
               tipo: "producto",
               nombre: producto.nombre,
-              precio: formatMoney(oferta ?? producto.precio_venta),
+              precio: precioCatalogo(oferta ?? producto.precio_venta, negocio.moneda),
               detalle: resumenCuotas ? `En cuotas: ${resumenCuotas}` : null,
               imagenUrl: imagen ?? producto.imagen_url,
               negocio: negocio.nombre_negocio,
@@ -630,7 +634,7 @@ export function DetalleProductoPublico({
               {carrito.resumen.unidades}{" "}
               {carrito.resumen.unidades === 1 ? "unidad" : "unidades"}
               <span className="text-paper/60">·</span>
-              <span className="tabular">{formatMoney(carrito.resumen.total)}</span>
+              <span className="tabular">{precioCatalogo(carrito.resumen.total, negocio.moneda)}</span>
             </span>
             <span className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-surface">
               Ver consulta

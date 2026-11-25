@@ -636,3 +636,29 @@ test("la Fase 84 cambia estado y notas sólo con superadmin", () => {
   assert.doesNotMatch(plano, /grant (update|insert|delete|all) on table public\.solicitudes_acceso/);
   assert.match(plano, /notify pgrst, 'reload schema'/);
 });
+
+test("la migración 85 es idéntica al SQL del editor", () => {
+  assert.equal(
+    leer("supabase/migrations/20270131000000_moneda_negocio.sql").trim(),
+    leer("supabase/sql/fase85-moneda-negocio.sql").trim(),
+  );
+});
+
+test("la Fase 85 agrega la moneda del negocio y la expone en el catálogo", () => {
+  const sql = leer("supabase/sql/fase85-moneda-negocio.sql");
+  const plano = sql.toLowerCase().replace(/\s+/g, " ");
+
+  assert.match(plano, /add column if not exists moneda text not null default 'ars'/);
+  assert.match(
+    plano,
+    /check \(moneda in \('ars', 'usd', 'mxn', 'clp', 'cop', 'uyu', 'pen', 'brl'\)\)/,
+  );
+  // El JSON público del negocio gana `moneda` para que el catálogo formatee.
+  assert.match(plano, /catalogo_negocio_json\(/);
+  assert.match(plano, /'moneda',\s+coalesce\(v_negocio\.moneda, 'ars'\)/);
+  assert.match(
+    plano,
+    /grant execute on function public\.catalogo_negocio_json\(uuid\) to anon, authenticated/,
+  );
+  assert.match(plano, /notify pgrst, 'reload schema'/);
+});

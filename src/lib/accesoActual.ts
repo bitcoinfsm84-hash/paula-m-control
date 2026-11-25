@@ -1,4 +1,5 @@
 import { normalizarModoCatalogo, normalizarTemaCatalogo, type TemaCatalogo, type ModoCatalogo } from "./temaCatalogo.ts";
+import { normalizarMoneda, type Moneda } from "./monedas.ts";
 import type { RolEfectivo, RolNegocio } from "@/types/models";
 
 /**
@@ -52,6 +53,8 @@ export interface Acceso {
   instagramUrl?: string | null;
   /** Texto de envíos del catálogo (Fase 52). */
   enviosTexto?: string | null;
+  /** Fase 85: moneda de trabajo del negocio (sólo formato). */
+  moneda?: Moneda | null;
   /** Feature flags del negocio (Fase 24). */
   modulos?: ModulosAcceso | null;
   /** La membresía está activa (una baja conserva el rol pero no da acceso). */
@@ -281,6 +284,7 @@ export function deserializarAcceso(valor: string | null | undefined): Acceso | n
           : null,
       temaCatalogo: normalizarTemaCatalogo(datos.temaCatalogo),
       modoCatalogo: normalizarModoCatalogo(datos.modoCatalogo),
+      moneda: normalizarMoneda(datos.moneda),
       activo: datos.activo !== false,
       fuente: "cache",
       consultadoEn:

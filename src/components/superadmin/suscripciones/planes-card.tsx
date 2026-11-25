@@ -10,6 +10,10 @@ import { Field, Input } from "@/components/ui/input";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { formatearArs, type PlanSuscripcion } from "@/lib/suscripcion";
+import {
+  convertirDesdeArs,
+  formatearMoneda,
+} from "@/lib/monedas";
 import { actualizarPlan, crearPlan } from "@/lib/suscripcionNube";
 import { AvisoErrorCarga, AvisoSqlFase4 } from "./avisos";
 import { mensajeErrorPlan, validarPlanFormulario } from "./panelHelpers";
@@ -298,6 +302,14 @@ export function PlanesCard({
                       }
                       placeholder="7"
                     />
+                    <p className="mt-1 text-xs text-ink-3">
+                      ≈{" "}
+                      {formatearMoneda(
+                        convertirDesdeArs(Number(formulario.precioUsd) || 0, "USD"),
+                        "USD",
+                      )}{" "}
+                      (referencia, no es el precio de cobro)
+                    </p>
                   </Field>
 
                   <Field label="Duración (días)" htmlFor="plan-dias">

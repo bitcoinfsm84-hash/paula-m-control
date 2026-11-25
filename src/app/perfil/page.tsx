@@ -17,8 +17,9 @@ import {
 } from "@/components/ui/theme-toggle";
 import { useSettings } from "@/hooks/useData";
 import { useAcceso } from "@/components/auth/AccesoProvider";
-import { actualizarNegocio } from "@/lib/negocioNube";
+import { actualizarNegocio, cambiarMonedaNegocio } from "@/lib/negocioNube";
 import { ENVIOS_TEXTO_DEFAULT } from "@/lib/catalogo";
+import { MONEDAS, etiquetaMonedaConCodigo, type Moneda } from "@/lib/monedas";
 import { RegistroAccesos } from "@/components/cuenta/registro-accesos";
 import { BiometriaConfig } from "@/components/perfil/biometria-config";
 import { comprimirFoto } from "@/lib/imagen";
@@ -51,6 +52,7 @@ interface FormularioPerfil {
   logoNegocio: string;
   temaCatalogo: TemaCatalogo;
   modoCatalogo: ModoCatalogo;
+  moneda: Moneda;
 }
 
 const VACIO: FormularioPerfil = {
@@ -66,6 +68,7 @@ const VACIO: FormularioPerfil = {
   logoNegocio: "",
   temaCatalogo: TEMA_CATALOGO_DEFAULT,
   modoCatalogo: MODO_CATALOGO_DEFAULT,
+  moneda: "ARS",
 };
 
 export default function PerfilPage() {
@@ -98,6 +101,7 @@ export default function PerfilPage() {
       logoNegocio: "",
       temaCatalogo: negocio.temaCatalogo,
       modoCatalogo: negocio.modoCatalogo,
+      moneda: negocio.moneda,
     });
   }, [isLoading, settings]);
 
@@ -124,6 +128,7 @@ export default function PerfilPage() {
       logoNegocio: negocio.logoUrl ?? "",
       temaCatalogo: negocio.temaCatalogo,
       modoCatalogo: negocio.modoCatalogo,
+      moneda: negocio.moneda,
     }));
   }, [
     negocio.nombre,
@@ -133,6 +138,7 @@ export default function PerfilPage() {
     negocio.enviosTexto,
     negocio.temaCatalogo,
     negocio.modoCatalogo,
+    negocio.moneda,
   ]);
 
   const cambiar = (campo: keyof FormularioPerfil, valor: string) => {
@@ -217,6 +223,20 @@ export default function PerfilPage() {
           );
           // Igual guardamos lo personal (abajo) para no perder el resto.
         } else {
+          // Fase 85: la moneda va por su propio camino porque se bloquea si ya
+          // hay ventas (evita etiquetar importes históricos con otra moneda).
+          if (form.moneda !== negocio.moneda) {
+            const monedaRes = await cambiarMonedaNegocio(form.moneda);
+            if (!monedaRes.ok) {
+              setError(
+                monedaRes.motivo === "con_ventas"
+                  ? monedaRes.error ?? "No se puede cambiar la moneda: ya hay ventas."
+                  : monedaRes.motivo === "sin_sql"
+                    ? "Falta aplicar la Fase 85 (moneda del negocio) en Supabase."
+                    : monedaRes.error ?? "No pudimos cambiar la moneda.",
+              );
+            }
+          }
           await refrescar();
         }
       }
@@ -602,6 +622,27 @@ export default function PerfilPage() {
                 {MODOS_CATALOGO.map((modo) => (
                   <option key={modo.id} value={modo.id}>
                     {modo.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field
+              label="Moneda del negocio"
+              htmlFor="perfil-moneda"
+              hint="Se usa para mostrar precios y totales. No convierte los importes ya cargados; si el negocio ya tiene ventas, queda fija."
+            >
+              <select
+                id="perfil-moneda"
+                value={form.moneda}
+                onChange={(e) => cambiar("moneda", e.target.value as Moneda)}
+                disabled={!esAdmin}
+                aria-label="Moneda del negocio"
+                className="focus-ring h-11 w-full appearance-none rounded-md border border-line bg-surface px-3 text-body text-ink transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {MONEDAS.map((moneda) => (
+                  <option key={moneda} value={moneda}>
+                    {etiquetaMonedaConCodigo(moneda)}
                   </option>
                 ))}
               </select>

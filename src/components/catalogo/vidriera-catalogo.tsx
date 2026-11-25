@@ -8,13 +8,14 @@ import {
   categoriasCatalogo,
   filtrarCatalogo,
   filtrarPorPromocion,
+  precioCatalogo,
   productosVisibles,
   urlProducto,
   type FiltroPromocion,
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "@/lib/catalogo";
-import { formatMoney, todayISO } from "@/lib/format";
+import { todayISO } from "@/lib/format";
 import { debeMostrarGrupoOcasion, ocasionActiva, agruparProductosOcasion, motivoOcasion, productosDeOcasion, TEXTO_VOLVER_CATALOGO_PRINCIPAL, textoVerTodosOcasion } from "@/lib/calendarioEstacional";
 import { avisoCatalogo, priorizarCatalogo, temporadaDeFecha } from "@/lib/temporadasCatalogo";
 import {
@@ -1105,7 +1106,7 @@ export function VidrieraCatalogo({
               <ShoppingBag aria-hidden="true" className="h-5 w-5" />
               {resumen.unidades} {resumen.unidades === 1 ? "unidad" : "unidades"}
               <span className="text-paper/60">·</span>
-              <span className="tabular">{formatMoney(resumen.total)}</span>
+              <span className="tabular">{precioCatalogo(resumen.total, negocio.moneda)}</span>
             </span>
             <span className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-surface">
               Ver consulta

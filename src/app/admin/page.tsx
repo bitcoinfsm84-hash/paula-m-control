@@ -39,7 +39,8 @@ import { InteresCatalogo } from "@/components/admin/interes-catalogo";
 import { TraficoCatalogo } from "@/components/admin/trafico-catalogo";
 import { GestionDuenia } from "@/components/admin/gestion-duenia";
 import { CerrarDiaModal } from "@/components/balance/CerrarDiaModal";
-import { actualizarNegocio } from "@/lib/negocioNube";
+import { actualizarNegocio, cambiarMonedaNegocio } from "@/lib/negocioNube";
+import { MONEDAS, etiquetaMonedaConCodigo, type Moneda } from "@/lib/monedas";
 import { CatalogoPublicoCard } from "@/components/cuenta/CatalogoPublicoCard";
 import { LiquidacionesRevendedoras } from "@/components/admin/liquidaciones-revendedoras";
 import { EventosAdminPanel } from "@/components/admin/EventosAdminPanel";
@@ -983,6 +984,7 @@ function SeccionCuenta() {
 
   const [negocioNombre, setNegocioNombre] = useState(settings.negocioNombre);
   const [negocioTelefono, setNegocioTelefono] = useState(settings.negocioTelefono);
+  const [moneda, setMoneda] = useState<Moneda>(negocio.moneda);
   const [guardando, setGuardando] = useState(false);
   const [sincronizando, setSincronizando] = useState(false);
   const [limpiandoCola, setLimpiandoCola] = useState(false);
@@ -997,12 +999,14 @@ function SeccionCuenta() {
     if (isLoading) return;
     setNegocioNombre(negocio.nombre ?? settings.negocioNombre);
     setNegocioTelefono(negocio.telefono ?? settings.negocioTelefono);
+    setMoneda(negocio.moneda);
   }, [
     isLoading,
     settings.negocioNombre,
     settings.negocioTelefono,
     negocio.nombre,
     negocio.telefono,
+    negocio.moneda,
   ]);
 
   const guardarNegocio = async () => {
@@ -1026,6 +1030,23 @@ function SeccionCuenta() {
       }
 
       await updateSettings({ negocioNombre, negocioTelefono });
+
+      // Fase 85: la moneda se cambia aparte (se bloquea si ya hay ventas).
+      if (moneda !== negocio.moneda) {
+        const monedaRes = await cambiarMonedaNegocio(moneda);
+        if (!monedaRes.ok) {
+          toast({
+            title: "No pudimos cambiar la moneda",
+            description:
+              monedaRes.motivo === "sin_sql"
+                ? "Falta aplicar la Fase 85 (moneda del negocio) en Supabase."
+                : monedaRes.error ?? "Probá de nuevo en unos segundos.",
+            tone: "error",
+          });
+          return;
+        }
+      }
+
       await refrescar();
       toast({
         title: "Datos del negocio guardados",
@@ -1182,6 +1203,25 @@ function SeccionCuenta() {
                 inputMode="tel"
                 autoComplete="tel"
               />
+            </Field>
+
+            <Field
+              label="Moneda del negocio"
+              htmlFor="negocio-moneda"
+              hint="Sólo formato: no convierte importes. Si ya hay ventas, queda fija."
+            >
+              <select
+                id="negocio-moneda"
+                value={moneda}
+                onChange={(evento) => setMoneda(evento.target.value as Moneda)}
+                className="focus-ring h-11 w-full appearance-none rounded-md border border-line bg-surface px-3 text-body text-ink transition-colors hover:border-line-strong"
+              >
+                {MONEDAS.map((codigo) => (
+                  <option key={codigo} value={codigo}>
+                    {etiquetaMonedaConCodigo(codigo)}
+                  </option>
+                ))}
+              </select>
             </Field>
           </div>
 

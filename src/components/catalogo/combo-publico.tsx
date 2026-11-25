@@ -32,7 +32,6 @@ import {
   type ComboCatalogo,
   type LineaCombo,
 } from "@/lib/combos";
-import { formatMoney } from "@/lib/format";
 import { registrarEventoCatalogo } from "@/lib/traficoNube";
 
 function copiarConSeleccion(texto: string): boolean {
@@ -269,7 +268,7 @@ export function ComboPublicoModal({
                       {linea.producto.nombre}
                     </p>
                     <p className="text-xs text-ink-2 tabular">
-                      {formatMoney(precio)}
+                      {precioCatalogo(precio, negocio.moneda)}
                       {linea.base && pct > 0 ? ` · −${pct}%` : " · extra"}
                     </p>
                   </div>
@@ -322,7 +321,7 @@ export function ComboPublicoModal({
                     </Button>
                   </div>
                   <span className="tabular text-sm font-semibold text-ink">
-                    {precioCatalogo(precio * linea.cantidad)}
+                    {precioCatalogo(precio * linea.cantidad, negocio.moneda)}
                   </span>
                 </div>
               </div>
@@ -333,23 +332,23 @@ export function ComboPublicoModal({
         <div className="rounded-lg border border-line bg-surface-2/50 px-3 py-2.5 text-sm">
           <div className="flex justify-between text-ink-2">
             <span>Subtotal</span>
-            <span className="tabular">{precioCatalogo(total.subtotalBase)}</span>
+            <span className="tabular">{precioCatalogo(total.subtotalBase, negocio.moneda)}</span>
           </div>
           {total.descuento > 0 ? (
             <div className="flex justify-between text-accent">
               <span>Descuento combo ({pct}%)</span>
-              <span className="tabular">−{precioCatalogo(total.descuento)}</span>
+              <span className="tabular">−{precioCatalogo(total.descuento, negocio.moneda)}</span>
             </div>
           ) : null}
           {total.subtotalExtras > 0 ? (
             <div className="flex justify-between text-ink-2">
               <span>Extras</span>
-              <span className="tabular">{precioCatalogo(total.subtotalExtras)}</span>
+              <span className="tabular">{precioCatalogo(total.subtotalExtras, negocio.moneda)}</span>
             </div>
           ) : null}
           <div className="mt-1 flex justify-between border-t border-line pt-1 font-semibold text-ink">
             <span>Total</span>
-            <span className="tabular">{precioCatalogo(total.total)}</span>
+            <span className="tabular">{precioCatalogo(total.total, negocio.moneda)}</span>
           </div>
         </div>
 
@@ -413,7 +412,7 @@ export function ComboPublicoModal({
                   <span className="min-w-0 flex-1 truncate text-sm text-ink">
                     {producto.nombre}
                     <span className="ml-1.5 text-xs text-ink-3 tabular">
-                      {formatMoney(producto.precio_oferta ?? producto.precio_venta)}
+                      {precioCatalogo(producto.precio_oferta ?? producto.precio_venta, negocio.moneda)}
                     </span>
                   </span>
                   <button
@@ -505,8 +504,9 @@ export function ComboPublicoModal({
       datos={{
         tipo: "combo",
         nombre: combo.nombre,
-        precio: `Desde ${formatMoney(
+        precio: `Desde ${precioCatalogo(
           totalCombo(lineasDesdeCombo(combo, catalogo), combo.descuento_pct).total,
+          negocio.moneda,
         )}${combo.descuento_pct > 0 ? ` · −${combo.descuento_pct}%` : ""}`,
         items: combo.items.map((item) =>
           `${item.cantidad > 1 ? `${item.cantidad}× ` : ""}${item.nombre}`,

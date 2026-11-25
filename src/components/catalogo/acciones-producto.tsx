@@ -16,6 +16,7 @@ import {
   precioCatalogo,
   preciosProducto,
   referenciaInternaDe,
+  textoCuotas,
   urlAbsoluta,
   urlCompartirProducto,
   urlVenta,
@@ -147,7 +148,17 @@ export function AccionesProducto({
   // P5c: URL pública para copiar/compartir (sin `vender=1`).
   const urlCompartir = origen ? urlAbsoluta(rutaCanonica, origen) : rutaCanonica;
   // El mensaje usa el precio que ve la clienta: la oferta si está vigente.
-  const { contadoVigente, resumenCuotas } = preciosProducto(producto);
+  const {
+    contadoVigente,
+    cuotas: totalCuotas,
+    cantidadCuotas,
+    resumenCuotas: resumenBase,
+  } = preciosProducto(producto);
+  // Fase 85: el resumen de cuotas se escribe en la moneda del negocio.
+  const resumenCuotas =
+    totalCuotas != null && cantidadCuotas != null
+      ? textoCuotas(totalCuotas, cantidadCuotas, negocio.moneda)
+      : resumenBase;
   // Fase 54: sólo la revendedora se muestra como vendedora pública; una
   // empleada dirige el WhatsApp al negocio y deja la referencia interna.
   const publico = esVendedorPublico(vendedor?.rol);
@@ -173,6 +184,7 @@ export function AccionesProducto({
     resumenCuotas,
     referenciaInterna,
     linkVenta,
+    negocio.moneda,
   );
   const whatsapp = destino ? linkWhatsapp(destino.telefono, mensaje) : null;
 
@@ -385,7 +397,7 @@ export function AccionesProducto({
       <ConfirmDialog
         open={confirmandoCompra}
         title="¿Querés comprar este producto?"
-        description={`${producto.nombre} · ${precioCatalogo(contadoVigente)}`}
+        description={`${producto.nombre} · ${precioCatalogo(contadoVigente, negocio.moneda)}`}
         confirmLabel="Sí, abrir WhatsApp"
         cancelLabel="No, volver al catálogo"
         onConfirm={abrirWhatsapp}

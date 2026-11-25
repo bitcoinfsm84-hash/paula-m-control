@@ -19,13 +19,13 @@ import {
 import {
   destinoWhatsapp,
   linkWhatsapp,
+  precioCatalogo,
   preciosProducto,
   urlVenta,
   type NegocioCatalogo,
 } from "@/lib/catalogo";
-import { formatMoney } from "@/lib/format";
-import { registrarEventoCatalogo } from "@/lib/traficoNube";
 import { proponerComboNube } from "@/lib/combosNube";
+import { registrarEventoCatalogo } from "@/lib/traficoNube";
 import {
   DESCUENTO_COMBO_SUGERIDO,
   nombrePropuestoCombo,
@@ -151,6 +151,7 @@ export function CarritoConsulta({
         modalidad,
         url,
         urlVenta: linkVenta,
+        moneda: negocio.moneda,
       })}${
         items.length >= 2
           ? `\n\nTambién quiero consultar por estos productos como combo (${DESCUENTO_COMBO_SUGERIDO}% sugerido a acordar).`
@@ -240,7 +241,7 @@ export function CarritoConsulta({
                         {item.producto.nombre}
                       </p>
                       <p className="text-sm text-ink-2 tabular">
-                        {formatMoney(unitario)}
+                        {precioCatalogo(unitario, negocio.moneda)}
                         {resumenCuotas ? ` · ${resumenCuotas}` : ""}
                       </p>
                     </div>
@@ -279,7 +280,7 @@ export function CarritoConsulta({
                       </Button>
                     </div>
                     <span className="tabular font-semibold text-ink">
-                      {formatMoney(unitario * item.cantidad)}
+                      {precioCatalogo(unitario * item.cantidad, negocio.moneda)}
                     </span>
                   </div>
                 </li>
@@ -342,7 +343,7 @@ export function CarritoConsulta({
               {resumen.unidades} unidad{resumen.unidades === 1 ? "" : "es"}
             </span>
             <span className="amount text-h2 text-ink tabular">
-              {formatMoney(resumen.total)}
+              {precioCatalogo(resumen.total, negocio.moneda)}
             </span>
           </div>
         ) : null}
@@ -350,8 +351,8 @@ export function CarritoConsulta({
         {items.length > 0 && resumen.conPlan ? (
           <p className="text-right text-xs text-ink-3 tabular">
             {modalidad === "cuotas"
-              ? `Contado: ${formatMoney(resumen.totalContado)}`
-              : `En cuotas: ${formatMoney(resumen.totalCuotas)}`}
+              ? `Contado: ${precioCatalogo(resumen.totalContado, negocio.moneda)}`
+              : `En cuotas: ${precioCatalogo(resumen.totalCuotas, negocio.moneda)}`}
           </p>
         ) : null}
 
@@ -373,10 +374,10 @@ export function CarritoConsulta({
                   publicarlo. <strong>No se publica ni se cobra automáticamente.</strong>
                 </p>
                 <p className="mt-1 text-[11px] text-ink-3 tabular">
-                  Subtotal {formatMoney(propuestaResumen.subtotal)} ·{" "}
+                  Subtotal {precioCatalogo(propuestaResumen.subtotal, negocio.moneda)} ·{" "}
                   {DESCUENTO_COMBO_SUGERIDO}%{" "}
-                  {formatMoney(propuestaResumen.descuento)} · estimado{" "}
-                  {formatMoney(propuestaResumen.total)}
+                  {precioCatalogo(propuestaResumen.descuento, negocio.moneda)} · estimado{" "}
+                  {precioCatalogo(propuestaResumen.total, negocio.moneda)}
                 </p>
               </div>
             </div>

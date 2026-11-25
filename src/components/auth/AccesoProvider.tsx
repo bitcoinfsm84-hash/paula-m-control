@@ -30,6 +30,7 @@ import {
 } from "@/lib/accesoNube";
 import { reclamarInvitacionPendiente } from "@/lib/negocioNube";
 import { normalizarModoCatalogo, normalizarTemaCatalogo, type ModoCatalogo, type TemaCatalogo } from "@/lib/temaCatalogo";
+import { normalizarMoneda, type Moneda } from "@/lib/monedas";
 import { normalizarModulos, type ModulosNegocio } from "@/lib/modulosNube";
 import { getSupabaseSessionConTiempo } from "@/lib/supabase/client";
 
@@ -105,6 +106,8 @@ export interface NegocioAcceso {
   modoCatalogo: ModoCatalogo;
   instagramUrl: string | null;
   enviosTexto: string | null;
+  /** Fase 85: moneda de trabajo del negocio (default ARS). */
+  moneda: Moneda;
   modulos: ModulosNegocio;
 }
 
@@ -119,6 +122,7 @@ function negocioDe(acceso: Acceso | null): NegocioAcceso {
     modoCatalogo: normalizarModoCatalogo(acceso?.modoCatalogo),
     instagramUrl: acceso?.instagramUrl ?? null,
     enviosTexto: acceso?.enviosTexto ?? null,
+    moneda: normalizarMoneda(acceso?.moneda),
     modulos: normalizarModulos(acceso?.modulos),
   };
 }

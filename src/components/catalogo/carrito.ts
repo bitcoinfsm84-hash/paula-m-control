@@ -3,9 +3,11 @@
 import {
   precioCatalogo,
   preciosProducto,
+  textoCuotas,
   type NegocioCatalogo,
   type ProductoCatalogo,
 } from "../../lib/catalogo.ts";
+import type { Moneda } from "../../lib/monedas.ts";
 
 /**
  * Carrito y consulta del catálogo público (Fase 51 / E3-E4).
@@ -257,8 +259,11 @@ export function mensajeConsultaCatalogo(opciones: {
   url: string;
   /** B3: link directo para que la dueña/revendedora cargue la venta. */
   urlVenta?: string | null;
+  /** Fase 85: moneda del negocio para los importes del mensaje. */
+  moneda?: Moneda | null;
 }): string {
   const { items, negocio, vendedor, url } = opciones;
+  const moneda = opciones.moneda ?? "ARS";
   const validacion = validarConsulta(opciones.consulta);
   const consulta = validacion.ok ? validacion.texto : "";
   const modalidad = opciones.modalidad === "cuotas" ? "cuotas" : "contado";
@@ -275,11 +280,13 @@ export function mensajeConsultaCatalogo(opciones: {
       const unitario =
         modalidad === "cuotas" && precio.cuotas ? precio.cuotas : precio.contadoVigente;
       const subtotal = unitario * item.cantidad;
+      const resumenItem =
+        precio.cuotas && precio.cantidadCuotas
+          ? textoCuotas(precio.cuotas, precio.cantidadCuotas, moneda)
+          : precio.resumenCuotas;
       const detalleCuotas =
-        modalidad === "cuotas" && precio.resumenCuotas
-          ? ` (${precio.resumenCuotas})`
-          : "";
-      return `• ${item.cantidad} × ${nombreProducto} — ${precioCatalogo(subtotal)}${detalleCuotas}`;
+        modalidad === "cuotas" && resumenItem ? ` (${resumenItem})` : "";
+      return `• ${item.cantidad} × ${nombreProducto} — ${precioCatalogo(subtotal, moneda)}${detalleCuotas}`;
     });
 
   const partes = [
@@ -291,8 +298,8 @@ export function mensajeConsultaCatalogo(opciones: {
       ? `Modalidad: En cuotas${resumen.conPlan ? "" : " (sin plan cargado: se consulta contado)"}`
       : "Modalidad: Contado",
     modalidad === "cuotas" && resumen.conPlan
-      ? `Total en cuotas: ${precioCatalogo(resumen.totalCuotas)}`
-      : `Total (contado): ${precioCatalogo(resumen.totalContado)}`,
+      ? `Total en cuotas: ${precioCatalogo(resumen.totalCuotas, moneda)}`
+      : `Total (contado): ${precioCatalogo(resumen.totalContado, moneda)}`,
   ];
 
   if (consulta) {

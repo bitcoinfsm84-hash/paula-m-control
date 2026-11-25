@@ -2,6 +2,7 @@ import { db } from "@/db/dexie";
 import { leerSettings } from "@/lib/settingsLocal";
 import { normalizarModoCatalogo, normalizarTemaCatalogo } from "@/lib/temaCatalogo";
 import { normalizarModulos } from "@/lib/modulosNube";
+import { normalizarMoneda } from "@/lib/monedas";
 import {
   ACCESO_SETTINGS_KEY,
   deserializarAcceso,
@@ -64,6 +65,8 @@ interface RelacionNegocio {
   instagram_url?: string | null;
   /** Fase 52: texto de envíos del catálogo. */
   envios_texto?: string | null;
+  /** Fase 85: moneda de trabajo del negocio (sólo formato). */
+  moneda?: string | null;
 }
 
 interface FilaMembresia {
@@ -195,7 +198,10 @@ async function leerMembresia(
   // Fase 2.1 agrega slug/telefono y Fase 5 logo_url a negocios. Si la base
   // todavía no tiene esas columnas, la app debe seguir resolviendo el rol, así
   // que se reintenta con cada nivel de detalle hasta quedar en el mínimo.
+  // Fase 85: `moneda` entra en el nivel más completo y cae rápido si falta.
   const completo =
+    "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modo_catalogo, modulos, instagram_url, moneda)";
+  const sinMoneda =
     "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modo_catalogo, modulos, instagram_url)";
   const sinModo =
     "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modulos, instagram_url)";
@@ -206,6 +212,9 @@ async function leerMembresia(
   const minimo = "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio)";
 
   let resultado = await consultar(completo);
+  if (resultado.error && esColumnaInexistente(resultado.error)) {
+    resultado = await consultar(sinMoneda);
+  }
   if (resultado.error && esColumnaInexistente(resultado.error)) {
     resultado = await consultar(sinModo);
   }
@@ -347,6 +356,7 @@ function accesoDesdeMembresia(
       typeof negocio?.envios_texto === "string" && negocio.envios_texto
         ? negocio.envios_texto
         : null,
+    moneda: normalizarMoneda(negocio?.moneda),
     modulos: normalizarModulos(negocio?.modulos),
     activo: fila.activo !== false,
     fuente: "nube",

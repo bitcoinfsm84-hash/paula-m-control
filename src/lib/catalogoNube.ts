@@ -13,6 +13,7 @@ import {
 import { getSupabasePublico } from "./supabase/publico.ts";
 import { normalizarGaleria } from "./galeriaProducto.ts";
 import { normalizarModoCatalogo, normalizarTemaCatalogo } from "./temaCatalogo.ts";
+import { normalizarMoneda } from "./monedas.ts";
 import {
   guardarCatalogoCache,
   leerCatalogoCache,
@@ -106,6 +107,7 @@ function parseNegocio(valor: unknown): NegocioCatalogo | null {
     modo_catalogo: normalizarModoCatalogo(fila.modo_catalogo),
     instagram_url: texto(fila.instagram_url),
     envios_texto: texto(fila.envios_texto)?.slice(0, 120) ?? null,
+    moneda: normalizarMoneda(fila.moneda),
   };
 }
 

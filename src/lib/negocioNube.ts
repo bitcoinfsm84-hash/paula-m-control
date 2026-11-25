@@ -1,4 +1,5 @@
 import type { TemaCatalogo, ModoCatalogo } from "@/lib/temaCatalogo";
+import type { Moneda } from "@/lib/monedas";
 import {
   esEmailValido,
   limpiarSlug,
@@ -724,4 +725,102 @@ export async function actualizarNegocio(
   }
 
   return { ok: true };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Fase 85: moneda de trabajo del negocio                                     */
+/* -------------------------------------------------------------------------- */
+
+export interface ResultadoCambiarMoneda {
+  ok: boolean;
+  motivo?:
+    | "sin_sql"
+    | "sin_sesion"
+    | "sin_permiso"
+    | "sin_negocio"
+    | "con_ventas"
+    | "error";
+  error?: string;
+}
+
+/**
+ * Cambia la moneda de trabajo del negocio (sólo admin).
+ *
+ * La moneda es **sólo formato**: no convierte importes. Para no etiquetar
+ * ventas históricas con otra moneda, se bloquea si el negocio ya tiene ventas.
+ * El chequeo es una sola consulta de existencia (`limit 1`), sólo al cambiar.
+ */
+export async function cambiarMonedaNegocio(
+  moneda: Moneda,
+): Promise<ResultadoCambiarMoneda> {
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return { ok: false, motivo: "sin_sql", error: "Supabase no está configurado." };
+  }
+
+  const sesion = await getSupabaseSessionConTiempo(6000);
+  if (!sesion?.user?.id) {
+    return { ok: false, motivo: "sin_sesion", error: "Volvé a iniciar sesión." };
+  }
+
+  const acceso = getAccesoActual();
+  if (!acceso?.negocioId) {
+    return {
+      ok: false,
+      motivo: "sin_negocio",
+      error: "Esta cuenta no tiene un negocio para editar.",
+    };
+  }
+  if (acceso.rol !== "admin") {
+    return {
+      ok: false,
+      motivo: "sin_permiso",
+      error: "Solo la dueña puede cambiar la moneda del negocio.",
+    };
+  }
+
+  try {
+    const { data: ventas, error: errorVentas } = await cliente
+      .from("ventas")
+      .select("id")
+      .eq("negocio_id", acceso.negocioId)
+      .limit(1);
+
+    if (errorVentas) {
+      return { ok: false, motivo: "error", error: errorVentas.message };
+    }
+    if (Array.isArray(ventas) && ventas.length > 0) {
+      return {
+        ok: false,
+        motivo: "con_ventas",
+        error:
+          "Ya hay ventas cargadas: la moneda no se puede cambiar para no mezclar importes.",
+      };
+    }
+
+    const { error } = await cliente
+      .from("negocios")
+      .update({ moneda, actualizado_en: new Date().toISOString() })
+      .eq("id", acceso.negocioId);
+
+    if (error) {
+      const sinColumna =
+        error.code === "42703" || /moneda/i.test(error.message);
+      return {
+        ok: false,
+        motivo: sinColumna ? "sin_sql" : "error",
+        error: sinColumna
+          ? "Falta aplicar la Fase 85 (moneda del negocio) en la base."
+          : error.message,
+      };
+    }
+
+    return { ok: true };
+  } catch (fallo) {
+    return {
+      ok: false,
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
 }
