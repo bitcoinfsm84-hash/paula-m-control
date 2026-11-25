@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeft,
+  Inbox,
   LayoutDashboard,
   LifeBuoy,
   LoaderCircle,
@@ -40,6 +41,7 @@ const NAV = [
   { href: "/superadmin/negocios", label: "Negocios", icon: Store },
   { href: "/superadmin/ingresos", label: "Ingresos", icon: Wallet },
   { href: "/superadmin/cuentas", label: "Cuentas", icon: Users },
+  { href: "/superadmin/solicitudes", label: "Solicitudes", icon: Inbox },
   { href: "/superadmin/auditoria", label: "Auditoría", icon: ScrollText },
   { href: "/superadmin/configuracion", label: "Configuración", icon: Settings },
   { href: "/superadmin/soporte", label: "Soporte", icon: LifeBuoy },

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, Copy, MessageCircle, Share2 } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import {
   destinoWhatsapp,
@@ -11,6 +12,7 @@ import {
   limpiarNombreVendedor,
   linkWhatsapp,
   mensajeCompraProducto,
+  precioCatalogo,
   preciosProducto,
   referenciaInternaDe,
   urlAbsoluta,
@@ -92,6 +94,8 @@ export function AccionesProducto({
   const [mensajeCopiado, setMensajeCopiado] = useState(false);
   const [errorCopia, setErrorCopia] = useState(false);
   const [vendedor, setVendedor] = useState<DatosVendedor | null>(null);
+  /** Barrera: WhatsApp no se abre hasta que la clienta confirma. */
+  const [confirmandoCompra, setConfirmandoCompra] = useState(false);
 
   useEffect(() => {
     setOrigen(window.location.origin);
@@ -170,6 +174,12 @@ export function AccionesProducto({
     linkVenta,
   );
   const whatsapp = destino ? linkWhatsapp(destino.telefono, mensaje) : null;
+
+  function abrirWhatsapp() {
+    if (!whatsapp) return;
+    setConfirmandoCompra(false);
+    window.open(whatsapp, "_blank", "noopener,noreferrer");
+  }
 
   async function copiarMensaje() {
     const ok = await copiarTexto(mensaje);
@@ -254,6 +264,21 @@ export function AccionesProducto({
           href={whatsapp}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={(evento) => {
+            // Barrera anti-toque accidental: primero se confirma. Cmd/Ctrl/Shift/
+            // Alt + click (abrir en otra pestaña) y el click con rueda pasan de largo.
+            if (
+              evento.metaKey ||
+              evento.ctrlKey ||
+              evento.shiftKey ||
+              evento.altKey ||
+              evento.button !== 0
+            ) {
+              return;
+            }
+            evento.preventDefault();
+            setConfirmandoCompra(true);
+          }}
           className={cn(
             buttonVariants({ variant: "primary", size: "lg" }),
             "w-full min-h-[56px] gap-2 text-[1.0625rem]",
@@ -347,6 +372,21 @@ export function AccionesProducto({
           </code>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmandoCompra}
+        title="¿Querés comprar este producto?"
+        description={`${producto.nombre} · ${precioCatalogo(contadoVigente)}`}
+        confirmLabel="Sí, abrir WhatsApp"
+        cancelLabel="No, volver al catálogo"
+        onConfirm={abrirWhatsapp}
+        onClose={() => setConfirmandoCompra(false)}
+      >
+        <p className="text-sm text-ink-2">
+          Te vamos a abrir WhatsApp con el mensaje de compra ya escrito. Podés
+          revisarlo antes de enviarlo.
+        </p>
+      </ConfirmDialog>
     </div>
   );
 }

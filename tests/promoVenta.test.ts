@@ -70,3 +70,15 @@ test("la atribución de venta usa el UUID y no el nombre visible", () => {
     /urlVenta\(\{[\s\S]*?referido: referidoVisible/,
   );
 });
+
+test("la compra por WhatsApp pide confirmación antes de abrir", () => {
+  // Barrera anti-toque accidental: el CTA no navega directo, primero confirma.
+  assert.match(acciones, /import \{ ConfirmDialog \}/);
+  assert.match(acciones, /¿Querés comprar este producto\?/);
+  assert.match(acciones, /Sí, abrir WhatsApp/);
+  assert.match(acciones, /No, volver al catálogo/);
+  assert.match(acciones, /evento\.preventDefault\(\)/);
+  // Los clics con modificadores (abrir en otra pestaña) siguen pasando de largo.
+  assert.match(acciones, /evento\.metaKey/);
+  assert.match(acciones, /evento\.button !== 0/);
+});
