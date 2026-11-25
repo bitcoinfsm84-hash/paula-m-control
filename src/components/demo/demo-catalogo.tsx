@@ -47,10 +47,9 @@ import {
   type EscenarioId,
 } from "@/lib/demoCatalogo";
 import { DEMO_PROMO } from "@/lib/demoData";
+import { eventoPublicoDemo } from "@/lib/demoEvento";
 import { formatMoney, todayISO } from "@/lib/format";
 
-// Slug de ejemplo para la demo (se usa con EventosCatalogo)
-const DEMO_NEGOCIO_SLUG = "demo";
 import {
   aplicarPromoAProducto,
   calcularDescuentoPromo,
@@ -264,6 +263,8 @@ function DetalleDemo({
 interface DemoCatalogoProps {
   demoPublicado?: {
     productos: ProductoCatalogo[];
+    /** `promo.evento` (Fase 91): configuración del bloque promocional. */
+    promo?: unknown;
     negocio?: {
       nombre_negocio: string;
       slug: string;
@@ -318,6 +319,22 @@ export function DemoCatalogo({ demoPublicado }: DemoCatalogoProps) {
     }
     return productosDemo();
   }, [demoPublicado]);
+
+  /**
+   * Evento promocional del bloque (Fase 91).
+   *
+   * Sale de `promo.evento` del publicado; si no hay, se deriva del catálogo
+   * vigente. Nunca apunta a un producto inexistente: los IDs huérfanos se
+   * podan acá y, además, el bloque descarta lo que no encuentra.
+   */
+  const eventoDemo = useMemo(
+    () =>
+      eventoPublicoDemo(
+        demoPublicado ? { promo: demoPublicado.promo, productos } : null,
+        hoyISO,
+      ),
+    [demoPublicado, productos, hoyISO],
+  );
 
   const [texto, setTexto] = useState("");
   const [categoria, setCategoria] = useState<string | null>(null);
@@ -560,11 +577,14 @@ export function DemoCatalogo({ demoPublicado }: DemoCatalogoProps) {
         </div>
       ) : null}
 
-      {/* Eventos Promocionales (solo si hay evento vigente) -------------- */}
+      {/* Eventos Promocionales (solo si hay evento vigente) --------------
+          El evento sale del borrador (`promo.evento`) o se deriva del
+          catálogo; el bloque recibe la lista COMPLETA para no perder ítems
+          por el filtro de escenario o la búsqueda. */}
       <EventosCatalogo
-        negocioSlug={demoPublicado?.negocio?.slug ?? DEMO_NEGOCIO_SLUG}
+        evento={eventoDemo}
         maxItems={4}
-        productosCatalogo={resultado.visibles}
+        productosCatalogo={productos}
       />
 
       {/* Búsqueda por intención ------------------------------------------- */}

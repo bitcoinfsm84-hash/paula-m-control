@@ -49,6 +49,8 @@ interface DemoPanelProps {
       oculto?: boolean;
       oculto_hasta?: string | null;
     }>;
+    /** `promo.evento`: configuración del bloque promocional de la demo. */
+    promo?: unknown;
     negocio?: {
       nombre_negocio: string;
       slug: string;

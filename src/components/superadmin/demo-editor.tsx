@@ -26,6 +26,28 @@ import {
   DEMO_PROMO,
   DEMO_VENDEDORA,
 } from "@/lib/demoData";
+import {
+  EVENTO_DEMO_DEFAULT,
+  EVENTO_DEMO_DIAS_MAX,
+  EVENTO_DEMO_DIAS_MIN,
+  EVENTO_DEMO_PORCENTAJE_MAX,
+  EVENTO_DEMO_PRODUCTOS_MAX,
+  normalizarEventoDemo,
+  productosHuerfanos,
+  productosSugeridosParaEvento,
+  TIPOS_EVENTO_DEMO,
+  vencimientoEventoDemo,
+  type EventoDemoConfig,
+} from "@/lib/demoEvento";
+import { todayISO } from "@/lib/format";
+
+/** Etiquetas legibles de los tipos de evento (sin librerías extra). */
+const ETIQUETA_TIPO_EVENTO: Record<string, string> = {
+  "black-friday": "Black Friday",
+  "cyber-monday": "Cyber Monday",
+  liquidacion: "Liquidación",
+  personalizado: "Personalizado",
+};
 
 interface DemoProducto {
   id: string;
@@ -370,6 +392,104 @@ export function DemoEditor() {
     setProductoModalOpen(true);
   };
 
+  /* ------------------------------------------------------------------ */
+  /* Evento del demo (Fase 91): vive en `promo.evento`, sin SQL nuevo.   */
+  /* ------------------------------------------------------------------ */
+
+  /** Config vigente del evento (del borrador o derivada de los productos). */
+  const eventoActual = normalizarEventoDemo(
+    editor.promo?.evento ?? {
+      ...EVENTO_DEMO_DEFAULT,
+      productoIds: productosSugeridosParaEvento(editor.productos),
+    },
+  );
+  const huerfanosEvento = productosHuerfanos(eventoActual, editor.productos);
+
+  const cambiarEvento = useCallback((cambio: Partial<EventoDemoConfig>) => {
+    setEditor((prev) => {
+      const base = normalizarEventoDemo(
+        prev.promo?.evento ?? {
+          ...EVENTO_DEMO_DEFAULT,
+          productoIds: productosSugeridosParaEvento(prev.productos),
+        },
+      );
+      return {
+        ...prev,
+        promo: {
+          ...prev.promo,
+          evento: normalizarEventoDemo({ ...base, ...cambio }),
+        },
+      };
+    });
+  }, []);
+
+  const alternarProductoEvento = useCallback((id: string) => {
+    setEditor((prev) => {
+      const base = normalizarEventoDemo(
+        prev.promo?.evento ?? {
+          ...EVENTO_DEMO_DEFAULT,
+          productoIds: productosSugeridosParaEvento(prev.productos),
+        },
+      );
+      const activo = base.productoIds.includes(id);
+      const productoIds = activo
+        ? base.productoIds.filter((actual) => actual !== id)
+        : [...base.productoIds, id].slice(0, EVENTO_DEMO_PRODUCTOS_MAX);
+      return {
+        ...prev,
+        promo: { ...prev.promo, evento: { ...base, productoIds } },
+      };
+    });
+  }, []);
+
+  const sugerirProductosEvento = useCallback(() => {
+    setEditor((prev) => {
+      const base = normalizarEventoDemo(
+        prev.promo?.evento ?? {
+          ...EVENTO_DEMO_DEFAULT,
+          productoIds: productosSugeridosParaEvento(prev.productos),
+        },
+      );
+      return {
+        ...prev,
+        promo: {
+          ...prev.promo,
+          evento: {
+            ...base,
+            productoIds: productosSugeridosParaEvento(prev.productos),
+          },
+        },
+      };
+    });
+  }, []);
+
+  const quitarHuerfanosEvento = useCallback(() => {
+    setEditor((prev) => {
+      const base = normalizarEventoDemo(
+        prev.promo?.evento ?? {
+          ...EVENTO_DEMO_DEFAULT,
+          productoIds: productosSugeridosParaEvento(prev.productos),
+        },
+      );
+      const vigentes = new Set(prev.productos.map((p) => p.id));
+      return {
+        ...prev,
+        promo: {
+          ...prev.promo,
+          evento: {
+            ...base,
+            productoIds: base.productoIds.filter((id) => vigentes.has(id)),
+          },
+        },
+      };
+    });
+    toast({
+      title: "IDs huérfanos quitados",
+      description: "El evento ya no apunta a productos que no existen.",
+      tone: "success",
+    });
+  }, [toast]);
+
   const updateProducto = (id: string, field: string, value: any) => {
     setEditor(prev => ({
       ...prev,
@@ -443,7 +563,7 @@ export function DemoEditor() {
 
             {/* Tabs */}
             <div className="flex shrink-0 overflow-x-auto border-b border-line px-1">
-              {["productos", "negocio", "promo", "publicar"].map(tab => (
+              {["productos", "evento", "negocio", "promo", "publicar"].map(tab => (
                 <button
                   key={tab}
                   type="button"
@@ -537,6 +657,170 @@ export function DemoEditor() {
                     </table>
                   </div>
                 </>
+              )}
+
+              {activeTab === "evento" && (
+                <div className="space-y-4">
+                  <div>
+                    <h3 className="font-semibold text-base text-ink">
+                      Evento promocional
+                    </h3>
+                    <p className="mt-1 text-sm text-ink-2">
+                      Es el bloque “Black Friday Demo” de la demo. Se guarda en el
+                      borrador (<code className="text-xs">promo.evento</code>), sin
+                      SQL nuevo. Los precios no se guardan: se calculan con el % y
+                      el precio actual de cada producto.
+                    </p>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="text-xs font-medium text-ink-2">
+                      Nombre
+                      <Input
+                        className="mt-1"
+                        value={eventoActual.nombre}
+                        onChange={(e) => cambiarEvento({ nombre: e.target.value })}
+                        maxLength={60}
+                      />
+                    </label>
+                    <label className="text-xs font-medium text-ink-2">
+                      Tipo
+                      <select
+                        className="mt-1 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink"
+                        value={eventoActual.tipo}
+                        onChange={(e) =>
+                          cambiarEvento({
+                            tipo: e.target.value as EventoDemoConfig["tipo"],
+                          })
+                        }
+                      >
+                        {TIPOS_EVENTO_DEMO.map((tipo) => (
+                          <option key={tipo} value={tipo}>
+                            {ETIQUETA_TIPO_EVENTO[tipo] ?? tipo}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="text-xs font-medium text-ink-2">
+                      Descuento (%)
+                      <Input
+                        className="mt-1"
+                        type="number"
+                        min="0"
+                        max={EVENTO_DEMO_PORCENTAJE_MAX}
+                        value={eventoActual.porcentaje}
+                        onChange={(e) =>
+                          cambiarEvento({ porcentaje: Number(e.target.value) })
+                        }
+                      />
+                    </label>
+                    <label className="text-xs font-medium text-ink-2">
+                      Vigencia (días)
+                      <Input
+                        className="mt-1"
+                        type="number"
+                        min={EVENTO_DEMO_DIAS_MIN}
+                        max={EVENTO_DEMO_DIAS_MAX}
+                        value={eventoActual.diasVigencia}
+                        onChange={(e) =>
+                          cambiarEvento({ diasVigencia: Number(e.target.value) })
+                        }
+                      />
+                    </label>
+                  </div>
+
+                  <label className="block text-xs font-medium text-ink-2">
+                    Mensaje
+                    <Textarea
+                      className="mt-1"
+                      rows={2}
+                      maxLength={160}
+                      value={eventoActual.mensaje}
+                      onChange={(e) => cambiarEvento({ mensaje: e.target.value })}
+                    />
+                  </label>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface-2/40 px-3 py-2">
+                    <p className="text-xs text-ink-2">
+                      <strong className="text-ink">
+                        {eventoActual.productoIds.length}
+                      </strong>{" "}
+                      de {EVENTO_DEMO_PRODUCTOS_MAX} productos · vence el{" "}
+                      <strong className="text-ink">
+                        {vencimientoEventoDemo(eventoActual, todayISO())
+                          .split("-")
+                          .reverse()
+                          .join("/")}
+                      </strong>
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={sugerirProductosEvento}
+                      >
+                        Sugerir 4
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={quitarHuerfanosEvento}
+                        disabled={huerfanosEvento.length === 0}
+                      >
+                        Quitar huérfanos ({huerfanosEvento.length})
+                      </Button>
+                    </div>
+                  </div>
+
+                  {huerfanosEvento.length > 0 ? (
+                    <p className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-xs text-ink-2">
+                      {huerfanosEvento.length === 1
+                        ? "1 producto del evento ya no existe en el borrador."
+                        : `${huerfanosEvento.length} productos del evento ya no existen en el borrador.`}{" "}
+                      La demo los ignora; podés quitarlos acá.
+                    </p>
+                  ) : null}
+
+                  <div>
+                    <p className="mb-2 text-xs font-medium uppercase tracking-[0.1em] text-ink-3">
+                      Productos del evento
+                    </p>
+                    <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-md border border-line">
+                      {filteredProductos.map((producto) => {
+                        const activo = eventoActual.productoIds.includes(producto.id);
+                        return (
+                          <li key={producto.id}>
+                            <label className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-surface-2">
+                              <input
+                                type="checkbox"
+                                checked={activo}
+                                onChange={() => alternarProductoEvento(producto.id)}
+                                className="h-4 w-4 shrink-0 [accent-color:rgb(var(--accent))]"
+                              />
+                              <span className="min-w-0 flex-1 truncate text-ink">
+                                {producto.nombre}
+                              </span>
+                              <span className="shrink-0 text-xs text-ink-3">
+                                stock {producto.stock}
+                              </span>
+                            </label>
+                          </li>
+                        );
+                      })}
+                      {filteredProductos.length === 0 ? (
+                        <li className="px-3 py-3 text-sm text-ink-3">
+                          Ningún producto coincide con la búsqueda.
+                        </li>
+                      ) : null}
+                    </ul>
+                    <p className="mt-2 text-xs text-ink-3">
+                      Comparte la búsqueda de la pestaña Productos para encontrar
+                      rápido.
+                    </p>
+                  </div>
+                </div>
               )}
 
               {activeTab === "negocio" && (

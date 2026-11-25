@@ -211,6 +211,7 @@ test("los módulos de la demo no tocan Supabase", () => {
   const archivosCoreDemo = [
     "src/lib/demoData.ts",
     "src/lib/demoCatalogo.ts",
+    "src/lib/demoEvento.ts",
     "src/components/demo/demo-catalogo.tsx",
     "src/components/demo/demo-consulta.tsx",
   ];
