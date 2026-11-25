@@ -262,18 +262,6 @@ export function DemoProductForm({
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <h3 className="text-lg font-semibold">
-          {producto?.id ? "Editar producto" : "Nuevo producto"}
-        </h3>
-        <button
-          onClick={onClose}
-          className="text-ink-3 hover:text-ink"
-        >
-          <X className="h-5 w-5" />
-        </button>
-      </div>
-
       {renderFotoPreview()}
          
       <div className="space-y-3">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import {
   Plus,
   X,
@@ -19,6 +19,13 @@ import { useSuperadminDemo } from "./demo";
 import { DemoProductModal } from "./DemoProductModal";
 import { type DemoProductoForm } from "./DemoProductForm";
 import { getSupabaseSessionConTiempo } from "@/lib/supabase/client";
+import {
+  DEMO_DUENA,
+  DEMO_NEGOCIO,
+  DEMO_PRODUCTOS,
+  DEMO_PROMO,
+  DEMO_VENDEDORA,
+} from "@/lib/demoData";
 
 interface DemoProducto {
   id: string;
@@ -41,18 +48,88 @@ interface DemoProducto {
   montoCuota?: number | null;
 }
 
+/**
+ * Producto tal como puede venir del API (snake_case) o de un borrador ya
+ * guardado por el editor (camelCase). Se normaliza a `DemoProducto`.
+ */
+interface ProductoApi {
+  id: string;
+  slug?: string | null;
+  nombre?: string | null;
+  categoria?: string | null;
+  codigo?: string | null;
+  descripcion?: string | null;
+  precio_venta?: number;
+  precio?: number;
+  stock_actual?: number;
+  stock?: number;
+  imagen_url?: string | null;
+  imagen?: string;
+  imagenes?: string[] | null;
+  etiquetas?: string[] | null;
+  precio_oferta?: number | null;
+  precioOferta?: number | null;
+  precio_cuotas?: number | null;
+  precioCuotas?: number | null;
+  cantidad_cuotas?: number | null;
+  cantidadCuotas?: number | null;
+  foto_estado?: "verde" | "amarillo" | "rojo" | null;
+  foto_actualizada_en?: string | null;
+}
+
+/**
+ * Normaliza un producto del API/borrador al modelo del editor.
+ *
+ * Ojo con las cuotas: la API y `/demo` guardan el **total** del plan
+ * (`precio_cuotas`) mientras que el editor trabaja con el **monto por cuota**.
+ * Si el dato viene en snake_case se divide por la cantidad de cuotas.
+ */
+function aDemoProducto(p: ProductoApi): DemoProducto {
+  const cantidadCuotas = p.cantidad_cuotas ?? p.cantidadCuotas ?? null;
+  const totalPlan = p.precio_cuotas ?? null;
+  const montoCuota =
+    p.precioCuotas ??
+    (totalPlan != null && cantidadCuotas != null && cantidadCuotas > 0
+      ? Math.round(totalPlan / cantidadCuotas)
+      : totalPlan);
+  const imagen = p.imagen_url ?? p.imagen ?? p.imagenes?.[0] ?? "";
+
+  return {
+    id: p.id,
+    slug: p.slug ?? "",
+    nombre: p.nombre ?? "",
+    categoria: p.categoria ?? "Ropa",
+    codigo: p.codigo ?? "",
+    descripcion: p.descripcion ?? "",
+    precio: p.precio_venta ?? p.precio ?? 0,
+    stock: p.stock_actual ?? p.stock ?? 0,
+    imagen,
+    etiquetas: (p.etiquetas ?? []).filter(Boolean),
+    precioOferta: p.precio_oferta ?? p.precioOferta ?? null,
+    precioCuotas: montoCuota ?? null,
+    cantidadCuotas,
+    imagenes: p.imagenes ?? undefined,
+    foto_estado: p.foto_estado ?? null,
+    foto_actualizada_en: p.foto_actualizada_en ?? null,
+  };
+}
+
+/** Productos que `/demo` muestra cuando todavía no hay nada guardado. */
+function productosDemoEstaticos(): DemoProducto[] {
+  return DEMO_PRODUCTOS.map((p) => ({ ...p, etiquetas: [...p.etiquetas] }));
+}
+
 export function DemoEditor() {
   const { esSuperadmin, userId } = useAcceso();
   const { toast } = useToast();
-  const { isEditorOpen, openEditor, closeEditor } = useSuperadminDemo();
-
-  if (!esSuperadmin) return null;
+  const { isEditorOpen, closeEditor } = useSuperadminDemo();
 
   const [activeTab, setActiveTab] = useState("productos");
   const [searchTerm, setSearchTerm] = useState("");
   const [productoModalOpen, setProductoModalOpen] = useState(false);
   const [productoModal, setProductoModal] = useState<DemoProducto | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const cargandoRef = useRef(false);
 
   const [editor, setEditor] = useState<{
     version: number;
@@ -85,64 +162,148 @@ export function DemoEditor() {
   const loadDemo = useCallback(async () => {
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch("/api/superadmin/demo", { headers });
-      if (!response.ok) throw new Error("Error al cargar demo");
-      const data = await response.json();
-      if (data) {
-        setEditor({
-          version: data.version || 1,
-          publicada: data.publicada || false,
-          negocio: data.negocio || {},
-          vendedora: data.vendedora || {},
-          duena: data.duena || {},
-          promo: data.promo || {},
-          productos: (data.productos || []).map((p: any) => ({
-            ...p,
-            imagen: p.imagen_url ?? p.imagenes?.[0] ?? p.imagen ?? "",
-          })),
-          ventas: data.ventas || [],
-          caja: data.caja || {},
-        });
+
+      // 1) Borrador guardado por el editor (si existe).
+      let data: Record<string, unknown> | null = null;
+      try {
+        const response = await fetch("/api/superadmin/demo", { headers });
+        if (response.ok) data = (await response.json()) as Record<string, unknown>;
+      } catch {
+        /* seguimos con el fallback */
       }
-    } catch (error) {
-      toast({ title: "Error", description: "No se pudo cargar la demo", tone: "error" });
+
+      // 2) Versión publicada actual: lo mismo que muestra /demo.
+      const guardados = Array.isArray(data?.productos)
+        ? (data.productos as ProductoApi[])
+        : [];
+      if (guardados.length === 0) {
+        try {
+          const response = await fetch("/api/superadmin/demo?public=true");
+          if (response.ok) {
+            const publicado = (await response.json()) as Record<string, unknown>;
+            const publicados = Array.isArray(publicado?.productos)
+              ? (publicado.productos as ProductoApi[])
+              : [];
+            if (publicados.length > 0) data = publicado;
+          }
+        } catch {
+          /* seguimos con el fallback */
+        }
+      }
+
+      const productosApi = Array.isArray(data?.productos)
+        ? (data.productos as ProductoApi[])
+        : [];
+
+      // 3) Catálogo demo estático: la lista que /demo muestra hoy.
+      const productos =
+        productosApi.length > 0
+          ? productosApi.map(aDemoProducto)
+          : productosDemoEstaticos();
+
+      setEditor({
+        version: Number(data?.version) || 1,
+        publicada: Boolean(data?.publicada),
+        negocio: (data?.negocio as Record<string, unknown>) ?? DEMO_NEGOCIO,
+        vendedora: data?.vendedora ?? {
+          nombre: DEMO_VENDEDORA.nombre,
+          rol: DEMO_VENDEDORA.rol,
+          ref: DEMO_VENDEDORA.ref,
+        },
+        duena: data?.duena ?? DEMO_DUENA,
+        promo: data?.promo ?? DEMO_PROMO,
+        productos,
+        ventas: Array.isArray(data?.ventas) ? data.ventas : [],
+        caja: (data?.caja as Record<string, unknown>) ?? {},
+      });
+    } catch {
+      setEditor((prev) => ({
+        ...prev,
+        negocio: DEMO_NEGOCIO,
+        productos: productosDemoEstaticos(),
+      }));
+      toast({
+        title: "Aviso",
+        description:
+          "No se pudo cargar el borrador; se muestran los productos publicados de la demo.",
+        tone: "info",
+      });
     }
   }, [toast, getAuthHeaders]);
 
-  const handleOpenChange = useCallback((open: boolean) => {
-    if (open) {
-      openEditor();
-      if (!localStorage.getItem("pm.sa.demoEditorLoaded")) {
-        loadDemo();
-        localStorage.setItem("pm.sa.demoEditorLoaded", "1");
-      }
-    } else {
-      closeEditor();
-    }
-  }, [loadDemo, openEditor, closeEditor]);
+  // Cargar cada vez que se abre el editor: los botones del header llaman a
+  // `openEditor()` directo, sin pasar por este componente.
+  useEffect(() => {
+    if (!isEditorOpen || cargandoRef.current) return;
+    cargandoRef.current = true;
+    void loadDemo().finally(() => {
+      cargandoRef.current = false;
+    });
+  }, [isEditorOpen, loadDemo]);
 
   const publish = useCallback(async () => {
     if (!userId) return;
     try {
+      const headers = await getAuthHeaders();
       const response = await fetch("/api/superadmin/demo/publish", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...headers },
         body: JSON.stringify({ actualizada_por: userId }),
       });
       if (!response.ok) throw new Error("Error al publicar");
       const data = await response.json();
-      setEditor(prev => ({ ...prev, ...data, publicada: true }));
+      setEditor(prev => ({
+        ...prev,
+        version: Number(data.version) || prev.version,
+        publicada: true,
+        productos: Array.isArray(data.productos)
+          ? (data.productos as ProductoApi[]).map(aDemoProducto)
+          : prev.productos,
+      }));
       toast({ title: "Demo publicada", tone: "success" });
     } catch (error) {
       toast({ title: "Error", description: "No se pudo publicar", tone: "error" });
     }
-  }, [userId, toast]);
+  }, [userId, toast, getAuthHeaders]);
 
   const saveDemo = useCallback(async () => {
     if (!userId) return;
     setGuardando(true);
     try {
       const headers = await getAuthHeaders();
+
+      // `/demo` consume snake_case (`precio_venta`, `stock_actual`,
+      // `imagen_url`, `precio_cuotas` como TOTAL del plan). El editor trabaja
+      // en camelCase y con el monto por cuota, así que normalizamos acá y
+      // mantenemos también los campos del editor para el round-trip.
+      const productosNormalizados = editor.productos.map((p) => {
+        const cantidadCuotas = p.cantidadCuotas ?? null;
+        const montoCuota = p.precioCuotas ?? null;
+        const totalPlan =
+          cantidadCuotas != null &&
+          cantidadCuotas > 0 &&
+          montoCuota != null &&
+          montoCuota > 0
+            ? cantidadCuotas * montoCuota
+            : null;
+        const imagenPrincipal = p.imagen || p.imagenes?.[0] || null;
+
+        return {
+          ...p,
+          precio_venta: p.precio,
+          stock_actual: p.stock,
+          imagen_url: imagenPrincipal,
+          imagenes: p.imagenes?.length
+            ? p.imagenes
+            : imagenPrincipal
+              ? [imagenPrincipal]
+              : [],
+          precio_oferta: p.precioOferta ?? null,
+          precio_cuotas: totalPlan,
+          cantidad_cuotas: cantidadCuotas,
+        };
+      });
+
       const response = await fetch("/api/superadmin/demo", {
         method: "PUT",
         headers: {
@@ -155,7 +316,7 @@ export function DemoEditor() {
           vendedora: editor.vendedora,
           duena: editor.duena,
           promo: editor.promo,
-          productos: editor.productos,
+          productos: productosNormalizados,
           ventas: editor.ventas,
           caja: editor.caja,
         }),
@@ -165,7 +326,19 @@ export function DemoEditor() {
         throw new Error(error.error || "Error al guardar");
       }
       const data = await response.json();
-      setEditor({ ...editor, ...data });
+      setEditor({
+        version: Number(data.version) || editor.version,
+        publicada: Boolean(data.publicada),
+        negocio: data.negocio ?? editor.negocio,
+        vendedora: data.vendedora ?? editor.vendedora,
+        duena: data.duena ?? editor.duena,
+        promo: data.promo ?? editor.promo,
+        productos: Array.isArray(data.productos)
+          ? (data.productos as ProductoApi[]).map(aDemoProducto)
+          : editor.productos,
+        ventas: Array.isArray(data.ventas) ? data.ventas : editor.ventas,
+        caja: data.caja ?? editor.caja,
+      });
       toast({ title: "Cambios guardados", tone: "success" });
     } catch (error) {
       toast({ title: "Error", description: error instanceof Error ? error.message : "No se pudo guardar", tone: "error" });
@@ -215,6 +388,10 @@ export function DemoEditor() {
     p.codigo.toLowerCase().includes(searchTerm.toLowerCase()) ||
     p.categoria.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  // Después de todos los hooks: un `return` temprano antes de ellos rompía
+  // el orden cuando `esSuperadmin` pasaba de `false` a `true`.
+  if (!esSuperadmin) return null;
 
   return (
     <>
