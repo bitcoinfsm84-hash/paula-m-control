@@ -4,9 +4,7 @@ import { useState, useCallback } from "react";
 import {
   Plus,
   X,
-  Edit,
   Trash2,
-  RotateCw,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -16,6 +14,7 @@ import { Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
 import { useAcceso } from "@/components/auth/AccesoProvider";
+import { useSuperadminDemo } from "./demo";
 
 interface DemoProducto {
   id: string;
@@ -36,10 +35,10 @@ interface DemoProducto {
 export function DemoEditor() {
   const { esSuperadmin, userId } = useAcceso();
   const { toast } = useToast();
+  const { isEditorOpen, openEditor, closeEditor } = useSuperadminDemo();
 
   if (!esSuperadmin) return null;
 
-  const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("productos");
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -89,12 +88,16 @@ export function DemoEditor() {
   }, [toast]);
 
   const handleOpenChange = useCallback((open: boolean) => {
-    if (open && !localStorage.getItem("pm.sa.demoEditorLoaded")) {
-      loadDemo();
-      localStorage.setItem("pm.sa.demoEditorLoaded", "1");
+    if (open) {
+      openEditor();
+      if (!localStorage.getItem("pm.sa.demoEditorLoaded")) {
+        loadDemo();
+        localStorage.setItem("pm.sa.demoEditorLoaded", "1");
+      }
+    } else {
+      closeEditor();
     }
-    setOpen(open);
-  }, [loadDemo]);
+  }, [loadDemo, openEditor, closeEditor]);
 
   const publish = useCallback(async () => {
     if (!userId) return;
@@ -156,23 +159,7 @@ export function DemoEditor() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => handleOpenChange(!open)}
-        aria-pressed={open}
-        className={cn(
-          "inline-flex min-h-[40px] items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition",
-          open
-            ? "border-amber/40 bg-amber-soft text-amber"
-            : "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink"
-        )}
-        title={open ? "Cerrar editor" : "Editar demo"}
-      >
-        <RotateCw className="h-4 w-4" />
-        {open ? "Cerrar" : "Editar demo"}
-      </button>
-
-      {open && (
+      {isEditorOpen && (
         <div className="fixed inset-0 z-50 bg-ink/50 flex items-end sm:items-center sm:justify-center">
           <div className="relative w-full max-w-2xl bg-surface rounded-t-xl sm:rounded-xl border border-line shadow-lg max-h-[90vh] flex flex-col">
             {/* Header */}
@@ -183,7 +170,7 @@ export function DemoEditor() {
               </div>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={closeEditor}
                 className="flex h-8 w-8 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2"
               >
                 <X className="h-4 w-4" />

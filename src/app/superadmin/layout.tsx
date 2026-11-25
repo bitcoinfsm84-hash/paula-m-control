@@ -9,6 +9,7 @@ import {
   LifeBuoy,
   LoaderCircle,
   Presentation,
+  RotateCw,
   ScrollText,
   Settings,
   ShieldAlert,
@@ -25,6 +26,7 @@ import { PitchMode } from "@/components/superadmin/pitch-mode";
 import {
   SuperadminDemoProvider,
   SuperadminDemoToggle,
+  useSuperadminDemo,
 } from "@/components/superadmin/demo";
 import { DemoEditor } from "@/components/superadmin/demo-editor";
 import {
@@ -50,6 +52,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const actual = NAV.find(
     (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
   );
+  const { openEditor } = useSuperadminDemo();
 
   const abrirPitch = () => {
     setPitch(true);
@@ -141,6 +144,15 @@ function Shell({ children }: { children: React.ReactNode }) {
           >
             <Presentation aria-hidden="true" className="h-4 w-4" />
           </button>
+          <button
+            type="button"
+            onClick={openEditor}
+            aria-label="Editar demo"
+            title="Editar demo"
+            className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-2"
+          >
+            <RotateCw className="h-4 w-4" />
+          </button>
           <SuperadminDemoToggle className="hidden sm:inline-flex" />
           <SuperadminThemeToggle className="ml-1" />
         </div>
@@ -177,6 +189,15 @@ function Shell({ children }: { children: React.ReactNode }) {
           </p>
           <div className="flex items-center gap-2">
             <SuperadminDemoToggle />
+            <button
+              type="button"
+              onClick={openEditor}
+              className="focus-ring inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink-2 transition hover:bg-surface-2 hover:text-ink"
+              title="Editar demo"
+            >
+              <RotateCw className="h-4 w-4" />
+              Editar demo
+            </button>
             <button
               type="button"
               onClick={abrirPitch}
