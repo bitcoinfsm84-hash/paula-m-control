@@ -215,7 +215,7 @@ export function DemoProductForm({
       imagenes: galeria.length > 1 ? galeria : undefined,
       modoCuotas: conCuotas ? "cuotas" : "contado",
       montoCuota: conCuotas ? formData.precioCuotas : null,
-      foto_estado,
+      foto_estado: fotoEstado,
       foto_actualizada_en: fotoEstado ? new Date().toISOString() : undefined,
     };
     onSave(payload);
