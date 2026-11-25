@@ -3,15 +3,15 @@
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
-const INTRO_DURATION = 1500; // 1.5s
-const FADE_DURATION = 400; // 400ms fade out
+const INTRO_DURATION = 1200; // 1.2s
+const FADE_DURATION = 300; // 300ms fade out
 const SESSION_KEY = "pm.intro.visto";
 
 /**
- * Intro breve centrada en la marca.
+ * Intro de marca breve: solo el logo, sin texto.
  * - Se muestra una sola vez por sesión (sessionStorage)
  * - Solo en rutas protegidas (después de login)
- * - Duración ~1.5s + 400ms fade out
+ * - Duración ~1.2s + 300ms fade out
  * - Omitible con click/tecla/touch
  * - Desacoplada de red: nunca bloquea ni muestra "cargando"
  */
@@ -20,19 +20,15 @@ export function IntroSplash() {
   const [fading, setFading] = useState(false);
 
   useEffect(() => {
-    // Solo en cliente
     if (typeof window === "undefined") return;
 
-    // Verificar si ya se vio en esta sesión
     const yaVisto = sessionStorage.getItem(SESSION_KEY);
     if (yaVisto) return;
 
-    // Mostrar intro
     requestAnimationFrame(() => {
       setVisible(true);
     });
 
-    // Auto-ocultar después de la duración
     const timer = setTimeout(() => {
       setFading(true);
       setTimeout(() => {
@@ -41,7 +37,6 @@ export function IntroSplash() {
       }, FADE_DURATION);
     }, INTRO_DURATION);
 
-    // Permitir omitir con interacción del usuario
     const omitir = () => {
       if (!visible || fading) return;
       clearTimeout(timer);
@@ -52,7 +47,6 @@ export function IntroSplash() {
       }, FADE_DURATION);
     };
 
-    // Click, tecla o touch en cualquier parte omite la intro
     document.addEventListener("click", omitir, { once: true, passive: true });
     document.addEventListener("keydown", omitir, { once: true, passive: true });
     document.addEventListener("touchstart", omitir, { once: true, passive: true });
@@ -72,25 +66,22 @@ export function IntroSplash() {
       role="presentation"
       aria-hidden="true"
       className={cn(
-        "fixed inset-0 z-[100] grid place-items-center bg-paper transition-opacity duration-[400ms] ease-paper",
-        fading && "opacity-0 pointer-events-none"
+        "fixed inset-0 z-[100] grid place-items-center bg-paper transition-opacity ease-paper",
+        fading && "opacity-0 pointer-events-none",
+        !fading && "opacity-100"
       )}
+      style={{ transitionDuration: `${FADE_DURATION}ms` }}
     >
-      <div className="flex flex-col items-center gap-4 animate-rise">
-        <img
-          src="/icons/icon-512x512.png"
-          alt=""
-          aria-hidden="true"
-          width={96}
-          height={96}
-          className="rounded-[20px] shadow-sheet"
-          decoding="async"
-          fetchPriority="high"
-        />
-        <p className="font-display text-lg text-ink-2 tracking-tight">
-          Paula M control
-        </p>
-      </div>
+      <img
+        src="/icons/icon-512x512.png"
+        alt=""
+        aria-hidden="true"
+        width={96}
+        height={96}
+        className="rounded-[20px] shadow-sheet"
+        decoding="async"
+        fetchPriority="high"
+      />
     </div>
   );
 }

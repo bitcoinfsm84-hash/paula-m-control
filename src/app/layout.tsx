@@ -5,6 +5,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { ToastProvider } from "@/components/ui/toast";
 import { PwaRegistration } from "@/components/common/PwaRegistration";
 import { DbBlockedNotice } from "@/components/common/DbBlockedNotice";
+import { LoadingProvider, GlobalLoadingIndicator } from "@/components/layout/GlobalLoading";
 
 /**
  * Script anti-flash: se ejecuta antes de pintar. Lee la preferencia guardada
@@ -59,11 +60,14 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-dvh bg-paper text-ink antialiased">
-        <ToastProvider>
-          <AppShell>{children}</AppShell>
-        </ToastProvider>
-        <PwaRegistration />
-        <DbBlockedNotice />
+        <LoadingProvider>
+          <ToastProvider>
+            <AppShell>{children}</AppShell>
+          </ToastProvider>
+          <PwaRegistration />
+          <DbBlockedNotice />
+          <GlobalLoadingIndicator />
+        </LoadingProvider>
       </body>
     </html>
   );
