@@ -36,8 +36,10 @@ import {
   planificarPago,
   redondear2,
   saldoCuota,
+  ventaSinEfecto,
   type RadarDelDia,
 } from "@/lib/domain";
+import { totalNetoVenta } from "@/lib/devoluciones";
 import {
   clienteAptoParaVenta,
   clientesVisibles,
@@ -462,7 +464,7 @@ export function useClientes(filtro: FiltroClientes = "todas"): {
 
       for (const cuota of cuotas) {
         const venta = ventaPorId.get(cuota.venta_id);
-        if (!venta || venta.estado === "cancelada") continue;
+        if (!venta || ventaSinEfecto(venta)) continue;
 
         const saldo = saldoCuota(cuota);
         if (saldo <= TOLERANCIA_MONTO) continue;
@@ -639,8 +641,8 @@ export function useClienteDetalle(id: string | null | undefined): {
         .sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
 
       for (const venta of ventas) {
-        if (venta.estado === "cancelada") continue;
-        totalComprado += venta.total;
+        if (ventaSinEfecto(venta)) continue;
+        totalComprado += totalNetoVenta(venta);
         for (const cuota of venta.cuotas) {
           const saldo = saldoCuota(cuota);
           if (saldo <= TOLERANCIA_MONTO) continue;
@@ -893,7 +895,7 @@ export function useAdminMetrics(): {
 
       for (const cuota of cuotas) {
         const venta = ventaPorId.get(cuota.venta_id);
-        if (!venta || venta.estado === "cancelada") continue;
+        if (!venta || ventaSinEfecto(venta)) continue;
         const saldo = saldoCuota(cuota);
         if (saldo <= TOLERANCIA_MONTO) continue;
         carteraTotal += saldo;
@@ -945,7 +947,7 @@ export function useAdminMetrics(): {
 
         for (const cuota of cuotas) {
           const venta = ventaPorId.get(cuota.venta_id);
-          if (venta?.estado === "cancelada") continue;
+          if (ventaSinEfecto(venta)) continue;
           if (cuota.fecha_vencimiento !== fecha) continue;
           const saldo = saldoCuota(cuota);
           if (saldo <= TOLERANCIA_MONTO) continue;
@@ -1855,7 +1857,7 @@ export async function anularPagoLocal({ pagoId }: { pagoId: string }) {
 
       // Si la venta estaba completada y ahora debe plata, vuelve a activa.
       const venta = await db.ventas.get(cuota.venta_id);
-      if (venta && venta.estado !== "cancelada") {
+      if (venta && !ventaSinEfecto(venta)) {
         const cuotasDeLaVenta = await db.cuotas
           .where("venta_id")
           .equals(venta.id)

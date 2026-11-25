@@ -15,6 +15,8 @@ export interface VentaConOrigen {
   estado?: string | null;
   /** Cuenta que cargó la venta (Fase 35). */
   creado_por?: string | null;
+  /** Fase 90: monto devuelto acumulado (la venta puede ser parcial). */
+  devuelto_total?: number | null;
 }
 
 export interface MiembroLink {
@@ -63,9 +65,10 @@ export function agruparVentasPorLink(
   for (const venta of ventas) {
     const ref = String(venta?.origen_ref ?? "").trim();
     if (!ref) continue;
-    if (String(venta.estado ?? "").toLowerCase() === "cancelada") continue;
+    const estado = String(venta.estado ?? "").toLowerCase();
+    if (estado === "cancelada" || estado === "devuelta") continue;
 
-    const monto = Number(venta.total);
+    const monto = Number(venta.total) - Number(venta.devuelto_total ?? 0);
     const total = Number.isFinite(monto) && monto > 0 ? monto : 0;
     const fecha = String(venta.fecha ?? "");
     const creadoPor = String(venta.creado_por ?? "").trim() || null;

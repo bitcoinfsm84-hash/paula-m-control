@@ -36,7 +36,12 @@ import {
   estadoEfectivoCuota,
   resumenVenta,
   saldoCuota,
+  ventaSinEfecto,
 } from "@/lib/domain";
+import {
+  esDevolucionTotal,
+  totalNetoVenta,
+} from "@/lib/devoluciones";
 import type { CuotaEstadoCuenta } from "@/lib/estadoCuenta";
 import { anularPagoLocal, useClienteDetalle } from "@/hooks/useData";
 import { RegistrarPagoModal } from "@/components/cobros/RegistrarPagoModal";
@@ -568,12 +573,15 @@ export default function ClienteDetallePage() {
                   "Venta a crédito";
                 // No confiamos en el estado guardado: una cuota reabierta puede
                 // dejar la venta como "completada" con saldo pendiente.
-                const estadoVenta: "activa" | "completada" | "cancelada" =
-                  venta.estado === "cancelada"
-                    ? "cancelada"
-                    : venta.cuotas.length > 0 && resumen.saldo <= 0.01
-                      ? "completada"
-                      : "activa";
+                const estadoVenta:
+                  | "activa"
+                  | "completada"
+                  | "cancelada"
+                  | "devuelta" = ventaSinEfecto(venta)
+                  ? (venta.estado as "cancelada" | "devuelta")
+                  : venta.cuotas.length > 0 && resumen.saldo <= 0.01
+                    ? "completada"
+                    : "activa";
                 return (
                   <Card key={venta.id} className="overflow-hidden">
                     <CardHeader className="gap-2 pb-3">
@@ -590,15 +598,24 @@ export default function ClienteDetallePage() {
                         </div>
                         <div className="text-right">
                           <p className="amount tabular text-h2 text-ink">
-                            {formatMoney(venta.total)}
+                            {formatMoney(totalNetoVenta(venta))}
                           </p>
+                          {!esDevolucionTotal(venta) &&
+                          Number(venta.devuelto_total ?? 0) > 0 ? (
+                            <p className="mt-0.5 text-xs font-medium text-amber">
+                              Devolución parcial ·{" "}
+                              {formatMoney(Number(venta.devuelto_total ?? 0))}
+                            </p>
+                          ) : null}
                           <Badge
                             tone={
                               estadoVenta === "completada"
                                 ? "accent"
                                 : estadoVenta === "cancelada"
                                   ? "danger"
-                                  : "outline"
+                                  : estadoVenta === "devuelta"
+                                    ? "amber"
+                                    : "outline"
                             }
                             stamp={estadoVenta === "completada"}
                           >
@@ -606,7 +623,9 @@ export default function ClienteDetallePage() {
                               ? "Completada"
                               : estadoVenta === "cancelada"
                                 ? "Cancelada"
-                                : "Activa"}
+                                : estadoVenta === "devuelta"
+                                  ? "Devuelta"
+                                  : "Activa"}
                           </Badge>
                           <Button
                             variant="ghost"

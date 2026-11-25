@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CreditCard, Plus, ReceiptText } from "lucide-react";
+import { ArrowRight, CreditCard, Plus, ReceiptText, RotateCcw } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -16,10 +16,16 @@ import { useClientes, useVentas } from "@/hooks/useData";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { listarEquipo, type MiembroEquipo } from "@/lib/negocioNube";
 import { estadoEfectivoCuota, resumenVenta } from "@/lib/domain";
+import {
+  esDevolucionTotal,
+  totalNetoVenta,
+  ventaSinEfecto,
+} from "@/lib/devoluciones";
+import { DevolverVentaSheet } from "@/components/ventas/devolver-venta-sheet";
 import { formatDateShort, formatMoney, todayISO } from "@/lib/format";
 import type { Cliente, Cuota, Venta, VentaItem } from "@/types/models";
 
-type Filtro = "todas" | "activa" | "completada" | "cancelada";
+type Filtro = "todas" | "activa" | "completada" | "cancelada" | "devuelta";
 
 /** Lo mínimo que necesita la lista; se completa según lo que entregue la capa local. */
 type VentaLista = Venta & {
@@ -33,14 +39,16 @@ const SEGMENTOS: Array<{ value: Filtro; label: string }> = [
   { value: "activa", label: "En cobro" },
   { value: "completada", label: "Completadas" },
   { value: "cancelada", label: "Canceladas" },
+  { value: "devuelta", label: "Devueltas" },
 ];
 
 function estadoDeVenta(estado: Venta["estado"]): {
   texto: string;
-  tono: "accent" | "neutral" | "danger";
+  tono: "accent" | "neutral" | "danger" | "amber";
 } {
   if (estado === "completada") return { texto: "Completada", tono: "accent" };
   if (estado === "cancelada") return { texto: "Cancelada", tono: "danger" };
+  if (estado === "devuelta") return { texto: "Devuelta", tono: "amber" };
   return { texto: "En cobro", tono: "neutral" };
 }
 
@@ -51,6 +59,7 @@ export default function VentasPage() {
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [vendedorFiltro, setVendedorFiltro] = useState<string>("todos");
   const [equipo, setEquipo] = useState<MiembroEquipo[]>([]);
+  const [devolucionPara, setDevolucionPara] = useState<VentaLista | null>(null);
 
   useEffect(() => {
     if (!esAdmin) return;
@@ -105,12 +114,11 @@ export default function VentasPage() {
 
       // El estado guardado puede quedar viejo (p. ej. una cuota reabierta o una
       // migración que reparó un pago parcial). Mandan las cuotas.
-      const estadoEfectivo: Venta["estado"] =
-        venta.estado === "cancelada"
-          ? "cancelada"
-          : cuotas.length > 0 && resumen.saldo <= 0.01
-            ? "completada"
-            : "activa";
+      const estadoEfectivo: Venta["estado"] = ventaSinEfecto(venta)
+        ? venta.estado
+        : cuotas.length > 0 && resumen.saldo <= 0.01
+          ? "completada"
+          : "activa";
 
       return {
         venta,
@@ -120,12 +128,15 @@ export default function VentasPage() {
         pagadas,
         vencidas,
         estadoEfectivo,
+        totalNeto: totalNetoVenta(venta),
         saldo:
-          cuotas.length > 0
-            ? resumen.saldo
-            : estadoEfectivo === "completada"
-              ? 0
-              : venta.total,
+          ventaSinEfecto(venta)
+            ? 0
+            : cuotas.length > 0
+              ? resumen.saldo
+              : estadoEfectivo === "completada"
+                ? 0
+                : venta.total,
         progreso: totalCuotas > 0 ? Math.min(1, pagadas / totalCuotas) : 0,
         estado: estadoDeVenta(estadoEfectivo),
       };
@@ -138,6 +149,7 @@ export default function VentasPage() {
       activa: filas.filter((f) => f.estadoEfectivo === "activa").length,
       completada: filas.filter((f) => f.estadoEfectivo === "completada").length,
       cancelada: filas.filter((f) => f.estadoEfectivo === "cancelada").length,
+      devuelta: filas.filter((f) => f.estadoEfectivo === "devuelta").length,
     };
   }, [filas]);
 
@@ -160,6 +172,11 @@ export default function VentasPage() {
     const miembro = equipo.find((fila) => fila.usuarioId === id);
     return miembro?.nombre?.trim() || miembro?.email || "Vendedora";
   };
+
+  const puedeDevolver = (fila: { venta: VentaLista }) =>
+    Boolean(acceso) &&
+    !ventaSinEfecto(fila.venta) &&
+    (fila.venta.items?.length ?? 0) > 0;
 
   const acciones = (
     <Link href="/ventas/nueva" className={buttonVariants({ variant: "primary" })}>
@@ -261,7 +278,7 @@ export default function VentasPage() {
                         {fila.nombreCliente}
                       </p>
                       <span className="amount shrink-0 text-[1.05rem] text-ink">
-                        {formatMoney(fila.venta.total)}
+                        {formatMoney(fila.totalNeto)}
                       </span>
                     </div>
                     <div className="mt-0.5 flex items-center justify-between gap-2">
@@ -274,6 +291,13 @@ export default function VentasPage() {
                         {fila.estado.texto}
                       </Badge>
                     </div>
+                    {!esDevolucionTotal(fila.venta) &&
+                    Number(fila.venta.devuelto_total ?? 0) > 0 ? (
+                      <p className="mt-1 text-xs font-medium text-amber">
+                        Devolución parcial ·{" "}
+                        {formatMoney(Number(fila.venta.devuelto_total ?? 0))}
+                      </p>
+                    ) : null}
                     <p className="mt-1 text-xs text-ink-3">
                       Cargada por {nombreVendedor(fila.venta.creado_por)}
                     </p>
@@ -292,6 +316,18 @@ export default function VentasPage() {
                     ) : null}
                   </div>
                 </Link>
+                {puedeDevolver(fila) ? (
+                  <div className="px-4 pb-3">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setDevolucionPara(fila.venta)}
+                      iconLeft={<RotateCcw className="h-4 w-4" />}
+                    >
+                      Devolver
+                    </Button>
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -353,7 +389,13 @@ export default function VentasPage() {
                       </span>
                     </td>
                     <td className="amount px-5 py-4 text-right text-[1.05rem] text-ink">
-                      {formatMoney(fila.venta.total)}
+                      {formatMoney(fila.totalNeto)}
+                      {!esDevolucionTotal(fila.venta) &&
+                      Number(fila.venta.devuelto_total ?? 0) > 0 ? (
+                        <span className="block text-xs font-medium text-amber">
+                          −{formatMoney(Number(fila.venta.devuelto_total ?? 0))}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex w-40 items-center gap-2">
@@ -382,6 +424,17 @@ export default function VentasPage() {
                         Ver ficha
                         <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                       </Link>
+                      {puedeDevolver(fila) ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="mt-1"
+                          onClick={() => setDevolucionPara(fila.venta)}
+                          iconLeft={<RotateCcw className="h-4 w-4" />}
+                        >
+                          Devolver
+                        </Button>
+                      ) : null}
                     </td>
                   </tr>
                 ))}
@@ -390,6 +443,13 @@ export default function VentasPage() {
           </div>
         </>
       )}
+
+      <DevolverVentaSheet
+        open={Boolean(devolucionPara)}
+        onClose={() => setDevolucionPara(null)}
+        venta={devolucionPara}
+        items={devolucionPara?.items ?? []}
+      />
     </div>
   );
 }

@@ -36,6 +36,7 @@ import { SinPermiso } from "@/components/auth/SinPermiso";
 import { BalanceVault, useBoveda } from "@/components/balance/balance-vault";
 import { GastosProveedores } from "@/components/admin/gastos-proveedores";
 import { VentasPorLink } from "@/components/admin/ventas-por-link";
+import { DevolucionesReporte } from "@/components/admin/devoluciones-reporte";
 import { InteresCatalogo } from "@/components/admin/interes-catalogo";
 import { TraficoCatalogo } from "@/components/admin/trafico-catalogo";
 import { GestionDuenia } from "@/components/admin/gestion-duenia";
@@ -94,6 +95,7 @@ type Seccion =
   | "proveedores"
   | "reportes"
   | "links"
+  | "devoluciones"
   | "interes"
   | "trafico"
   | "gestion"
@@ -107,6 +109,7 @@ const SECCIONES: Array<{ value: Seccion; label: string }> = [
   { value: "proveedores", label: "Proveedores" },
   { value: "reportes", label: "Reportes" },
   { value: "links", label: "Ventas por link" },
+  { value: "devoluciones", label: "Devoluciones" },
   { value: "interes", label: "Interés del catálogo" },
   { value: "trafico", label: "Tráfico del catálogo" },
   { value: "gestion", label: "Gestión de la dueña" },
@@ -202,6 +205,7 @@ function AdminContenido({ negocioId }: { negocioId: string | null }) {
       {seccion === "proveedores" ? <GastosProveedores /> : null}
       {seccion === "reportes" ? <SeccionReportes /> : null}
       {seccion === "links" ? <VentasPorLink /> : null}
+      {seccion === "devoluciones" ? <DevolucionesReporte /> : null}
       {seccion === "interes" ? <InteresCatalogo /> : null}
       {seccion === "trafico" ? <TraficoCatalogo /> : null}
       {seccion === "gestion" ? <GestionDuenia /> : null}

@@ -1,7 +1,7 @@
 export type TipoPago = 'credito' | 'contado';
 export type FrecuenciaCuota = 'diario' | 'semanal' | 'quincenal' | 'mensual' | 'personalizado';
 export type EstadoCuota = 'pendiente' | 'pagada' | 'atrasada';
-export type EstadoVenta = 'activa' | 'completada' | 'cancelada';
+export type EstadoVenta = 'activa' | 'completada' | 'cancelada' | 'devuelta';
 export type MetodoPago = 'efectivo' | 'transferencia' | 'otro';
 /**
  * Rol de la CUENTA en el panel global (public.usuarios).
@@ -166,8 +166,26 @@ export interface Venta {
    * Atribución interna para el reporte "Ventas por link"; no genera comisiones.
    */
   origen_ref?: string | null;
+  /** Fase 90: trazabilidad de devoluciones (parciales o total). */
+  devuelta_en?: string | null;
+  devuelta_por?: string | null;
+  devolucion_total?: boolean | null;
+  devuelto_total?: number | null;
+  devolucion_items?: DevolucionItemVenta[] | null;
   created_at: string;
   updated_at?: string;
+}
+
+/** Entrada de devolución guardada dentro de `ventas.devolucion_items`. */
+export interface DevolucionItemVenta {
+  clave?: string | null;
+  fecha: string;
+  autor?: string | null;
+  motivo: string;
+  venta_item_id: string;
+  producto_id?: string | null;
+  cantidad: number;
+  subtotal?: number | null;
 }
 
 export interface VentaItem {

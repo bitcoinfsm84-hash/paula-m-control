@@ -2,7 +2,7 @@
 
 import { db } from "@/db/dexie";
 import { STOCK_BAJO_UMBRAL } from "@/lib/constants";
-import { saldoCuota, TOLERANCIA_MONTO } from "@/lib/domain";
+import { saldoCuota, TOLERANCIA_MONTO, ventaSinEfecto } from "@/lib/domain";
 import { todayISO } from "@/lib/format";
 import { getActiveUserId } from "@/lib/session";
 import type { Notificacion } from "@/types/models";
@@ -61,7 +61,7 @@ async function candidatasDelMomento(): Promise<Candidata[]> {
     if (cuota.fecha_vencimiento > hoy) continue;
 
     const venta = ventasPorId.get(cuota.venta_id);
-    if (!venta || venta.estado === "cancelada") continue;
+    if (!venta || ventaSinEfecto(venta)) continue;
 
     const cliente = clientesPorId.get(venta.cliente_id);
     const nombreCliente = tituloCliente(cliente?.nombre);

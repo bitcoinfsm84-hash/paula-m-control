@@ -800,3 +800,26 @@ test("la Fase 89 elimina el plazo 120 y agrega el catálogo de plazos", () => {
   assert.match(plano, /'plazos', \(/);
   assert.match(plano, /notify pgrst, 'reload schema'/);
 });
+
+test("la migración 90 es idéntica al SQL del editor", () => {
+  assert.equal(
+    leer("supabase/migrations/20270135000000_devoluciones_ventas.sql").trim(),
+    leer("supabase/sql/fase90-devoluciones-ventas.sql").trim(),
+  );
+});
+
+test("la Fase 90 devuelve stock y audita sin borrar ventas", () => {
+  const sql = leer("supabase/sql/fase90-devoluciones-ventas.sql");
+  const plano = sql.toLowerCase().replace(/\s+/g, " ");
+
+  assert.match(plano, /add column if not exists devuelta_en timestamptz/);
+  assert.match(plano, /add column if not exists devolucion_items jsonb/);
+  assert.match(plano, /create or replace function public\.registrar_devolucion/);
+  assert.match(plano, /security definer/);
+  assert.match(plano, /stock_actual = p\.stock_actual \+ v_cantidad/);
+  assert.match(plano, /insert into public\.audit_log/);
+  assert.match(plano, /grant execute on function public\.registrar_devolucion/);
+  assert.doesNotMatch(plano, /delete from public\.ventas|truncate/i);
+  assert.doesNotMatch(plano, /oculto\s*=|activo\s*=/);
+  assert.match(plano, /notify pgrst, 'reload schema'/);
+});

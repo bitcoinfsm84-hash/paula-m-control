@@ -19,6 +19,16 @@ import type {
 /** Diferencia mínima para considerar una cuota saldada (pesos con centavos). */
 export const TOLERANCIA_MONTO = 0.01;
 
+/**
+ * ¿La venta ya no cuenta para cartera/radar? Cancelada o devuelta por completo.
+ * Las devoluciones parciales siguen contando por el saldo pendiente.
+ */
+export function ventaSinEfecto(
+  venta: Pick<Venta, "estado"> | null | undefined,
+): boolean {
+  return venta?.estado === "cancelada" || venta?.estado === "devuelta";
+}
+
 export type EstadoEfectivoCuota =
   | "pagada"
   | "parcial"
@@ -434,7 +444,7 @@ export function calcularRadar(entrada: EntradaRadar): RadarDelDia {
 
   for (const cuota of cuotas) {
     const venta = ventaPorId.get(cuota.venta_id);
-    if (venta?.estado === "cancelada") continue;
+    if (ventaSinEfecto(venta)) continue;
 
     const saldo = saldoCuota(cuota);
     if (saldo <= TOLERANCIA_MONTO) continue;
