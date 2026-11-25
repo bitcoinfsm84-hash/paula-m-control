@@ -37,6 +37,7 @@ import { GastosProveedores } from "@/components/admin/gastos-proveedores";
 import { VentasPorLink } from "@/components/admin/ventas-por-link";
 import { InteresCatalogo } from "@/components/admin/interes-catalogo";
 import { GestionDuenia } from "@/components/admin/gestion-duenia";
+import { CerrarDiaModal } from "@/components/balance/CerrarDiaModal";
 import { actualizarNegocio } from "@/lib/negocioNube";
 import { CatalogoPublicoCard } from "@/components/cuenta/CatalogoPublicoCard";
 import { LiquidacionesRevendedoras } from "@/components/admin/liquidaciones-revendedoras";
@@ -181,6 +182,12 @@ function AdminContenido({ negocioId }: { negocioId: string | null }) {
       {seccion === "liquidaciones" ? <LiquidacionesRevendedoras /> : null}
       {seccion === "cuenta" ? <SeccionCuenta /> : null}
       {seccion === "eventos" ? <EventosAdminPanel negocioId={negocioId} /> : null}
+      
+      {/* Modal Cerrar Día */}
+      <CerrarDiaModal 
+        open={mostrarCerrarDia} 
+        onClose={() => setMostrarCerrarDia(false)}
+      />
     </div>
   );
 }
