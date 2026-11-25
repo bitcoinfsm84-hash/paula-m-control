@@ -13,6 +13,7 @@ import {
   type DatosPlaca,
   type FormatoPlaca,
 } from "@/lib/placa";
+import { registrarEventoCatalogo } from "@/lib/traficoNube";
 
 async function copiarTexto(texto: string): Promise<boolean> {
   try {
@@ -53,12 +54,15 @@ export function CompartirPlaca({
   onClose,
   datos,
   rutaCompartir,
+  negocioSlug,
 }: {
   open: boolean;
   onClose: () => void;
   datos: DatosPlaca;
   /** URL canónica relativa o absoluta (sin `vender=1`, con `ref` si aplica). */
   rutaCompartir: string;
+  /** Slug del negocio para el contador anónimo de compartidos (Fase 83). */
+  negocioSlug?: string | null;
 }) {
   const { toast } = useToast();
   const [formato, setFormato] = useState<FormatoPlaca | null>(null);
@@ -123,6 +127,7 @@ export function CompartirPlaca({
           title: datos.nombre,
           text: datos.nombre,
         });
+        void registrarEventoCatalogo(negocioSlug, "click_compartir");
         return;
       } catch {
         /* cancelado o no soportado: seguimos con el aviso */
@@ -143,6 +148,7 @@ export function CompartirPlaca({
     const ok = await copiarTexto(absoluta);
     if (ok) {
       setCopiado(true);
+      void registrarEventoCatalogo(negocioSlug, "click_compartir");
       toast({ title: "Link copiado", tone: "success" });
     } else {
       toast({
