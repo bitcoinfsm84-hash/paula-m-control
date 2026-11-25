@@ -597,3 +597,42 @@ test("la Fase 83 agrega contadores diarios y tráfico sin datos personales", () 
   );
   assert.match(plano, /notify pgrst, 'reload schema'/);
 });
+
+test("la migración 84 es idéntica al SQL del editor", () => {
+  assert.equal(
+    leer("supabase/migrations/20270130000000_solicitudes_estado.sql").trim(),
+    leer("supabase/sql/fase84-solicitudes-estado.sql").trim(),
+  );
+});
+
+test("la Fase 84 cambia estado y notas sólo con superadmin", () => {
+  const sql = leer("supabase/sql/fase84-solicitudes-estado.sql");
+  const plano = sql.toLowerCase().replace(/\s+/g, " ");
+
+  assert.match(plano, /actualizar_solicitud_acceso\(/);
+  // Guarda de rol: misma que la RPC de lectura de la Fase 75.
+  assert.match(plano, /if not public\.es_superadmin\(\)/);
+  assert.match(plano, /errcode = '42501'/);
+
+  // Validación de estados (los cuatro del check de la tabla).
+  assert.match(
+    plano,
+    /v_estado not in \('nuevo', 'contactado', 'convertido', 'descartado'\)/,
+  );
+  // Tope de notas y conservación explícita de `null`.
+  assert.match(plano, /char_length\(coalesce\(v_notas, ''\)\) > 500/);
+  assert.match(plano, /case when p_notas is null then s\.notas else v_notas end/);
+  assert.match(plano, /actualizado_en = timezone\('utc'::text, now\(\)\)/);
+
+  // Permisos: sólo authenticated puede ejecutarla; la tabla sigue cerrada.
+  assert.match(
+    plano,
+    /grant execute on function public\.actualizar_solicitud_acceso\(uuid, text, text\) to authenticated/,
+  );
+  assert.match(
+    plano,
+    /revoke all on function public\.actualizar_solicitud_acceso\(uuid, text, text\) from public/,
+  );
+  assert.doesNotMatch(plano, /grant (update|insert|delete|all) on table public\.solicitudes_acceso/);
+  assert.match(plano, /notify pgrst, 'reload schema'/);
+});

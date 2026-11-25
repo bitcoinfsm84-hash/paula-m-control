@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Inbox, MessageCircle, RefreshCw, Search } from "lucide-react";
+import { Inbox, MessageCircle, RefreshCw, Save, Search } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
@@ -9,11 +9,19 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ListSkeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import { normalizarWhatsapp } from "@/lib/catalogo";
 import { formatDateShort } from "@/lib/format";
 import {
-  listarSolicitudesAcceso,
+  ESTADOS_SOLICITUD,
+  ETIQUETA_ESTADO,
+  NOTAS_MAX,
+  notasCambiaron,
   type EstadoSolicitud,
+} from "@/lib/solicitudEstado";
+import {
+  actualizarSolicitudAcceso,
+  listarSolicitudesAcceso,
   type SolicitudAccesoAdmin,
 } from "@/lib/solicitudesAdminNube";
 import { cn } from "@/lib/utils";
@@ -21,23 +29,10 @@ import { cn } from "@/lib/utils";
 /**
  * `/superadmin/solicitudes`: leads del formulario "Empezá con tu boutique".
  *
- * Sólo lectura: la tabla se escribe por RPC y esta pantalla únicamente lista y
- * permite contactar por WhatsApp. Cambiar el estado necesita una RPC nueva.
+ * Lectura por `admin_solicitudes_acceso` y escritura por
+ * `actualizar_solicitud_acceso` (Fase 84): estado y notas internas, con
+ * actualización optimista y sin volver a listar (una escritura por acción).
  */
-
-const FILTROS: readonly EstadoSolicitud[] = [
-  "nuevo",
-  "contactado",
-  "convertido",
-  "descartado",
-] as const;
-
-const ETIQUETA_ESTADO: Record<EstadoSolicitud, string> = {
-  nuevo: "Nuevo",
-  contactado: "Contactado",
-  convertido: "Convertido",
-  descartado: "Descartado",
-};
 
 const TONO_ESTADO: Record<EstadoSolicitud, BadgeTone> = {
   nuevo: "accent",
@@ -61,6 +56,11 @@ export default function SolicitudesPage() {
   const [filtro, setFiltro] = useState<EstadoSolicitud | "todas">("todas");
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [guardandoId, setGuardandoId] = useState<string | null>(null);
+  const [borradoresNotas, setBorradoresNotas] = useState<Record<string, string>>(
+    {},
+  );
+  const { toast } = useToast();
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -82,6 +82,79 @@ export default function SolicitudesPage() {
   useEffect(() => {
     void cargar();
   }, [cargar]);
+
+  const actualizarLocal = useCallback(
+    (id: string, cambios: Partial<Pick<SolicitudAccesoAdmin, "estado" | "notas">>) => {
+      setSolicitudes((previas) =>
+        previas.map((solicitud) =>
+          solicitud.id === id ? { ...solicitud, ...cambios } : solicitud,
+        ),
+      );
+    },
+    [],
+  );
+
+  /** Cambia el estado con actualización optimista y revierte si falla. */
+  const cambiarEstado = useCallback(
+    async (solicitud: SolicitudAccesoAdmin, estado: EstadoSolicitud) => {
+      if (solicitud.estado === estado || guardandoId) return;
+      const previo = solicitud.estado;
+
+      actualizarLocal(solicitud.id, { estado });
+      setGuardandoId(solicitud.id);
+      const resultado = await actualizarSolicitudAcceso(solicitud.id, { estado });
+      setGuardandoId(null);
+
+      if (!resultado.ok) {
+        actualizarLocal(solicitud.id, { estado: previo });
+        toast({
+          title: "No pudimos cambiar el estado",
+          description: resultado.error,
+          tone: "error",
+        });
+        return;
+      }
+      actualizarLocal(solicitud.id, { estado: resultado.estado });
+    },
+    [actualizarLocal, guardandoId, toast],
+  );
+
+  /** Guarda las notas internas (una escritura por click). */
+  const guardarNotas = useCallback(
+    async (solicitud: SolicitudAccesoAdmin) => {
+      if (guardandoId) return;
+      const borrador = borradoresNotas[solicitud.id] ?? solicitud.notas ?? "";
+      if (!notasCambiaron(solicitud.notas, borrador)) return;
+
+      setGuardandoId(solicitud.id);
+      const resultado = await actualizarSolicitudAcceso(solicitud.id, {
+        notas: borrador,
+      });
+      setGuardandoId(null);
+
+      if (!resultado.ok) {
+        toast({
+          title: "No pudimos guardar la nota",
+          description: resultado.error,
+          tone: "error",
+        });
+        return;
+      }
+
+      actualizarLocal(solicitud.id, { notas: resultado.notas });
+      setBorradoresNotas((previos) => {
+        const siguiente = { ...previos };
+        delete siguiente[solicitud.id];
+        return siguiente;
+      });
+      toast({
+        title: "Nota guardada",
+        description: `Solicitud de ${solicitud.nombre}.`,
+        tone: "success",
+      });
+    },
+    [actualizarLocal, borradoresNotas, guardandoId, toast],
+  );
 
   const conteos = useMemo(() => {
     const base: Record<EstadoSolicitud | "todas", number> = {
@@ -113,7 +186,7 @@ export default function SolicitudesPage() {
       <PageHeader
         eyebrow="Superadmin / Solicitudes"
         title="Solicitudes de acceso"
-        subtitle="Leads del formulario “Empezá con tu boutique”. Se leen de la nube; esta pantalla no los modifica."
+        subtitle="Leads del formulario “Empezá con tu boutique”. Cambiá el estado y guardá notas internas; el lead no ve estos datos."
         action={
           <Button
             variant="outline"
@@ -150,7 +223,7 @@ export default function SolicitudesPage() {
             role="group"
             aria-label="Filtrar solicitudes"
           >
-            {(["todas", ...FILTROS] as const).map((valor) => {
+            {(["todas", ...ESTADOS_SOLICITUD] as const).map((valor) => {
               const activo = filtro === valor;
               return (
                 <button
@@ -279,6 +352,84 @@ export default function SolicitudesPage() {
                     <MessageCircle aria-hidden="true" className="h-3.5 w-3.5" />
                     Escribir
                   </a>
+                </div>
+
+                <div className="mt-3 border-t border-line pt-3">
+                  <p className="text-[10px] uppercase tracking-[0.12em] text-ink-3">
+                    Estado
+                  </p>
+                  <div
+                    className="mt-1.5 flex flex-wrap gap-1.5"
+                    role="group"
+                    aria-label={`Estado de ${solicitud.nombre}`}
+                  >
+                    {ESTADOS_SOLICITUD.map((estado) => {
+                      const activo = solicitud.estado === estado;
+                      return (
+                        <button
+                          key={estado}
+                          type="button"
+                          aria-pressed={activo}
+                          disabled={guardandoId === solicitud.id}
+                          onClick={() => void cambiarEstado(solicitud, estado)}
+                          className={cn(
+                            "inline-flex min-h-[32px] items-center rounded-full border px-3 text-xs font-semibold transition disabled:opacity-60",
+                            activo
+                              ? "border-ink bg-ink text-paper"
+                              : "border-line bg-surface text-ink-2 hover:bg-surface-2",
+                          )}
+                        >
+                          {ETIQUETA_ESTADO[estado]}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <label
+                    htmlFor={`notas-${solicitud.id}`}
+                    className="mt-3 block text-[10px] uppercase tracking-[0.12em] text-ink-3"
+                  >
+                    Notas internas
+                  </label>
+                  <textarea
+                    id={`notas-${solicitud.id}`}
+                    value={
+                      borradoresNotas[solicitud.id] ?? solicitud.notas ?? ""
+                    }
+                    onChange={(evento) =>
+                      setBorradoresNotas((previos) => ({
+                        ...previos,
+                        [solicitud.id]: evento.target.value,
+                      }))
+                    }
+                    maxLength={NOTAS_MAX}
+                    rows={2}
+                    placeholder="Ej: pidió demo para el jueves"
+                    className="focus-ring mt-1 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-3"
+                  />
+                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-ink-3">
+                      {(borradoresNotas[solicitud.id] ?? solicitud.notas ?? "")
+                        .length}
+                      /{NOTAS_MAX}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={
+                        guardandoId === solicitud.id ||
+                        !notasCambiaron(
+                          solicitud.notas,
+                          borradoresNotas[solicitud.id] ?? solicitud.notas ?? "",
+                        )
+                      }
+                      loading={guardandoId === solicitud.id}
+                      onClick={() => void guardarNotas(solicitud)}
+                      iconLeft={<Save className="h-4 w-4" />}
+                    >
+                      Guardar nota
+                    </Button>
+                  </div>
                 </div>
               </Card>
             );
