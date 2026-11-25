@@ -142,10 +142,10 @@ export function productosDemo(): ProductoCatalogo[] {
  */
 export function escenariosDemo(fechaISO: string): EscenarioDemo[] {
   return [
-    { id: "semana", fechaISO, nota: "Escenario de hoy", etiqueta: "Semana" },
     { id: "navidad", fechaISO: "2026-12-15", nota: "15 días antes de Navidad", etiqueta: "Navidad" },
     { id: "dia-madre", fechaISO: "2027-10-09", nota: "Día de la Madre 2027", etiqueta: "Día de la Madre" },
     { id: "reyes", fechaISO: "2027-01-04", nota: "Reyes Magos 2027", etiqueta: "Reyes Magos" },
+    { id: "semana", fechaISO, nota: "Escenario de hoy", etiqueta: "Semana" },
   ];
 }
 
@@ -209,12 +209,17 @@ export function catalogoDemo(params: {
   const etiquetaIntencion = detectarEtiquetaIntencion(texto, ocasionEtiqueta);
   const idOcasionIntencion = etiquetaAIdOcasion(etiquetaIntencion);
   
-  // Si hay intención de ocasión, filtrar por esa ocasión
+  // Si hay intención de ocasión detectada, filtrar SOLO por esa ocasión
+  // (evitamos filtrar por texto literal que no coincidiría con ningún producto)
   const productosBase = idOcasionIntencion 
     ? productos.filter(p => (p.etiquetas ?? []).includes(`ocasion:${idOcasionIntencion}`))
     : productos;
   
-  const visibles = filtrarProductosDemo(texto, categoria, filtro, preferencias, productosBase);
+  // Cuando hay intención de ocasión, ignorar el filtro por texto
+  // ya que el texto de búsqueda puede ser genérico ("un regalo para mamá")
+  const textoForFilter = texto && !idOcasionIntencion ? texto : "";
+  
+  const visibles = filtrarProductosDemo(textoForFilter, categoria, filtro, preferencias, productosBase);
   const categorias = obtenerCategoriasProductos(productos);
   const conteos = contarPorFiltro(ocasionEtiqueta);
   const destacados = obtenerDestacados(visibles, ocasionEtiqueta);
@@ -365,4 +370,4 @@ export function catalogoDemo(params: {
 }
 
 // Re-export from demoData for backward compatibility
-export { DEMO_NEGOCIO, DEMO_VENDEDORA, DEMO_DUENA, DEMO_PROMO, DEMO_VENTAS, DEMO_CAJA } from "./demoData";
+export { DEMO_NEGOCIO, DEMO_VENDEDORA, DEMO_DUENA, DEMO_PROMO, DEMO_VENTAS, DEMO_CAJA } from "./demoData.ts";
