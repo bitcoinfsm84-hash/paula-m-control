@@ -823,3 +823,32 @@ test("la Fase 90 devuelve stock y audita sin borrar ventas", () => {
   assert.doesNotMatch(plano, /oculto\s*=|activo\s*=/);
   assert.match(plano, /notify pgrst, 'reload schema'/);
 });
+
+test("la migración 92 es idéntica al SQL del editor", () => {
+  assert.equal(
+    leer("supabase/migrations/20270137000000_tenencia_revendedoras.sql").trim(),
+    leer("supabase/sql/fase92-tenencia-revendedoras.sql").trim(),
+  );
+});
+
+test("la Fase 92 crea tenencia por revendedora sin tocar el stock total", () => {
+  const sql = leer("supabase/sql/fase92-tenencia-revendedoras.sql");
+  const plano = sql.toLowerCase().replace(/\s+/g, " ");
+
+  assert.match(plano, /create table if not exists public\.tenencia_movimientos/);
+  assert.match(plano, /create table if not exists public\.tenencia_saldos/);
+  assert.match(plano, /enable row level security/);
+  assert.match(
+    plano,
+    /revoke all on table public\.tenencia_movimientos from anon, authenticated/,
+  );
+  assert.match(plano, /create trigger trg_tenencia_venta_item/);
+  assert.match(plano, /after insert on public\.venta_items/);
+  assert.match(plano, /create or replace function public\.asignar_tenencia/);
+  assert.match(plano, /create or replace function public\.devolver_tenencia/);
+  assert.match(plano, /create or replace function public\.admin_tenencias/);
+  assert.match(plano, /security definer/);
+  // El trigger descuenta tenencia, nunca el stock total.
+  assert.doesNotMatch(plano, /update public\.productos/);
+  assert.match(plano, /notify pgrst, 'reload schema'/);
+});

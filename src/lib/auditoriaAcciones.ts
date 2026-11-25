@@ -26,6 +26,8 @@ export const ACCIONES_AUDITORIA: ReadonlyArray<{
   { value: "lead_convertido", label: "Lead convertido" },
   { value: "venta_devuelta", label: "Venta devuelta" },
   { value: "venta_devuelta_parcial", label: "Devolución parcial de venta" },
+  { value: "tenencia_entrega", label: "Entrega de tenencia" },
+  { value: "tenencia_devolucion", label: "Devolución de tenencia" },
   { value: "cuenta_rol", label: "Cambio de rol" },
   { value: "cuenta_app", label: "Cambio de app" },
   { value: "cuenta_alta", label: "Alta de cuenta" },
@@ -55,6 +57,7 @@ export function tonoAccion(accion: string): TonoAccion {
     accion.startsWith("cuenta_app") ||
     accion.startsWith("miembro_") ||
     accion.startsWith("venta_devuelta") ||
+    accion.startsWith("tenencia_") ||
     accion === "negocio_moneda"
   ) {
     return "amber";
