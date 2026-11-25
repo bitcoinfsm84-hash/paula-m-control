@@ -209,12 +209,12 @@ export function DemoProductForm({
       }
     }
 
-    const payload = {
+    const payload: DemoProductoForm = {
       ...formData,
       imagen: galeria[0] ?? "",
       imagenes: galeria.length > 1 ? galeria : undefined,
-      modoCuotas: conCuotas ? "cuotas" : "contado",
-      montoCuota: conCuotas ? formData.precioCuotas : null,
+      modoCuotas: conCuotas ? ("cuotas" as const) : ("contado" as const),
+      montoCuota: conCuotas ? formData.precioCuotas ?? null : null,
       foto_estado: fotoEstado,
       foto_actualizada_en: fotoEstado ? new Date().toISOString() : undefined,
     };
@@ -414,7 +414,7 @@ export function DemoProductForm({
               <div className="col-span-2">
                 <label className="text-xs font-medium text-ink-2">Total en cuotas</label>
                 <div className="rounded-md border border-line bg-surface px-3 py-2 text-sm font-mono">
-                  {totalCuotas ? `${formData.cantidadCuotas} x $${formData.precioCuotas.toLocaleString()} = $${totalCuotas.toLocaleString()}` : "Completá monto y cuotas"}
+                  {totalCuotas && formData.precioCuotas ? `${formData.cantidadCuotas} x $${formData.precioCuotas.toLocaleString()} = $${totalCuotas.toLocaleString()}` : "Completá monto y cuotas"}
                 </div>
               </div>
             </div>
