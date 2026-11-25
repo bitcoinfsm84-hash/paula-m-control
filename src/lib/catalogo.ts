@@ -619,7 +619,7 @@ export function mensajeCompraProducto(
 
   // B3: link directo para que la dueña/revendedora cargue la venta.
   const venta = String(urlVentaLink ?? "").trim();
-  return venta ? `${conInterna}\n\nPara cargar la venta: ${venta}` : conInterna;
+  return conInterna;
 }
 
 /** Link de WhatsApp para cerrar la compra desde la ficha pública. */
