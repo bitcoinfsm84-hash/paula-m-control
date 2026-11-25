@@ -11,9 +11,11 @@ import {
   MESES_POR_DURACION,
   descuentoPeriodo,
   etiquetaDuracion,
+  precioPeriodo,
   type DuracionPlan,
   type PlanComercial,
 } from "@/lib/planesComerciales";
+import { usdDesdeArs } from "@/lib/preciosPlan";
 import {
   MONEDAS,
   convertirDesdeUsd,
@@ -126,23 +128,33 @@ export function PlanesLanding({
         {planes.map((plan) => {
           const meses = MESES_POR_DURACION[duracion];
           const descuento = descuentoPeriodo(plan, duracion);
-          // Fase 86: base de referencia en USD. El precio del período sale de
-          // `precioUsdRef` con los descuentos vigentes; ARS se convierte con el
-          // dólar blue y LATAM con unidades por USD.
-          const usdMes = Math.max(1, plan.precioUsdRef);
-          const usdPeriodo = usdMes * meses * (1 - descuento);
+          // Fase 89: la verdad es el ARS guardado (base USD × blue al editar).
+          // El USD se deriva con el blue vigente, así el panel y la landing
+          // muestran el mismo número. Sin cotización se usa la referencia.
+          const arsPeriodo = precioPeriodo(plan, duracion);
+          const arsPorMes = arsPeriodo / meses;
+          const usdPeriodo = cotizacion.stale
+            ? Math.max(1, plan.precioUsdRef) * meses * (1 - descuento)
+            : usdDesdeArs(arsPeriodo, tasas);
           const usdPorMes = usdPeriodo / meses;
           // Fase 86 (patrón de referencia): el precio principal SIEMPRE en USD
           // y debajo la equivalencia en la moneda elegida.
           const precioUsdMostrado = formatearMoneda(usdPeriodo, "USD");
-          const equivalente = formatearMoneda(
-            convertirDesdeUsd(usdPeriodo, moneda, tasas),
-            moneda,
-          );
-          const equivalentePorMes = formatearMoneda(
-            convertirDesdeUsd(usdPorMes, moneda, tasas),
-            moneda,
-          );
+          // En ARS se muestra el importe exacto de la base (sin ida y vuelta).
+          const equivalente =
+            moneda === "ARS"
+              ? formatearMoneda(arsPeriodo, "ARS")
+              : formatearMoneda(
+                  convertirDesdeUsd(usdPeriodo, moneda, tasas),
+                  moneda,
+                );
+          const equivalentePorMes =
+            moneda === "ARS"
+              ? formatearMoneda(arsPorMes, "ARS")
+              : formatearMoneda(
+                  convertirDesdeUsd(usdPorMes, moneda, tasas),
+                  moneda,
+                );
 
           return (
             <article

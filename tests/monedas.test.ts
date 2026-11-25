@@ -20,6 +20,7 @@ import {
   simboloMoneda,
   unidadesPorUsd,
 } from "../src/lib/monedas.ts";
+import { arsDesdeUsd, usdDesdeArs } from "../src/lib/preciosPlan.ts";
 import { precioCatalogo } from "../src/lib/catalogo.ts";
 
 /**
@@ -164,6 +165,25 @@ test("patrón de referencia: principal en USD y equivalencia debajo", () => {
   assert.equal(convertirDesdeUsd(20, "ARS", { arsPorUsd: BLUE }), 24000);
   assert.equal(convertirDesdeUsd(20, "MXN"), 370);
   assert.equal(formatearMoneda(24000, "ARS").startsWith("$"), true);
+});
+
+test("coherencia USD ⇄ ARS del panel (base comercial en USD)", () => {
+  // Fase 89: el editor trabaja en USD y guarda el ARS al blue vigente, así la
+  // landing y el panel muestran el mismo precio.
+  const ars = arsDesdeUsd(20, { arsPorUsd: BLUE });
+  assert.equal(ars, 24_000);
+  assert.equal(convertirDesdeUsd(usdDesdeArs(ars, { arsPorUsd: BLUE }), "ARS", {
+    arsPorUsd: BLUE,
+  }), ars);
+
+  // El ARS guardado también se puede leer como USD con la misma tasa.
+  assert.equal(
+    Math.round(usdDesdeArs(24_000, { arsPorUsd: BLUE }) * 100) / 100,
+    20,
+  );
+
+  // Sin cotización, la conversión cae al fallback determinista.
+  assert.equal(arsDesdeUsd(20, { arsPorUsd: null }), 20 * ARS_POR_USD_FALLBACK);
 });
 
 test("etiquetas, símbolos y tasas por moneda", () => {

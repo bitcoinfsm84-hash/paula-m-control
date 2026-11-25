@@ -10,12 +10,16 @@ import { Field, Input } from "@/components/ui/input";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { formatearArs, type PlanSuscripcion } from "@/lib/suscripcion";
+import { formatearMoneda } from "@/lib/monedas";
 import {
-  convertirDesdeArs,
-  formatearMoneda,
-} from "@/lib/monedas";
+  arsDesdeUsd,
+  cotizacionConvertible,
+  equivalenciasDeUsd,
+  usdDesdeArs,
+} from "@/lib/preciosPlan";
+import { MONEDAS_TASAS } from "@/lib/cotizacion";
 import { actualizarPlan, crearPlan } from "@/lib/suscripcionNube";
-import { useCotizacionBlue } from "@/components/cotizacion/use-cotizacion-blue";
+import { useCotizacionPanel } from "@/components/cotizacion/use-cotizacion-panel";
 import { EstadoTasas } from "@/components/cotizacion/estado-tasas";
 import { AvisoErrorCarga, AvisoSqlFase4 } from "./avisos";
 import { mensajeErrorPlan, validarPlanFormulario } from "./panelHelpers";
@@ -23,13 +27,15 @@ import { mensajeErrorPlan, validarPlanFormulario } from "./panelHelpers";
 /**
  * Bloque "Planes" del panel de suscripciones: alta, edición y pausa.
  *
- * El precio es mensual en ARS y los límites nunca pueden ser negativos: la
- * validación se hace acá (mensaje claro) y la base vuelve a validar.
+ * El precio comercial se edita en **USD** y se guarda en ARS con el dólar blue
+ * vigente (`planes.precio_usd` sigue conteniendo ARS). Los límites nunca pueden
+ * ser negativos: la validación se hace acá y la base vuelve a validar.
  */
 
 interface FormularioPlan {
   id: string | null;
   nombre: string;
+  /** Precio mensual en USD (se convierte a ARS al guardar). */
   precioUsd: string;
   limiteEmpleados: string;
   limiteRevendedores: string;
@@ -39,7 +45,7 @@ interface FormularioPlan {
 const FORM_VACIO: FormularioPlan = {
   id: null,
   nombre: "",
-  precioUsd: "50000",
+  precioUsd: "50",
   limiteEmpleados: "1",
   limiteRevendedores: "2",
   diasDuracion: "30",
@@ -64,12 +70,28 @@ export function PlanesCard({
   onRecargar,
 }: PlanesCardProps) {
   const { toast } = useToast();
-  const { cotizacion } = useCotizacionBlue();
+  const {
+    cotizacion,
+    tasas,
+    simulado,
+    cargando: cargandoCotizacion,
+  } = useCotizacionPanel();
+  /** ¿Podemos convertir USD ⇄ ARS con la cotización actual? */
+  const cotizacionLista = cotizacionConvertible(cotizacion);
   const [formulario, setFormulario] = useState<FormularioPlan | null>(null);
   const [errorForm, setErrorForm] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [alternando, setAlternando] = useState<string | null>(null);
   const [eliminando, setEliminando] = useState<string | null>(null);
+
+  /** Equivalencias del precio que se está tipeando (en USD). */
+  const usdFormulario = Number(
+    String(formulario?.precioUsd ?? "").replace(",", "."),
+  );
+  const equivalenciasFormulario =
+    Number.isFinite(usdFormulario) && usdFormulario > 0
+      ? equivalenciasDeUsd(usdFormulario, tasas)
+      : null;
 
   const abrirNuevo = () => {
     setErrorForm(null);
@@ -78,10 +100,11 @@ export function PlanesCard({
 
   const abrirEdicion = (plan: PlanSuscripcion) => {
     setErrorForm(null);
+    const usd = Math.round(usdDesdeArs(plan.precioUsd, tasas) * 100) / 100;
     setFormulario({
       id: plan.id,
       nombre: plan.nombre,
-      precioUsd: String(plan.precioUsd),
+      precioUsd: String(usd),
       limiteEmpleados: String(plan.limiteEmpleados),
       limiteRevendedores: String(plan.limiteRevendedores),
       diasDuracion: String(plan.diasDuracion),
@@ -104,7 +127,26 @@ export function PlanesCard({
     evento.preventDefault();
     if (!formulario) return;
 
-    const validado = validarPlanFormulario(formulario);
+    if (!cotizacionLista) {
+      setErrorForm(
+        "Necesitamos el dólar blue para convertir el precio a ARS. Actualizá la cotización en el panel de Cotizaciones.",
+      );
+      return;
+    }
+
+    if (simulado) {
+      setErrorForm(
+        "Hay un blue simulado activo. Quitá la simulación en Cotizaciones para guardar valores reales.",
+      );
+      return;
+    }
+
+    // El formulario está en USD: se guarda el ARS equivalente al blue vigente.
+    const usd = Number(String(formulario.precioUsd).replace(",", "."));
+    const validado = validarPlanFormulario({
+      ...formulario,
+      precioUsd: arsDesdeUsd(usd, tasas),
+    });
     if (!validado.ok || !validado.plan) {
       setErrorForm(validado.error ?? "Revisá los datos del plan.");
       return;
@@ -223,8 +265,8 @@ export function PlanesCard({
           <div className="min-w-0">
             <h2 className="font-display text-h2 text-ink">Planes</h2>
             <p className="mt-0.5 text-sm text-ink-3">
-              Precio de cobro en ARS; la base USD es de referencia para PayPal
-              o transferencia internacional.
+              Precio comercial en USD; se guarda el ARS equivalente al dólar
+              blue y ese es el importe que cobra la landing.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -249,6 +291,22 @@ export function PlanesCard({
             </Button>
           </div>
         </div>
+
+        {!sinSql && (!cotizacionLista || simulado) ? (
+          <p className="flex items-start gap-2 rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink-2">
+            <AlertTriangle
+              aria-hidden="true"
+              className="mt-0.5 h-4 w-4 shrink-0 text-amber"
+            />
+            <span>
+              {simulado
+                ? "Hay un blue simulado activo: los importes son de prueba y no se puede guardar. Quitá la simulación en Cotizaciones."
+                : cargandoCotizacion
+                  ? "Leyendo la cotización del dólar blue…"
+                  : "No tenemos el dólar blue: no se puede convertir el precio a ARS. Actualizá la cotización en Cotizaciones."}
+            </span>
+          </p>
+        ) : null}
 
         {sinSql ? (
           <AvisoSqlFase4 detalle="Mientras tanto no se pueden crear ni editar planes." />
@@ -294,7 +352,7 @@ export function PlanesCard({
                     />
                   </Field>
 
-                  <Field label="Precio mensual (ARS)" htmlFor="plan-precio">
+                  <Field label="Precio mensual (USD)" htmlFor="plan-precio">
                     <Input
                       id="plan-precio"
                       type="number"
@@ -305,19 +363,28 @@ export function PlanesCard({
                       onChange={(evento) =>
                         cambiarCampo("precioUsd", evento.target.value)
                       }
-                      placeholder="7"
+                      placeholder="50"
                     />
                     <p className="mt-1 text-xs text-ink-3">
-                      Base USD (blue) ≈{" "}
-                      {formatearMoneda(
-                        convertirDesdeArs(
-                          Number(formulario.precioUsd) || 0,
-                          "USD",
-                          { arsPorUsd: cotizacion.arsPorUsd, unidadesPorUsd: cotizacion.tasas },
-                        ),
-                        "USD",
-                      )}{" "}
-                      · no es el precio de cobro
+                      {equivalenciasFormulario ? (
+                        <>
+                          Se guarda como{" "}
+                          <strong className="font-semibold text-ink-2">
+                            {formatearMoneda(equivalenciasFormulario.ARS, "ARS")}
+                          </strong>{" "}
+                          (blue{" "}
+                          {formatearMoneda(cotizacion.arsPorUsd, "ARS")})
+                          {MONEDAS_TASAS.map(
+                            (moneda) =>
+                              ` · ${formatearMoneda(
+                                equivalenciasFormulario[moneda],
+                                moneda,
+                              )}`,
+                          ).join("")}
+                        </>
+                      ) : (
+                        "Sin cotización no se puede calcular el ARS."
+                      )}
                     </p>
                   </Field>
 
@@ -432,7 +499,11 @@ export function PlanesCard({
                           <span className="font-semibold text-ink">
                             {formatearArs(plan.precioUsd)}
                           </span>{" "}
-                          / mes · {plan.diasDuracion} días
+                          / mes ·{" "}
+                          <span className="text-ink-3">
+                            ≈ {formatearMoneda(usdDesdeArs(plan.precioUsd, tasas), "USD")} al blue
+                          </span>{" "}
+                          · {plan.diasDuracion} días
                         </p>
                         <p className="text-sm text-ink-3">
                           {plan.limiteEmpleados} empleadas ·{" "}

@@ -8,7 +8,17 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { EstadoTasas } from "@/components/cotizacion/estado-tasas";
+import { useCotizacionPanel } from "@/components/cotizacion/use-cotizacion-panel";
 import { formatMoney } from "@/lib/format";
+import { formatearMoneda } from "@/lib/monedas";
+import { MONEDAS_TASAS } from "@/lib/cotizacion";
+import {
+  arsDesdeUsd,
+  cotizacionConvertible,
+  equivalenciasDeUsd,
+  usdDesdeArs,
+} from "@/lib/preciosPlan";
 import {
   DESCUENTO_POR_DURACION,
   DURACIONES_PLAN,
@@ -32,8 +42,42 @@ interface FilaPeriodo {
 }
 
 interface EditorPlan {
+  /** Precio mensual en ARS: es lo que se guarda y lo que ve la landing. */
   base: string;
+  /** Texto crudo mientras se edita en USD (para no pelear con el cursor). */
+  baseUsd?: string;
   filas: Record<string, FilaPeriodo>;
+}
+
+/** Base de edición elegida (se recuerda en el dispositivo). */
+type ModoBase = "usd" | "ars";
+
+const CLAVE_MODO_BASE = "pm:sa:planes:base";
+
+function leerModoBase(): ModoBase {
+  if (typeof window === "undefined") return "usd";
+  try {
+    return window.localStorage.getItem(CLAVE_MODO_BASE) === "ars" ? "ars" : "usd";
+  } catch {
+    return "usd";
+  }
+}
+
+function guardarModoBase(modo: ModoBase): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(CLAVE_MODO_BASE, modo);
+  } catch {
+    /* storage bloqueado */
+  }
+}
+
+/** ARS → texto USD sin ceros de más (para el input). */
+function textoUsd(ars: string, arsPorUsd: number): string {
+  const valor = Number(ars);
+  if (!Number.isFinite(valor) || valor <= 0) return "";
+  const usd = valor / (arsPorUsd > 0 ? arsPorUsd : 1);
+  return String(Math.round(usd * 100) / 100);
 }
 
 function precioCalculado(
@@ -97,6 +141,8 @@ function editorDesde(plan: PeriodosPlanAdmin): EditorPlan {
  */
 export function PeriodosCard() {
   const { toast } = useToast();
+  const { cotizacion, tasas, simulado, cargando: cargandoCotizacion } =
+    useCotizacionPanel();
   const [planes, setPlanes] = useState<PeriodosPlanAdmin[]>([]);
   const [editores, setEditores] = useState<Record<string, EditorPlan>>({});
   const [cargando, setCargando] = useState(true);
@@ -104,6 +150,28 @@ export function PeriodosCard() {
   const [guardadoExitoso, setGuardadoExitoso] = useState<string | null>(null);
   const [sinSql, setSinSql] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Base de edición: USD (referencia comercial) o ARS (como se guarda). */
+  const [modoBase, setModoBase] = useState<ModoBase>("usd");
+  /** Si la cotización no sirve, en modo USD no se puede guardar. */
+  const cotizacionLista = cotizacionConvertible(cotizacion);
+
+  useEffect(() => {
+    setModoBase(leerModoBase());
+  }, []);
+
+  const cambiarModoBase = (modo: ModoBase) => {
+    setModoBase(modo);
+    guardarModoBase(modo);
+    // Al volver a USD, el valor se recalcula desde el ARS (descarta el buffer).
+    setEditores((actual) =>
+      Object.fromEntries(
+        Object.entries(actual).map(([planId, editor]) => [
+          planId,
+          { ...editor, baseUsd: undefined },
+        ]),
+      ),
+    );
+  };
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -181,7 +249,41 @@ export function PeriodosCard() {
         };
       }
 
-      return { ...actual, [planId]: { base: valor, filas } };
+      return { ...actual, [planId]: { base: valor, baseUsd: undefined, filas } };
+    });
+  };
+
+  /**
+   * Edición en USD: el ARS se calcula con el blue vigente y es lo que se
+   * guarda. Se conserva el texto crudo para que el cursor no salte.
+   */
+  const cambiarBaseUsd = (planId: string, valor: string) => {
+    setEditores((actual) => {
+      const editor = actual[planId];
+      if (!editor) return actual;
+
+      const usd = Number(String(valor).replace(",", "."));
+      const valido = Number.isFinite(usd) && usd > 0;
+      const ars = valido ? arsDesdeUsd(usd, tasas) : 0;
+      const filas = { ...editor.filas };
+
+      if (valido) {
+        for (const dias of DURACIONES_PLAN) {
+          const fila = filas[String(dias)];
+          if (!fila || fila.manual) continue;
+          const descuento = Number(fila.descuento);
+          if (!Number.isFinite(descuento)) continue;
+          filas[String(dias)] = {
+            ...fila,
+            precio: String(precioCalculado(ars, dias, descuento)),
+          };
+        }
+      }
+
+      return {
+        ...actual,
+        [planId]: { base: valido ? String(ars) : "", baseUsd: valor, filas },
+      };
     });
   };
 
@@ -235,6 +337,25 @@ export function PeriodosCard() {
     if (plan.planId.startsWith("fallback-")) return;
     const editor = editores[plan.planId];
     if (!editor) return;
+
+    if (modoBase === "usd" && !cotizacionLista) {
+      toast({
+        title: "Falta la cotización",
+        description:
+          "Para guardar en USD necesitamos el dólar blue. Actualizá la cotización y reintentá.",
+        tone: "error",
+      });
+      return;
+    }
+
+    if (simulado) {
+      toast({
+        title: "Simulación activa",
+        description: "Quitá la simulación del blue para guardar valores reales.",
+        tone: "error",
+      });
+      return;
+    }
 
     const base = Number(editor.base);
     if (!Number.isFinite(base) || base <= 0) {
@@ -320,21 +441,74 @@ export function PeriodosCard() {
               <Badge tone="outline">{planes.length} planes</Badge>
             </div>
             <p className="mt-0.5 max-w-2xl text-sm text-ink-2">
-              Cambiá el precio mensual o el % de cada plazo y el total se
-              recalcula. Si ajustás un total a mano, queda marcado como manual
-              hasta que lo recalcules.
+              El precio comercial es en <strong className="font-semibold text-ink">USD</strong>;
+              el ARS se calcula con el dólar blue y es lo que ve la landing.
+              Cambiá el % de cada plazo y el total se recalcula. Si ajustás un
+              total a mano, queda marcado como manual hasta que lo recalcules.
             </p>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void cargar()}
-            loading={cargando}
-            iconLeft={<RefreshCw className="h-4 w-4" />}
-          >
-            Recargar
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <EstadoTasas cotizacion={cotizacion} />
+            <div
+              role="group"
+              aria-label="Base de edición del precio"
+              className="flex items-center gap-1 rounded-full border border-line p-0.5"
+            >
+              {(["usd", "ars"] as const).map((modo) => (
+                <button
+                  key={modo}
+                  type="button"
+                  aria-pressed={modoBase === modo}
+                  onClick={() => cambiarModoBase(modo)}
+                  className={cn(
+                    "inline-flex min-h-[28px] items-center rounded-full px-2.5 text-[11px] font-semibold transition",
+                    modoBase === modo
+                      ? "bg-ink text-paper"
+                      : "text-ink-2 hover:text-ink",
+                  )}
+                >
+                  {modo === "usd" ? "Base USD" : "Base ARS"}
+                </button>
+              ))}
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void cargar()}
+              loading={cargando}
+              iconLeft={<RefreshCw className="h-4 w-4" />}
+            >
+              Recargar
+            </Button>
+          </div>
         </div>
+
+        {modoBase === "usd" && !cotizacionLista && !cargandoCotizacion ? (
+          <p className="flex items-start gap-2 rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink-2">
+            <AlertTriangle
+              aria-hidden="true"
+              className="mt-0.5 h-4 w-4 shrink-0 text-amber"
+            />
+            <span>
+              No tenemos el dólar blue: se muestra la referencia nominal
+              (÷ $1.000) y no se puede guardar. Actualizá la cotización en el
+              panel de Cotizaciones.
+            </span>
+          </p>
+        ) : null}
+
+        {simulado ? (
+          <p className="flex items-start gap-2 rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink-2">
+            <AlertTriangle
+              aria-hidden="true"
+              className="mt-0.5 h-4 w-4 shrink-0 text-amber"
+            />
+            <span>
+              Estás viendo un <strong className="font-semibold">blue simulado</strong>.
+              Quitá la simulación en Cotizaciones para guardar valores reales.
+            </span>
+          </p>
+        ) : null}
 
         {sinSql ? (
           <p className="flex items-start gap-2 rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink-2">
@@ -364,6 +538,15 @@ export function PeriodosCard() {
             if (!editor) return null;
             const esFallback = plan.planId.startsWith("fallback-");
             const bloqueado = sinSql || esFallback || cargando;
+            const baseArs = Number(editor.base);
+            const equivalencias =
+              Number.isFinite(baseArs) && baseArs > 0
+                ? equivalenciasDeUsd(usdDesdeArs(baseArs, tasas), tasas)
+                : null;
+            const valorBase =
+              modoBase === "usd"
+                ? editor.baseUsd ?? textoUsd(editor.base, cotizacion.arsPorUsd)
+                : editor.base;
 
             return (
               <div
@@ -379,26 +562,39 @@ export function PeriodosCard() {
                       Precio por negocio · 1 mes base = 30 días
                     </p>
                   </div>
-                  <div className="w-full max-w-[190px]">
+                  <div className="w-full max-w-[240px]">
                     <label
                       htmlFor={`base-${plan.planId}`}
                       className="text-[11px] font-medium text-ink-2"
                     >
-                      Precio mensual base (ARS)
+                      {modoBase === "usd"
+                        ? "Precio mensual base (USD)"
+                        : "Precio mensual base (ARS)"}
                     </label>
                     <Input
                       id={`base-${plan.planId}`}
                       type="number"
                       min="1"
-                      step="1"
-                      inputMode="numeric"
-                      value={editor.base}
+                      step={modoBase === "usd" ? "0.01" : "1"}
+                      inputMode={modoBase === "usd" ? "decimal" : "numeric"}
+                      value={valorBase}
                       onChange={(evento) =>
-                        cambiarBase(plan.planId, evento.target.value)
+                        modoBase === "usd"
+                          ? cambiarBaseUsd(plan.planId, evento.target.value)
+                          : cambiarBase(plan.planId, evento.target.value)
                       }
                       disabled={bloqueado || guardando !== null}
-                      className="focus-ring h-11 w-full rounded-md border border-line bg-surface px-3 text-body text-ink placeholder:text-ink-3"
+                      className="focus-ring mt-1 h-11 w-full rounded-md border border-line bg-surface px-3 text-body text-ink placeholder:text-ink-3"
                     />
+                    {equivalencias ? (
+                      <p className="mt-1 text-[10px] leading-snug text-ink-3">
+                        ≈ {formatearMoneda(equivalencias.ARS, "ARS")} (blue)
+                        {MONEDAS_TASAS.map(
+                          (moneda) =>
+                            ` · ${formatearMoneda(equivalencias[moneda], moneda)}`,
+                        ).join("")}
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="w-full max-w-[190px]">
@@ -487,6 +683,14 @@ export function PeriodosCard() {
                             )}`}
                             className="mt-1 h-10 font-mono"
                           />
+                          <span className="mt-0.5 block text-[10px] text-ink-3">
+                            {Number.isFinite(precio) && precio > 0
+                              ? `≈ ${formatearMoneda(
+                                  usdDesdeArs(precio, tasas),
+                                  "USD",
+                                )} al blue`
+                              : "—"}
+                          </span>
                         </label>
 
                         <label className="block">
@@ -536,7 +740,11 @@ export function PeriodosCard() {
                     size="sm"
                     onClick={() => void guardar(plan)}
                     loading={guardando === plan.planId}
-                    disabled={bloqueado || guardando !== null}
+                    disabled={
+                      bloqueado ||
+                      guardando !== null ||
+                      (modoBase === "usd" && (!cotizacionLista || simulado))
+                    }
                     variant={guardadoExitoso === plan.planId ? "success" : "primary"}
                     className={cn(
                       guardadoExitoso === plan.planId

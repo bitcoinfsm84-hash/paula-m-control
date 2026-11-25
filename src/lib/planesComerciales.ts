@@ -203,7 +203,17 @@ export function pisoArs(): number {
 }
 
 /**
+ * Margen del piso: el ARS guardado puede quedar por debajo del nominal porque
+ * el precio comercial es en USD y el blue cambia. 10% de tolerancia.
+ */
+export const TOLERANCIA_PISO_ARS = 0.1;
+
+/**
  * ¿El plan respeta el piso de USD 25 y la coherencia ARS ↔ USD?
+ *
+ * El precio comercial es en **USD** y el ARS guardado se calcula con el blue
+ * vigente, así que ya no es un múltiplo fijo de $1.000: se acepta cualquier
+ * ARS por encima de la referencia nominal (con la tolerancia del piso).
  * Lo usa el test; la landing no necesita evaluarlo en runtime.
  */
 export function planCumplePiso(plan: PlanComercial): boolean {
@@ -212,7 +222,10 @@ export function planCumplePiso(plan: PlanComercial): boolean {
   }
   if (plan.precioUsdRef < PRECIO_MINIMO_USD) return false;
   if (plan.precioArs < pisoArs()) return false;
-  return plan.precioArs === plan.precioUsdRef * ARS_POR_USD_REFERENCIA;
+
+  const arsMinimo =
+    plan.precioUsdRef * ARS_POR_USD_REFERENCIA * (1 - TOLERANCIA_PISO_ARS);
+  return plan.precioArs >= arsMinimo;
 }
 
 /** Etiqueta de límites para una tarjeta: "1 empleada · 2 revendedoras". */
