@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/toast";
 import {
   MAX_CONSULTA,
   MIN_CONSULTA,
+  parametrosPlanParaVenta,
   mensajeConsultaCatalogo,
   resumenCarrito,
   validarConsulta,
@@ -124,6 +125,7 @@ export function CarritoConsulta({
       : `/catalogo/${encodeURIComponent(negocio.slug)}`;
 
   // B3: link directo con los productos y el plan para cargar la venta.
+   // B3-extended: incluye modalidad (cuotas/contado) y plan acordado.
   const linkVenta = urlVenta({
     items: items
       .filter((item) => item.cantidad > 0)
@@ -133,6 +135,9 @@ export function CarritoConsulta({
       })),
     referido,
     promo: items.some((item) => Boolean(item.producto.precio_oferta)),
+    ...(modalidad === "cuotas"
+      ? parametrosPlanParaVenta(items, modalidad)
+      : {}),
   });
 
   const mensaje = validacion.ok

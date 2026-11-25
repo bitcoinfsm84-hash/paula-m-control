@@ -127,6 +127,42 @@ export interface ResumenCarrito {
   conPlan: boolean;
 }
 
+/**
+ * Calcula los parámetros de plan para el link de venta.
+ * Devuelve null si la modalidad es "contado" o no hay plan válido.
+ *
+ * IMPORTANTE: Si hay múltiples productos con planes diferentes, usamos el plan
+ * del PRIMER producto con plan (consistente con el flujo actual de "usar el plan
+ * del primer producto que tenga uno" en la UI de carrito).
+ *
+ * @param items - Lista de items del carrito
+ * @param modalidad - "contado" o "cuotas"
+ * @returns Objeto con cuotas y monto, o null si no aplica
+ */
+export function parametrosPlanParaVenta(
+  items: readonly ItemCarrito[],
+  modalidad: ModalidadCarrito = "contado",
+): { cuotas: number; monto: number } | null {
+  if (modalidad !== "cuotas") return null;
+  const resumen = resumenCarrito(items, modalidad);
+  if (!resumen.conPlan || resumen.totalCuotas <= 0) return null;
+
+  // Buscar el primer producto con plan válido para derivar cuotas y monto
+  for (const item of items) {
+    const cantidad = item.cantidad;
+    if ( cantidad <= 0) continue;
+    const precio = preciosProducto(item.producto);
+    if (precio.cantidadCuotas && precio.cuotas && precio.valorCuota > 0) {
+      // Usamos el plan del primer producto con plan válido
+      const cuotas = Math.max(1, Math.min(48, precio.cantidadCuotas));
+      const monto = Math.round((precio.cuotas * cantidad) / cuotas * 100) / 100;
+      return { cuotas, monto };
+    }
+  }
+
+  return null;
+}
+
 /** Modalidad de la consulta (Fase 57 / P3). */
 export type ModalidadCarrito = "contado" | "cuotas";
 
