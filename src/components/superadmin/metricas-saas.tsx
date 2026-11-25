@@ -10,8 +10,11 @@ import {
   convertirDesdeArs,
   formatearMoneda,
   type Moneda,
+  type TasasConversion,
 } from "@/lib/monedas";
 import { SelectorMonedaVista, useMonedaVista } from "./moneda-vista";
+import { useCotizacionBlue } from "@/components/cotizacion/use-cotizacion-blue";
+import { EstadoTasas } from "@/components/cotizacion/estado-tasas";
 import {
   obtenerMetricasSaas,
   type MetricasSaas as MetricasSaasData,
@@ -265,10 +268,12 @@ function BarrasPlanes({
   planes,
   usaMrr,
   moneda,
+  tasas,
 }: {
   planes: PlanMetricaSaas[];
   usaMrr: boolean;
   moneda: Moneda;
+  tasas: TasasConversion;
 }) {
   if (planes.length === 0) {
     return (
@@ -306,7 +311,10 @@ function BarrasPlanes({
               </span>
               <span className="tabular text-sm font-semibold text-paper">
                 {usaMrr
-                  ? formatearMoneda(convertirDesdeArs(plan.mrrUsd, moneda), moneda)
+                  ? formatearMoneda(
+                      convertirDesdeArs(plan.mrrUsd, moneda, tasas),
+                      moneda,
+                    )
                   : formatearEntero(plan.negocios)}
               </span>
             </div>
@@ -332,9 +340,11 @@ function BarrasPlanes({
 function Contenido({
   metricas,
   moneda,
+  tasas,
 }: {
   metricas: MetricasSaasData;
   moneda: Moneda;
+  tasas: TasasConversion;
 }) {
   const usaMrr = metricas.planes.some((plan) => plan.mrrUsd > 0);
 
@@ -346,10 +356,15 @@ function Contenido({
             MRR
           </dt>
           <dd className="tabular mt-1.5 font-display text-[clamp(1.5rem,3vw,2rem)] font-semibold leading-none text-accent-soft">
-            {formatearMoneda(convertirDesdeArs(metricas.mrrUsd, moneda), moneda)}
+            {formatearMoneda(convertirDesdeArs(metricas.mrrUsd, "USD", tasas), "USD")}
           </dd>
           <dd className="mt-1.5 text-xs text-paper/60">
-            Ingreso recurrente mensual
+            {moneda === "USD"
+              ? "Ingreso recurrente mensual"
+              : `≈ ${formatearMoneda(
+                  convertirDesdeArs(metricas.mrrUsd, moneda, tasas),
+                  moneda,
+                )}`}
           </dd>
         </div>
 
@@ -403,7 +418,12 @@ function Contenido({
             {usaMrr ? "MRR por plan" : "Negocios por plan"}
           </p>
           <div className="mt-3">
-            <BarrasPlanes planes={metricas.planes} usaMrr={usaMrr} moneda={moneda} />
+            <BarrasPlanes
+              planes={metricas.planes}
+              usaMrr={usaMrr}
+              moneda={moneda}
+              tasas={tasas}
+            />
           </div>
         </div>
       </div>
@@ -443,6 +463,11 @@ export function MetricasSaas() {
   const [cargando, setCargando] = useState(true);
   const [resultado, setResultado] = useState<ResultadoMetricasSaas | null>(null);
   const [moneda, setMoneda] = useMonedaVista();
+  const { cotizacion } = useCotizacionBlue();
+  const tasas: TasasConversion = {
+    arsPorUsd: cotizacion.arsPorUsd,
+    unidadesPorUsd: cotizacion.tasas,
+  };
 
   const cargar = useCallback(
     async (avisar = false) => {
@@ -495,6 +520,7 @@ export function MetricasSaas() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <EstadoTasas cotizacion={cotizacion} tono="oscuro" />
             <SelectorMonedaVista value={moneda} onChange={setMoneda} />
             <Button
               variant="outline"
@@ -520,7 +546,7 @@ export function MetricasSaas() {
         ) : metricas && vacio ? (
           <EstadoVacio />
         ) : metricas ? (
-          <Contenido metricas={metricas} moneda={moneda} />
+          <Contenido metricas={metricas} moneda={moneda} tasas={tasas} />
         ) : (
           <EstadoError
             onReintentar={() => void cargar(true)}

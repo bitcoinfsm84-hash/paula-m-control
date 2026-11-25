@@ -55,6 +55,11 @@ export interface Acceso {
   enviosTexto?: string | null;
   /** Fase 85: moneda de trabajo del negocio (sólo formato). */
   moneda?: Moneda | null;
+  /**
+   * Fase 87: ISO en que la dueña confirmó la moneda en sus primeros pasos.
+   * `null` = pendiente; `undefined` = la base todavía no tiene la columna.
+   */
+  monedaConfirmadaEn?: string | null;
   /** Feature flags del negocio (Fase 24). */
   modulos?: ModulosAcceso | null;
   /** La membresía está activa (una baja conserva el rol pero no da acceso). */
@@ -285,6 +290,13 @@ export function deserializarAcceso(valor: string | null | undefined): Acceso | n
       temaCatalogo: normalizarTemaCatalogo(datos.temaCatalogo),
       modoCatalogo: normalizarModoCatalogo(datos.modoCatalogo),
       moneda: normalizarMoneda(datos.moneda),
+      monedaConfirmadaEn:
+        datos.monedaConfirmadaEn === undefined
+          ? undefined
+          : typeof datos.monedaConfirmadaEn === "string" &&
+              datos.monedaConfirmadaEn
+            ? datos.monedaConfirmadaEn
+            : null,
       activo: datos.activo !== false,
       fuente: "cache",
       consultadoEn:

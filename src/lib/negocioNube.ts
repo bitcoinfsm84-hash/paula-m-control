@@ -1,5 +1,5 @@
 import type { TemaCatalogo, ModoCatalogo } from "@/lib/temaCatalogo";
-import type { Moneda } from "@/lib/monedas";
+import { normalizarMoneda, type Moneda } from "@/lib/monedas";
 import {
   esEmailValido,
   limpiarSlug,
@@ -798,10 +798,26 @@ export async function cambiarMonedaNegocio(
       };
     }
 
-    const { error } = await cliente
+    // Fase 87: elegir la moneda también cuenta como confirmación. Si la
+    // columna todavía no existe, se guarda igual (degradado) y el paso de
+    // primeros pasos no se muestra porque `monedaConfirmadaEn` viene undefined.
+    const ahora = new Date().toISOString();
+    const parche = {
+      moneda,
+      moneda_confirmada_en: ahora,
+      actualizado_en: ahora,
+    };
+    let { error } = await cliente
       .from("negocios")
-      .update({ moneda, actualizado_en: new Date().toISOString() })
+      .update(parche)
       .eq("id", acceso.negocioId);
+
+    if (error && error.code === "42703" && /moneda_confirmada_en/i.test(error.message)) {
+      ({ error } = await cliente
+        .from("negocios")
+        .update({ moneda, actualizado_en: ahora })
+        .eq("id", acceso.negocioId));
+    }
 
     if (error) {
       const sinColumna =
@@ -811,6 +827,97 @@ export async function cambiarMonedaNegocio(
         motivo: sinColumna ? "sin_sql" : "error",
         error: sinColumna
           ? "Falta aplicar la Fase 85 (moneda del negocio) en la base."
+          : error.message,
+      };
+    }
+
+    return { ok: true };
+  } catch (fallo) {
+    return {
+      ok: false,
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
+/**
+ * Confirma la moneda en los primeros pasos (Fase 87).
+ *
+ * - Si la moneda cambia, reusa el bloqueo por ventas de `cambiarMonedaNegocio`.
+ * - Si es la misma (por ejemplo ARS default), sólo marca la confirmación.
+ * - Un solo UPDATE; sin chequeo de ventas cuando la moneda no cambia.
+ */
+export async function confirmarMonedaNegocio(
+  moneda: Moneda,
+): Promise<ResultadoCambiarMoneda> {
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return { ok: false, motivo: "sin_sql", error: "Supabase no está configurado." };
+  }
+
+  const sesion = await getSupabaseSessionConTiempo(6000);
+  if (!sesion?.user?.id) {
+    return { ok: false, motivo: "sin_sesion", error: "Volvé a iniciar sesión." };
+  }
+
+  const acceso = getAccesoActual();
+  if (!acceso?.negocioId) {
+    return {
+      ok: false,
+      motivo: "sin_negocio",
+      error: "Esta cuenta no tiene un negocio para configurar.",
+    };
+  }
+  if (acceso.rol !== "admin") {
+    return {
+      ok: false,
+      motivo: "sin_permiso",
+      error: "Solo la dueña puede confirmar la moneda del negocio.",
+    };
+  }
+
+  try {
+    const cambia = moneda !== normalizarMoneda(acceso.moneda);
+
+    if (cambia) {
+      const { data: ventas, error: errorVentas } = await cliente
+        .from("ventas")
+        .select("id")
+        .eq("negocio_id", acceso.negocioId)
+        .limit(1);
+
+      if (errorVentas) {
+        return { ok: false, motivo: "error", error: errorVentas.message };
+      }
+      if (Array.isArray(ventas) && ventas.length > 0) {
+        return {
+          ok: false,
+          motivo: "con_ventas",
+          error:
+            "Ya hay ventas cargadas: la moneda no se puede cambiar para no mezclar importes.",
+        };
+      }
+    }
+
+    const ahora = new Date().toISOString();
+    const { error } = await cliente
+      .from("negocios")
+      .update({
+        moneda,
+        moneda_confirmada_en: ahora,
+        actualizado_en: ahora,
+      })
+      .eq("id", acceso.negocioId);
+
+    if (error) {
+      const sinColumna =
+        error.code === "42703" || /moneda/i.test(error.message);
+      return {
+        ok: false,
+        motivo: sinColumna ? "sin_sql" : "error",
+        error: sinColumna
+          ? "Falta aplicar la Fase 87 (moneda en primeros pasos) en la base."
           : error.message,
       };
     }

@@ -11,17 +11,18 @@ import {
   MESES_POR_DURACION,
   descuentoPeriodo,
   etiquetaDuracion,
-  precioPeriodo,
   type DuracionPlan,
   type PlanComercial,
 } from "@/lib/planesComerciales";
 import {
   MONEDAS,
-  convertirDesdeArs,
+  convertirDesdeUsd,
   etiquetaMoneda,
   formatearMoneda,
   type Moneda,
 } from "@/lib/monedas";
+import { useCotizacionBlue } from "@/components/cotizacion/use-cotizacion-blue";
+import { EstadoTasas } from "@/components/cotizacion/estado-tasas";
 import { cn } from "@/lib/utils";
 
 /**
@@ -40,6 +41,11 @@ export function PlanesLanding({
 }) {
   const [duracion, setDuracion] = useState<DuracionPlan>(30);
   const [moneda, setMoneda] = useState<Moneda>("ARS");
+  const { cotizacion } = useCotizacionBlue();
+  const tasas = {
+    arsPorUsd: cotizacion.arsPorUsd,
+    unidadesPorUsd: cotizacion.tasas,
+  };
 
   return (
     <div>
@@ -93,11 +99,18 @@ export function PlanesLanding({
             </option>
           ))}
         </select>
-        {moneda !== "ARS" ? (
+        {moneda === "ARS" ? (
           <span className="text-xs text-ink-3">
-            Precio de referencia; el cobro se hace en ARS.
+            Equivalencia en ARS con dólar blue{" "}
+            {formatearMoneda(cotizacion.arsPorUsd, "ARS")} · referencia, el cobro
+            se confirma al contratar.
           </span>
-        ) : null}
+        ) : (
+          <span className="text-xs text-ink-3">
+            Equivalencia de referencia; el precio base es en USD.
+          </span>
+        )}
+        <EstadoTasas cotizacion={cotizacion} />
       </div>
 
       <div
@@ -111,18 +124,23 @@ export function PlanesLanding({
         )}
       >
         {planes.map((plan) => {
-          const precio = precioPeriodo(plan, duracion);
           const meses = MESES_POR_DURACION[duracion];
-          const porMes = Math.round(precio / meses);
           const descuento = descuentoPeriodo(plan, duracion);
-          // Fase 85: la base es ARS; la moneda elegida es una equivalencia de
-          // referencia (no se cobra en otra moneda).
-          const precioMostrado = formatearMoneda(
-            convertirDesdeArs(precio, moneda),
+          // Fase 86: base de referencia en USD. El precio del período sale de
+          // `precioUsdRef` con los descuentos vigentes; ARS se convierte con el
+          // dólar blue y LATAM con unidades por USD.
+          const usdMes = Math.max(1, plan.precioUsdRef);
+          const usdPeriodo = usdMes * meses * (1 - descuento);
+          const usdPorMes = usdPeriodo / meses;
+          // Fase 86 (patrón de referencia): el precio principal SIEMPRE en USD
+          // y debajo la equivalencia en la moneda elegida.
+          const precioUsdMostrado = formatearMoneda(usdPeriodo, "USD");
+          const equivalente = formatearMoneda(
+            convertirDesdeUsd(usdPeriodo, moneda, tasas),
             moneda,
           );
-          const porMesMostrado = formatearMoneda(
-            convertirDesdeArs(porMes, moneda),
+          const equivalentePorMes = formatearMoneda(
+            convertirDesdeUsd(usdPorMes, moneda, tasas),
             moneda,
           );
 
@@ -154,15 +172,20 @@ export function PlanesLanding({
 
               <p className="mt-4 flex flex-wrap items-baseline gap-1.5">
                 <span className="amount text-[2rem] text-ink md:text-[1.6rem] lg:text-[2rem]">
-                  {precioMostrado}
+                  {precioUsdMostrado}
                 </span>
                 <span className="text-xs text-ink-2">
                   /{duracion} días
                 </span>
               </p>
-              <p className="text-xs text-ink-2">
+              <p className="mt-0.5 text-xs font-medium text-ink-2">
+                {moneda === "USD"
+                  ? "Pago internacional o manual en USD"
+                  : `≈ ${equivalente} (${moneda})`}
+              </p>
+              <p className="text-xs text-ink-3">
                 {descuento > 0
-                  ? `Equivale a ${porMesMostrado}/mes · ${Math.round(
+                  ? `Equivale a ${equivalentePorMes}/mes · ${Math.round(
                       descuento * 100,
                     )}% off`
                   : "Precio mensual por negocio"}

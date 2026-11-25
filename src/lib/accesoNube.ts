@@ -67,6 +67,8 @@ interface RelacionNegocio {
   envios_texto?: string | null;
   /** Fase 85: moneda de trabajo del negocio (sólo formato). */
   moneda?: string | null;
+  /** Fase 87: confirmación de moneda en primeros pasos. */
+  moneda_confirmada_en?: string | null;
 }
 
 interface FilaMembresia {
@@ -199,7 +201,11 @@ async function leerMembresia(
   // todavía no tiene esas columnas, la app debe seguir resolviendo el rol, así
   // que se reintenta con cada nivel de detalle hasta quedar en el mínimo.
   // Fase 85: `moneda` entra en el nivel más completo y cae rápido si falta.
+  // Fase 87: `moneda_confirmada_en` tiene su propio nivel para no perder el
+  // resto del negocio cuando la migración todavía no está aplicada.
   const completo =
+    "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modo_catalogo, modulos, instagram_url, moneda, moneda_confirmada_en)";
+  const sinConfirmacion =
     "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modo_catalogo, modulos, instagram_url, moneda)";
   const sinMoneda =
     "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modo_catalogo, modulos, instagram_url)";
@@ -212,6 +218,9 @@ async function leerMembresia(
   const minimo = "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio)";
 
   let resultado = await consultar(completo);
+  if (resultado.error && esColumnaInexistente(resultado.error)) {
+    resultado = await consultar(sinConfirmacion);
+  }
   if (resultado.error && esColumnaInexistente(resultado.error)) {
     resultado = await consultar(sinMoneda);
   }
@@ -357,6 +366,14 @@ function accesoDesdeMembresia(
         ? negocio.envios_texto
         : null,
     moneda: normalizarMoneda(negocio?.moneda),
+    // `undefined` = columna ausente (Fase 87 sin aplicar): no mostramos el paso.
+    monedaConfirmadaEn:
+      negocio && "moneda_confirmada_en" in negocio
+        ? typeof negocio.moneda_confirmada_en === "string" &&
+          negocio.moneda_confirmada_en
+          ? negocio.moneda_confirmada_en
+          : null
+        : undefined,
     modulos: normalizarModulos(negocio?.modulos),
     activo: fila.activo !== false,
     fuente: "nube",

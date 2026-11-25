@@ -108,6 +108,11 @@ export interface NegocioAcceso {
   enviosTexto: string | null;
   /** Fase 85: moneda de trabajo del negocio (default ARS). */
   moneda: Moneda;
+  /**
+   * Fase 87: ISO en que se confirmó la moneda en primeros pasos.
+   * `null` = pendiente; `undefined` = la base todavía no tiene la columna.
+   */
+  monedaConfirmadaEn?: string | null;
   modulos: ModulosNegocio;
 }
 
@@ -123,6 +128,7 @@ function negocioDe(acceso: Acceso | null): NegocioAcceso {
     instagramUrl: acceso?.instagramUrl ?? null,
     enviosTexto: acceso?.enviosTexto ?? null,
     moneda: normalizarMoneda(acceso?.moneda),
+    monedaConfirmadaEn: acceso?.monedaConfirmadaEn,
     modulos: normalizarModulos(acceso?.modulos),
   };
 }

@@ -10,6 +10,7 @@ import { CargaInicialDatos } from "@/components/auth/CargaInicialDatos";
 import { SuscripcionProvider } from "@/components/auth/SuscripcionProvider";
 import { AvisoMultitenant } from "@/components/auth/AvisoMultitenant";
 import { MigrationNotice } from "@/components/auth/MigrationNotice";
+import { MonedaInicialGate } from "@/components/onboarding/moneda-inicial";
 import { RutaPorRol } from "@/components/auth/RutaPorRol";
 import { SessionGuard } from "@/components/auth/SessionGuard";
 import { PerfilSync } from "@/components/perfil/PerfilSync";
@@ -136,6 +137,7 @@ function ProtectedShell({ children }: AppShellProps) {
             <MigrationNotice />
             <AvisoMultitenant />
             <BannerSoporte />
+            <MonedaInicialGate />
             <RutaPorRol>{children}</RutaPorRol>
             <FooterLegal />
           </main>

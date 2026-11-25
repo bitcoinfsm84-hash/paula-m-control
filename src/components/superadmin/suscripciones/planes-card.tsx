@@ -15,6 +15,8 @@ import {
   formatearMoneda,
 } from "@/lib/monedas";
 import { actualizarPlan, crearPlan } from "@/lib/suscripcionNube";
+import { useCotizacionBlue } from "@/components/cotizacion/use-cotizacion-blue";
+import { EstadoTasas } from "@/components/cotizacion/estado-tasas";
 import { AvisoErrorCarga, AvisoSqlFase4 } from "./avisos";
 import { mensajeErrorPlan, validarPlanFormulario } from "./panelHelpers";
 
@@ -62,6 +64,7 @@ export function PlanesCard({
   onRecargar,
 }: PlanesCardProps) {
   const { toast } = useToast();
+  const { cotizacion } = useCotizacionBlue();
   const [formulario, setFormulario] = useState<FormularioPlan | null>(null);
   const [errorForm, setErrorForm] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -220,10 +223,12 @@ export function PlanesCard({
           <div className="min-w-0">
             <h2 className="font-display text-h2 text-ink">Planes</h2>
             <p className="mt-0.5 text-sm text-ink-3">
-              Precio mensual en ARS, límites de equipo y duración de cada plan.
+              Precio de cobro en ARS; la base USD es de referencia para PayPal
+              o transferencia internacional.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <EstadoTasas cotizacion={cotizacion} />
             <Button
               variant="outline"
               size="sm"
@@ -303,12 +308,16 @@ export function PlanesCard({
                       placeholder="7"
                     />
                     <p className="mt-1 text-xs text-ink-3">
-                      ≈{" "}
+                      Base USD (blue) ≈{" "}
                       {formatearMoneda(
-                        convertirDesdeArs(Number(formulario.precioUsd) || 0, "USD"),
+                        convertirDesdeArs(
+                          Number(formulario.precioUsd) || 0,
+                          "USD",
+                          { arsPorUsd: cotizacion.arsPorUsd, unidadesPorUsd: cotizacion.tasas },
+                        ),
                         "USD",
                       )}{" "}
-                      (referencia, no es el precio de cobro)
+                      · no es el precio de cobro
                     </p>
                   </Field>
 

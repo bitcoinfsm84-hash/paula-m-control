@@ -644,6 +644,31 @@ test("la migración 85 es idéntica al SQL del editor", () => {
   );
 });
 
+test("la migración 87 es idéntica al SQL del editor", () => {
+  assert.equal(
+    leer("supabase/migrations/20270132000000_moneda_onboarding.sql").trim(),
+    leer("supabase/sql/fase87-moneda-onboarding.sql").trim(),
+  );
+});
+
+test("la Fase 87 agrega la confirmación de moneda sin tocar datos", () => {
+  const sql = leer("supabase/sql/fase87-moneda-onboarding.sql");
+  const plano = sql.toLowerCase().replace(/\s+/g, " ");
+
+  assert.match(
+    plano,
+    /add column if not exists moneda_confirmada_en timestamptz/,
+  );
+  assert.match(plano, /comment on column public\.negocios\.moneda_confirmada_en/);
+  // Backfill de los negocios existentes, sin borrar ni reescribir la moneda.
+  assert.match(
+    plano,
+    /update public\.negocios set moneda_confirmada_en = coalesce\(moneda_confirmada_en, timezone\('utc', now\(\)\)\)/,
+  );
+  assert.doesNotMatch(plano, /delete from|truncate|drop column/i);
+  assert.match(plano, /notify pgrst, 'reload schema'/);
+});
+
 test("la Fase 85 agrega la moneda del negocio y la expone en el catálogo", () => {
   const sql = leer("supabase/sql/fase85-moneda-negocio.sql");
   const plano = sql.toLowerCase().replace(/\s+/g, " ");

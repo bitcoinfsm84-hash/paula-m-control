@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from "react";
 
-import { MONEDAS, normalizarMoneda, type Moneda } from "@/lib/monedas";
+import {
+  MONEDAS,
+  MONEDA_VISTA_DEFAULT,
+  normalizarMonedaVista,
+  type Moneda,
+} from "@/lib/monedas";
 import { cn } from "@/lib/utils";
 
 /**
@@ -14,7 +19,7 @@ import { cn } from "@/lib/utils";
  */
 
 const CLAVE = "pm:sa:moneda-vista";
-const DEFAULT: Moneda = "USD";
+const DEFAULT: Moneda = MONEDA_VISTA_DEFAULT;
 
 export function useMonedaVista(): [Moneda, (moneda: Moneda) => void] {
   const [moneda, setMoneda] = useState<Moneda>(DEFAULT);
@@ -22,7 +27,7 @@ export function useMonedaVista(): [Moneda, (moneda: Moneda) => void] {
   useEffect(() => {
     try {
       const guardada = window.localStorage.getItem(CLAVE);
-      if (guardada) setMoneda(normalizarMoneda(guardada));
+      if (guardada) setMoneda(normalizarMonedaVista(guardada));
     } catch {
       /* storage bloqueado */
     }
@@ -62,7 +67,7 @@ export function SelectorMonedaVista({
       <span className="sr-only">Moneda de vista</span>
       <select
         value={value}
-        onChange={(evento) => onChange(normalizarMoneda(evento.target.value))}
+        onChange={(evento) => onChange(normalizarMonedaVista(evento.target.value))}
         className={cn(
           "focus-ring min-h-[34px] rounded-md border px-2 text-xs font-semibold",
           tono === "oscuro"

@@ -4,61 +4,104 @@ import assert from "node:assert/strict";
 import {
   MONEDAS,
   MONEDA_BASE,
+  MONEDA_VISTA_DEFAULT,
+  ARS_POR_USD_FALLBACK,
   configMoneda,
   convertirAArs,
   convertirDesdeArs,
+  convertirDesdeUsd,
   esMoneda,
   etiquetaMoneda,
   etiquetaMonedaConCodigo,
   formatearMoneda,
+  normalizarArsPorUsd,
   normalizarMoneda,
+  normalizarMonedaVista,
   simboloMoneda,
+  unidadesPorUsd,
 } from "../src/lib/monedas.ts";
 import { precioCatalogo } from "../src/lib/catalogo.ts";
 
 /**
- * Contrato puro de monedas (Fase 85).
+ * Contrato puro de monedas (Fase 86): base USD de referencia y ARS por blue.
  *
- * No toca Supabase ni APIs de cotización: las tasas son de referencia y las
- * conversiones son sólo para mostrar.
+ * No toca Supabase ni APIs de cotización: la tasa blue llega por parámetro y
+ * hay un fallback determinista para los tests.
  */
 
-test("la lista de monedas es única y ARS es la base", () => {
+const BLUE = 1200;
+
+test("la lista es única; ARS es la base de datos y USD la de vista", () => {
   assert.equal(MONEDA_BASE, "ARS");
+  assert.equal(MONEDA_VISTA_DEFAULT, "USD");
   assert.equal(new Set(MONEDAS).size, MONEDAS.length);
   assert.ok(MONEDAS.includes("USD"));
   assert.ok(MONEDAS.includes("BRL"));
 });
 
-test("esMoneda y normalizarMoneda toleran basura", () => {
+test("esMoneda / normalizarMoneda toleran basura", () => {
   for (const moneda of MONEDAS) {
     assert.equal(esMoneda(moneda), true);
   }
-  assert.equal(esMoneda("ars"), false, "sensible a mayúsculas");
+  assert.equal(esMoneda("usd"), false, "sensible a mayúsculas");
   assert.equal(esMoneda("EUR"), false);
   assert.equal(esMoneda(null), false);
 
   assert.equal(normalizarMoneda("USD"), "USD");
   assert.equal(normalizarMoneda("eur"), "ARS");
   assert.equal(normalizarMoneda(undefined), "ARS");
+
+  assert.equal(normalizarMonedaVista("ARS"), "ARS");
+  assert.equal(normalizarMonedaVista("eur"), "USD");
+  assert.equal(normalizarMonedaVista(null), "USD");
 });
 
-test("las conversiones usan las tasas de referencia", () => {
-  assert.equal(convertirDesdeArs(15000, "ARS"), 15000);
-  assert.equal(convertirDesdeArs(15000, "USD"), 15);
-  assert.equal(convertirDesdeArs(0, "USD"), 0);
-  assert.equal(convertirDesdeArs(Number.NaN, "USD"), 0);
+test("el dólar blue se sanea con fallback", () => {
+  assert.equal(normalizarArsPorUsd(BLUE), BLUE);
+  assert.equal(normalizarArsPorUsd(0), ARS_POR_USD_FALLBACK);
+  assert.equal(normalizarArsPorUsd(-10), ARS_POR_USD_FALLBACK);
+  assert.equal(normalizarArsPorUsd(Number.NaN), ARS_POR_USD_FALLBACK);
+  assert.equal(normalizarArsPorUsd(undefined), ARS_POR_USD_FALLBACK);
+});
 
-  assert.equal(convertirAArs(15, "USD"), 15000);
-  assert.equal(convertirAArs(1000, "ARS"), 1000);
+test("conversión desde USD: ARS usa blue y LATAM usa unidades por USD", () => {
+  // Base de referencia: US$ 20/mes.
+  assert.equal(convertirDesdeUsd(20, "USD"), 20);
+  assert.equal(convertirDesdeUsd(20, "ARS", { arsPorUsd: BLUE }), 24000);
+  assert.equal(convertirDesdeUsd(20, "ARS"), 20000, "fallback 1.000");
+  assert.equal(convertirDesdeUsd(20, "MXN"), 20 * unidadesPorUsd("MXN"));
+  assert.equal(convertirDesdeUsd(20, "MXN"), 370);
+  assert.equal(convertirDesdeUsd(20, "BRL"), 108);
+});
 
-  // Ida y vuelta con la tasa configurada.
+test("conversión desde ARS pasa por USD con blue", () => {
+  assert.equal(convertirDesdeArs(24000, "USD", { arsPorUsd: BLUE }), 20);
+  assert.equal(convertirDesdeArs(24000, "ARS", { arsPorUsd: BLUE }), 24000);
+  assert.equal(
+    convertirDesdeArs(24000, "MXN", { arsPorUsd: BLUE }),
+    20 * unidadesPorUsd("MXN"),
+  );
+  assert.equal(
+    convertirDesdeArs(15000, "USD"),
+    15,
+    "sin blue usa el fallback histórico",
+  );
+});
+
+test("ida y vuelta con blue y con las monedas LATAM", () => {
   for (const moneda of MONEDAS) {
-    const tasa = configMoneda(moneda).arsPorUnidad;
-    assert.ok(tasa > 0);
-    const ida = convertirDesdeArs(100000, moneda);
-    assert.equal(Math.round(convertirAArs(ida, moneda)), 100000);
+    const ida = convertirDesdeUsd(20, moneda, { arsPorUsd: BLUE });
+    const vuelta =
+      moneda === "ARS"
+        ? ida / BLUE
+        : moneda === "USD"
+          ? ida
+          : ida / unidadesPorUsd(moneda);
+    assert.ok(Math.abs(vuelta - 20) < 1e-9, `ida/vuelta ${moneda}`);
   }
+
+  assert.equal(convertirAArs(20, "USD", { arsPorUsd: BLUE }), 24000);
+  assert.equal(convertirAArs(20, "ARS", { arsPorUsd: BLUE }), 20);
 });
 
 test("formatea cada moneda con su símbolo y decimales", () => {
@@ -81,22 +124,61 @@ test("formatea cada moneda con su símbolo y decimales", () => {
   assert.equal(precioCatalogo(15000, "USD"), usd);
 });
 
-test("etiquetas y símbolos por moneda", () => {
+test("las tasas automáticas pisan a las constantes y caen a ellas si faltan", () => {
+  const tasas = { unidadesPorUsd: { MXN: 20, BRL: 5.8 } };
+
+  assert.equal(convertirDesdeUsd(20, "MXN", tasas), 400);
+  assert.equal(convertirDesdeUsd(20, "BRL", tasas), 116);
+  // Sin override para CLP usa la constante.
+  assert.equal(convertirDesdeUsd(20, "CLP", tasas), 20 * 950);
+
+  // Overrides inválidos se ignoran.
+  assert.equal(
+    convertirDesdeUsd(20, "MXN", { unidadesPorUsd: { MXN: 0 } }),
+    370,
+  );
+  assert.equal(
+    convertirDesdeUsd(20, "MXN", { unidadesPorUsd: { MXN: Number.NaN } }),
+    370,
+  );
+
+  // Conversión desde ARS también usa el override.
+  assert.equal(
+    convertirDesdeArs(24000, "MXN", { arsPorUsd: BLUE, ...tasas }),
+    400,
+  );
+  assert.equal(
+    convertirAArs(20, "MXN", { arsPorUsd: BLUE, unidadesPorUsd: { MXN: 20 } }),
+    1200,
+  );
+});
+
+test("patrón de referencia: principal en USD y equivalencia debajo", () => {
+  // La landing y el Superadmin muestran el principal en USD y la
+  // equivalencia convertida en la moneda elegida.
+  const principal = formatearMoneda(20, "USD");
+  assert.ok(principal.includes("US$"));
+  assert.ok(principal.includes("20"));
+
+  assert.equal(convertirDesdeUsd(20, "USD"), 20);
+  assert.equal(convertirDesdeUsd(20, "ARS", { arsPorUsd: BLUE }), 24000);
+  assert.equal(convertirDesdeUsd(20, "MXN"), 370);
+  assert.equal(formatearMoneda(24000, "ARS").startsWith("$"), true);
+});
+
+test("etiquetas, símbolos y tasas por moneda", () => {
   assert.equal(etiquetaMoneda("USD"), "Dólar estadounidense");
   assert.equal(etiquetaMoneda(null), "Peso argentino");
   assert.equal(etiquetaMonedaConCodigo("BRL"), "BRL · Real brasileño");
   assert.equal(simboloMoneda("PEN"), "S/");
   assert.equal(simboloMoneda("ARS"), "$");
-});
 
-test("las tasas de referencia son finitas y positivas", () => {
+  assert.equal(configMoneda("USD").unidadesPorUsd, 1);
   for (const moneda of MONEDAS) {
     const config = configMoneda(moneda);
-    assert.ok(Number.isFinite(config.arsPorUnidad) && config.arsPorUnidad > 0);
     assert.ok(config.decimales === 0 || config.decimales === 2);
     assert.ok(config.etiqueta.length > 0);
     assert.ok(config.simbolo.length > 0);
   }
-  // Tasa de referencia del dólar, usada por la landing y Superadmin.
-  assert.equal(configMoneda("USD").arsPorUnidad, 1000);
+  assert.ok(ARS_POR_USD_FALLBACK > 0);
 });
