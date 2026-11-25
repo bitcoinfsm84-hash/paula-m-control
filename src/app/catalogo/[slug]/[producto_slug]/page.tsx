@@ -68,7 +68,7 @@ export async function generateMetadata({
     codigo ? ` · Código ${codigo}` : ""
   } · ${descripcionProducto(producto)}`;
   const imagen = imagenParaCompartir(
-    [producto.imagen_url, negocio.logo_url],
+    [producto.imagen_url, producto.imagenes?.[0], negocio.logo_url],
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://paula-m-control-app.vercel.app",
   );
 
