@@ -25,6 +25,34 @@ export function useCatalogoPublico(negocioSlug?: string | null): UseCatalogoPubl
     const slug = negocioSlug ?? null;
     
     const fetchEvento = async () => {
+      // Mock para demo: si el slug es "demo", devolvemos un evento mockeado
+      // sin tocar Supabase (cero Egress/Disk IO).
+      if (slug === "demo") {
+        const hoy = new Date();
+        const finDemo = new Date(hoy);
+        finDemo.setDate(hoy.getDate() + 10); // 10 días de vigencia
+        
+        const mockEvento: EventoPromocional = {
+          evento_id: "demo-evento-black-friday",
+          nombre: "Black Friday Demo",
+          tipo: "black-friday",
+          fecha_inicio: hoy.toISOString().split("T")[0],
+          fecha_fin: finDemo.toISOString().split("T")[0],
+          porcentaje_descuento: 25,
+          mensaje: "Solo por tiempo limitado en la demo",
+          slug: "black-friday-demo",
+          productos: [
+            { producto_id: "11111111-1111-4111-8111-000000000001", precio_promocional: 21675 }, // Remera: 28900 * 0.75
+            { producto_id: "11111111-1111-4111-8111-000000000002", precio_promocional: 48675 }, // Conjunto: 64900 * 0.75
+            { producto_id: "11111111-1111-4111-8111-000000000003", precio_promocional: 88500 }, // Trench: 118000 * 0.75
+            { producto_id: "11111111-1111-4111-8111-000000000004", precio_promocional: 99000 }, // Tapado: 132000 * 0.75
+          ],
+        };
+        setEvento(mockEvento);
+        setCargando(false);
+        return;
+      }
+      
       try {
         setCargando(true);
         setError(null);
