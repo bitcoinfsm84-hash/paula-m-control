@@ -2,6 +2,11 @@
 
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { analizarEnlaceYouTube } from "./youtube";
+import {
+  normalizarVideosLanding,
+  videosParaNube,
+  type VideoLanding,
+} from "./videosLanding";
 
 /**
  * Contenido de la landing desde el panel de Superadmin.
@@ -109,5 +114,73 @@ export async function guardarContenidoLanding(
     };
   } catch {
     return { ok: false, error: "No pudimos guardar el video." };
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Fase 80: lista de hasta 3 videos                                           */
+/* -------------------------------------------------------------------------- */
+
+export interface ResultadoVideos {
+  ok: boolean;
+  videos: VideoLanding[];
+  sinSql?: boolean;
+  error?: string;
+}
+
+/**
+ * Lee la lista de videos (1 a 3). Si la Fase 80 todavía no está aplicada,
+ * devuelve `sinSql` y la UI cae al video único de la Fase 77.
+ */
+export async function leerVideosLandingAdmin(): Promise<ResultadoVideos> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, videos: [], error: "Supabase no configurado." };
+
+  try {
+    const { data, error } = await cliente.rpc("contenido_landing_videos_publico");
+    if (error) {
+      return {
+        ok: false,
+        videos: [],
+        sinSql: esFaltaSql(error.message),
+        error: mensajeAmigable(error.message),
+      };
+    }
+
+    const fila = Array.isArray(data)
+      ? (data[0] as Record<string, unknown> | undefined)
+      : (data as Record<string, unknown> | null);
+    return { ok: true, videos: normalizarVideosLanding(fila?.videos) };
+  } catch {
+    return { ok: false, videos: [], error: "No pudimos leer los videos de la landing." };
+  }
+}
+
+/** Guarda la lista completa (0 a 3 videos), orden incluido. */
+export async function guardarVideosLanding(
+  videos: readonly VideoLanding[],
+): Promise<ResultadoVideos> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, videos: [], error: "Supabase no configurado." };
+
+  const lista = normalizarVideosLanding(videosParaNube(videos));
+
+  try {
+    const { error } = await cliente.rpc("guardar_videos_landing", {
+      p_videos: videosParaNube(lista),
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        videos: [],
+        sinSql: esFaltaSql(error.message),
+        error: mensajeAmigable(error.message),
+      };
+    }
+
+    return { ok: true, videos: lista };
+  } catch {
+    return { ok: false, videos: [], error: "No pudimos guardar los videos." };
   }
 }

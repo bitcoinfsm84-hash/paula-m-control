@@ -21,10 +21,10 @@ import {
 
 import { BrandMark } from "@/components/layout/brand-mark";
 import { PlanesLanding } from "@/components/landing/planes-landing";
-import { VideoYouTube } from "@/components/contenido/video-youtube";
+import { VideoYouTubeTabs } from "@/components/contenido/video-youtube-tabs";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { leerVideoLandingPublico } from "@/lib/contenidoLandingPublico";
+import { leerVideosLandingPublico } from "@/lib/contenidoLandingPublico";
 import { formatMoney } from "@/lib/format";
 import { combinarPlanes, DIAS_PRUEBA } from "@/lib/planesComerciales";
 import { leerPlanesPublicos } from "@/lib/planesPublicosNube";
@@ -377,9 +377,9 @@ function PilaDelMostrador() {
 /* -------------------------------------------------------------------------- */
 
 export default async function InicioPage() {
-  const [planesNube, videoId] = await Promise.all([
+  const [planesNube, videos] = await Promise.all([
     leerPlanesPublicos(),
-    leerVideoLandingPublico(),
+    leerVideosLandingPublico(),
   ]);
   const planes = combinarPlanes(planesNube);
 
@@ -998,7 +998,7 @@ export default async function InicioPage() {
         </section>
 
         {/* VIDEO ---------------------------------------------------------- */}
-        {videoId ? (
+        {videos.length > 0 ? (
           <section
             id="video"
             aria-labelledby="video-titulo"
@@ -1032,8 +1032,8 @@ export default async function InicioPage() {
                   />
                 </Link>
               </div>
-              <VideoYouTube
-                videoId={videoId}
+              <VideoYouTubeTabs
+                videos={videos}
                 titulo="Cómo funciona Paula M control"
               />
             </div>

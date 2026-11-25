@@ -444,6 +444,36 @@ test("la migración 77 es idéntica al SQL del editor", () => {
   );
 });
 
+test("la migración 80 es idéntica al SQL del editor", () => {
+  assert.equal(
+    leer("supabase/migrations/20270128000000_videos_landing.sql").trim(),
+    leer("supabase/sql/fase80-videos-landing.sql").trim(),
+  );
+});
+
+test("la Fase 80 agrega la lista de videos y exige superadmin para escribir", () => {
+  const sql = leer("supabase/sql/fase80-videos-landing.sql");
+  const plano = sql.toLowerCase().replace(/\s+/g, " ");
+
+  assert.match(plano, /add column if not exists videos jsonb not null default '\[\]'::jsonb/);
+  // Compatibilidad: el video legacy se copia como primero de la lista.
+  assert.match(plano, /update public\.contenido_landing/);
+  assert.match(plano, /jsonb_build_array\(/);
+  assert.match(plano, /youtube_video_id is not null/);
+  // Lectura pública de la lista (la tabla sigue sin acceso directo).
+  assert.match(plano, /contenido_landing_videos_publico\(\)/);
+  assert.match(
+    plano,
+    /grant execute on function public\.contenido_landing_videos_publico\(\) to anon, authenticated/,
+  );
+  // Escritura: sólo superadmin y tope de 3.
+  assert.match(plano, /guardar_videos_landing\(p_videos jsonb\)/);
+  assert.match(plano, /if not public\.es_superadmin\(\)/);
+  assert.match(plano, /jsonb_array_length\(v_bruto\) > 3/);
+  assert.match(plano, /demasiados_videos/);
+  assert.doesNotMatch(plano, /grant select on table public\.contenido_landing/);
+});
+
 test("la Fase 78 agrega precios por plazo y RPCs de superadmin", () => {
   const sql = leer("supabase/sql/fase78-planes-periodos.sql");
   const plano = sql.toLowerCase().replace(/\s+/g, " ");

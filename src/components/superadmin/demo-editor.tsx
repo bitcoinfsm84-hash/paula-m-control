@@ -241,6 +241,24 @@ export function DemoEditor() {
     });
   }, [isEditorOpen, loadDemo]);
 
+  // Escape + bloqueo de scroll del body mientras el editor está abierto.
+  useEffect(() => {
+    if (!isEditorOpen) return;
+    const alPresionar = (evento: KeyboardEvent) => {
+      if (evento.key === "Escape") {
+        evento.preventDefault();
+        closeEditor();
+      }
+    };
+    const overflowPrevio = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", alPresionar);
+    return () => {
+      document.removeEventListener("keydown", alPresionar);
+      document.body.style.overflow = overflowPrevio;
+    };
+  }, [isEditorOpen, closeEditor]);
+
   const publish = useCallback(async () => {
     if (!userId) return;
     try {
@@ -396,12 +414,22 @@ export function DemoEditor() {
   return (
     <>
       {isEditorOpen && (
-        <div className="fixed inset-0 z-50 bg-ink/50 flex items-end sm:items-center sm:justify-center">
-          <div className="relative w-full max-w-2xl bg-surface rounded-t-xl sm:rounded-xl border border-line shadow-lg max-h-[90vh] flex flex-col">
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 sm:items-center sm:p-6"
+          onMouseDown={(evento) => {
+            if (evento.target === evento.currentTarget) closeEditor();
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="demo-editor-titulo"
+            className="relative flex max-h-[calc(100dvh-1rem)] w-full max-w-2xl flex-col overflow-hidden rounded-t-xl border border-line bg-surface shadow-lg sm:max-h-[90vh] sm:rounded-xl"
+          >
             {/* Header */}
-            <div className="flex items-start justify-between border-b border-line p-4 sm:p-5">
+            <div className="flex shrink-0 items-start justify-between border-b border-line p-4 sm:p-5">
               <div>
-                <h2 className="font-display text-lg text-ink">Editor de Catálogo Demo</h2>
+                <h2 id="demo-editor-titulo" className="font-display text-lg text-ink">Editor de Catálogo Demo</h2>
                 <p className="text-sm text-ink-2 mt-1">Gestiona productos, negocio y promos</p>
               </div>
               <button
@@ -414,7 +442,7 @@ export function DemoEditor() {
             </div>
 
             {/* Tabs */}
-            <div className="flex overflow-x-auto border-b border-line px-1">
+            <div className="flex shrink-0 overflow-x-auto border-b border-line px-1">
               {["productos", "negocio", "promo", "publicar"].map(tab => (
                 <button
                   key={tab}
@@ -434,7 +462,7 @@ export function DemoEditor() {
             </div>
 
             {/* Content */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
               {activeTab === "productos" && (
                 <>
                   <div className="flex items-center justify-between gap-2 mb-4">
@@ -638,6 +666,19 @@ export function DemoEditor() {
                   </p>
                 </div>
               )}
+            </div>
+
+            {/* Footer siempre visible */}
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line bg-surface px-4 py-3 sm:px-5">
+              <p className="hidden text-xs text-ink-3 sm:block">
+                Los cambios de productos y negocio se guardan con “Guardar cambios”.
+              </p>
+              <div className="flex w-full gap-2 sm:w-auto sm:justify-end">
+                <Button variant="outline" onClick={saveDemo} disabled={guardando}>
+                  {guardando ? "Guardando..." : "Guardar cambios"}
+                </Button>
+                <Button onClick={closeEditor}>Cerrar</Button>
+              </div>
             </div>
           </div>
         </div>
