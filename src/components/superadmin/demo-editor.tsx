@@ -17,6 +17,7 @@ import { useToast } from "@/components/ui/toast";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { useSuperadminDemo } from "./demo";
 import { DemoProductModal } from "./DemoProductModal";
+import { type DemoProductoForm } from "./DemoProductForm";
 import { getSupabaseSessionConTiempo } from "@/lib/supabase/client";
 
 interface DemoProducto {
@@ -75,7 +76,7 @@ export function DemoEditor() {
     caja: {},
   });
 
-  const getAuthHeaders = useCallback(async () => {
+  const getAuthHeaders = useCallback(async (): Promise<Record<string, string>> => {
     const sesion = await getSupabaseSessionConTiempo(5000);
     if (!sesion?.access_token) return {};
     return { Authorization: `Bearer ${sesion.access_token}` };
@@ -199,12 +200,12 @@ export function DemoEditor() {
     setProductoModalOpen(true);
   };
 
-  const handleSaveProducto = useCallback(async (productoGuardado: DemoProducto) => {
+  const handleSaveProducto = useCallback((productoGuardado: DemoProductoForm) => {
     setEditor(prev => ({
       ...prev,
       productos: prev.productos.some(p => p.id === productoGuardado.id)
-        ? prev.productos.map(p => p.id === productoGuardado.id ? { ...p, ...productoGuardado } : p)
-        : [...prev.productos, productoGuardado],
+        ? prev.productos.map(p => p.id === productoGuardado.id ? { ...p, ...productoGuardado } as DemoProducto : p)
+        : [...prev.productos, productoGuardado as DemoProducto],
     }));
     setProductoModalOpen(false);
   }, []);
