@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { SuscripcionesPanel } from "@/components/superadmin/suscripciones-panel";
+import { CotizacionesCard } from "@/components/superadmin/cotizaciones-card";
 import { CuponesPanel, ExportarReporte } from "./tools";
 
 export const metadata: Metadata = {
@@ -19,6 +20,7 @@ export default function IngresosPage() {
         action={<ExportarReporte />}
       />
       <CuponesPanel />
+      <CotizacionesCard />
       <SuscripcionesPanel />
     </div>
   );

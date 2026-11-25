@@ -43,39 +43,64 @@ export function cotizacionEnMemoria(): Cotizacion | null {
 }
 
 /**
+ * Opciones de `obtenerCotizacionBlue`.
+ *
+ * `forzar` ignora memo y caché local: lo usa el botón "Actualizar ahora" del
+ * panel de Superadmin. El endpoint sigue cacheado en el edge, así que no
+ * golpea a las fuentes externas en cada clic.
+ */
+export interface OpcionesCotizacion {
+  forzar?: boolean;
+}
+
+/**
  * Devuelve la cotización vigente. Si la red falla, usa la última buena en
  * memoria o el fallback estático (nunca rechaza).
  */
-export async function obtenerCotizacionBlue(): Promise<Cotizacion> {
-  if (memo && completa(memo)) return memo;
+export async function obtenerCotizacionBlue(
+  opciones: OpcionesCotizacion = {},
+): Promise<Cotizacion> {
+  const forzar = opciones.forzar === true;
 
-  const cache = leerCotizacionCache(almacen());
-  if (cache && completa(cache)) {
-    memo = cache;
-    return cache;
+  if (!forzar) {
+    if (memo && completa(memo)) return memo;
+
+    const cache = leerCotizacionCache(almacen());
+    if (cache && completa(cache)) {
+      memo = cache;
+      return cache;
+    }
+
+    if (enVuelo) return enVuelo;
   }
-
-  if (enVuelo) return enVuelo;
 
   enVuelo = (async () => {
     const controlador = new AbortController();
     const temporizador = setTimeout(() => controlador.abort(), TIMEOUT_MS);
 
     try {
-      const respuesta = await fetch(ENDPOINT, {
-        signal: controlador.signal,
-        headers: { Accept: "application/json" },
-      });
+      const respuesta = await fetch(
+        forzar ? `${ENDPOINT}?t=${Date.now()}` : ENDPOINT,
+        {
+          signal: controlador.signal,
+          headers: { Accept: "application/json" },
+          cache: forzar ? "no-store" : "default",
+        },
+      );
       if (!respuesta.ok) throw new Error("respuesta no ok");
 
       const datos = (await respuesta.json()) as unknown;
       const cotizacion = normalizarCotizacion(datos);
 
-      memo = cotizacion;
+      // Un refresh forzado que vuelve incompleto no debe pisar una cotización
+      // buena que ya teníamos: se conserva la última completa.
+      if (completa(cotizacion) || !memo) {
+        memo = cotizacion;
+      }
       if (completa(cotizacion)) {
         guardarCotizacionCache(almacen(), cotizacion);
       }
-      return cotizacion;
+      return memo ?? cotizacion;
     } catch {
       memo = memo ?? cotizacionFallback();
       return memo;
