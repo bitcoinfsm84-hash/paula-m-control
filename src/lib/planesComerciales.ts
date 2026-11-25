@@ -33,12 +33,11 @@ export const DIAS_PRUEBA = 15;
 
 export type PlanComercialId = "emprendedor" | "equipo" | "mayorista";
 
-/** Plazos publicados. El precio de 30 días es el mensual base. */
-export const DURACIONES_PLAN = [30, 90, 120, 180, 365] as const;
-export type DuracionPlan = (typeof DURACIONES_PLAN)[number];
+/** Plazos publicados por defecto (fallback si la base no informa). */
+export const DURACIONES_PLAN: readonly number[] = [30, 90, 180, 365];
+export type DuracionPlan = number;
 
-/** Meses que representa cada plazo para calcular el proporcional. */
-export const MESES_POR_DURACION: Record<DuracionPlan, number> = {
+const MESES_CONOCIDOS: Record<number, number> = {
   30: 1,
   90: 3,
   120: 4,
@@ -46,8 +45,20 @@ export const MESES_POR_DURACION: Record<DuracionPlan, number> = {
   365: 12,
 };
 
-/** Descuento por plazo (sobre el proporcional mensual). */
-export const DESCUENTO_POR_DURACION: Record<DuracionPlan, number> = {
+/** Meses que representa un plazo (acepta plazos nuevos por días). */
+export function mesesDeDuracion(dias: number): number {
+  const directo = MESES_CONOCIDOS[dias];
+  if (Number.isFinite(directo) && directo > 0) return directo;
+  const seguro = Number.isFinite(dias) && dias > 0 ? dias : 30;
+  return Math.max(1, Math.round(seguro / 30));
+}
+
+/** Compatibilidad: mapa de meses de los plazos conocidos. */
+export const MESES_POR_DURACION: Record<number, number> = {
+  ...MESES_CONOCIDOS,
+};
+
+const DESCUENTOS_CONOCIDOS: Record<number, number> = {
   30: 0,
   90: 0.05,
   120: 0.08,
@@ -55,8 +66,19 @@ export const DESCUENTO_POR_DURACION: Record<DuracionPlan, number> = {
   365: 0.15,
 };
 
+/** Descuento de referencia para un plazo; 0 si es un plazo nuevo. */
+export function descuentoBaseDuracion(dias: number): number {
+  const valor = DESCUENTOS_CONOCIDOS[dias];
+  return Number.isFinite(valor) ? valor : 0;
+}
+
+/** Compatibilidad: descuentos de los plazos conocidos. */
+export const DESCUENTO_POR_DURACION: Record<number, number> = {
+  ...DESCUENTOS_CONOCIDOS,
+};
+
 export interface PlanPeriodo {
-  dias: DuracionPlan;
+  dias: number;
   precioArs: number;
 }
 
@@ -76,10 +98,10 @@ export interface PlanComercial {
   limiteRevendedores: number;
   /** Días de duración del período (si la base lo informa). */
   diasDuracion?: number;
-  /** Precios por plazo (30/90/120/180/365), con descuento por mayor plazo. */
+  /** Precios por plazo (los activos del catálogo), con descuento por mayor plazo. */
   periodos: readonly PlanPeriodo[];
   /** Descuento aplicado por plazo, como fracción (0.09 = 9%). */
-  descuentos: Record<DuracionPlan, number>;
+  descuentos: Record<string, number>;
   /** Plan que se destaca en la grilla. */
   destacado?: boolean;
 }
@@ -95,26 +117,29 @@ export interface PlanPublico {
   preciosPeriodos?: Record<string, number>;
   /** Mapa de porcentajes `{ "30": 0, "90": 5, ... }` si la base lo informa. */
   descuentosPeriodos?: Record<string, number>;
+  /** Plazos activos informados por el catálogo (Fase 89). */
+  plazos?: number[];
 }
 
 /** Precio proporcional con descuento por plazo. */
 export function calcularPeriodos(
   precioMensual: number,
-  descuentos: Partial<Record<DuracionPlan, number>> = DESCUENTO_POR_DURACION,
+  descuentos: Record<string, number> = DESCUENTO_POR_DURACION,
+  plazos: readonly number[] = DURACIONES_PLAN,
 ): PlanPeriodo[] {
   const base = Number.isFinite(precioMensual) && precioMensual > 0
     ? precioMensual
     : 0;
 
-  return DURACIONES_PLAN.map((dias) => {
+  return plazos.map((dias) => {
     const descuento = Number(descuentos[dias]);
     const seguro = Number.isFinite(descuento)
       ? Math.min(0.95, Math.max(0, descuento))
-      : DESCUENTO_POR_DURACION[dias];
+      : descuentoBaseDuracion(dias);
     return {
       dias,
       precioArs: Math.round(
-        base * MESES_POR_DURACION[dias] * (1 - seguro),
+        base * mesesDeDuracion(dias) * (1 - seguro),
       ),
     };
   });
@@ -127,7 +152,7 @@ export function precioPeriodo(
 ): number {
   return (
     plan.periodos.find((periodo) => periodo.dias === dias)?.precioArs ??
-    calcularPeriodos(plan.precioArs, plan.descuentos).find(
+    calcularPeriodos(plan.precioArs, plan.descuentos, [dias]).find(
       (periodo) => periodo.dias === dias,
     )?.precioArs ??
     plan.precioArs
@@ -142,11 +167,11 @@ export function descuentoPeriodo(
   const valor = Number(plan.descuentos?.[dias]);
   return Number.isFinite(valor)
     ? Math.min(0.95, Math.max(0, valor))
-    : DESCUENTO_POR_DURACION[dias] ?? 0;
+    : descuentoBaseDuracion(dias);
 }
 
 export function etiquetaDuracion(dias: DuracionPlan): string {
-  const meses = MESES_POR_DURACION[dias] ?? 1;
+  const meses = mesesDeDuracion(dias);
   return `${meses} ${meses === 1 ? "mes" : "meses"} (${dias} días)`;
 }
 
@@ -260,17 +285,32 @@ function filaPublicaValida(fila: PlanPublico): boolean {
   );
 }
 
+function normalizarPlazos(valor: unknown): number[] {
+  const vistos = new Set<number>();
+  if (Array.isArray(valor)) {
+    for (const crudo of valor) {
+      const dias = Number(crudo);
+      if (Number.isFinite(dias) && dias >= 7 && dias <= 730) {
+        vistos.add(Math.trunc(dias));
+      }
+    }
+  }
+  if (vistos.size === 0) return [...DURACIONES_PLAN];
+  return [...vistos].sort((a, b) => a - b);
+}
+
 function normalizarDescuentos(
   descuentos: Record<string, number> | undefined,
-): Record<DuracionPlan, number> {
-  const salida = {} as Record<DuracionPlan, number>;
+  plazos: readonly number[],
+): Record<string, number> {
+  const salida: Record<string, number> = {};
 
-  for (const dias of DURACIONES_PLAN) {
+  for (const dias of plazos) {
     const crudo = Number(descuentos?.[String(dias)]);
     salida[dias] =
       Number.isFinite(crudo) && crudo >= 0 && crudo <= 100
         ? crudo / 100
-        : DESCUENTO_POR_DURACION[dias];
+        : descuentoBaseDuracion(dias);
   }
 
   return salida;
@@ -279,13 +319,14 @@ function normalizarDescuentos(
 function normalizarPreciosPeriodos(
   precios: Record<string, number> | undefined,
   precioMensual: number,
-  descuentos: Record<DuracionPlan, number>,
-): Record<DuracionPlan, number> {
+  descuentos: Record<string, number>,
+  plazos: readonly number[],
+): Record<string, number> {
   const precio30 = Number(precios?.["30"]);
   const base =
     Number.isFinite(precio30) && precio30 > 0 ? precio30 : precioMensual;
-  const calculados = calcularPeriodos(base, descuentos);
-  const salida = {} as Record<DuracionPlan, number>;
+  const calculados = calcularPeriodos(base, descuentos, plazos);
+  const salida: Record<string, number> = {};
 
   for (const { dias, precioArs } of calculados) {
     const crudo = Number(precios?.[String(dias)]);
@@ -328,13 +369,15 @@ export function combinarPlanes(
       );
     if (!fila) continue;
 
-    const descuentos = normalizarDescuentos(fila.descuentosPeriodos);
+    const plazos = normalizarPlazos(fila.plazos);
+    const descuentos = normalizarDescuentos(fila.descuentosPeriodos, plazos);
     const precios = normalizarPreciosPeriodos(
       fila.preciosPeriodos,
       fila.precioArs,
       descuentos,
+      plazos,
     );
-    const periodos = DURACIONES_PLAN.map((dias) => ({
+    const periodos = plazos.map((dias) => ({
       dias,
       precioArs: precios[dias],
     }));
@@ -342,10 +385,10 @@ export function combinarPlanes(
     combinados.push({
       ...plan,
       nombre: fila.nombre.trim(),
-      precioArs: precios[30],
+      precioArs: precios[30] ?? fila.precioArs,
       precioUsdRef: Math.max(
         1,
-        Math.round(precios[30] / ARS_POR_USD_REFERENCIA),
+        Math.round((precios[30] ?? fila.precioArs) / ARS_POR_USD_REFERENCIA),
       ),
       limiteEmpleados: fila.limiteEmpleados,
       limiteRevendedores: fila.limiteRevendedores,

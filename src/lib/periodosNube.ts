@@ -9,13 +9,23 @@ import { getSupabaseClient } from "@/lib/supabase/client";
  * muestra el fallback de `planesComerciales` sin romper el resto de Ingresos.
  */
 
+export interface PeriodoCatalogo {
+  dias: number;
+  activo: boolean;
+  orden: number;
+}
+
 export interface PeriodosPlanAdmin {
   planId: string;
   nombre: string;
   precioBase?: number;
   precios: Record<string, number>;
   descuentos?: Record<string, number>;
-  actualizado_en?: string;
+  actualizadoEn?: string;
+  /** Plan activo o pausado (Fase 89). */
+  activo?: boolean;
+  /** Catálogo global de plazos (Fase 89), igual para todos los planes. */
+  plazos?: PeriodoCatalogo[];
 }
 
 export interface ResultadoPeriodos {
@@ -26,7 +36,7 @@ export interface ResultadoPeriodos {
 }
 
 function esFaltaSql(mensaje: string): boolean {
-  return /PGRST202|does not exist|schema cache|could not find the function|precios_periodos/i.test(
+  return /PGRST202|does not exist|schema cache|could not find the function|precios_periodos|planes_plazos|admin_(set|agregar|editar|eliminar)_plazo/i.test(
     mensaje,
   );
 }
@@ -53,6 +63,28 @@ function normalizarDescuentos(valor: unknown): Record<string, number> {
     }
   }
   return salida;
+}
+
+function normalizarPlazos(valor: unknown): PeriodoCatalogo[] {
+  if (!Array.isArray(valor)) return [];
+  const vistos = new Set<number>();
+  const salida: PeriodoCatalogo[] = [];
+
+  for (const crudo of valor) {
+    if (typeof crudo !== "object" || crudo === null) continue;
+    const fila = crudo as Record<string, unknown>;
+    const dias = Number(fila.dias);
+    if (!Number.isFinite(dias) || dias < 7 || dias > 730) continue;
+    if (vistos.has(Math.trunc(dias))) continue;
+    vistos.add(Math.trunc(dias));
+    salida.push({
+      dias: Math.trunc(dias),
+      activo: fila.activo !== false,
+      orden: Number.isFinite(Number(fila.orden)) ? Number(fila.orden) : 0,
+    });
+  }
+
+  return salida.sort((a, b) => a.orden - b.orden || a.dias - b.dias);
 }
 
 export async function listarPeriodosAdmin(): Promise<ResultadoPeriodos> {
@@ -150,6 +182,12 @@ export async function listarPeriodosAdminV2(): Promise<ResultadoPeriodos> {
             : undefined,
         precios: normalizarPrecios(fila.precios),
         descuentos: normalizarDescuentos(fila.descuentos),
+        actualizadoEn:
+          typeof fila.actualizado_en === "string" && fila.actualizado_en
+            ? fila.actualizado_en
+            : undefined,
+        activo: fila.activo !== false,
+        plazos: normalizarPlazos(fila.plazos),
       });
     }
 
@@ -187,4 +225,91 @@ export async function guardarPeriodosPlanV2(
   } catch {
     return { ok: false, error: "No pudimos guardar los precios y descuentos." };
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Fase 89: catálogo de plazos                                                */
+/* -------------------------------------------------------------------------- */
+
+export type MotivoPlazo =
+  | "no_superadmin"
+  | "dias"
+  | "no_existe"
+  | "existe"
+  | "base"
+  | "ultimo"
+  | "sin_sql"
+  | "error";
+
+export interface ResultadoPlazo {
+  ok: boolean;
+  motivo?: MotivoPlazo;
+  error?: string;
+}
+
+function motivoPlazo(valor: unknown): MotivoPlazo {
+  switch (valor) {
+    case "no_superadmin":
+    case "dias":
+    case "no_existe":
+    case "existe":
+    case "base":
+    case "ultimo":
+      return valor;
+    default:
+      return "error";
+  }
+}
+
+async function rpcPlazo(
+  nombre: string,
+  parametros: Record<string, unknown>,
+): Promise<ResultadoPlazo> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, motivo: "sin_sql", error: "Supabase no configurado." };
+
+  try {
+    const { data, error } = await cliente.rpc(nombre, parametros);
+    if (error) {
+      return {
+        ok: false,
+        motivo: esFaltaSql(error.message) ? "sin_sql" : "error",
+        error: error.message,
+      };
+    }
+
+    const cuerpo =
+      typeof data === "object" && data !== null
+        ? (data as Record<string, unknown>)
+        : {};
+    if (cuerpo.ok === false) {
+      return { ok: false, motivo: motivoPlazo(cuerpo.motivo) };
+    }
+    return { ok: true };
+  } catch (fallo) {
+    return {
+      ok: false,
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
+export function setPlazoActivo(dias: number, activo: boolean): Promise<ResultadoPlazo> {
+  return rpcPlazo("admin_set_plazo", { p_dias: dias, p_activo: activo });
+}
+
+export function agregarPlazo(dias: number): Promise<ResultadoPlazo> {
+  return rpcPlazo("admin_agregar_plazo", { p_dias: dias });
+}
+
+export function editarPlazo(diasViejo: number, diasNuevo: number): Promise<ResultadoPlazo> {
+  return rpcPlazo("admin_editar_plazo", {
+    p_dias_viejo: diasViejo,
+    p_dias_nuevo: diasNuevo,
+  });
+}
+
+export function eliminarPlazo(dias: number): Promise<ResultadoPlazo> {
+  return rpcPlazo("admin_eliminar_plazo", { p_dias: dias });
 }

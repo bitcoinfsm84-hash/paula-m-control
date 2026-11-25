@@ -661,6 +661,74 @@ export async function actualizarPlan(
   }
 }
 
+export interface ResultadoEliminarPlan {
+  ok: boolean;
+  motivo?: "sin_sql" | "no_superadmin" | "no_existe" | "con_suscripciones" | "ultimo" | "error";
+  error?: string;
+}
+
+/**
+ * Elimina un plan de verdad (Fase 89).
+ *
+ * El servidor lo bloquea si hay suscripciones apuntando al plan; en ese caso
+ * la UI ofrece desactivarlo. Nunca renombra ni archiva el plan.
+ */
+export async function eliminarPlan(planId: string): Promise<ResultadoEliminarPlan> {
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return { ok: false, motivo: "sin_sql", error: "Supabase no configurado." };
+  }
+  if (!UUID.test(planId)) {
+    return { ok: false, motivo: "no_existe", error: "Plan inválido." };
+  }
+
+  try {
+    const { data, error } = await cliente.rpc("admin_eliminar_plan", {
+      p_plan_id: planId,
+    });
+
+    if (error) {
+      const sinSql =
+        error.code === "42883" ||
+        error.code === "PGRST202" ||
+        /could not find the function|does not exist/i.test(error.message);
+      return {
+        ok: false,
+        motivo: sinSql ? "sin_sql" : "error",
+        error: error.message,
+      };
+    }
+
+    const cuerpo =
+      typeof data === "object" && data !== null
+        ? (data as Record<string, unknown>)
+        : {};
+    if (cuerpo.ok === false) {
+      const motivo = String(cuerpo.motivo ?? "error");
+      const permitidos = [
+        "no_superadmin",
+        "no_existe",
+        "con_suscripciones",
+        "ultimo",
+      ];
+      return {
+        ok: false,
+        motivo: permitidos.includes(motivo)
+          ? (motivo as ResultadoEliminarPlan["motivo"])
+          : "error",
+      };
+    }
+
+    return { ok: true };
+  } catch (fallo) {
+    return {
+      ok: false,
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
 export interface ResultadoMarcarFounder {
   ok: boolean;
   esLifetime?: boolean;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Check, RefreshCw, RotateCcw, Save } from "lucide-react";
+import { AlertTriangle, Check, Pencil, Plus, Power, RefreshCw, RotateCcw, Save, Trash2, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,17 +22,23 @@ import {
 import {
   DESCUENTO_POR_DURACION,
   DURACIONES_PLAN,
-  MESES_POR_DURACION,
   PLANES_COMERCIALES,
   etiquetaDuracion,
+  mesesDeDuracion,
   precioPeriodo,
   type DuracionPlan,
 } from "@/lib/planesComerciales";
 import {
+  agregarPlazo,
+  editarPlazo,
+  eliminarPlazo,
   guardarPeriodosPlanV2,
   listarPeriodosAdminV2,
+  setPlazoActivo,
+  type PeriodoCatalogo,
   type PeriodosPlanAdmin,
 } from "@/lib/periodosNube";
+import { actualizarPlan, eliminarPlan } from "@/lib/suscripcionNube";
 import { cn } from "@/lib/utils";
 
 interface FilaPeriodo {
@@ -86,14 +92,22 @@ function precioCalculado(
   descuentoPct: number,
 ): number {
   const descuento = Math.min(95, Math.max(0, descuentoPct)) / 100;
-  return Math.round(base * MESES_POR_DURACION[dias] * (1 - descuento));
+  return Math.round(base * mesesDeDuracion(dias) * (1 - descuento));
 }
 
 function fallbackAdmin(): PeriodosPlanAdmin[] {
+  const plazos: PeriodoCatalogo[] = DURACIONES_PLAN.map((dias, indice) => ({
+    dias,
+    activo: true,
+    orden: indice + 1,
+  }));
+
   return PLANES_COMERCIALES.map((plan, indice) => ({
     planId: `fallback-${indice}`,
     nombre: plan.nombre,
     precioBase: plan.precioArs,
+    activo: true,
+    plazos,
     precios: Object.fromEntries(
       DURACIONES_PLAN.map((dias) => [
         String(dias),
@@ -104,21 +118,24 @@ function fallbackAdmin(): PeriodosPlanAdmin[] {
       DURACIONES_PLAN.map((dias) => [
         String(dias),
         Math.round(
-          (plan.descuentos?.[dias] ?? DESCUENTO_POR_DURACION[dias]) * 100,
+          (plan.descuentos?.[dias] ?? DESCUENTO_POR_DURACION[dias] ?? 0) * 100,
         ),
       ]),
     ),
   }));
 }
 
-function editorDesde(plan: PeriodosPlanAdmin): EditorPlan {
+function editorDesde(
+  plan: PeriodosPlanAdmin,
+  plazos: readonly PeriodoCatalogo[],
+): EditorPlan {
   const base = plan.precioBase ?? plan.precios["30"] ?? 0;
   const filas: Record<string, FilaPeriodo> = {};
 
-  for (const dias of DURACIONES_PLAN) {
+  for (const { dias } of plazos) {
     const descuento =
       plan.descuentos?.[String(dias)] ??
-      Math.round(DESCUENTO_POR_DURACION[dias] * 100);
+      Math.round((DESCUENTO_POR_DURACION[dias] ?? 0) * 100);
     const precio =
       plan.precios[String(dias)] ?? precioCalculado(base, dias, descuento);
     const esperado = precioCalculado(base, dias, descuento);
@@ -132,8 +149,16 @@ function editorDesde(plan: PeriodosPlanAdmin): EditorPlan {
   return { base: String(base), filas };
 }
 
+function plazosFallback(): PeriodoCatalogo[] {
+  return DURACIONES_PLAN.map((dias, indice) => ({
+    dias,
+    activo: true,
+    orden: indice + 1,
+  }));
+}
+
 /**
- * Matriz de descuentos por plazo (30/90/120/180/365).
+ * Matriz de descuentos por plazo (30/90/180/365 y los plazos del catálogo).
  *
  * El precio base y el porcentaje de cada plazo recalculan el total y el
  * equivalente mensual. Si se toca un total, esa fila queda en modo manual
@@ -145,11 +170,20 @@ export function PeriodosCard() {
     useCotizacionPanel();
   const [planes, setPlanes] = useState<PeriodosPlanAdmin[]>([]);
   const [editores, setEditores] = useState<Record<string, EditorPlan>>({});
+  const [plazos, setPlazos] = useState<PeriodoCatalogo[]>(plazosFallback);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState<string | null>(null);
   const [guardadoExitoso, setGuardadoExitoso] = useState<string | null>(null);
   const [sinSql, setSinSql] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Acción de catálogo en curso (días) o de plan (id). */
+  const [accionPlazo, setAccionPlazo] = useState<number | null>(null);
+  const [accionPlan, setAccionPlan] = useState<string | null>(null);
+  const [nuevoDias, setNuevoDias] = useState("");
+  const [plazoEditando, setPlazoEditando] = useState<{
+    dias: number;
+    valor: string;
+  } | null>(null);
   /** Base de edición: USD (referencia comercial) o ARS (como se guarda). */
   const [modoBase, setModoBase] = useState<ModoBase>("usd");
   /** Si la cotización no sirve, en modo USD no se puede guardar. */
@@ -181,24 +215,31 @@ export function PeriodosCard() {
 
     if (!resultado.ok) {
       const fallback = fallbackAdmin();
+      const fallbackPlazos = plazosFallback();
       setSinSql(Boolean(resultado.sinSql));
       if (!resultado.sinSql) {
         setError(resultado.error ?? "No pudimos leer los precios.");
       }
       setPlanes(fallback);
+      setPlazos(fallbackPlazos);
       setEditores(
         Object.fromEntries(
-          fallback.map((plan) => [plan.planId, editorDesde(plan)]),
+          fallback.map((plan) => [plan.planId, editorDesde(plan, fallbackPlazos)]),
         ),
       );
       return;
     }
 
     setSinSql(false);
+    const listaPlazos = resultado.planes[0]?.plazos ?? plazosFallback();
     setPlanes(resultado.planes);
+    setPlazos(listaPlazos);
     setEditores(
       Object.fromEntries(
-        resultado.planes.map((plan) => [plan.planId, editorDesde(plan)]),
+        resultado.planes.map((plan) => [
+          plan.planId,
+          editorDesde(plan, listaPlazos),
+        ]),
       ),
     );
   }, []);
@@ -236,7 +277,7 @@ export function PeriodosCard() {
       const base = Number(valor);
       const filas = { ...editor.filas };
 
-      for (const dias of DURACIONES_PLAN) {
+      for (const { dias } of plazos) {
         const fila = filas[String(dias)];
         if (!fila || fila.manual) continue;
         const descuento = Number(fila.descuento);
@@ -268,7 +309,7 @@ export function PeriodosCard() {
       const filas = { ...editor.filas };
 
       if (valido) {
-        for (const dias of DURACIONES_PLAN) {
+        for (const { dias } of plazos) {
           const fila = filas[String(dias)];
           if (!fila || fila.manual) continue;
           const descuento = Number(fila.descuento);
@@ -366,7 +407,7 @@ export function PeriodosCard() {
     const precios: Record<string, number> = {};
     const descuentos: Record<string, number> = {};
 
-    for (const dias of DURACIONES_PLAN) {
+    for (const { dias } of plazos) {
       const fila = editor.filas[String(dias)];
       const descuento = Number(fila?.descuento);
       const precio = Number(fila?.precio);
@@ -429,6 +470,212 @@ export function PeriodosCard() {
     });
   };
 
+  const mensajeCatalogo = (motivo: string | undefined): string => {
+    switch (motivo) {
+      case "base":
+        return "El plazo de 30 días es la base mensual: no se puede apagar, renombrar ni eliminar.";
+      case "ultimo":
+        return "Tiene que quedar al menos un plazo en el catálogo.";
+      case "existe":
+        return "Ya existe un plazo con esos días.";
+      case "no_existe":
+        return "Ese plazo ya no existe. Recargá la lista.";
+      case "dias":
+        return "Usá una cantidad de días entre 7 y 730.";
+      case "sin_sql":
+        return "Falta aplicar la Fase 89 en Supabase (supabase/sql/fase89-planes-plazos.sql).";
+      case "no_superadmin":
+        return "Solo el superadmin puede cambiar el catálogo de plazos.";
+      default:
+        return "No pudimos actualizar el plazo. Probá de nuevo.";
+    }
+  };
+
+  const alternarPlazo = async (plazo: PeriodoCatalogo) => {
+    setAccionPlazo(plazo.dias);
+    const resultado = await setPlazoActivo(plazo.dias, !plazo.activo);
+    setAccionPlazo(null);
+
+    if (!resultado.ok) {
+      toast({
+        title: "No pudimos cambiar el plazo",
+        description: mensajeCatalogo(resultado.motivo),
+        tone: "error",
+      });
+      return;
+    }
+
+    toast({
+      title: plazo.activo ? "Plazo apagado" : "Plazo prendido",
+      description: etiquetaDuracion(plazo.dias),
+      tone: "success",
+    });
+    await cargar();
+  };
+
+  const quitarPlazo = async (plazo: PeriodoCatalogo) => {
+    const confirmado = window.confirm(
+      `¿Eliminar el plazo ${etiquetaDuracion(plazo.dias)}? Se borran sus precios de todos los planes.`,
+    );
+    if (!confirmado) return;
+
+    setAccionPlazo(plazo.dias);
+    const resultado = await eliminarPlazo(plazo.dias);
+    setAccionPlazo(null);
+
+    if (!resultado.ok) {
+      toast({
+        title: "No pudimos eliminar el plazo",
+        description: mensajeCatalogo(resultado.motivo),
+        tone: "error",
+      });
+      return;
+    }
+
+    toast({
+      title: "Plazo eliminado",
+      description: etiquetaDuracion(plazo.dias),
+      tone: "success",
+    });
+    await cargar();
+  };
+
+  const confirmarEditarPlazo = async () => {
+    if (!plazoEditando) return;
+    const dias = Math.trunc(Number(plazoEditando.valor));
+    if (!Number.isFinite(dias) || dias < 7 || dias > 730) {
+      toast({
+        title: "Días inválidos",
+        description: "Usá una cantidad entre 7 y 730.",
+        tone: "error",
+      });
+      return;
+    }
+    if (dias === plazoEditando.dias) {
+      setPlazoEditando(null);
+      return;
+    }
+
+    setAccionPlazo(plazoEditando.dias);
+    const resultado = await editarPlazo(plazoEditando.dias, dias);
+    setAccionPlazo(null);
+
+    if (!resultado.ok) {
+      toast({
+        title: "No pudimos editar el plazo",
+        description: mensajeCatalogo(resultado.motivo),
+        tone: "error",
+      });
+      return;
+    }
+
+    setPlazoEditando(null);
+    toast({
+      title: "Plazo editado",
+      description: etiquetaDuracion(dias),
+      tone: "success",
+    });
+    await cargar();
+  };
+
+  const crearPlazo = async () => {
+    const dias = Math.trunc(Number(nuevoDias));
+    if (!Number.isFinite(dias) || dias < 7 || dias > 730) {
+      toast({
+        title: "Días inválidos",
+        description: "Usá una cantidad entre 7 y 730.",
+        tone: "error",
+      });
+      return;
+    }
+
+    setAccionPlazo(-1);
+    const resultado = await agregarPlazo(dias);
+    setAccionPlazo(null);
+
+    if (!resultado.ok) {
+      toast({
+        title: "No pudimos agregar el plazo",
+        description: mensajeCatalogo(resultado.motivo),
+        tone: "error",
+      });
+      return;
+    }
+
+    setNuevoDias("");
+    toast({
+      title: "Plazo agregado",
+      description: `${etiquetaDuracion(dias)} · activo`,
+      tone: "success",
+    });
+    await cargar();
+  };
+
+  const alternarPlan = async (plan: PeriodosPlanAdmin) => {
+    if (plan.planId.startsWith("fallback-")) return;
+    const activo = plan.activo !== false;
+    setAccionPlan(plan.planId);
+    const resultado = await actualizarPlan(plan.planId, { activo: !activo });
+    setAccionPlan(null);
+
+    if (!resultado.ok) {
+      toast({
+        title: "No pudimos cambiar el plan",
+        description: resultado.error ?? "Probá de nuevo.",
+        tone: "error",
+      });
+      return;
+    }
+
+    toast({
+      title: activo ? "Plan desactivado" : "Plan activado",
+      description: plan.nombre,
+      tone: "success",
+    });
+    await cargar();
+  };
+
+  const quitarPlan = async (plan: PeriodosPlanAdmin) => {
+    if (plan.planId.startsWith("fallback-")) {
+      toast({
+        title: "Modo respaldo",
+        description: "Aplicá la Fase 89 en Supabase para administrar los planes.",
+        tone: "error",
+      });
+      return;
+    }
+    const confirmado = window.confirm(
+      `¿Eliminar el plan "${plan.nombre}"? Si tiene suscripciones, el sistema te va a pedir desactivarlo.`,
+    );
+    if (!confirmado) return;
+
+    setAccionPlan(plan.planId);
+    const resultado = await eliminarPlan(plan.planId);
+    setAccionPlan(null);
+
+    if (!resultado.ok) {
+      const mensaje =
+        resultado.motivo === "con_suscripciones"
+          ? "El plan tiene suscripciones asociadas. Desactivalo para ocultarlo sin romper a los negocios que lo usan."
+          : resultado.motivo === "ultimo"
+            ? "No podés eliminar el último plan."
+            : mensajeCatalogo(resultado.motivo);
+      toast({
+        title: "No pudimos eliminar el plan",
+        description: mensaje,
+        tone: "error",
+      });
+      return;
+    }
+
+    toast({
+      title: "Plan eliminado",
+      description: plan.nombre,
+      tone: "success",
+    });
+    await cargar();
+  };
+
   return (
     <Card>
       <div className="space-y-4 p-4 md:p-5">
@@ -479,6 +726,45 @@ export function PeriodosCard() {
               iconLeft={<RefreshCw className="h-4 w-4" />}
             >
               Recargar
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border border-line bg-surface-2/30 p-3">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-ink">Catálogo de plazos</p>
+            <p className="mt-0.5 text-xs text-ink-3">
+              Los plazos apagados no se muestran en la landing; los precios
+              guardados quedan para cuando los vuelvas a prender.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="block">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-2">
+                Nuevo plazo (días)
+              </span>
+              <Input
+                type="number"
+                min="7"
+                max="730"
+                step="1"
+                inputMode="numeric"
+                value={nuevoDias}
+                onChange={(evento) => setNuevoDias(evento.target.value)}
+                disabled={sinSql || accionPlazo !== null}
+                placeholder="60"
+                aria-label="Días del nuevo plazo"
+                className="mt-1 h-10 w-28 font-mono"
+              />
+            </label>
+            <Button
+              size="sm"
+              onClick={() => void crearPlazo()}
+              loading={accionPlazo === -1}
+              disabled={sinSql || accionPlazo !== null || !nuevoDias}
+              iconLeft={<Plus className="h-4 w-4" />}
+            >
+              Agregar
             </Button>
           </div>
         </div>
@@ -555,12 +841,50 @@ export function PeriodosCard() {
               >
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-display text-h3 text-ink">
-                      {plan.nombre}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-display text-h3 text-ink">
+                        {plan.nombre}
+                      </p>
+                      <Badge tone={plan.activo !== false ? "accent" : "outline"}>
+                        {plan.activo !== false ? "Activo" : "Inactivo"}
+                      </Badge>
+                    </div>
                     <p className="text-xs text-ink-3">
                       Precio por negocio · 1 mes base = 30 días
                     </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void alternarPlan(plan)}
+                      loading={accionPlan === plan.planId}
+                      disabled={
+                        sinSql ||
+                        esFallback ||
+                        accionPlan !== null ||
+                        guardando !== null
+                      }
+                      iconLeft={<Power className="h-4 w-4" />}
+                    >
+                      {plan.activo !== false ? "Desactivar" : "Activar"}
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => void quitarPlan(plan)}
+                      loading={accionPlan === plan.planId}
+                      disabled={
+                        sinSql ||
+                        esFallback ||
+                        accionPlan !== null ||
+                        guardando !== null
+                      }
+                      iconLeft={<Trash2 className="h-4 w-4" />}
+                    >
+                      Eliminar
+                    </Button>
                   </div>
                   <div className="w-full max-w-[240px]">
                     <label
@@ -607,7 +931,7 @@ export function PeriodosCard() {
                     <Input
                       id={`actualizado-${plan.planId}`}
                       type="text"
-                      value={plan.actualizado_en ? new Date(plan.actualizado_en).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'}
+                      value={plan.actualizadoEn ? new Date(plan.actualizadoEn).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'}
                       disabled
                       className="mt-1 h-10 font-mono bg-surface-2/50 text-ink-3"
                     />
@@ -615,10 +939,11 @@ export function PeriodosCard() {
                 </div>
 
                 <div className="mt-3 space-y-2">
-                  {DURACIONES_PLAN.map((dias) => {
+                  {plazos.map((plazo) => {
+                    const dias = plazo.dias;
                     const fila = editor.filas[String(dias)];
                     const precio = Number(fila?.precio);
-                    const meses = MESES_POR_DURACION[dias];
+                    const meses = mesesDeDuracion(dias);
                     const descuentoPct = Number(fila?.descuento);
                     return (
                       <div
@@ -706,7 +1031,12 @@ export function PeriodosCard() {
                           </div>
                         </label>
 
-                        <div className="flex items-center gap-1.5 sm:justify-end">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+                          {plazo.activo ? null : (
+                            <Badge tone="outline" className="text-[10px]">
+                              Apagado
+                            </Badge>
+                          )}
                           {fila?.manual ? (
                             <>
                               <Badge tone="amber" className="text-[10px]">
@@ -729,6 +1059,57 @@ export function PeriodosCard() {
                               </Button>
                             </>
                           ) : null}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              setPlazoEditando({
+                                dias,
+                                valor: String(dias),
+                              })
+                            }
+                            disabled={bloqueado || accionPlazo !== null}
+                            iconLeft={<Pencil className="h-3.5 w-3.5" />}
+                            aria-label={`Editar días del plazo ${etiquetaDuracion(
+                              dias,
+                            )}`}
+                          >
+                            Editar
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void alternarPlazo(plazo)}
+                            loading={accionPlazo === dias}
+                            disabled={
+                              bloqueado ||
+                              accionPlazo !== null ||
+                              dias === 30
+                            }
+                            iconLeft={<Power className="h-3.5 w-3.5" />}
+                          >
+                            {plazo.activo ? "Apagar" : "Prender"}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            onClick={() => void quitarPlazo(plazo)}
+                            loading={accionPlazo === dias}
+                            disabled={
+                              bloqueado ||
+                              accionPlazo !== null ||
+                              dias === 30
+                            }
+                            iconLeft={<Trash2 className="h-3.5 w-3.5" />}
+                            aria-label={`Eliminar plazo ${etiquetaDuracion(
+                              dias,
+                            )}`}
+                          >
+                            Eliminar
+                          </Button>
                         </div>
                       </div>
                     );
@@ -779,6 +1160,81 @@ export function PeriodosCard() {
           respeta ese importe. El equivalente mensual es solo informativo.
         </p>
       </div>
+
+      {plazoEditando ? (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/60 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="plazo-editar-titulo"
+            className="w-full max-w-sm rounded-lg border border-line bg-surface p-4 shadow-sheet"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3
+                  id="plazo-editar-titulo"
+                  className="font-display text-h3 text-ink"
+                >
+                  Editar plazo
+                </h3>
+                <p className="mt-1 text-xs text-ink-3">
+                  Actual: {etiquetaDuracion(plazoEditando.dias)}. Los días se
+                  renombran en todos los planes.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPlazoEditando(null)}
+                aria-label="Cerrar"
+                className="focus-ring rounded-md p-1 text-ink-3 hover:text-ink"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <label
+              htmlFor="plazo-dias-nuevo"
+              className="mt-4 block text-[11px] font-medium text-ink-2"
+            >
+              Días
+            </label>
+            <Input
+              id="plazo-dias-nuevo"
+              type="number"
+              min="7"
+              max="730"
+              step="1"
+              inputMode="numeric"
+              value={plazoEditando.valor}
+              onChange={(evento) =>
+                setPlazoEditando((actual) =>
+                  actual ? { ...actual, valor: evento.target.value } : actual,
+                )
+              }
+              className="mt-1 h-10 w-full font-mono"
+            />
+
+            <div className="mt-4 flex justify-end gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setPlazoEditando(null)}
+                disabled={accionPlazo !== null}
+              >
+                Cancelar
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => void confirmarEditarPlazo()}
+                loading={accionPlazo !== null}
+                disabled={accionPlazo !== null}
+              >
+                Guardar
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </Card>
   );
 }

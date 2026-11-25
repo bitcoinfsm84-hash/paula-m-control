@@ -56,6 +56,21 @@ export function normalizarPlanesPublicos(data: unknown): PlanPublico[] {
       }
     }
 
+    const plazos: number[] = [];
+    if (Array.isArray(fila.plazos)) {
+      for (const crudo of fila.plazos) {
+        const dias = Number(crudo);
+        if (
+          Number.isFinite(dias) &&
+          dias >= 7 &&
+          dias <= 730 &&
+          !plazos.includes(Math.trunc(dias))
+        ) {
+          plazos.push(Math.trunc(dias));
+        }
+      }
+    }
+
     if (!nombre) continue;
     if (!Number.isFinite(precioArs) || precioArs <= 0) continue;
 
@@ -71,6 +86,7 @@ export function normalizarPlanesPublicos(data: unknown): PlanPublico[] {
         Object.keys(descuentosPeriodos).length > 0
           ? descuentosPeriodos
           : undefined,
+      plazos: plazos.length > 0 ? plazos : undefined,
     });
   }
 

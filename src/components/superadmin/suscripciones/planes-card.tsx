@@ -18,7 +18,11 @@ import {
   usdDesdeArs,
 } from "@/lib/preciosPlan";
 import { MONEDAS_TASAS } from "@/lib/cotizacion";
-import { actualizarPlan, crearPlan } from "@/lib/suscripcionNube";
+import {
+  actualizarPlan,
+  crearPlan,
+  eliminarPlan as eliminarPlanNube,
+} from "@/lib/suscripcionNube";
 import { useCotizacionPanel } from "@/components/cotizacion/use-cotizacion-panel";
 import { EstadoTasas } from "@/components/cotizacion/estado-tasas";
 import { AvisoErrorCarga, AvisoSqlFase4 } from "./avisos";
@@ -214,48 +218,43 @@ export function PlanesCard({
 
   const eliminarPlan = async (plan: PlanSuscripcion) => {
     const confirmado = window.confirm(
-      `¿Seguro que querés eliminar el plan "${plan.nombre}"? Esta acción no se puede deshacer y el plan quedará inaccesible para nuevos negocios.`,
+      `¿Seguro que querés eliminar el plan "${plan.nombre}"? Esta acción no se puede deshacer. Si tiene suscripciones, el sistema te va a pedir desactivarlo.`,
     );
 
     if (!confirmado) return;
 
     setEliminando(plan.id);
+    const resultado = await eliminarPlanNube(plan.id);
+    setEliminando(null);
 
-    try {
-      // Usamos la función actualizarPlan con un flag especial o creamos una nueva función
-      // Por ahora, desactivamos el plan como alternativa segura
-      const resultado = await actualizarPlan(plan.id, { 
-        activo: false,
-        nombre: `[ELIMINADO] ${plan.nombre}`,
-      });
-      setEliminando(null);
-
-      if (!resultado.ok) {
-        if (resultado.error) {
-          console.warn("[planes] no se pudo eliminar:", resultado.error);
-        }
-        toast({
-          title: "No pudimos eliminar el plan",
-          description: mensajeErrorPlan(resultado.error),
-          tone: "error",
-        });
-        return;
+    if (!resultado.ok) {
+      if (resultado.error) {
+        console.warn("[planes] no se pudo eliminar:", resultado.error);
       }
-
+      const mensaje =
+        resultado.motivo === "con_suscripciones"
+          ? "El plan tiene suscripciones asociadas. Desactivalo para ocultarlo sin romper a los negocios que lo usan."
+          : resultado.motivo === "ultimo"
+            ? "No podés eliminar el último plan: tiene que quedar al menos uno."
+            : resultado.motivo === "no_existe"
+              ? "El plan ya no existe. Recargá la lista."
+              : resultado.motivo === "sin_sql"
+                ? "Falta aplicar la Fase 89 en Supabase (supabase/sql/fase89-planes-plazos.sql)."
+                : mensajeErrorPlan(resultado.error);
       toast({
-        title: "Plan eliminado",
-        description: `El plan "${plan.nombre}" fue desactivado y marcado como eliminado.`,
-        tone: "success",
-      });
-      await onRecargar();
-    } catch (error) {
-      setEliminando(null);
-      toast({
-        title: "Error al eliminar",
-        description: "Ocurrió un error inesperado al intentar eliminar el plan.",
+        title: "No pudimos eliminar el plan",
+        description: mensaje,
         tone: "error",
       });
+      return;
     }
+
+    toast({
+      title: "Plan eliminado",
+      description: plan.nombre,
+      tone: "success",
+    });
+    await onRecargar();
   };
 
   return (

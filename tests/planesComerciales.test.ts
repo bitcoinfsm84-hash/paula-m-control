@@ -137,20 +137,26 @@ test("la prueba comunicada es de 15 días", () => {
 test("los precios por plazo son proporcionales y con descuento", () => {
   assert.deepEqual(
     calcularPeriodos(50_000).map((periodo) => periodo.precioArs),
-    [50_000, 142_500, 184_000, 273_000, 510_000],
+    [50_000, 142_500, 273_000, 510_000],
   );
   assert.deepEqual(
     PLANES_COMERCIALES[1].periodos.map((periodo) => periodo.precioArs),
-    [100_000, 285_000, 368_000, 546_000, 1_020_000],
+    [100_000, 285_000, 546_000, 1_020_000],
   );
   assert.deepEqual(
     PLANES_COMERCIALES[2].periodos.map((periodo) => periodo.precioArs),
-    [150_000, 427_500, 552_000, 819_000, 1_530_000],
+    [150_000, 427_500, 819_000, 1_530_000],
   );
 
   assert.equal(etiquetaDuracion(30), "1 mes (30 días)");
   assert.equal(etiquetaDuracion(90), "3 meses (90 días)");
   assert.equal(etiquetaDuracion(365), "12 meses (365 días)");
+  // Fase 89: 4 meses (120 días) ya no se publica.
+  assert.equal(etiquetaDuracion(120), "4 meses (120 días)");
+  assert.equal(
+    PLANES_COMERCIALES[0].periodos.some((periodo) => periodo.dias === 120),
+    false,
+  );
 });
 
 test("precioPeriodo usa el plazo pedido o cae al proporcional", () => {
@@ -183,7 +189,7 @@ test("combinarPlanes respeta los precios por plazo de la base", () => {
   assert.equal(planes[0].precioUsdRef, 52);
   assert.deepEqual(
     planes[0].periodos.map((periodo) => periodo.precioArs),
-    [52_000, 150_000, 191_360, 300_000, 520_000],
+    [52_000, 150_000, 300_000, 520_000],
   );
 });
 
@@ -330,14 +336,14 @@ test("ignora filas inválidas o con precios en cero", () => {  const planes = co
   assert.deepEqual(planes, PLANES_COMERCIALES.map((p) => ({ ...p })));
 });
 
-test("los plazos publicados son 30/90/120/180/365", () => {
+test("los plazos publicados son 30/90/180/365 (sin 120)", () => {
   assert.deepEqual(
     PLANES_COMERCIALES[0].periodos.map((periodo) => periodo.dias),
-    [30, 90, 120, 180, 365],
+    [30, 90, 180, 365],
   );
-  assert.equal(descuentoPeriodo(PLANES_COMERCIALES[0], 120), 0.08);
   assert.equal(descuentoPeriodo(PLANES_COMERCIALES[0], 180), 0.09);
   assert.equal(descuentoPeriodo(PLANES_COMERCIALES[0], 365), 0.15);
+  assert.equal(descuentoPeriodo(PLANES_COMERCIALES[0], 120), 0.08);
 });
 
 test("si los precios de la base no son ascendentes, usa los precios de la nube (no el respaldo)", () => {
@@ -739,5 +745,58 @@ test("la Fase 85 agrega la moneda del negocio y la expone en el catálogo", () =
     plano,
     /grant execute on function public\.catalogo_negocio_json\(uuid\) to anon, authenticated/,
   );
+  assert.match(plano, /notify pgrst, 'reload schema'/);
+});
+
+test("combinarPlanes usa los plazos activos de la base", () => {
+  const planes = combinarPlanes([
+    {
+      nombre: "Emprendedor",
+      precioArs: 50_000,
+      limiteEmpleados: 1,
+      limiteRevendedores: 2,
+      diasDuracion: 30,
+      plazos: [30, 60, 365],
+      preciosPeriodos: {
+        "30": 50_000,
+        "60": 97_000,
+        "365": 510_000,
+      },
+    },
+  ]);
+
+  assert.equal(planes.length, 1);
+  assert.deepEqual(
+    planes[0].periodos.map((periodo) => periodo.dias),
+    [30, 60, 365],
+  );
+  assert.deepEqual(
+    planes[0].periodos.map((periodo) => periodo.precioArs),
+    [50_000, 97_000, 510_000],
+  );
+  assert.equal(etiquetaDuracion(60), "2 meses (60 días)");
+});
+
+test("la migración 89 es idéntica al SQL del editor", () => {
+  assert.equal(
+    leer("supabase/migrations/20270134000000_planes_plazos.sql").trim(),
+    leer("supabase/sql/fase89-planes-plazos.sql").trim(),
+  );
+});
+
+test("la Fase 89 elimina el plazo 120 y agrega el catálogo de plazos", () => {
+  const sql = leer("supabase/sql/fase89-planes-plazos.sql");
+  const plano = sql.toLowerCase().replace(/\s+/g, " ");
+
+  assert.match(plano, /create table if not exists public\.planes_plazos/);
+  assert.match(plano, /delete from public\.planes_plazos where dias = 120/);
+  assert.match(plano, /precios_periodos = coalesce\(p\.precios_periodos, '\{\}'::jsonb\) - '120'/);
+  assert.match(plano, /create or replace function public\.admin_set_plazo/);
+  assert.match(plano, /create or replace function public\.admin_agregar_plazo/);
+  assert.match(plano, /create or replace function public\.admin_editar_plazo/);
+  assert.match(plano, /create or replace function public\.admin_eliminar_plazo/);
+  assert.match(plano, /create or replace function public\.admin_eliminar_plan/);
+  assert.match(plano, /con_suscripciones/);
+  assert.match(plano, /'plazos', \(/);
   assert.match(plano, /notify pgrst, 'reload schema'/);
 });

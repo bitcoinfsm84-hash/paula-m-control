@@ -8,9 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
   DURACIONES_PLAN,
-  MESES_POR_DURACION,
   descuentoPeriodo,
   etiquetaDuracion,
+  mesesDeDuracion,
   precioPeriodo,
   type DuracionPlan,
   type PlanComercial,
@@ -41,7 +41,9 @@ export function PlanesLanding({
   planes: readonly PlanComercial[];
   capacidades: readonly string[];
 }) {
-  const [duracion, setDuracion] = useState<DuracionPlan>(30);
+  const plazos =
+    planes[0]?.periodos.map((periodo) => periodo.dias) ?? [...DURACIONES_PLAN];
+  const [duracion, setDuracion] = useState<DuracionPlan>(plazos[0] ?? 30);
   const [moneda, setMoneda] = useState<Moneda>("ARS");
   const { cotizacion } = useCotizacionBlue();
   const tasas = {
@@ -60,7 +62,7 @@ export function PlanesLanding({
           aria-label="Elegir plazo del plan"
           className="flex flex-wrap gap-1.5"
         >
-          {DURACIONES_PLAN.map((dias) => {
+          {plazos.map((dias) => {
             const activo = duracion === dias;
             return (
               <button
@@ -126,7 +128,7 @@ export function PlanesLanding({
         )}
       >
         {planes.map((plan) => {
-          const meses = MESES_POR_DURACION[duracion];
+          const meses = mesesDeDuracion(duracion);
           const descuento = descuentoPeriodo(plan, duracion);
           // Fase 89: la verdad es el ARS guardado (base USD × blue al editar).
           // El USD se deriva con el blue vigente, así el panel y la landing
