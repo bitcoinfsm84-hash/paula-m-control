@@ -11,7 +11,9 @@ import {
   Home,
   LockKeyhole,
   MessageCircle,
+  Package,
   ReceiptText,
+  RotateCcw,
   ShieldCheck,
   Store,
   Users,
@@ -46,12 +48,12 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "Paula M control — PWA de ventas y cobros para boutiques",
   description:
-    "Catálogo vivo con ofertas relámpago, link de venta por WhatsApp, cuotas, comisiones, cierre de caja con Bóveda y modo offline. 15 días gratis.",
+    "Catálogo vivo con ofertas relámpago, link de venta por WhatsApp, cuotas, comisiones, stock en consignación, devoluciones con reposición y cierre de caja con Bóveda. 15 días gratis.",
   alternates: { canonical: "/inicio" },
   openGraph: {
     title: "Paula M control — PWA de ventas y cobros para boutiques",
     description:
-      "Publicá, compartí, cobrá y cerrá caja desde el celular. Catálogo vivo, link de venta por WhatsApp, comisiones y Bóveda. 15 días gratis.",
+      "Publicá, compartí, cobrá y cerrá caja desde el celular. Catálogo vivo, stock en consignación, devoluciones con reposición y Bóveda. 15 días gratis.",
     type: "website",
     siteName: "Paula M control",
     locale: "es_AR",
@@ -60,7 +62,7 @@ export const metadata: Metadata = {
     card: "summary",
     title: "Paula M control — PWA de ventas y cobros para boutiques",
     description:
-      "Catálogo vivo, link de venta por WhatsApp, cuotas, comisiones y cierre de caja. 15 días gratis.",
+      "Catálogo vivo, link de venta por WhatsApp, cuotas, comisiones, stock en consignación y devoluciones. 15 días gratis.",
   },
 };
 
@@ -103,19 +105,19 @@ const PASOS: ReadonlyArray<{
     numero: "03",
     titulo: "Se comparte",
     texto:
-      "Cada persona comparte con su link: el mensaje lleva precio, cuotas y la venta precargada.",
+      "Cada persona comparte con su link: el mensaje lleva precio, cuotas y la venta precargada. Si es revendedora, también ve su stock en mano.",
   },
   {
     numero: "04",
     titulo: "Se cobra",
     texto:
-      "Cuotas del día y vencidas, pago parcial y recibo listo para mandar por WhatsApp.",
+      "Cuotas del día y vencidas, pago parcial y recibo listo para mandar por WhatsApp. Si una clienta devuelve, queda el motivo y vuelve el stock.",
   },
   {
     numero: "05",
     titulo: "Se cierra",
     texto:
-      "Caja del día con diferencia, Bóveda con PIN y las comisiones del equipo.",
+      "Caja del día con diferencia, Bóveda con PIN y bloqueo automático, y las comisiones del equipo.",
   },
 ] as const;
 
@@ -124,6 +126,8 @@ const CAPACIDADES_INCLUIDAS = [
   "Link de venta por WhatsApp",
   "Cuotas, cobros y recibos",
   "Comisiones y cierre de caja",
+  "Stock en consignación",
+  "Devoluciones con reposición",
 ] as const;
 
 /** Duración de cada período de facturación del plan. */
@@ -160,6 +164,18 @@ const FILAS_ROLES: readonly FilaRol[] = [
     duena: "Todos",
     empleada: "Todos",
     revendedora: "Solo las suyas",
+  },
+  {
+    capacidad: "Stock en mano",
+    duena: "Todos",
+    empleada: "—",
+    revendedora: "Solo el suyo",
+  },
+  {
+    capacidad: "Devoluciones",
+    duena: "Sí",
+    empleada: "Sí",
+    revendedora: "Sus ventas",
   },
   {
     capacidad: "Ofertas y combos",
@@ -237,6 +253,12 @@ const FAQ: ReadonlyArray<{ pregunta: string; respuesta: string }> = [
     pregunta: "¿Qué pasa si crece mi equipo?",
     respuesta:
       "Cambiás al plan que tenga el tope que necesitás. Todos los planes usan el mismo sistema: cambia cuántas empleadas y revendedoras podés sumar.",
+  },
+  {
+    pregunta:
+      "¿Qué pasa con el stock si una revendedora no vende o una clienta devuelve?",
+    respuesta:
+      "Podés asignar unidades a cada revendedora y ver cuánto tiene en mano. Si vende, se descuenta del stock total y de su tenencia. Si devuelve lo que no vendió, vuelve al disponible. Si devuelve una clienta, registrás total o parcialmente con motivo y autor: el stock vuelve al catálogo y la venta, sus cuotas y sus pagos quedan como historial.",
   },
   {
     pregunta: "¿Quién ve mis números?",
@@ -641,7 +663,7 @@ export default async function InicioPage() {
                   className="h-3.5 w-3.5"
                   strokeWidth={1.9}
                 />
-                Dueño/a, empleado/a y revendedor/a, cada uno con su link
+                Dueña/o, empleada/o y revendedora/or, cada persona con su link
               </p>
             </article>
 
@@ -659,16 +681,17 @@ export default async function InicioPage() {
                   Caja cerrada y bajo llave
                 </h3>
                 <p className="mt-2 max-w-prose text-sm text-ink-2">
-                  Cierre del día con diferencia, historial y Bóveda con PIN y
-                  biometría. El soporte solo entra con tu aprobación y queda
-                  auditado en tu perfil.
+                  Cierre del día con diferencia, historial y una Bóveda que no
+                  queda abierta: se bloquea sola a la hora, a los 15 minutos sin
+                  actividad o cuando la bloqueás vos. El soporte solo entra con
+                  tu aprobación y queda auditado en tu perfil.
                 </p>
                 <ul className="mt-4 grid gap-1.5 text-sm text-ink-2 sm:grid-cols-2">
                   {[
                     "PIN y biometría local",
-                    "Diferencia del día",
-                    "Historial de cierres",
-                    "Registro de accesos",
+                    "Bloqueo a la hora y por inactividad",
+                    "Bloqueo manual",
+                    "Diferencia e historial de cierres",
                   ].map((item) => (
                     <li key={item} className="flex items-center gap-2">
                       <Check
@@ -714,6 +737,132 @@ export default async function InicioPage() {
           </div>
         </section>
 
+        {/* MERCADERÍA ----------------------------------------------------- */}
+        <section
+          id="mercaderia"
+          aria-labelledby="mercaderia-titulo"
+          className="mt-12 border-t border-line pt-8 sm:mt-16 lg:mt-24 lg:pt-14"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <h2
+              id="mercaderia-titulo"
+              className="max-w-2xl font-display text-title text-ink sm:text-[2.1rem]"
+            >
+              La mercadería no se pierde de vista.
+            </h2>
+            <p className="max-w-sm text-sm text-ink-2">
+              Stock en consignación por revendedora y devoluciones que dejan
+              rastro, sin planillas paralelas.
+            </p>
+          </div>
+
+          <div className="mt-7 grid gap-3 lg:grid-cols-12">
+            {/* Tenencia / consignación */}
+            <article className="flex flex-col rounded-lg border border-line bg-surface p-5 shadow-paper sm:p-6 lg:col-span-7">
+              <span className="flex h-10 w-10 items-center justify-center rounded-md border border-line bg-accent-soft/60 text-accent">
+                <Package
+                  aria-hidden="true"
+                  className="h-5 w-5"
+                  strokeWidth={1.75}
+                />
+              </span>
+              <p className="eyebrow mt-4">Stock en mano</p>
+              <h3 className="mt-1 font-display text-title text-ink">
+                Entregás unidades, no el control.
+              </h3>
+              <p className="mt-2 max-w-prose text-sm text-ink-2">
+                Asigná stock a cada revendedora y mirá cuánto tiene en mano.
+                Cuando vende, se descuenta del total y de su tenencia; lo que no
+                vendió vuelve al depósito. La dueña lo ve en un solo informe.
+              </p>
+
+              <div className="mt-4 rounded-md border border-line bg-surface-2/40 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-ink">
+                    Perfume Ámbar
+                  </p>
+                  <Badge stamp tone="amber" tilt>
+                    Ejemplo
+                  </Badge>
+                </div>
+                <dl className="mt-3 grid grid-cols-3 gap-2">
+                  {[
+                    ["Total", "10"],
+                    ["En mano", "5"],
+                    ["Disponible", "5"],
+                  ].map(([etiqueta, valor]) => (
+                    <div
+                      key={etiqueta}
+                      className="rounded-sm border border-line bg-surface px-2 py-2 text-center"
+                    >
+                      <dt className="eyebrow">{etiqueta}</dt>
+                      <dd className="tabular mt-0.5 font-display text-h2 text-ink">
+                        {valor}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-2 text-xs text-ink-3">
+                  En mano: Ana 2 · Bea 3. El resto queda en el depósito.
+                </p>
+              </div>
+
+              <p className="mt-auto flex items-center gap-1.5 pt-3 text-xs font-semibold text-accent">
+                <Check
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 shrink-0"
+                  strokeWidth={2}
+                />
+                Entregar no cambia el stock total: lo reparte.
+              </p>
+            </article>
+
+            {/* Devoluciones */}
+            <article className="flex flex-col rounded-lg border border-line bg-surface p-5 shadow-paper sm:p-6 lg:col-span-5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-md border border-line bg-accent-soft/60 text-accent">
+                <RotateCcw
+                  aria-hidden="true"
+                  className="h-5 w-5"
+                  strokeWidth={1.75}
+                />
+              </span>
+              <p className="eyebrow mt-4">Devoluciones</p>
+              <h3 className="mt-1 font-display text-title text-ink">
+                La venta no se borra: queda el rastro.
+              </h3>
+              <p className="mt-2 text-sm text-ink-2">
+                Devolución total o parcial por producto, con motivo, fecha y
+                autor. El stock vuelve y, si el producto estaba visible, reaparece
+                en el catálogo. La venta, las cuotas y los pagos quedan como
+                historial.
+              </p>
+
+              <div className="mt-4 rounded-md border border-line bg-surface-2/40 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">
+                    Venta #104 · 3 cuotas
+                  </p>
+                  <Badge stamp tone="accent" tilt>
+                    Repuesto
+                  </Badge>
+                </div>
+                <p className="mt-2 font-semibold text-ink">
+                  Devolución parcial
+                </p>
+                <p className="text-sm text-ink-2">Perfume Ámbar × 1</p>
+                <p className="text-xs text-ink-3">Motivo: no era el talle</p>
+                <p className="mt-2 border-t border-line pt-2 text-xs font-semibold text-accent">
+                  Stock +1 · la venta y sus pagos siguen ahí
+                </p>
+              </div>
+
+              <p className="mt-auto pt-3 text-xs text-ink-3">
+                Queda en el informe de Devoluciones de la dueña.
+              </p>
+            </article>
+          </div>
+        </section>
+
         {/* ROLES ---------------------------------------------------------- */}
         <section
           id="roles"
@@ -727,9 +876,10 @@ export default async function InicioPage() {
             >
               Cada rol ve lo que necesita.
             </h2>
-            <p className="max-w-sm text-sm text-ink-2">
-              Los permisos se aplican en la interfaz y en la base. Nadie ve de
-              más por error.
+            <p className="max-w-md text-sm text-ink-2">
+              Los permisos se aplican en la interfaz y en la base. La app adapta
+              el nombre del rol a cada persona: Dueña, Dueño o Titular; Empleada,
+              Empleado o Integrante; Revendedora, Revendedor o Vendedor(a).
             </p>
           </div>
 
@@ -737,7 +887,7 @@ export default async function InicioPage() {
           <div className="mt-7 hidden overflow-hidden rounded-lg border border-line bg-surface shadow-paper md:block">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">
-                Capacidades por rol: dueño/a, empleado/a y revendedor/a
+                Capacidades por rol: dueña/o, empleada/o y revendedora/or
               </caption>
               <thead>
                 <tr className="border-b border-line bg-surface-2/50">
@@ -751,19 +901,19 @@ export default async function InicioPage() {
                     scope="col"
                     className="px-4 py-3 text-micro font-semibold uppercase tracking-[0.12em] text-ink-2"
                   >
-                    Dueño/a
+                    Dueña/o
                   </th>
                   <th
                     scope="col"
                     className="px-4 py-3 text-micro font-semibold uppercase tracking-[0.12em] text-ink-2"
                   >
-                    Empleado/a
+                    Empleada/o
                   </th>
                   <th
                     scope="col"
                     className="px-4 py-3 text-micro font-semibold uppercase tracking-[0.12em] text-ink-2"
                   >
-                    Revendedor/a
+                    Revendedora/or
                   </th>
                 </tr>
               </thead>
@@ -789,9 +939,9 @@ export default async function InicioPage() {
           <div className="mt-7 grid gap-3 md:hidden">
             {(
               [
-                ["Dueño/a", "duena"],
-                ["Empleado/a", "empleada"],
-                ["Revendedor/a", "revendedora"],
+                ["Dueña/o", "duena"],
+                ["Empleada/o", "empleada"],
+                ["Revendedora/or", "revendedora"],
               ] as const
             ).map(([rol, clave]) => (
               <article
