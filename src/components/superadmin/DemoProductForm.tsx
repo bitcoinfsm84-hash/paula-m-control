@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
+import { normalizarGaleria } from "@/lib/galeriaProducto";
 import { validarArchivoImagen, MAX_IMAGEN_BYTES } from "@/lib/imagenes";
 import { comprimirFoto } from "@/lib/imagen";
 import { subirImagenProducto } from "@/lib/storageProductos";
@@ -26,6 +27,9 @@ export interface DemoProductoForm {
   precioOferta?: number | null;
   precioCuotas?: number | null;
   cantidadCuotas?: number | null;
+  imagenes?: string[];
+  foto_estado?: "verde" | "amarillo" | "rojo" | null;
+  foto_actualizada_en?: string | null;
 }
 
 const ETIQUETAS_DISPONIBLES = [
@@ -52,19 +56,22 @@ export function DemoProductForm({
   const [previewUrl, setPreviewUrl] = useState<string>(producto?.imagen || "");
   
   const [formData, setFormData] = useState<DemoProductoForm>({
-    id: producto?.id || crypto.randomUUID(),
-    slug: producto?.slug || "",
-    nombre: producto?.nombre || "",
-    categoria: producto?.categoria || "Ropa",
-    codigo: producto?.codigo || "",
-    descripcion: producto?.descripcion || "",
-    precio: producto?.precio || 0,
-    stock: producto?.stock || 0,
-    imagen: producto?.imagen || "",
-    etiquetas: producto?.etiquetas || [],
-    precioOferta: producto?.precioOferta || null,
-    precioCuotas: producto?.precioCuotas || null,
-    cantidadCuotas: producto?.cantidadCuotas || null,
+    id: producto?.id ?? crypto.randomUUID(),
+    slug: producto?.slug ?? "",
+    nombre: producto?.nombre ?? "",
+    categoria: producto?.categoria ?? "Ropa",
+    codigo: producto?.codigo ?? "",
+    descripcion: producto?.descripcion ?? "",
+    precio: producto?.precio ?? 0,
+    stock: producto?.stock ?? 0,
+    imagen: producto?.imagen ?? "",
+    etiquetas: producto?.etiquetas ?? [],
+    precioOferta: producto?.precioOferta ?? null,
+    precioCuotas: producto?.precioCuotas ?? null,
+    cantidadCuotas: producto?.cantidadCuotas ?? null,
+    imagenes: normalizarGaleria((producto as any)?.imagenes, producto?.imagen),
+    foto_estado: (producto as any)?.foto_estado ?? null,
+    foto_actualizada_en: (producto as any)?.foto_actualizada_en ?? null,
   });
 
   const generarSlug = (nombre: string) => {
