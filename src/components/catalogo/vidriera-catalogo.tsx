@@ -66,6 +66,8 @@ import {
   type PromoPublica,
 } from "@/lib/promoRelampago";
 import { EventosCatalogo } from "@/components/catalogo/EventosCatalogo";
+import { EventoCompletoModal } from "@/components/catalogo/EventoCompletoModal";
+import type { EventoPromocional } from "@/lib/eventosCatalogo";
 import { consultarPromosActivas } from "@/lib/promoNube";
 
 export interface VidrieraCatalogoProps {
@@ -226,6 +228,10 @@ export function VidrieraCatalogo({
     ocasionInicial,
   );
   const [destacadoActivoId, setDestacadoActivoId] = useState<string | null>(null);
+  const [eventoCompleto, setEventoCompleto] = useState<{
+    evento: EventoPromocional;
+    productosCatalogo: ProductoCatalogo[];
+  } | null>(null);
   const router = useRouter();
 
   // F2: `?combo=<slug>` abre el combo directo (una sola vez, con datos listos).
@@ -240,6 +246,18 @@ export function VidrieraCatalogo({
     );
     if (encontrado) setComboAbierto(encontrado);
   }, [comboInicial, combos]);
+
+  // Escuchar evento personalizado para abrir modal completo del evento
+  useEffect(() => {
+    const handler = (e: CustomEvent) => {
+      const { evento, productosCatalogo } = e.detail;
+      if (evento && productosCatalogo) {
+        setEventoCompleto({ evento, productosCatalogo });
+      }
+    };
+    window.addEventListener("evento:abrir-completo", handler as EventListener);
+    return () => window.removeEventListener("evento:abrir-completo", handler as EventListener);
+  }, []);
 
   useEffect(() => {
     setFavoritos(leerFavoritos());
@@ -1150,6 +1168,35 @@ export function VidrieraCatalogo({
           }}
         />
       </Sheet>
+
+      <Sheet
+        open={combosAbiertos}
+        onClose={() => setCombosAbiertos(false)}
+        title="Combos"
+        description="Productos armados con descuento. Abrí uno para ver el detalle."
+      >
+        <CombosPublicos
+          combos={combos}
+          visibles={visibles}
+          onAbrir={(combo) => {
+            setCombosAbiertos(false);
+            setComboAbierto(combo);
+          }}
+        />
+      </Sheet>
+
+      {eventoCompleto ? (
+        <EventoCompletoModal
+          open={true}
+          onClose={() => setEventoCompleto(null)}
+          evento={eventoCompleto.evento}
+          negocio={negocio}
+          productosCatalogo={eventoCompleto.productosCatalogo}
+          referido={referido}
+          vendedorTelefono={vendedorTelefono}
+          vendedorNombre={vendedorNombre}
+        />
+      ) : null}
 
       <Sheet
         open={interesesAbiertos}

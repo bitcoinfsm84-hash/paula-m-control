@@ -40,6 +40,7 @@ import { GestionDuenia } from "@/components/admin/gestion-duenia";
 import { actualizarNegocio } from "@/lib/negocioNube";
 import { CatalogoPublicoCard } from "@/components/cuenta/CatalogoPublicoCard";
 import { LiquidacionesRevendedoras } from "@/components/admin/liquidaciones-revendedoras";
+import { EventosAdminPanel } from "@/components/admin/EventosAdminPanel";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -93,7 +94,8 @@ type Seccion =
   | "gestion"
   | "mensajes"
   | "liquidaciones"
-  | "cuenta";
+  | "cuenta"
+  | "eventos";
 
 const SECCIONES: Array<{ value: Seccion; label: string }> = [
   { value: "balance", label: "Balance" },
@@ -105,6 +107,7 @@ const SECCIONES: Array<{ value: Seccion; label: string }> = [
   { value: "mensajes", label: "Mensajes" },
   { value: "liquidaciones", label: "Liquidación Revendedoras" },
   { value: "cuenta", label: "Cuenta" },
+  { value: "eventos", label: "Eventos Promocionales" },
 ];
 
 const OPCIONES_TEMA: Array<{ value: TemaPreferencia; label: string }> = [
@@ -131,7 +134,7 @@ function textoFecha(valor: unknown): string {
 }
 
 
-function AdminContenido() {
+function AdminContenido({ negocioId }: { negocioId: string | null }) {
   const [seccion, setSeccion] = useState<Seccion>("balance");
   const [mostrarCerrarDia, setMostrarCerrarDia] = useState(false);
 
@@ -177,6 +180,7 @@ function AdminContenido() {
       {seccion === "mensajes" ? <SeccionMensajes /> : null}
       {seccion === "liquidaciones" ? <LiquidacionesRevendedoras /> : null}
       {seccion === "cuenta" ? <SeccionCuenta /> : null}
+      {seccion === "eventos" ? <EventosAdminPanel negocioId={negocioId} /> : null}
     </div>
   );
 }
@@ -1459,6 +1463,7 @@ function SeccionCuenta() {
  */
 export default function AdminPage() {
   const acceso = useAcceso();
+  const negocioId = acceso.negocioId;
 
   // Mientras se resuelve el rol no negamos: mostramos carga. Si no, la dueña
   // vería "sin permiso" durante el primer instante de cada apertura.
@@ -1478,7 +1483,7 @@ export default function AdminPage() {
 
   return (
     <BalanceVault>
-      <AdminContenido />
+      <AdminContenido negocioId={negocioId} />
     </BalanceVault>
   );
 }
