@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 
 const PLACEHOLDER =
@@ -8,9 +8,10 @@ interface ConfigSupabase {
   url: string;
   anonKey: string;
   serviceKey: string;
+  userId: string | null;
 }
 
-function leerConfiguracion(): ConfigSupabase | null {
+async function leerConfiguracionConAuth(request: NextRequest): Promise<ConfigSupabase | null> {
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
   const anonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "").trim();
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
@@ -28,40 +29,101 @@ function leerConfiguracion(): ConfigSupabase | null {
     return null;
   }
 
-  return { url, anonKey, serviceKey };
-}
-
-async function crearSupabaseAdmin() {
-  const config = leerConfiguracion();
-  if (!config) return null;
-
-  return createClient(config.url, config.serviceKey, {
+  // Validar JWT del usuario
+  const authHeader = request.headers.get("authorization");
+  if (!authHeader?.startsWith("Bearer ")) {
+    return null;
+  }
+  const token = authHeader.split(" ")[1];
+  
+  const adminClient = createClient(url, serviceKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
     },
   });
+  
+  const { data: { user } } = await adminClient.auth.getUser(token);
+  if (!user) {
+    return null;
+  }
+
+  return { url, anonKey, serviceKey, userId: user.id };
+}
+
+async function crearSupabaseAdmin(request: NextRequest): Promise<{ cliente: SupabaseClient<any, any, any>; userId: string | null } | null> {
+  const config = await leerConfiguracionConAuth(request);
+  if (!config) return null;
+
+  const cliente = createClient(config.url, config.serviceKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+
+  return { cliente, userId: config.userId };
+}
+
+/** Verificar que el usuario tenga rol superadmin */
+async function esSuperadmin(cliente: SupabaseClient<any, any, any>, userId: string | null): Promise<boolean> {
+  if (!userId) return false;
+  
+  const { data: usuario, error } = await cliente
+    .from("usuarios")
+    .select("rol")
+    .eq("id", userId)
+    .single();
+  
+  if (error) return false;
+  return (usuario?.rol as string) === "superadmin";
 }
 
 // POST: Publish the demo catalog (sets publicada=true and increments version)
 export async function POST(request: NextRequest) {
-  const supabase = await crearSupabaseAdmin();
-  if (!supabase) {
-    return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
+  const authHeader = request.headers.get("authorization");
+  if (!authHeader?.startsWith("Bearer ")) {
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+  const token = authHeader.split(" ")[1];
+  
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+  
+  const adminClient = createClient(url, serviceKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+  
+  const { data: { user } } = await adminClient.auth.getUser(token);
+  if (!user) {
+    return NextResponse.json({ error: "Token inválido" }, { status: 401 });
+  }
+
+  const supabase = await crearSupabaseAdmin(request);
+  if (!supabase || !supabase.userId) {
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+
+  // Verificar que sea superadmin
+  if (!(await esSuperadmin(supabase.cliente, supabase.userId))) {
+    return NextResponse.json({ error: "No tenés permiso de superadmin" }, { status: 403 });
   }
 
   // First, deactivate all currently published versions
-  const { error: deactivateError } = await supabase
+  const { error: deactivateError } = await supabase.cliente
     .from("demo_catalogo")
     .update({ publicada: false })
     .eq("publicada", true);
 
   if (deactivateError) {
-    return NextResponse.json({ error: "Error deactivating previous version" }, { status: 500 });
+    return NextResponse.json({ error: "Error deactivando versión anterior" }, { status: 500 });
   }
 
   // Get the latest draft version
-  const { data: latestDraft, error: fetchError } = await supabase
+  const { data: latestDraft, error: fetchError } = await supabase.cliente
     .from("demo_catalogo")
     .select("*")
     .eq("publicada", false)
@@ -71,7 +133,7 @@ export async function POST(request: NextRequest) {
 
   if (fetchError || !latestDraft) {
     // Create initial version if no draft exists
-    const { data, error } = await supabase
+    const { data, error } = await supabase.cliente
       .from("demo_catalogo")
       .insert({
         version: 1,
@@ -97,7 +159,7 @@ export async function POST(request: NextRequest) {
   // Increment version and publish
   const newVersion = latestDraft.version + 1;
 
-  const { data, error } = await supabase
+  const { data, error } = await supabase.cliente
     .from("demo_catalogo")
     .insert({
       version: newVersion,

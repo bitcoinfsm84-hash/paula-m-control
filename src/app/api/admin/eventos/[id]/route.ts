@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 
 const PLACEHOLDER =
@@ -8,9 +8,10 @@ interface ConfigSupabase {
   url: string;
   anonKey: string;
   serviceKey: string;
+  userId: string | null;
 }
 
-function leerConfiguracion(): ConfigSupabase | null {
+async function leerConfiguracionConAuth(request: NextRequest): Promise<ConfigSupabase | null> {
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
   const anonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "").trim();
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
@@ -28,19 +29,74 @@ function leerConfiguracion(): ConfigSupabase | null {
     return null;
   }
 
-  return { url, anonKey, serviceKey };
-}
-
-async function crearSupabaseAdmin() {
-  const config = leerConfiguracion();
-  if (!config) return null;
-
-  return createClient(config.url, config.serviceKey, {
+  // Validar JWT del usuario
+  const authHeader = request.headers.get("authorization");
+  if (!authHeader?.startsWith("Bearer ")) {
+    return null;
+  }
+  const token = authHeader.split(" ")[1];
+  
+  const adminClient = createClient(url, serviceKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
     },
   });
+  
+  const { data: { user } } = await adminClient.auth.getUser(token);
+  if (!user) {
+    return null;
+  }
+
+  return { url, anonKey, serviceKey, userId: user.id };
+}
+
+async function crearSupabaseAdmin(request: NextRequest): Promise<{ cliente: SupabaseClient<any, any, any>; userId: string | null } | null> {
+  const config = await leerConfiguracionConAuth(request);
+  if (!config) return null;
+
+  const cliente = createClient(config.url, config.serviceKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+
+  return { cliente, userId: config.userId };
+}
+
+/** Verificar que el usuario tenga rol dentro del negocio */
+async function validarPermisos(cliente: SupabaseClient<any, any, any>, userId: string | null, negocioId: string): Promise<boolean> {
+  if (!userId) return false;
+  
+  const { data: miembro, error } = await cliente
+    .from("miembros_negocio")
+    .select("rol, negocio_id")
+    .eq("usuario_id", userId)
+    .eq("negocio_id", negocioId)
+    .single();
+  
+  if (error || !miembro) {
+    console.error("[auth] Miembro no encontrado:", error?.message);
+    return false;
+  }
+  const rol = miembro.rol as string;
+  return rol === "admin" || rol === "empleado";
+}
+
+/** Verificar que el usuario tenga rol admin (dueña) para cambiar estado */
+async function validarEstado(cliente: SupabaseClient<any, any, any>, userId: string | null, negocioId: string): Promise<boolean> {
+  if (!userId) return false;
+  
+  const { data: miembro, error } = await cliente
+    .from("miembros_negocio")
+    .select("rol")
+    .eq("usuario_id", userId)
+    .eq("negocio_id", negocioId)
+    .single();
+  
+  if (error || !miembro) return false;
+  return (miembro.rol as string) === "admin";
 }
 
 /**
@@ -59,13 +115,19 @@ export async function GET(
     return NextResponse.json({ ok: false, error: "negocioId requerido" }, { status: 400 });
   }
 
-  const supabase = await crearSupabaseAdmin();
-  if (!supabase) {
-    return NextResponse.json({ ok: false, error: "Supabase no configurado" }, { status: 503 });
+  const supabase = await crearSupabaseAdmin(request);
+  if (!supabase || !supabase.userId) {
+    return NextResponse.json({ ok: false, error: "No autorizado" }, { status: 401 });
+  }
+
+  // Validar permisos
+  const tienePermisos = await validarPermisos(supabase.cliente, supabase.userId, negocioId);
+  if (!tienePermisos) {
+    return NextResponse.json({ ok: false, error: "No tenés permiso para este negocio" }, { status: 403 });
   }
 
   try {
-    const { data, error } = await supabase
+    const { data, error } = await supabase.cliente
       .from("eventos_promocionales")
       .select(`
         *,
@@ -85,13 +147,13 @@ export async function GET(
         return NextResponse.json({ ok: false, error: "Evento no encontrado" }, { status: 404 });
       }
       console.error("[api/admin/eventos/[id]] Error:", error);
-      return NextResponse.json({ ok: false, error: error.message }, { status: 200 });
+      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     }
 
     return NextResponse.json({ ok: true, evento: data });
   } catch (error) {
     console.error("[api/admin/eventos/[id]] Error inesperado:", error);
-    return NextResponse.json({ ok: false, error: "Error de servidor" }, { status: 200 });
+    return NextResponse.json({ ok: false, error: "Error de servidor" }, { status: 500 });
   }
 }
 
@@ -111,68 +173,74 @@ export async function PUT(
     return NextResponse.json({ ok: false, error: "negocioId requerido" }, { status: 400 });
   }
 
-  const supabase = await crearSupabaseAdmin();
-  if (!supabase) {
-    return NextResponse.json({ ok: false, error: "Supabase no configurado" }, { status: 503 });
+  const supabase = await crearSupabaseAdmin(request);
+  if (!supabase || !supabase.userId) {
+    return NextResponse.json({ ok: false, error: "No autorizado" }, { status: 401 });
+  }
+
+  // Validar permisos
+  const tienePermisos = await validarPermisos(supabase.cliente, supabase.userId, negocioId);
+  if (!tienePermisos) {
+    return NextResponse.json({ ok: false, error: "No tenés permiso para este negocio" }, { status: 403 });
   }
 
   try {
     const body = await request.json();
     const { productos, aprobado, activo, ...eventoData } = body;
 
-    // Verificar que el evento existe y pertenece al negocio
-    const { data: existente, error: errorExistente } = await supabase
+    // Verificar porcentaje de descuento si se actualiza
+    if (eventoData.porcentaje_descuento !== undefined && eventoData.porcentaje_descuento !== null) {
+      if (typeof eventoData.porcentaje_descuento !== "number" || eventoData.porcentaje_descuento < 0 || eventoData.porcentaje_descuento > 100) {
+        return NextResponse.json({ ok: false, error: "El porcentaje de descuento debe estar entre 0 y 100" }, { status: 400 });
+      }
+    }
+
+    // Verificar rol para cambiar estado (solo admin/dueña)
+    const esAdmin = await validarEstado(supabase.cliente, supabase.userId, negocioId);
+
+    if (!esAdmin && (activo === true || aprobado === true)) {
+      return NextResponse.json({ ok: false, error: "Solo la dueña puede activar o aprobar eventos" }, { status: 403 });
+    }
+
+    const updateData = {
+      ...eventoData,
+      ...(activo !== undefined ? { activo } : {}),
+      ...(aprobado !== undefined ? { aprobado } : {}),
+    };
+
+    const { data, error } = await supabase.cliente
       .from("eventos_promocionales")
-      .select("id, aprobado, activo")
+      .update(updateData)
       .eq("id", id)
       .eq("negocio_id", negocioId)
-      .single();
+      .select("*");
 
-    if (errorExistente || !existente) {
+    if (error) {
+      console.error("[api/admin/eventos/[id]] Error actualizando:", error);
+      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    }
+
+    if (!data) {
       return NextResponse.json({ ok: false, error: "Evento no encontrado" }, { status: 404 });
     }
 
-    // Si se intenta aprobar, verificar permisos (solo admin)
-    if (aprobado === true && existente.aprobado === false) {
-      // El middleware de RLS ya valida que solo admin pueda aprobar
-    }
-
-    // Actualizar evento
-    const { data: eventoActualizado, error: errorEvento } = await supabase
-      .from("eventos_promocionales")
-      .update({
-        ...eventoData,
-        aprobado: aprobado ?? existente.aprobado,
-        activo: activo ?? existente.activo,
-        actualizado_en: new Date().toISOString(),
-      })
-      .eq("id", id)
-      .eq("negocio_id", negocioId)
-      .select()
-      .single();
-
-    if (errorEvento) {
-      console.error("[api/admin/eventos/[id]] Error actualizando evento:", errorEvento);
-      return NextResponse.json({ ok: false, error: errorEvento.message }, { status: 200 });
-    }
-
     // Actualizar productos si se envían
-    if (body.productos) {
+    if (productos && Array.isArray(productos)) {
       // Eliminar productos actuales
-      await supabase
+      await supabase.cliente
         .from("evento_productos")
         .delete()
         .eq("evento_id", id);
 
       // Insertar nuevos productos
-      if (body.productos.length > 0) {
-        const productosEvento = body.productos.map((p: { producto_id: string; precio_promocional?: number | null }) => ({
+      if (productos.length > 0) {
+        const productosEvento = productos.map((p: { producto_id: string; precio_promocional?: number | null }) => ({
           evento_id: id,
           producto_id: p.producto_id,
           precio_promocional: p.precio_promocional ?? null,
         }));
 
-        const { error: errorProductos } = await supabase
+        const { error: errorProductos } = await supabase.cliente
           .from("evento_productos")
           .insert(productosEvento);
 
@@ -182,10 +250,10 @@ export async function PUT(
       }
     }
 
-    return NextResponse.json({ ok: true, evento: eventoActualizado });
+    return NextResponse.json({ ok: true, evento: data });
   } catch (error) {
     console.error("[api/admin/eventos/[id]] Error inesperado:", error);
-    return NextResponse.json({ ok: false, error: "Error de servidor" }, { status: 200 });
+    return NextResponse.json({ ok: false, error: "Error de servidor" }, { status: 500 });
   }
 }
 
@@ -205,13 +273,19 @@ export async function DELETE(
     return NextResponse.json({ ok: false, error: "negocioId requerido" }, { status: 400 });
   }
 
-  const supabase = await crearSupabaseAdmin();
-  if (!supabase) {
-    return NextResponse.json({ ok: false, error: "Supabase no configurado" }, { status: 503 });
+  const supabase = await crearSupabaseAdmin(request);
+  if (!supabase || !supabase.userId) {
+    return NextResponse.json({ ok: false, error: "No autorizado" }, { status: 401 });
+  }
+
+  // Validar permisos
+  const tienePermisos = await validarPermisos(supabase.cliente, supabase.userId, negocioId);
+  if (!tienePermisos) {
+    return NextResponse.json({ ok: false, error: "No tenés permiso para este negocio" }, { status: 403 });
   }
 
   try {
-    const { error } = await supabase
+    const { error } = await supabase.cliente
       .from("eventos_promocionales")
       .delete()
       .eq("id", id)
@@ -219,13 +293,13 @@ export async function DELETE(
 
     if (error) {
       console.error("[api/admin/eventos/[id]] Error eliminando:", error);
-      return NextResponse.json({ ok: false, error: error.message }, { status: 200 });
+      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     }
 
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("[api/admin/eventos/[id]] Error inesperado:", error);
-    return NextResponse.json({ ok: false, error: "Error de servidor" }, { status: 200 });
+    return NextResponse.json({ ok: false, error: "Error de servidor" }, { status: 500 });
   }
 }
 

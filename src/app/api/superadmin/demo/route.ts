@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 
 const PLACEHOLDER =
@@ -8,9 +8,10 @@ interface ConfigSupabase {
   url: string;
   anonKey: string;
   serviceKey: string;
+  userId: string | null;
 }
 
-function leerConfiguracion(): ConfigSupabase | null {
+async function leerConfiguracionConAuth(request: NextRequest): Promise<ConfigSupabase | null> {
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
   const anonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "").trim();
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
@@ -28,19 +29,78 @@ function leerConfiguracion(): ConfigSupabase | null {
     return null;
   }
 
-  return { url, anonKey, serviceKey };
-}
-
-async function crearSupabaseAdmin() {
-  const config = leerConfiguracion();
-  if (!config) return null;
-
-  return createClient(config.url, config.serviceKey, {
+  // Validar JWT del usuario
+  const authHeader = request.headers.get("authorization");
+  if (!authHeader?.startsWith("Bearer ")) {
+    return null;
+  }
+  const token = authHeader.split(" ")[1];
+  
+  const adminClient = createClient(url, serviceKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
     },
   });
+  
+  const { data: { user } } = await adminClient.auth.getUser(token);
+  if (!user) {
+    return null;
+  }
+
+  return { url, anonKey, serviceKey, userId: user.id };
+}
+
+async function crearSupabaseAdmin(request: NextRequest): Promise<{ cliente: SupabaseClient<any, any, any>; userId: string | null } | null> {
+  const config = await leerConfiguracionConAuth(request);
+  if (!config) return null;
+
+  const cliente = createClient(config.url, config.serviceKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+
+  return { cliente, userId: config.userId };
+}
+
+async function crearSupabasePublico(): Promise<SupabaseClient<any, any, any> | null> {
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+
+  if (!url || !serviceKey) return null;
+  if (PLACEHOLDER.test(url) || PLACEHOLDER.test(serviceKey)) return null;
+  if (serviceKey.length < 20) return null;
+
+  try {
+    const parseada = new URL(url);
+    if (parseada.protocol !== "https:" && parseada.protocol !== "http:")
+      return null;
+  } catch {
+    return null;
+  }
+
+  return createClient(url, serviceKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+}
+
+/** Verificar que el usuario tenga rol superadmin */
+async function esSuperadmin(cliente: SupabaseClient<any, any, any>, userId: string | null): Promise<boolean> {
+  if (!userId) return false;
+  
+  const { data: usuario, error } = await cliente
+    .from("usuarios")
+    .select("rol")
+    .eq("id", userId)
+    .single();
+  
+  if (error) return false;
+  return (usuario?.rol as string) === "superadmin";
 }
 
 // GET: Fetch demo catalog (draft mode for Superadmin editing)
@@ -49,28 +109,39 @@ export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const isPublic = url.searchParams.get("public") === "true";
 
-  const supabase = await crearSupabaseAdmin();
-  if (!supabase) {
-    return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
-  }
-
-  // For public demo, use the RPC function that only reads published versions
+  // **RUTA PÚBLICA** - sin autenticación ni tráfico extra:
+  // Solo usar RPC pública con caché 60s - protege Egress/Disk IO
   if (isPublic) {
+    const supabase = await crearSupabasePublico();
+    if (!supabase) {
+      return NextResponse.json({}, { status: 200 });
+    }
+
     const { data, error } = await supabase.rpc("demo_catalogo_publico");
     if (error) {
-      // Return empty catalog on error (will fall back to hardcoded in client)
       return NextResponse.json({}, { status: 200 });
     }
     return NextResponse.json(data, {
       headers: {
-        // Cache public demo for 60 seconds
+        // Cache public demo for 60 seconds - protege Egress/Disk IO
         "Cache-Control": "public, max-age=60, s-maxage=60",
       },
     });
   }
 
-  // For Superadmin: fetch draft (latest version, not necessarily published)
-  const { data, error } = await supabase
+  // **RUTA PROTEGIDA** - requiere superadmin:
+  const supabase = await crearSupabaseAdmin(request);
+  if (!supabase || !supabase.userId) {
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+
+  // Verificar que sea superadmin
+  if (!(await esSuperadmin(supabase.cliente, supabase.userId))) {
+    return NextResponse.json({ error: "No tenés permiso de superadmin" }, { status: 403 });
+  }
+
+  // Para Superadmin: fetch draft (latest version, not necessarily published)
+  const { data, error } = await supabase.cliente
     .from("demo_catalogo")
     .select("*")
     .eq("publicada", false)
@@ -79,8 +150,7 @@ export async function GET(request: NextRequest) {
     .single();
 
   if (error) {
-    // Return empty object if no data exists
-    return NextResponse.json({});
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
   return NextResponse.json(data);
@@ -88,19 +158,45 @@ export async function GET(request: NextRequest) {
 
 // PUT: Update demo catalog draft
 export async function PUT(request: NextRequest) {
-  const supabase = await crearSupabaseAdmin();
-  if (!supabase) {
-    return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
+  const authHeader = request.headers.get("authorization");
+  if (!authHeader?.startsWith("Bearer ")) {
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+  const token = authHeader.split(" ")[1];
+  
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+  
+  const adminClient = createClient(url, serviceKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+  
+  const { data: { user } } = await adminClient.auth.getUser(token);
+  if (!user) {
+    return NextResponse.json({ error: "Token inválido" }, { status: 401 });
+  }
+
+  const supabase = await crearSupabaseAdmin(request);
+  if (!supabase || !supabase.userId) {
+    return NextResponse.json({ error: "Supabase no configurado" }, { status: 503 });
+  }
+
+  // Verificar que sea superadmin
+  if (!(await esSuperadmin(supabase.cliente, supabase.userId))) {
+    return NextResponse.json({ error: "No tenés permiso de superadmin" }, { status: 403 });
   }
 
   const body = await request.json();
 
-  // Upsert the demo catalog (version 1 for draft)
-  const { data, error } = await supabase
+  // Upsert the demo catalog (increment version)
+  const { data, error } = await supabase.cliente
     .from("demo_catalogo")
     .upsert({
       ...body,
-      version: body.version || 1,
+      version: (body.version || 0) + 1,
       publicada: false,
     })
     .select()
