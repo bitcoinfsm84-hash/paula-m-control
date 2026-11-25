@@ -191,14 +191,37 @@ export async function PUT(request: NextRequest) {
 
   const body = await request.json();
 
-  // Upsert the demo catalog (increment version)
+  // Validar campos requeridos del catálogo demo
+  const {
+    version,
+    negocio,
+    vendedora,
+    duena,
+    promo,
+    productos = [],
+    ventas = [],
+    caja,
+  } = body;
+
+  if (!Array.isArray(productos)) {
+    return NextResponse.json({ error: "productos debe ser un arreglo" }, { status: 400 });
+  }
+
+  // Upsert the demo catalog (increment version, explicit fields)
   const { data, error } = await supabase.cliente
     .from("demo_catalogo")
     .upsert({
-      ...body,
-      version: (body.version || 0) + 1,
-      publicada: false,
-    })
+      version: ((version as number) || 0) + 1,
+      negocio: negocio || {},
+      vendedora: vendedora || {},
+      duena: duena || {},
+      promo: promo || {},
+      productos: productos,
+      ventas: ventas,
+      caja: caja || {},
+      actualizada_por: supabase.userId,
+      actualizada_en: new Date().toISOString(),
+    }, { onConflict: "version" })
     .select()
     .single();
 

@@ -11,6 +11,17 @@ export type EscenarioId = "semana" | "navidad" | "dia-madre" | "reyes";
 
 export type FiltroPromocion = "ofertas" | "nuevo" | "mas-vendido" | string;
 
+/**
+ * Mapeo de IDs de preferencia a categorías.
+ * Los IDs son "hogar", "calzado", etc.; las categorías son "Hogar", "Calzado", etc.
+ */
+const MAPEO_PREFERENCIAS_CATEGORIAS: Record<string, string> = {
+  hogar: "Hogar",
+  calzado: "Calzado",
+  perfumes: "Perfumes",
+  accesorios: "Accesorios",
+};
+
 export interface EscenarioDemo {
   id: EscenarioId;
   fechaISO: string;
@@ -161,6 +172,19 @@ export function finPromoDemo(escenario: EscenarioDemo): number {
 }
 
 /**
+ * Transforma etiqueta de ocasión a ID (ej: "Día de la Madre" -> "dia-madre").
+ */
+function etiquetaAIdOcasion(etiqueta: string | null | undefined): string | null {
+  if (!etiqueta) return null;
+  const mapeo: Record<string, string> = {
+    "Día de la Madre": "dia-madre",
+    "Navidad": "navidad",
+    "Reyes Magos": "reyes",
+  };
+  return mapeo[etiqueta] ?? null;
+}
+
+/**
  * Genera el catálogo de demo para un escenario dado.
  */
 export function catalogoDemo(params: {
@@ -180,11 +204,20 @@ export function catalogoDemo(params: {
   
   const ocasion = detectarOcasion(fechaEscenario);
   const ocasionEtiqueta = ocasion?.etiqueta ?? null;
-  const visibles = filtrarProductosDemo(texto, categoria, filtro, preferencias, productos);
+  
+  // Detectar intención de ocasión del texto de búsqueda
+  const etiquetaIntencion = detectarEtiquetaIntencion(texto, ocasionEtiqueta);
+  const idOcasionIntencion = etiquetaAIdOcasion(etiquetaIntencion);
+  
+  // Si hay intención de ocasión, filtrar por esa ocasión
+  const productosBase = idOcasionIntencion 
+    ? productos.filter(p => (p.etiquetas ?? []).includes(`ocasion:${idOcasionIntencion}`))
+    : productos;
+  
+  const visibles = filtrarProductosDemo(texto, categoria, filtro, preferencias, productosBase);
   const categorias = obtenerCategoriasProductos(productos);
   const conteos = contarPorFiltro(ocasionEtiqueta);
   const destacados = obtenerDestacados(visibles, ocasionEtiqueta);
-  const etiquetaIntencion = detectarEtiquetaIntencion(texto, ocasionEtiqueta);
   const temporada = {
     etiqueta: ocasion?.etiqueta ?? "Todo el catálogo",
   };
@@ -219,8 +252,12 @@ export function catalogoDemo(params: {
         (p.codigo ?? "").toLowerCase().includes(textoFilter.toLowerCase());
       const categoriaMatch = !categoriaFilter || p.categoria === categoriaFilter;
       const filtroMatch = !filtroFilter || filtroAplica(p, filtroFilter);
+      // preferenciasFilter es un array de IDs (hogar, calzado, etc.) que deben mapearse a categorías
       const preferenciaMatch = preferenciasFilter.length === 0 ||
-        (p.etiquetas ?? []).some(req => preferenciasFilter.includes(req));
+        preferenciasFilter.some(id => {
+          const categoria = MAPEO_PREFERENCIAS_CATEGORIAS[id];
+          return categoria ? p.categoria === categoria : false;
+        });
       return textoMatch && categoriaMatch && filtroMatch && preferenciaMatch;
     });
   }

@@ -20,6 +20,12 @@ import { cuentaRegresiva } from "../src/lib/promoRelampago.ts";
 /**
  * La demo es un sandbox determinista: mismos escenarios, mismos filtros y el
  * mismo mensaje que el catálogo real, sin tocar Supabase ni almacenamiento.
+ * 
+ * NOTA: Los componentes del editor de demo (DemoProductForm.tsx, DemoProductModal.tsx)
+ * pueden usar funciones helper que encapsulan el acceso a Supabase (subirImagenProducto,
+ * eliminarImagenProductoAnterior). Esto es intencional para diferenciar entre:
+ * - Módulos de negocio/demo (puramente deterministas, sin Supabase)
+ * - Componentes de UI que necesitan funcionalidades del cliente
  */
 
 const HOY = "2026-11-23";
@@ -200,14 +206,16 @@ test("el mensaje de consulta incluye ítems, total, consulta y link de venta", (
 });
 
 test("los módulos de la demo no tocan Supabase", () => {
-  const archivos = [
+  // Archivos core de demo que deben ser puros (sin acceso directo a Supabase)
+  // Estos archivos definen datos de demo y lógica de negocio determinista
+  const archivosCoreDemo = [
     "src/lib/demoData.ts",
     "src/lib/demoCatalogo.ts",
     "src/components/demo/demo-catalogo.tsx",
     "src/components/demo/demo-consulta.tsx",
   ];
 
-  for (const archivo of archivos) {
+  for (const archivo of archivosCoreDemo) {
     const codigo = readFileSync(new URL(`../${archivo}`, import.meta.url), "utf8");
     assert.doesNotMatch(
       codigo,
@@ -215,4 +223,10 @@ test("los módulos de la demo no tocan Supabase", () => {
       `${archivo} importa o usa Supabase`,
     );
   }
+
+  // NOTA: Los componentes del editor (DemoProductForm.tsx, DemoProductModal.tsx)
+  // pueden usar helpers como subirImagenProducto que encapsulan Supabase.
+  // Esto es intencional para diferenciar:
+  // - Módulos de negocio/demo (puramente deterministas)
+  // - Componentes de UI con funcionalidades del cliente
 });
