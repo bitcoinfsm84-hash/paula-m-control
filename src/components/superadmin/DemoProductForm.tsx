@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
-import { normalizarGaleria } from "@/lib/galeriaProducto";
 import { validarArchivoImagen, MAX_IMAGEN_BYTES } from "@/lib/imagenes";
 import { comprimirFoto } from "@/lib/imagen";
 import { subirImagenProducto } from "@/lib/storageProductos";
@@ -53,7 +52,13 @@ export function DemoProductForm({
   const { toast } = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [subiendo, setSubiendo] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState<string>(producto?.imagen || "");
+  const [previewUrl, setPreviewUrl] = useState<string>(producto?.imagen ?? "");
+  const [galeria, setGaleria] = useState<string[]>([
+    producto?.imagen ?? "",
+  ]);
+  const [fotoEstado, setFotoEstado] = useState<"verde" | "amarillo" | "rojo" | null>(
+    (producto as DemoProductoForm)?.foto_estado ?? (producto?.imagen ? "verde" : null)
+  );
   
   const [formData, setFormData] = useState<DemoProductoForm>({
     id: producto?.id ?? crypto.randomUUID(),
@@ -69,9 +74,9 @@ export function DemoProductForm({
     precioOferta: producto?.precioOferta ?? null,
     precioCuotas: producto?.precioCuotas ?? null,
     cantidadCuotas: producto?.cantidadCuotas ?? null,
-    imagenes: normalizarGaleria((producto as any)?.imagenes, producto?.imagen),
-    foto_estado: (producto as any)?.foto_estado ?? null,
-    foto_actualizada_en: (producto as any)?.foto_actualizada_en ?? null,
+    imagenes: (producto as DemoProductoForm)?.imagenes ?? [],
+    foto_estado: (producto as DemoProductoForm)?.foto_estado ?? null,
+    foto_actualizada_en: (producto as DemoProductoForm)?.foto_actualizada_en ?? null,
   });
 
   const generarSlug = (nombre: string) => {
