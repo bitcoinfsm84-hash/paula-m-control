@@ -19,11 +19,12 @@ export function DemoProductModal({
   negocioId,
   onSave,
 }: DemoProductModalProps) {
+  const negocioIdFinal = negocioId ?? "demo";
   return (
-    <Sheet open={open} onClose={onClose} title={producto?.id ? "Editar producto" : "Nuevo producto"} description="Completa los datos del producto. Las fotos se guardan localmente o en Supabase según esté configurado.">
+    <Sheet open={open} onClose={onClose} title={producto?.id ? "Editar producto" : "Nuevo producto"} description="Completa los datos del producto. Las fotos se suben a Supabase Storage.">
       <DemoProductForm
         producto={producto || undefined}
-        negocioId={negocioId}
+        negocioId={negocioIdFinal}
         onClose={onClose}
         onSave={onSave}
       />

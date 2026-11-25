@@ -5,6 +5,7 @@ import {
   Plus,
   X,
   Trash2,
+  Edit,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -15,6 +16,8 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { useSuperadminDemo } from "./demo";
+import { DemoProductModal } from "./DemoProductModal";
+import { getSupabaseSessionConTiempo } from "@/lib/supabase/client";
 
 interface DemoProducto {
   id: string;
@@ -30,6 +33,11 @@ interface DemoProducto {
   precioOferta?: number | null;
   precioCuotas?: number | null;
   cantidadCuotas?: number | null;
+  imagenes?: string[];
+  foto_estado?: "verde" | "amarillo" | "rojo" | null;
+  foto_actualizada_en?: string | null;
+  modoCuotas?: "contado" | "cuotas";
+  montoCuota?: number | null;
 }
 
 export function DemoEditor() {
@@ -41,6 +49,9 @@ export function DemoEditor() {
 
   const [activeTab, setActiveTab] = useState("productos");
   const [searchTerm, setSearchTerm] = useState("");
+  const [productoModalOpen, setProductoModalOpen] = useState(false);
+  const [productoModal, setProductoModal] = useState<DemoProducto | null>(null);
+  const [guardando, setGuardando] = useState(false);
 
   const [editor, setEditor] = useState<{
     version: number;
@@ -64,9 +75,16 @@ export function DemoEditor() {
     caja: {},
   });
 
+  const getAuthHeaders = useCallback(async () => {
+    const sesion = await getSupabaseSessionConTiempo(5000);
+    if (!sesion?.access_token) return {};
+    return { Authorization: `Bearer ${sesion.access_token}` };
+  }, []);
+
   const loadDemo = useCallback(async () => {
     try {
-      const response = await fetch("/api/superadmin/demo");
+      const headers = await getAuthHeaders();
+      const response = await fetch("/api/superadmin/demo", { headers });
       if (!response.ok) throw new Error("Error al cargar demo");
       const data = await response.json();
       if (data) {
@@ -77,7 +95,10 @@ export function DemoEditor() {
           vendedora: data.vendedora || {},
           duena: data.duena || {},
           promo: data.promo || {},
-          productos: data.productos || [],
+          productos: (data.productos || []).map((p: any) => ({
+            ...p,
+            imagen: p.imagen_url ?? p.imagenes?.[0] ?? p.imagen ?? "",
+          })),
           ventas: data.ventas || [],
           caja: data.caja || {},
         });
@@ -85,7 +106,7 @@ export function DemoEditor() {
     } catch (error) {
       toast({ title: "Error", description: "No se pudo cargar la demo", tone: "error" });
     }
-  }, [toast]);
+  }, [toast, getAuthHeaders]);
 
   const handleOpenChange = useCallback((open: boolean) => {
     if (open) {
@@ -116,23 +137,45 @@ export function DemoEditor() {
     }
   }, [userId, toast]);
 
+  const saveDemo = useCallback(async () => {
+    if (!userId) return;
+    setGuardando(true);
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch("/api/superadmin/demo", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          ...headers,
+        },
+        body: JSON.stringify({
+          version: editor.version,
+          negocio: editor.negocio,
+          vendedora: editor.vendedora,
+          duena: editor.duena,
+          promo: editor.promo,
+          productos: editor.productos,
+          ventas: editor.ventas,
+          caja: editor.caja,
+        }),
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || "Error al guardar");
+      }
+      const data = await response.json();
+      setEditor({ ...editor, ...data });
+      toast({ title: "Cambios guardados", tone: "success" });
+    } catch (error) {
+      toast({ title: "Error", description: error instanceof Error ? error.message : "No se pudo guardar", tone: "error" });
+    } finally {
+      setGuardando(false);
+    }
+  }, [editor, userId, getAuthHeaders, toast]);
+
   const addProducto = () => {
-    const nuevo: DemoProducto = {
-      id: crypto.randomUUID(),
-      slug: "",
-      nombre: "",
-      categoria: "Ropa",
-      codigo: "",
-      descripcion: "",
-      precio: 0,
-      stock: 1,
-      imagen: "",
-      etiquetas: [],
-      precioOferta: null,
-      precioCuotas: null,
-      cantidadCuotas: null,
-    };
-    setEditor(prev => ({ ...prev, productos: [...prev.productos, nuevo] }));
+    setProductoModal(null);
+    setProductoModalOpen(true);
   };
 
   const updateProducto = (id: string, field: string, value: any) => {
@@ -150,6 +193,21 @@ export function DemoEditor() {
       productos: prev.productos.filter(p => p.id !== id),
     }));
   };
+
+  const openProductoModal = (producto?: DemoProducto) => {
+    setProductoModal(producto ?? null);
+    setProductoModalOpen(true);
+  };
+
+  const handleSaveProducto = useCallback(async (productoGuardado: DemoProducto) => {
+    setEditor(prev => ({
+      ...prev,
+      productos: prev.productos.some(p => p.id === productoGuardado.id)
+        ? prev.productos.map(p => p.id === productoGuardado.id ? { ...p, ...productoGuardado } : p)
+        : [...prev.productos, productoGuardado],
+    }));
+    setProductoModalOpen(false);
+  }, []);
 
   const filteredProductos = editor.productos.filter(p =>
     p.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -259,7 +317,10 @@ export function DemoEditor() {
                                 className="h-8 w-16 text-sm"
                               />
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 flex items-center gap-1">
+                              <Button variant="ghost" size="icon" onClick={() => openProductoModal(producto)} className="text-ink-2" title="Editar">
+                                <Edit className="h-4 w-4" />
+                              </Button>
                               <Button variant="ghost" size="icon" onClick={() => deleteProducto(producto.id)} className="text-danger">
                                 <Trash2 className="h-4 w-4" />
                               </Button>
@@ -385,6 +446,13 @@ export function DemoEditor() {
                     >
                       Publicar versión
                     </Button>
+                    <Button
+                      onClick={saveDemo}
+                      disabled={guardando}
+                      variant="outline"
+                    >
+                      {guardando ? "Guardando..." : "Guardar cambios"}
+                    </Button>
                   </div>
                   
                   <p className="text-xs text-ink-3">
@@ -395,6 +463,17 @@ export function DemoEditor() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Modal edición producto */}
+      {productoModalOpen && (
+        <DemoProductModal
+          open={productoModalOpen}
+          onClose={() => setProductoModalOpen(false)}
+          producto={productoModal}
+          negocioId={editor.negocio?.id ?? "demo"}
+          onSave={handleSaveProducto}
+        />
       )}
     </>
   );

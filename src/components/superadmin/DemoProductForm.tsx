@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type ChangeEvent, useRef } from "react";
-import { Camera, LoaderCircle, X } from "lucide-react";
+import { useMemo, useState, type ChangeEvent, useRef } from "react";
+import { Camera, LoaderCircle, X, Image, Plus, Trash2, CheckCheck, Edit } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+
 import { useToast } from "@/components/ui/toast";
 import { validarArchivoImagen, MAX_IMAGEN_BYTES } from "@/lib/imagenes";
 import { comprimirFoto } from "@/lib/imagen";
@@ -29,12 +30,21 @@ export interface DemoProductoForm {
   imagenes?: string[];
   foto_estado?: "verde" | "amarillo" | "rojo" | null;
   foto_actualizada_en?: string | null;
+  /** Modo de venta: solo contado o con plan de cuotas */
+  modoCuotas?: "contado" | "cuotas";
+  montoCuota?: number | null;
 }
 
 const ETIQUETAS_DISPONIBLES = [
   "Oferta", "Nuevo", "Más vendido", "Temporada",
   "ocasion:navidad", "ocasion:dia-madre", "ocasion:reyes"
 ];
+
+const OCASIONES_INTERNAS = [
+  { id: "ocasion:navidad", label: "Navidad", icon: "🎄" },
+  { id: "ocasion:dia-madre", label: "Día de la Madre", icon: "💐" },
+  { id: "ocasion:reyes", label: "Reyes Magos", icon: "👑" },
+] as const;
 
 interface DemoProductFormProps {
   producto?: DemoProductoForm;
@@ -56,6 +66,8 @@ export function DemoProductForm({
   const [galeria, setGaleria] = useState<string[]>([
     producto?.imagen ?? "",
   ]);
+  const [fotoPrincipalIdx, setFotoPrincipalIdx] = useState(0);
+  const [conCuotas, setConCuotas] = useState(producto?.modoCuotas === "cuotas");
   const [fotoEstado, setFotoEstado] = useState<"verde" | "amarillo" | "rojo" | null>(
     (producto as DemoProductoForm)?.foto_estado ?? (producto?.imagen ? "verde" : null)
   );
@@ -69,11 +81,13 @@ export function DemoProductForm({
     descripcion: producto?.descripcion ?? "",
     precio: producto?.precio ?? 0,
     stock: producto?.stock ?? 0,
-    imagen: producto?.imagen ?? "",
+    imagen: galeria[0] ?? "",
     etiquetas: producto?.etiquetas ?? [],
     precioOferta: producto?.precioOferta ?? null,
     precioCuotas: producto?.precioCuotas ?? null,
     cantidadCuotas: producto?.cantidadCuotas ?? null,
+    modoCuotas: conCuotas ? "cuotas" : "contado",
+    montoCuota: producto?.precioCuotas ?? null,
     imagenes: (producto as DemoProductoForm)?.imagenes ?? [],
     foto_estado: (producto as DemoProductoForm)?.foto_estado ?? null,
     foto_actualizada_en: (producto as DemoProductoForm)?.foto_actualizada_en ?? null,
@@ -108,6 +122,21 @@ export function DemoProductForm({
     }));
   };
 
+  const handleCuotasChange = (field: "precioCuotas" | "cantidadCuotas", value: any) => {
+    if (field === "precioCuotas") {
+      const monto = value ? parseInt(value) : null;
+      setFormData(prev => ({ ...prev, precioCuotas: monto, montoCuota: monto }));
+    } else {
+      const cantidad = value ? parseInt(value) : null;
+      setFormData(prev => ({ ...prev, cantidadCuotas: cantidad }));
+    }
+  };
+
+  const totalCuotas = useMemo(() => {
+    if (!formData.cantidadCuotas || !formData.precioCuotas) return null;
+    return formData.cantidadCuotas * formData.precioCuotas;
+  }, [formData.cantidadCuotas, formData.precioCuotas]);
+
   const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const archivo = e.target.files?.[0];
     if (!archivo) return;
@@ -116,41 +145,44 @@ export function DemoProductForm({
       toast({ title: "Error", description: "Elegí una imagen JPG, PNG o WebP", tone: "error" });
       return;
     }
-
     if (archivo.size > MAX_IMAGEN_BYTES) {
       toast({ title: "Error", description: "La imagen es muy grande (máx. 5 MB)", tone: "error" });
       return;
     }
-
+    if (galeria.length >= 5) {
+      toast({ title: "Error", description: "Máximo 5 fotos por producto", tone: "error" });
+      return;
+    }
+    
     setSubiendo(true);
     try {
-      const previewReader = new FileReader();
-      previewReader.onload = () => {
-        setPreviewUrl(previewReader.result as string);
-      };
-      previewReader.readAsDataURL(archivo);
-      
-      // Modo demo/local: usar data URL comprimida
       const dataUrl = await comprimirFoto(archivo, 1080, 0.76);
-      setPreviewUrl(dataUrl);
+      setGaleria(prev => [...prev, dataUrl]);
       setFormData(prev => ({ ...prev, imagen: dataUrl }));
-      
-      toast({ title: "Foto cargada", description: "La imagen se guardó correctamente", tone: "success" });
+      toast({ title: "Foto agregada", tone: "success" });
     } catch (error) {
-      toast({ 
-        title: "Error", 
-        description: error instanceof Error ? error.message : "No pudimos cargar la imagen", 
-        tone: "error" 
-      });
+      toast({ title: "Error", description: "No pudimos cargar la imagen", tone: "error" });
     } finally {
       setSubiendo(false);
       e.target.value = "";
     }
   };
 
-  const removeImage = () => {
-    setPreviewUrl("");
-    setFormData(prev => ({ ...prev, imagen: "" }));
+  const quitarFoto = (idx: number) => {
+    if (galeria.length <= 1) return;
+    setGaleria(prev => prev.filter((_, i) => i !== idx));
+    if (fotoPrincipalIdx === idx) {
+      setFotoPrincipalIdx(0);
+    }
+  };
+
+  const setPrincipal = (idx: number) => {
+    setFotoPrincipalIdx(idx);
+    setGaleria(prev => {
+      const nueva = [...prev];
+      [nueva[0], nueva[idx]] = [nueva[idx], nueva[0]];
+      return nueva;
+    });
   };
 
   const handleSave = () => {
@@ -166,10 +198,67 @@ export function DemoProductForm({
       toast({ title: "Error", description: "El precio debe ser mayor a 0", tone: "error" });
       return;
     }
+    if (conCuotas) {
+      if (!formData.cantidadCuotas || formData.cantidadCuotas <= 0) {
+        toast({ title: "Error", description: "Indicá la cantidad de cuotas", tone: "error" });
+        return;
+      }
+      if (!formData.precioCuotas || formData.precioCuotas <= 0) {
+        toast({ title: "Error", description: "Indicá el monto por cuota", tone: "error" });
+        return;
+      }
+    }
 
-    onSave(formData);
+    const payload = {
+      ...formData,
+      imagen: galeria[0] ?? "",
+      imagenes: galeria.length > 1 ? galeria : undefined,
+      modoCuotas: conCuotas ? "cuotas" : "contado",
+      montoCuota: conCuotas ? formData.precioCuotas : null,
+      foto_estado,
+      foto_actualizada_en: fotoEstado ? new Date().toISOString() : undefined,
+    };
+    onSave(payload);
     onClose();
   };
+
+  const renderFotoPreview = () => (
+    <div className="flex flex-wrap gap-2 mb-3">
+      {galeria.filter(Boolean).map((url, i) => (
+        <div key={i} className={`relative w-20 h-20 rounded-lg border border-line bg-surface-2 overflow-hidden ${i === fotoPrincipalIdx ? "ring-2 ring-primary" : ""}`}>
+          <img src={url} alt={`Foto ${i + 1}`} className="h-full w-full object-cover" />
+          {galeria.length > 1 && (
+            <>
+              {i !== 0 && (
+                <button
+                  type="button"
+                  onClick={() => setPrincipal(i)}
+                  className="absolute top-1 left-1 p-1 bg-black/50 text-white rounded-full hover:bg-black/70"
+                  title="Hacer principal"
+                >
+                  <CheckCheck className="h-3 w-3" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => quitarFoto(i)}
+                className="absolute top-1 right-1 p-1 bg-red-500/80 text-white rounded-full hover:bg-red-600"
+                title="Quitar foto"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </>
+          )}
+        </div>
+      ))}
+      {galeria.length < 5 && (
+        <label className="w-20 h-20 rounded-lg border-2 border-dashed border-line bg-surface-2 flex items-center justify-center cursor-pointer">
+          <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" ref={input} />
+          <Camera className="h-6 w-6 text-ink-3" />
+        </label>
+      )}
+    </div>
+  );
 
   return (
     <div className="space-y-4">
@@ -185,56 +274,8 @@ export function DemoProductForm({
         </button>
       </div>
 
-      <div className="flex items-center gap-4">
-        <div className="relative h-20 w-20 rounded-lg border border-line bg-surface-2 overflow-hidden">
-          {previewUrl ? (
-            <img src={previewUrl} alt="Vista previa" className="h-full w-full object-cover" />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-ink-3 text-xs">
-              Sin imagen
-            </div>
-          )}
-        </div>
-        
-        <div className="flex-1 space-y-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => input.current?.click()}
-            loading={subiendo}
-            disabled={subiendo}
-          >
-            {subiendo ? (
-              <LoaderCircle className="h-4 w-4 animate-spin" />
-            ) : (
-              <Camera className="h-4 w-4" />
-            )}
-            {subiendo ? " Subiendo..." : " Agregar/ Cambiar foto"}
-          </Button>
-          
-          {previewUrl && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={removeImage}
-              className="text-danger"
-            >
-              Quitar
-            </Button>
-          )}
-          
-          <input
-            ref={input}
-            type="file"
-            accept="image/*"
-            onChange={handleImageUpload}
-            className="hidden"
-          />
-        </div>
-      </div>
-
+      {renderFotoPreview()}
+         
       <div className="space-y-3">
         <div>
           <label className="text-xs font-medium text-ink-2">Nombre</label>
@@ -330,6 +371,56 @@ export function DemoProductForm({
           </div>
         </div>
 
+        {/* Selector Contado vs Cuotas */}
+        <div className="space-y-3">
+          <label className="text-xs font-medium text-ink-2">Modalidad de venta</label>
+          <div className="flex items-center gap-4">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={conCuotas}
+                onChange={e => setConCuotas(e.target.checked)}
+                className="w-4 h-4 rounded border-line text-primary focus:ring-2 focus:ring-primary/20"
+              />
+              <span className="text-sm">
+                {conCuotas ? "💳 Cuotas + monto" : "💵 Solo de contado"}
+              </span>
+            </label>
+          </div>
+          {conCuotas && (
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <div>
+                <label className="text-xs font-medium text-ink-2">Monto por cuota</label>
+                <Input
+                  type="number"
+                  value={formData.precioCuotas || ""}
+                  onChange={e => handleCuotasChange("precioCuotas", e.target.value)}
+                  placeholder="Ej: 15000"
+                  min="1"
+                  step="100"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-ink-2">Cantidad de cuotas</label>
+                <Input
+                  type="number"
+                  value={formData.cantidadCuotas || ""}
+                  onChange={e => handleCuotasChange("cantidadCuotas", e.target.value)}
+                  placeholder="Ej: 3"
+                  min="1"
+                  max="12"
+                />
+              </div>
+              <div className="col-span-2">
+                <label className="text-xs font-medium text-ink-2">Total en cuotas</label>
+                <div className="rounded-md border border-line bg-surface px-3 py-2 text-sm font-mono">
+                  {totalCuotas ? `${formData.cantidadCuotas} x $${formData.precioCuotas.toLocaleString()} = $${totalCuotas.toLocaleString()}` : "Completá monto y cuotas"}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
         <div>
           <label className="text-xs font-medium text-ink-2">Etiquetas (coma separada)</label>
           <Input
@@ -349,7 +440,8 @@ export function DemoProductForm({
           )}
           
           <div className="mt-2 flex flex-wrap gap-1">
-            {ETIQUETAS_DISPONIBLES.filter(e => !formData.etiquetas.includes(e)).map(etiqueta => (
+            {/* Etiquetas comerciales */}
+            {["Oferta", "Nuevo", "Más vendido", "Temporada"].filter(e => !formData.etiquetas.includes(e)).map(etiqueta => (
               <button
                 key={etiqueta}
                 type="button"
@@ -359,29 +451,30 @@ export function DemoProductForm({
                 +{etiqueta}
               </button>
             ))}
+            
+            {/* Ocasiones internas */}
+            <div className="flex flex-wrap gap-1 border-t border-line pt-2 mt-2">
+              <span className="text-xs text-ink-3 w-full">Ocasiones:</span>
+              {OCASIONES_INTERNAS.map(oc => {
+                const tiene = formData.etiquetas.includes(oc.id);
+                return (
+                  <button
+                    key={oc.id}
+                    type="button"
+                    className={`text-xs rounded-full px-2 py-0.5 ${tiene ? "bg-primary/20 text-primary" : "bg-surface-2 hover:bg-surface-3"}`}
+                    onClick={() => {
+                      if (tiene) eliminarEtiqueta(oc.id);
+                      else agregarEtiqueta(oc.id);
+                    }}
+                  >
+                    {tiene ? "✓ " : "+"} {oc.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-xs font-medium text-ink-2">Precio en cuotas</label>
-            <Input
-              type="number"
-              value={formData.precioCuotas || ""}
-              onChange={e => handleInputChange("precioCuotas", e.target.value ? parseInt(e.target.value) : null)}
-              placeholder="Opcional"
-            />
-          </div>
-          <div>
-            <label className="text-xs font-medium text-ink-2">Cuotas</label>
-            <Input
-              type="number"
-              value={formData.cantidadCuotas || ""}
-              onChange={e => handleInputChange("cantidadCuotas", e.target.value ? parseInt(e.target.value) : null)}
-              placeholder="Opcional"
-            />
-          </div>
-        </div>
       </div>
 
       <div className="flex justify-end gap-2 pt-4">
