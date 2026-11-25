@@ -33,6 +33,7 @@ import {
   type LineaCombo,
 } from "@/lib/combos";
 import { formatMoney } from "@/lib/format";
+import { registrarEventoCatalogo } from "@/lib/traficoNube";
 
 function copiarConSeleccion(texto: string): boolean {
   if (typeof document === "undefined") return false;
@@ -453,6 +454,9 @@ export function ComboPublicoModal({
             href={whatsapp}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => {
+              void registrarEventoCatalogo(negocio.slug, "click_whatsapp");
+            }}
             className="focus-ring inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-md bg-accent px-4 text-[1.0625rem] font-semibold text-surface transition hover:opacity-90"
           >
             <MessageCircle aria-hidden="true" className="h-5 w-5" strokeWidth={1.9} />
@@ -516,6 +520,7 @@ export function ComboPublicoModal({
         cta: "Consultá por WhatsApp",
       }}
       rutaCompartir={urlCombo(negocio.slug, combo.slug ?? combo.id, referido)}
+      negocioSlug={negocio.slug}
     />
     </>
   );

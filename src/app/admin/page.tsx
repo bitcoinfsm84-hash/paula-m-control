@@ -36,6 +36,7 @@ import { BalanceVault } from "@/components/balance/balance-vault";
 import { GastosProveedores } from "@/components/admin/gastos-proveedores";
 import { VentasPorLink } from "@/components/admin/ventas-por-link";
 import { InteresCatalogo } from "@/components/admin/interes-catalogo";
+import { TraficoCatalogo } from "@/components/admin/trafico-catalogo";
 import { GestionDuenia } from "@/components/admin/gestion-duenia";
 import { CerrarDiaModal } from "@/components/balance/CerrarDiaModal";
 import { actualizarNegocio } from "@/lib/negocioNube";
@@ -92,6 +93,7 @@ type Seccion =
   | "reportes"
   | "links"
   | "interes"
+  | "trafico"
   | "gestion"
   | "mensajes"
   | "liquidaciones"
@@ -104,6 +106,7 @@ const SECCIONES: Array<{ value: Seccion; label: string }> = [
   { value: "reportes", label: "Reportes" },
   { value: "links", label: "Ventas por link" },
   { value: "interes", label: "Interés del catálogo" },
+  { value: "trafico", label: "Tráfico del catálogo" },
   { value: "gestion", label: "Gestión de la dueña" },
   { value: "mensajes", label: "Mensajes" },
   { value: "liquidaciones", label: "Liquidación Revendedoras" },
@@ -177,6 +180,7 @@ function AdminContenido({ negocioId }: { negocioId: string | null }) {
       {seccion === "reportes" ? <SeccionReportes /> : null}
       {seccion === "links" ? <VentasPorLink /> : null}
       {seccion === "interes" ? <InteresCatalogo /> : null}
+      {seccion === "trafico" ? <TraficoCatalogo /> : null}
       {seccion === "gestion" ? <GestionDuenia /> : null}
       {seccion === "mensajes" ? <SeccionMensajes /> : null}
       {seccion === "liquidaciones" ? <LiquidacionesRevendedoras /> : null}

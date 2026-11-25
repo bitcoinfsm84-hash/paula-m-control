@@ -24,6 +24,7 @@ import {
   type NegocioCatalogo,
 } from "@/lib/catalogo";
 import { formatMoney } from "@/lib/format";
+import { registrarEventoCatalogo } from "@/lib/traficoNube";
 import { proponerComboNube } from "@/lib/combosNube";
 import {
   DESCUENTO_COMBO_SUGERIDO,
@@ -443,7 +444,11 @@ export function CarritoConsulta({
               }`}
               aria-disabled={!validacion.ok}
               onClick={(evento) => {
-                if (!validacion.ok) evento.preventDefault();
+                if (!validacion.ok) {
+                  evento.preventDefault();
+                  return;
+                }
+                void registrarEventoCatalogo(negocio.slug, "click_whatsapp");
               }}
             >
               <MessageCircle aria-hidden="true" className="h-5 w-5" strokeWidth={1.9} />

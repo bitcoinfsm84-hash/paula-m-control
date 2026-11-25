@@ -556,3 +556,44 @@ test("la migración 81 es idéntica al SQL del editor", () => {
     leer("supabase/sql/fase81-descuentos-periodos.sql").trim(),
   );
 });
+
+test("la migración 83 es idéntica al SQL del editor", () => {
+  assert.equal(
+    leer("supabase/migrations/20270129000000_trafico_catalogo.sql").trim(),
+    leer("supabase/sql/fase83-trafico-catalogo.sql").trim(),
+  );
+});
+
+test("la Fase 83 agrega contadores diarios y tráfico sin datos personales", () => {
+  const sql = leer("supabase/sql/fase83-trafico-catalogo.sql");
+  const plano = sql.toLowerCase().replace(/\s+/g, " ");
+
+  // Contadores por día (nunca una fila por evento).
+  assert.match(plano, /create table if not exists public\.catalogo_trafico_diario/);
+  assert.match(plano, /create table if not exists public\.producto_vistas_diarias/);
+  assert.match(plano, /primary key \(negocio_id, dia\)/);
+  assert.match(plano, /primary key \(producto_id, dia\)/);
+
+  // Registro público con eventos whitelisteados y producto validado.
+  assert.match(plano, /registrar_evento_catalogo\(/);
+  assert.match(
+    plano,
+    /v_evento not in \('visita', 'vista', 'click_whatsapp', 'click_compartir'\)/,
+  );
+  assert.match(plano, /grant execute on function public\.registrar_evento_catalogo\(text, text, uuid\) to anon, authenticated/);
+
+  // Lecturas: dueña y superadmin, con topes.
+  assert.match(plano, /trafico_catalogo_admin\(/);
+  assert.match(plano, /admin_trafico_saas\(/);
+  assert.match(plano, /if not public\.es_superadmin\(\)/);
+  assert.match(plano, /limit 5/);
+  assert.match(plano, /limit 10/);
+
+  // Retención y privacidad: sin columnas de IP, user-agent ni cookies.
+  assert.match(plano, /limpiar_trafico_antiguo\(/);
+  assert.doesNotMatch(
+    plano,
+    /(^|\s)(ip|user_agent|cookie|fingerprint)\s+(text|inet|uuid|jsonb)/,
+  );
+  assert.match(plano, /notify pgrst, 'reload schema'/);
+});

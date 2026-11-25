@@ -52,6 +52,7 @@ import type { TesteoPublico } from "@/lib/testeosNube";
 import { registrarFavoritoPublico, favoritoYaContadoEnEsteDispositivo } from "@/lib/favoritosNube";
 import { contarFavoritos } from "@/lib/favoritosContador";
 import { registrarBusquedaPublica } from "@/lib/radarNube";
+import { registrarEventoCatalogo } from "@/lib/traficoNube";
 import type { ProductoFavorito } from "@/lib/favoritosNube";
 import type { ComboCatalogo } from "@/lib/combos";
 import { TarjetaProducto } from "./tarjeta-producto";
@@ -148,6 +149,11 @@ export function VidrieraCatalogo({
   useEffect(() => {
     setPromosActuales(promos.length > 0 ? promos : promo ? [promo] : []);
   }, [promo, promos]);
+
+  // Fase 83: una visita por sesión (dedupe en sessionStorage).
+  useEffect(() => {
+    void registrarEventoCatalogo(negocio.slug, "visita");
+  }, [negocio.slug]);
 
   const manejarCierrePromo = async (productoId: string) => {
     setPromosActuales((actual) =>

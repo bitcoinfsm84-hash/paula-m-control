@@ -48,6 +48,7 @@ import {
   type ProductoCatalogo,
 } from "@/lib/catalogo";
 import { formatMoney } from "@/lib/format";
+import { registrarEventoCatalogo } from "@/lib/traficoNube";
 import { cn } from "@/lib/utils";
 
 /**
@@ -162,7 +163,9 @@ export function DetalleProductoPublico({
     if (producto.categoria) {
       registrarAprendizaje("categoria", producto.categoria);
     }
-  }, [producto.id, producto.categoria]);
+    // Fase 83: una vista por producto por sesión (dedupe en sessionStorage).
+    void registrarEventoCatalogo(negocio.slug, "vista", producto.id);
+  }, [producto.id, producto.categoria, negocio.slug]);
 
   // Al cambiar de color, volver a la primera foto de la galería.
   useEffect(() => {
@@ -529,6 +532,7 @@ export function DetalleProductoPublico({
               producto.slug ?? producto.id,
               referido,
             )}
+            negocioSlug={negocio.slug}
           />
 
           <div className="grid grid-cols-3 gap-2 rounded-lg border border-line bg-surface-2/50 px-2 py-3 text-center">

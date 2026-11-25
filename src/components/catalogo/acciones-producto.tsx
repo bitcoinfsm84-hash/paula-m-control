@@ -6,6 +6,7 @@ import { Check, Copy, MessageCircle, Share2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
+import { registrarEventoCatalogo } from "@/lib/traficoNube";
 import {
   destinoWhatsapp,
   esVendedorPublico,
@@ -178,6 +179,7 @@ export function AccionesProducto({
   function abrirWhatsapp() {
     if (!whatsapp) return;
     setConfirmandoCompra(false);
+    void registrarEventoCatalogo(negocio.slug, "click_whatsapp", producto.id);
     window.open(whatsapp, "_blank", "noopener,noreferrer");
   }
 
@@ -201,6 +203,7 @@ export function AccionesProducto({
     if (ok) {
       setErrorCopia(false);
       setCopiado(true);
+      void registrarEventoCatalogo(negocio.slug, "click_compartir", producto.id);
     } else {
       setCopiado(false);
       setErrorCopia(true);
@@ -229,6 +232,7 @@ export function AccionesProducto({
           text: `Mirá ${producto.nombre} en el catálogo`,
           url: absoluta,
         });
+        void registrarEventoCatalogo(negocio.slug, "click_compartir", producto.id);
         return;
       } catch (fallo) {
         const cancelado =
@@ -274,6 +278,11 @@ export function AccionesProducto({
               evento.altKey ||
               evento.button !== 0
             ) {
+              void registrarEventoCatalogo(
+                negocio.slug,
+                "click_whatsapp",
+                producto.id,
+              );
               return;
             }
             evento.preventDefault();

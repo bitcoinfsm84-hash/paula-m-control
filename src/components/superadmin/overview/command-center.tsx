@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatearArs } from "@/lib/suscripcion";
 import { calcularUnitEconomics } from "@/lib/saasMetricas";
 import { ActividadEnVivo } from "./actividad-en-vivo";
+import { TraficoGlobal } from "./trafico-global";
 import { DEMO_METRICAS, useSuperadminDemo } from "@/components/superadmin/demo";
 import {
   obtenerMetricasSaas,
@@ -627,6 +628,8 @@ export function CommandCenter() {
       </div>
 
       <ActividadEnVivo />
+
+      <TraficoGlobal />
 
       <section className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-xl border border-line bg-surface px-4 py-4 sm:grid-cols-4 sm:px-6">
         {[
