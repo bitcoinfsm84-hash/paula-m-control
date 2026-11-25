@@ -14,6 +14,11 @@ export function normalizarPlanesPublicos(data: unknown): PlanPublico[] {
   for (const fila of data as Array<Record<string, unknown>>) {
     const nombre = String(fila.nombre ?? "").trim();
     const precioArs = Number(fila.precio_ars ?? fila.precio_usd);
+    const precioBaseUsdCrudo = Number(fila.precio_base_usd);
+    const precioBaseUsd =
+      Number.isFinite(precioBaseUsdCrudo) && precioBaseUsdCrudo > 0
+        ? precioBaseUsdCrudo
+        : null;
     const limiteEmpleados = Math.max(
       0,
       Math.trunc(Number(fila.limite_empleados ?? 0)),
@@ -77,6 +82,7 @@ export function normalizarPlanesPublicos(data: unknown): PlanPublico[] {
     planes.push({
       nombre,
       precioArs,
+      precioBaseUsd,
       limiteEmpleados,
       limiteRevendedores,
       diasDuracion,

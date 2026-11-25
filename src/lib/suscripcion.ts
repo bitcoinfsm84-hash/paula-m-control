@@ -20,6 +20,8 @@ export interface PlanSuscripcion {
   nombre: string;
   /** Importe en ARS (la RPC conserva el nombre histórico `precio_usd`). */
   precioUsd: number;
+  /** Fase 91: USD comercial guardado (15/30/60); `null` si falta. */
+  precioBaseUsd?: number | null;
   limiteEmpleados: number;
   limiteRevendedores: number;
   diasDuracion: number;

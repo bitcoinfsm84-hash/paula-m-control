@@ -126,6 +126,14 @@ export function PlanesCard({
       if (!actual) return actual;
       const valor = Number(String(actual.precioUsd).replace(",", "."));
       if (!Number.isFinite(valor)) return actual;
+      // Al pasar a ARS sin cotización, usamos el ARS guardado del plan (no lo
+      // convertimos con la referencia de $1.000).
+      if (modo === "ars" && !cotizacionLista && actual.id) {
+        const planActual = planes.find((item) => item.id === actual.id);
+        if (planActual) {
+          return { ...actual, precioUsd: String(Math.round(planActual.precioUsd)) };
+        }
+      }
       // USD → ARS con el blue; ARS → USD para mostrar la referencia.
       const convertido =
         modo === "ars" ? arsDesdeUsd(valor, tasas) : usdDesdeArs(valor, tasas);
@@ -163,7 +171,10 @@ export function PlanesCard({
       precioUsd:
         modoBase === "ars"
           ? String(Math.round(plan.precioUsd))
-          : String(Math.round(usdDesdeArs(plan.precioUsd, tasas) * 100) / 100),
+          : String(
+              (plan.precioBaseUsd ??
+                Math.round(usdDesdeArs(plan.precioUsd, tasas) * 100) / 100),
+            ),
       limiteEmpleados: String(plan.limiteEmpleados),
       limiteRevendedores: String(plan.limiteRevendedores),
       diasDuracion: String(plan.diasDuracion),
@@ -226,12 +237,26 @@ export function PlanesCard({
       return;
     }
 
+    // Fase 91: se guarda también el USD comercial. En modo USD es el valor
+    // tipeado; en modo ARS se deriva con el blue real (o se conserva el que ya
+    // estaba, si no hay cotización: nunca se inventa con la referencia).
+    const planActual = formulario.id
+      ? planes.find((item) => item.id === formulario.id)
+      : undefined;
+    const precioBaseUsd =
+      modoBase === "usd"
+        ? Math.round(valor * 100) / 100
+        : cotizacionLista && !simulado
+          ? Math.round(usdDesdeArs(ars, tasas) * 100) / 100
+          : planActual?.precioBaseUsd ?? null;
+
     setGuardando(true);
     setErrorForm(null);
 
+    const datosPlan = { ...validado.plan, precioBaseUsd };
     const resultado = formulario.id
-      ? await actualizarPlan(formulario.id, validado.plan)
-      : await crearPlan(validado.plan);
+      ? await actualizarPlan(formulario.id, datosPlan)
+      : await crearPlan(datosPlan);
 
     setGuardando(false);
 
@@ -625,12 +650,17 @@ export function PlanesCard({
                           </span>{" "}
                           ARS / mes ·{" "}
                           <span className="text-ink-3">
-                            {cotizacionLista
+                            {plan.precioBaseUsd != null
                               ? `≈ ${formatearMoneda(
-                                  usdDesdeArs(plan.precioUsd, tasas),
+                                  plan.precioBaseUsd,
                                   "USD",
-                                )} de referencia`
-                              : "USD s/ cotización"}
+                                )} guardado`
+                              : cotizacionLista
+                                ? `≈ ${formatearMoneda(
+                                    usdDesdeArs(plan.precioUsd, tasas),
+                                    "USD",
+                                  )} de referencia`
+                                : "USD s/ cotización"}
                           </span>{" "}
                           · {plan.diasDuracion} días
                         </p>

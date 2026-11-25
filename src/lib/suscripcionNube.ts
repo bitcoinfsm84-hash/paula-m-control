@@ -80,6 +80,12 @@ function planDe(valor: unknown): PlanSuscripcion | null {
     id,
     nombre: texto(fila.nombre) ?? "Plan",
     precioUsd: numero(fila.precio_usd ?? fila.precioUsd),
+    precioBaseUsd: (() => {
+      const crudo = Number(fila.precio_base_usd ?? fila.precioBaseUsd);
+      return Number.isFinite(crudo) && crudo > 0
+        ? Math.round(crudo * 100) / 100
+        : null;
+    })(),
     limiteEmpleados: Math.max(
       0,
       Math.trunc(numero(fila.limite_empleados ?? fila.limiteEmpleados)),
@@ -528,6 +534,12 @@ function planDesdeFila(fila: Record<string, unknown>): PlanSuscripcion | null {
     id,
     nombre: texto(fila.nombre) ?? "Plan",
     precioUsd: numero(fila.precio_usd),
+    precioBaseUsd: (() => {
+      const crudo = Number(fila.precio_base_usd);
+      return Number.isFinite(crudo) && crudo > 0
+        ? Math.round(crudo * 100) / 100
+        : null;
+    })(),
     limiteEmpleados: Math.max(0, Math.trunc(numero(fila.limite_empleados))),
     limiteRevendedores: Math.max(0, Math.trunc(numero(fila.limite_revendedores))),
     diasDuracion: Math.max(1, Math.trunc(numero(fila.dias_duracion))),
@@ -544,7 +556,7 @@ export async function listarPlanes(): Promise<ResultadoPlanes> {
     const { data, error } = await cliente
       .from("planes")
       .select(
-        "id, nombre, precio_usd, limite_empleados, limite_revendedores, dias_duracion, activo",
+        "id, nombre, precio_usd, precio_base_usd, limite_empleados, limite_revendedores, dias_duracion, activo",
       )
       .order("precio_usd", { ascending: true });
 
@@ -568,6 +580,8 @@ export async function listarPlanes(): Promise<ResultadoPlanes> {
 export interface PlanInput {
   nombre: string;
   precioUsd: number;
+  /** Fase 91: USD comercial (opcional). */
+  precioBaseUsd?: number | null;
   limiteEmpleados: number;
   limiteRevendedores: number;
   diasDuracion: number;
@@ -585,6 +599,11 @@ export async function crearPlan(
   if (!Number.isFinite(input.precioUsd) || input.precioUsd < 0) {
     return { ok: false, error: "El precio no puede ser negativo." };
   }
+  const precioBaseUsd =
+    Number.isFinite(Number(input.precioBaseUsd)) &&
+    Number(input.precioBaseUsd) > 0
+      ? Math.round(Number(input.precioBaseUsd) * 100) / 100
+      : null;
 
   try {
     const { data, error } = await cliente
@@ -592,13 +611,14 @@ export async function crearPlan(
       .insert({
         nombre,
         precio_usd: input.precioUsd,
+        precio_base_usd: precioBaseUsd,
         limite_empleados: Math.max(0, Math.trunc(input.limiteEmpleados)),
         limite_revendedores: Math.max(0, Math.trunc(input.limiteRevendedores)),
         dias_duracion: Math.max(1, Math.trunc(input.diasDuracion)),
         activo: true,
       })
       .select(
-        "id, nombre, precio_usd, limite_empleados, limite_revendedores, dias_duracion",
+        "id, nombre, precio_usd, precio_base_usd, limite_empleados, limite_revendedores, dias_duracion",
       )
       .maybeSingle();
 
@@ -634,6 +654,20 @@ export async function actualizarPlan(
       return { ok: false, error: "El precio no puede ser negativo." };
     }
     parche.precio_usd = cambios.precioUsd;
+  }
+  if (cambios.precioBaseUsd !== undefined) {
+    if (cambios.precioBaseUsd === null) {
+      parche.precio_base_usd = null;
+    } else if (
+      !Number.isFinite(cambios.precioBaseUsd) ||
+      cambios.precioBaseUsd <= 0 ||
+      cambios.precioBaseUsd > 100000
+    ) {
+      return { ok: false, error: "El precio en USD no es válido." };
+    } else {
+      parche.precio_base_usd =
+        Math.round(cambios.precioBaseUsd * 100) / 100;
+    }
   }
   if (cambios.limiteEmpleados !== undefined) {
     parche.limite_empleados = Math.max(0, Math.trunc(cambios.limiteEmpleados));

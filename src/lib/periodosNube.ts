@@ -19,6 +19,8 @@ export interface PeriodosPlanAdmin {
   planId: string;
   nombre: string;
   precioBase?: number;
+  /** Fase 91: USD comercial guardado (15/30/60), o `null` si falta. */
+  precioBaseUsd?: number | null;
   precios: Record<string, number>;
   descuentos?: Record<string, number>;
   actualizadoEn?: string;
@@ -175,6 +177,7 @@ export async function listarPeriodosAdminV2(): Promise<ResultadoPeriodos> {
       const nombre = String(fila.nombre ?? "").trim();
       if (!planId || !nombre) continue;
       const precioBase = Number(fila.precio_base);
+      const precioBaseUsdCrudo = Number(fila.precio_usd_base);
       planes.push({
         planId,
         nombre,
@@ -182,6 +185,10 @@ export async function listarPeriodosAdminV2(): Promise<ResultadoPeriodos> {
           Number.isFinite(precioBase) && precioBase > 0
             ? Math.round(precioBase)
             : undefined,
+        precioBaseUsd:
+          Number.isFinite(precioBaseUsdCrudo) && precioBaseUsdCrudo > 0
+            ? Math.round(precioBaseUsdCrudo * 100) / 100
+            : null,
         precios: normalizarPrecios(fila.precios),
         descuentos: normalizarDescuentos(fila.descuentos),
         actualizadoEn:
@@ -239,6 +246,7 @@ export async function guardarPeriodosPlanV2(
   precioBase: number,
   descuentos: Record<string, number>,
   precios: Record<string, number>,
+  precioBaseUsd?: number | null,
 ): Promise<{ ok: boolean; sinSql?: boolean; error?: string }> {
   const cliente = getSupabaseClient();
   if (!cliente) return { ok: false, error: "Supabase no configurado." };
@@ -249,6 +257,7 @@ export async function guardarPeriodosPlanV2(
       p_precio_base: precioBase,
       p_descuentos: descuentos,
       p_precios: precios,
+      p_precio_base_usd: precioBaseUsd ?? null,
     });
     if (error) {
       return {

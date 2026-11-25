@@ -8,17 +8,12 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
   DURACIONES_PLAN,
-  descuentoPeriodo,
   etiquetaDuracion,
-  mesesDeDuracion,
-  precioPeriodo,
-  type DuracionPlan,
   type PlanComercial,
 } from "@/lib/planesComerciales";
-import { usdDesdeArs } from "@/lib/preciosPlan";
+import { precioLanding } from "@/lib/precioLanding";
 import {
   MONEDAS,
-  convertirDesdeUsd,
   etiquetaMoneda,
   formatearMoneda,
   type Moneda,
@@ -43,13 +38,9 @@ export function PlanesLanding({
 }) {
   const plazos =
     planes[0]?.periodos.map((periodo) => periodo.dias) ?? [...DURACIONES_PLAN];
-  const [duracion, setDuracion] = useState<DuracionPlan>(plazos[0] ?? 30);
+  const [duracion, setDuracion] = useState<number>(plazos[0] ?? 30);
   const [moneda, setMoneda] = useState<Moneda>("ARS");
-  const { cotizacion } = useCotizacionBlue();
-  const tasas = {
-    arsPorUsd: cotizacion.arsPorUsd,
-    unidadesPorUsd: cotizacion.tasas,
-  };
+  const { cotizacion, cargando, reintentar } = useCotizacionBlue();
 
   return (
     <div>
@@ -104,16 +95,33 @@ export function PlanesLanding({
           ))}
         </select>
         {moneda === "ARS" ? (
-          <span className="text-xs text-ink-3">
-            Equivalencia en ARS con dólar blue{" "}
-            {formatearMoneda(cotizacion.arsPorUsd, "ARS")} · referencia, el cobro
-            se confirma al contratar.
-          </span>
+          cotizacion.stale ? (
+            <span className="text-xs text-ink-3">
+              Cotización no disponible: mostramos los importes guardados en
+              pesos. El equivalente en USD se confirma al contratar.
+            </span>
+          ) : (
+            <span className="text-xs text-ink-3">
+              Equivalencia en ARS con dólar blue{" "}
+              {formatearMoneda(cotizacion.arsPorUsd, "ARS")} · referencia, el
+              cobro se confirma al contratar.
+            </span>
+          )
         ) : (
           <span className="text-xs text-ink-3">
-            Equivalencia de referencia; el precio base es en USD.
+            Equivalencia de referencia; el cobro se confirma al contratar.
           </span>
         )}
+        {cotizacion.stale ? (
+          <button
+            type="button"
+            onClick={() => void reintentar()}
+            disabled={cargando}
+            className="focus-ring rounded-sm text-xs font-semibold text-accent underline-offset-4 hover:underline disabled:opacity-60"
+          >
+            {cargando ? "Actualizando…" : "Reintentar"}
+          </button>
+        ) : null}
         <EstadoTasas cotizacion={cotizacion} />
       </div>
 
@@ -128,35 +136,15 @@ export function PlanesLanding({
         )}
       >
         {planes.map((plan) => {
-          const meses = mesesDeDuracion(duracion);
-          const descuento = descuentoPeriodo(plan, duracion);
-          // Fase 89: la verdad es el ARS guardado (base USD × blue al editar).
-          // El USD se deriva con el blue vigente, así el panel y la landing
-          // muestran el mismo número. Sin cotización se usa la referencia.
-          const arsPeriodo = precioPeriodo(plan, duracion);
-          const arsPorMes = arsPeriodo / meses;
-          const usdPeriodo = cotizacion.stale
-            ? Math.max(1, plan.precioUsdRef) * meses * (1 - descuento)
-            : usdDesdeArs(arsPeriodo, tasas);
-          const usdPorMes = usdPeriodo / meses;
-          // Fase 86 (patrón de referencia): el precio principal SIEMPRE en USD
-          // y debajo la equivalencia en la moneda elegida.
-          const precioUsdMostrado = formatearMoneda(usdPeriodo, "USD");
-          // En ARS se muestra el importe exacto de la base (sin ida y vuelta).
-          const equivalente =
-            moneda === "ARS"
-              ? formatearMoneda(arsPeriodo, "ARS")
-              : formatearMoneda(
-                  convertirDesdeUsd(usdPeriodo, moneda, tasas),
-                  moneda,
-                );
-          const equivalentePorMes =
-            moneda === "ARS"
-              ? formatearMoneda(arsPorMes, "ARS")
-              : formatearMoneda(
-                  convertirDesdeUsd(usdPorMes, moneda, tasas),
-                  moneda,
-                );
+          // Fase 91: el ARS guardado manda para el cobro; el USD comercial sale
+          // de `precioBaseUsd` (si está guardado) y, si no, del blue vivo.
+          // Nunca se inventa USD con la referencia de $1.000.
+          const precio = precioLanding({
+            plan,
+            duracion,
+            moneda,
+            cotizacion,
+          });
 
           return (
             <article
@@ -186,21 +174,20 @@ export function PlanesLanding({
 
               <p className="mt-4 flex flex-wrap items-baseline gap-1.5">
                 <span className="amount text-[2rem] text-ink md:text-[1.6rem] lg:text-[2rem]">
-                  {precioUsdMostrado}
+                  {precio.principal}
                 </span>
                 <span className="text-xs text-ink-2">
                   /{duracion} días
                 </span>
               </p>
               <p className="mt-0.5 text-xs font-medium text-ink-2">
-                {moneda === "USD"
-                  ? "Pago internacional o manual en USD"
-                  : `≈ ${equivalente} (${moneda})`}
+                {precio.secundario ??
+                  "El equivalente en USD se confirma al contratar."}
               </p>
               <p className="text-xs text-ink-3">
-                {descuento > 0
-                  ? `Equivale a ${equivalentePorMes}/mes · ${Math.round(
-                      descuento * 100,
+                {precio.descuento > 0
+                  ? `Equivale a ${precio.principalPorMes}/mes · ${Math.round(
+                      precio.descuento * 100,
                     )}% off`
                   : "Precio mensual por negocio"}
               </p>

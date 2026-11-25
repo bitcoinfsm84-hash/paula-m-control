@@ -94,16 +94,18 @@ export async function obtenerCotizacionBlue(
 
       // Un refresh forzado que vuelve incompleto no debe pisar una cotización
       // buena que ya teníamos: se conserva la última completa.
-      if (completa(cotizacion) || !memo) {
+      // Fase 91: nunca memoizamos el fallback (`stale`), así un error de red no
+      // deja la landing clavada en $1.000 hasta recargar la página.
+      if (!cotizacion.stale && (completa(cotizacion) || !memo)) {
         memo = cotizacion;
       }
       if (completa(cotizacion)) {
         guardarCotizacionCache(almacen(), cotizacion);
       }
-      return memo ?? cotizacion;
+      return memo && !memo.stale ? memo : cotizacion;
     } catch {
-      memo = memo ?? cotizacionFallback();
-      return memo;
+      // Sin memoizar el fallback: el próximo intento vuelve a pedir la tasa.
+      return memo && !memo.stale ? memo : cotizacionFallback();
     } finally {
       clearTimeout(temporizador);
       enVuelo = null;

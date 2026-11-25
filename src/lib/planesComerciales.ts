@@ -92,6 +92,12 @@ export interface PlanComercial {
   precioArs: number;
   /** Referencia en USD para el ancla comercial. */
   precioUsdRef: number;
+  /**
+   * Fase 91: USD comercial guardado en `planes.precio_base_usd` (15/30/60).
+   * `null` = todavía no se guardó; en ese caso el USD se deriva del ARS con el
+   * blue vigente. Nunca se completa con `precioUsdRef` (que es nominal).
+   */
+  precioBaseUsd?: number | null;
   /** Debe coincidir con `planes.limite_empleados`. */
   limiteEmpleados: number;
   /** Debe coincidir con `planes.limite_revendedores`. */
@@ -110,6 +116,8 @@ export interface PlanComercial {
 export interface PlanPublico {
   nombre: string;
   precioArs: number;
+  /** Fase 91: USD comercial guardado en la base; `null`/ausente si falta. */
+  precioBaseUsd?: number | null;
   limiteEmpleados: number;
   limiteRevendedores: number;
   diasDuracion: number;
@@ -386,6 +394,11 @@ export function combinarPlanes(
       ...plan,
       nombre: fila.nombre.trim(),
       precioArs: precios[30] ?? fila.precioArs,
+      precioBaseUsd:
+        Number.isFinite(Number(fila.precioBaseUsd)) &&
+        Number(fila.precioBaseUsd) > 0
+          ? Number(fila.precioBaseUsd)
+          : null,
       precioUsdRef: Math.max(
         1,
         Math.round((precios[30] ?? fila.precioArs) / ARS_POR_USD_REFERENCIA),

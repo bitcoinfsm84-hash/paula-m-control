@@ -153,7 +153,9 @@ export async function GET() {
       headers: {
         "Cache-Control": ok
           ? `public, max-age=600, s-maxage=${REVALIDATE_SEGUNDOS}, stale-while-revalidate=300`
-          : "public, max-age=120, s-maxage=300",
+          : // Fase 91: el fallback se cachea poco para que el reintento de la
+            // landing no quede pegado en $1.000 durante 5 minutos.
+            "public, max-age=30, s-maxage=60, stale-while-revalidate=30",
         "X-Cotizacion-TTL": String(COTIZACION_TTL_MS),
       },
     },

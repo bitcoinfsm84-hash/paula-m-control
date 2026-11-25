@@ -456,6 +456,19 @@ export function PeriodosCard() {
       precios[String(dias)] = Math.round(precio);
     }
 
+    // Fase 91: guardamos también el USD comercial cuando hay cotización real.
+    // Si no hay (o hay simulación), conservamos el USD ya guardado: nunca se
+    // inventa un valor con la referencia de $1.000.
+    const planActual = planes.find((item) => item.planId === plan.planId);
+    const usdBase = cotizacionConvertible(original)
+      ? Math.round(
+          usdDesdeArs(base, {
+            arsPorUsd: original.arsPorUsd,
+            unidadesPorUsd: original.tasas,
+          }) * 100,
+        ) / 100
+      : planActual?.precioBaseUsd ?? null;
+
     setGuardando(plan.planId);
     setError(null);
     setGuardadoExitoso(null);
@@ -464,6 +477,7 @@ export function PeriodosCard() {
       Math.round(base),
       descuentos,
       precios,
+      usdBase,
     );
     setGuardando(null);
 
@@ -484,6 +498,7 @@ export function PeriodosCard() {
           ? {
               ...item,
               precioBase: Math.round(base),
+              precioBaseUsd: usdBase,
               precios,
               descuentos,
             }
@@ -1005,10 +1020,12 @@ export function PeriodosCard() {
                           />
                           <span className="mt-0.5 block text-[10px] text-ink-3">
                             {Number.isFinite(precio) && precio > 0
-                              ? `≈ ${formatearMoneda(
-                                  usdDesdeArs(precio, tasas),
-                                  "USD",
-                                )} al blue`
+                              ? cotizacionLista
+                                ? `≈ ${formatearMoneda(
+                                    usdDesdeArs(precio, tasas),
+                                    "USD",
+                                  )} al blue`
+                                : "≈ USD s/ cotización"
                               : "—"}
                           </span>
                         </label>
