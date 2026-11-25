@@ -650,8 +650,21 @@ export async function actualizarPlan(
   if (cambios.activo !== undefined) parche.activo = cambios.activo;
 
   try {
-    const { error } = await cliente.from("planes").update(parche).eq("id", planId);
+    const { data, error } = await cliente
+      .from("planes")
+      .update(parche)
+      .eq("id", planId)
+      .select("id")
+      .maybeSingle();
+
     if (error) return { ok: false, error: error.message };
+    if (!data) {
+      return {
+        ok: false,
+        error:
+          "No se guardó el plan: la base no devolvió la fila. Revisá que tu cuenta sea superadmin.",
+      };
+    }
     return { ok: true };
   } catch (fallo) {
     return {

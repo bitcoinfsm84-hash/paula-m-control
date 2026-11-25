@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 
 import {
   cotizacionFallback,
@@ -14,15 +14,82 @@ import {
 } from "@/lib/cotizacionOverride";
 
 /**
- * Cotización para el panel de Superadmin (Fase 89).
+ * Cotización del panel de Superadmin (Fase 89) con **estado compartido**.
  *
- * A diferencia de `useCotizacionBlue`, este hook:
- * - permite **forzar** la actualización (1 request manual),
- * - aplica la **simulación** del blue guardada en `localStorage`,
- * - expone las `tasas` listas para convertir y si hay simulación activa.
- *
- * No toca Supabase: todo pasa por `/api/cotizacion` (cacheado en el edge).
+ * Todas las tarjetas de `/superadmin/ingresos` (Cotizaciones, Planes y Plazos)
+ * leen el mismo store: al actualizar la cotización o quitar la simulación, las
+ * tres se re-renderizan juntas. Sin polling ni consultas extra: el endpoint
+ * queda cacheado en el edge y el navegador en `localStorage`.
  */
+
+const oyentes = new Set<() => void>();
+
+interface EstadoPanel {
+  original: Cotizacion;
+  override: number | null;
+  cargando: boolean;
+  actualizando: boolean;
+}
+
+let estado: EstadoPanel = {
+  original: cotizacionFallback(),
+  override: null,
+  cargando: true,
+  actualizando: false,
+};
+
+let iniciado = false;
+
+function emitir(siguiente: Partial<EstadoPanel>): void {
+  estado = { ...estado, ...siguiente };
+  for (const oyente of oyentes) oyente();
+}
+
+function suscribir(oyente: () => void): () => void {
+  oyentes.add(oyente);
+  return () => {
+    oyentes.delete(oyente);
+  };
+}
+
+function instantanea(): EstadoPanel {
+  return estado;
+}
+
+function instantaneaServidor(): EstadoPanel {
+  return estado;
+}
+
+async function cargar(forzar: boolean): Promise<void> {
+  emitir(forzar ? { actualizando: true } : { cargando: true });
+  try {
+    const siguiente = await obtenerCotizacionBlue({ forzar });
+    emitir({
+      original: siguiente,
+      cargando: false,
+      actualizando: false,
+    });
+  } catch {
+    emitir({ cargando: false, actualizando: false });
+  }
+}
+
+function iniciar(): void {
+  if (iniciado) return;
+  iniciado = true;
+  emitir({ override: leerOverrideBlue() });
+  void cargar(false);
+}
+
+function actualizar(): Promise<void> {
+  return cargar(true);
+}
+
+function simular(valor: number | null): void {
+  const guardado = guardarOverrideBlue(valor);
+  emitir({ override: guardado });
+}
+
 export interface CotizacionPanel {
   /** Cotización efectiva (con la simulación aplicada, si hay). */
   cotizacion: Cotizacion;
@@ -42,51 +109,25 @@ export interface CotizacionPanel {
 }
 
 export function useCotizacionPanel(): CotizacionPanel {
-  const [original, setOriginal] = useState<Cotizacion>(() => cotizacionFallback());
-  const [override, setOverride] = useState<number | null>(null);
-  const [cargando, setCargando] = useState(true);
-  const [actualizando, setActualizando] = useState(false);
+  const actual = useSyncExternalStore(
+    suscribir,
+    instantanea,
+    instantaneaServidor,
+  );
 
   useEffect(() => {
-    setOverride(leerOverrideBlue());
-  }, []);
-
-  useEffect(() => {
-    let activo = true;
-    void obtenerCotizacionBlue().then((siguiente) => {
-      if (!activo) return;
-      setOriginal(siguiente);
-      setCargando(false);
-    });
-    return () => {
-      activo = false;
-    };
-  }, []);
-
-  const actualizar = useCallback(async () => {
-    setActualizando(true);
-    try {
-      const siguiente = await obtenerCotizacionBlue({ forzar: true });
-      setOriginal(siguiente);
-    } finally {
-      setActualizando(false);
-      setCargando(false);
-    }
-  }, []);
-
-  const simular = useCallback((valor: number | null) => {
-    setOverride(guardarOverrideBlue(valor));
+    iniciar();
   }, []);
 
   const cotizacion = useMemo<Cotizacion>(() => {
-    if (override === null) return original;
+    if (actual.override === null) return actual.original;
     return {
-      ...original,
-      arsPorUsd: override,
+      ...actual.original,
+      arsPorUsd: actual.override,
       fuente: "simulado",
       stale: false,
     };
-  }, [original, override]);
+  }, [actual.original, actual.override]);
 
   const tasas = useMemo<TasasConversion>(
     () => ({
@@ -98,12 +139,12 @@ export function useCotizacionPanel(): CotizacionPanel {
 
   return {
     cotizacion,
-    original,
+    original: actual.original,
     tasas,
-    override,
-    simulado: override !== null,
-    cargando,
-    actualizando,
+    override: actual.override,
+    simulado: actual.override !== null,
+    cargando: actual.cargando,
+    actualizando: actual.actualizando,
     actualizar,
     simular,
   };

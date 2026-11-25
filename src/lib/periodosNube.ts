@@ -32,6 +32,8 @@ export interface ResultadoPeriodos {
   ok: boolean;
   planes: PeriodosPlanAdmin[];
   sinSql?: boolean;
+  /** Fase 89: la base no informó el catálogo de plazos. */
+  faltanPlazos?: boolean;
   error?: string;
 }
 
@@ -191,10 +193,44 @@ export async function listarPeriodosAdminV2(): Promise<ResultadoPeriodos> {
       });
     }
 
-    return { ok: true, planes };
+    const faltanPlazos =
+      planes.length > 0 &&
+      planes.every((plan) => !plan.plazos || plan.plazos.length === 0);
+
+    return { ok: true, planes, faltanPlazos };
   } catch {
     return { ok: false, planes: [], error: "No pudimos leer los precios." };
   }
+}
+
+/** Traduce el error de la RPC de guardado a un mensaje accionable. */
+function mensajeErrorGuardado(mensaje: string | null | undefined): string {
+  const texto = String(mensaje ?? "").toLowerCase();
+  if (texto.includes("plazo_invalido")) {
+    return "Hay un plazo que ya no existe en el catálogo. Recargá la página y volvé a intentar.";
+  }
+  if (texto.includes("faltan_plazos")) {
+    return "Faltan precios de algún plazo activo. Recargá la página, revisá las filas y guardá de nuevo.";
+  }
+  if (texto.includes("no_autorizado")) {
+    return "Solo el superadmin puede guardar los precios de los planes.";
+  }
+  if (texto.includes("precio_base_invalido")) {
+    return "El precio base mensual no es válido.";
+  }
+  if (texto.includes("descuento_invalido")) {
+    return "Algún descuento está fuera del rango 0–100%.";
+  }
+  if (texto.includes("precio_invalido")) {
+    return "Algún total por plazo tiene que ser mayor a 0.";
+  }
+  if (texto.includes("plan_invalido")) {
+    return "El plan ya no existe. Recargá la lista.";
+  }
+  if (texto.includes("matriz_invalida")) {
+    return "Los datos de la matriz no tienen el formato esperado.";
+  }
+  return "No pudimos guardar los precios y descuentos. Probá de nuevo.";
 }
 
 /** Guardado v2: actualiza base, porcentajes y totales en una sola RPC. */
@@ -218,12 +254,15 @@ export async function guardarPeriodosPlanV2(
       return {
         ok: false,
         sinSql: esFaltaSql(error.message),
-        error: "No pudimos guardar los precios y descuentos.",
+        error: mensajeErrorGuardado(error.message),
       };
     }
     return { ok: true };
   } catch {
-    return { ok: false, error: "No pudimos guardar los precios y descuentos." };
+    return {
+      ok: false,
+      error: "No pudimos guardar los precios y descuentos.",
+    };
   }
 }
 

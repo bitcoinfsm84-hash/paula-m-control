@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { AlertTriangle, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { AlertTriangle, Pencil, Plus, Power, RefreshCw, Trash2, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import {
   cotizacionConvertible,
   equivalenciasDeUsd,
   usdDesdeArs,
+  validarPrecioPlanArs,
 } from "@/lib/preciosPlan";
 import { MONEDAS_TASAS } from "@/lib/cotizacion";
 import {
@@ -57,6 +58,28 @@ const FORM_VACIO: FormularioPlan = {
 
 type CampoPlan = keyof Omit<FormularioPlan, "id">;
 
+/** Base de edición del precio (se comparte con PeriodosCard). */
+type ModoBase = "usd" | "ars";
+const CLAVE_MODO_BASE = "pm:sa:planes:base";
+
+function leerModoBase(): ModoBase {
+  if (typeof window === "undefined") return "usd";
+  try {
+    return window.localStorage.getItem(CLAVE_MODO_BASE) === "ars" ? "ars" : "usd";
+  } catch {
+    return "usd";
+  }
+}
+
+function guardarModoBase(modo: ModoBase): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(CLAVE_MODO_BASE, modo);
+  } catch {
+    /* storage bloqueado */
+  }
+}
+
 export interface PlanesCardProps {
   planes: PlanSuscripcion[];
   cargando: boolean;
@@ -79,7 +102,10 @@ export function PlanesCard({
     tasas,
     simulado,
     cargando: cargandoCotizacion,
+    actualizar: actualizarCotizacion,
+    simular,
   } = useCotizacionPanel();
+  const [modoBase, setModoBase] = useState<ModoBase>("usd");
   /** ¿Podemos convertir USD ⇄ ARS con la cotización actual? */
   const cotizacionLista = cotizacionConvertible(cotizacion);
   const [formulario, setFormulario] = useState<FormularioPlan | null>(null);
@@ -88,10 +114,37 @@ export function PlanesCard({
   const [alternando, setAlternando] = useState<string | null>(null);
   const [eliminando, setEliminando] = useState<string | null>(null);
 
-  /** Equivalencias del precio que se está tipeando (en USD). */
-  const usdFormulario = Number(
+  useEffect(() => {
+    setModoBase(leerModoBase());
+  }, []);
+
+  const cambiarModoBase = (modo: ModoBase) => {
+    if (modo === modoBase) return;
+    setModoBase(modo);
+    guardarModoBase(modo);
+    setFormulario((actual) => {
+      if (!actual) return actual;
+      const valor = Number(String(actual.precioUsd).replace(",", "."));
+      if (!Number.isFinite(valor)) return actual;
+      // USD → ARS con el blue; ARS → USD para mostrar la referencia.
+      const convertido =
+        modo === "ars" ? arsDesdeUsd(valor, tasas) : usdDesdeArs(valor, tasas);
+      return {
+        ...actual,
+        precioUsd:
+          modo === "ars"
+            ? String(Math.round(convertido))
+            : String(Math.round(convertido * 100) / 100),
+      };
+    });
+  };
+
+  /** Valor tipeado y su equivalente en USD (según la base elegida). */
+  const valorFormulario = Number(
     String(formulario?.precioUsd ?? "").replace(",", "."),
   );
+  const usdFormulario =
+    modoBase === "usd" ? valorFormulario : usdDesdeArs(valorFormulario, tasas);
   const equivalenciasFormulario =
     Number.isFinite(usdFormulario) && usdFormulario > 0
       ? equivalenciasDeUsd(usdFormulario, tasas)
@@ -104,11 +157,13 @@ export function PlanesCard({
 
   const abrirEdicion = (plan: PlanSuscripcion) => {
     setErrorForm(null);
-    const usd = Math.round(usdDesdeArs(plan.precioUsd, tasas) * 100) / 100;
     setFormulario({
       id: plan.id,
       nombre: plan.nombre,
-      precioUsd: String(usd),
+      precioUsd:
+        modoBase === "ars"
+          ? String(Math.round(plan.precioUsd))
+          : String(Math.round(usdDesdeArs(plan.precioUsd, tasas) * 100) / 100),
       limiteEmpleados: String(plan.limiteEmpleados),
       limiteRevendedores: String(plan.limiteRevendedores),
       diasDuracion: String(plan.diasDuracion),
@@ -131,25 +186,40 @@ export function PlanesCard({
     evento.preventDefault();
     if (!formulario) return;
 
-    if (!cotizacionLista) {
-      setErrorForm(
-        "Necesitamos el dólar blue para convertir el precio a ARS. Actualizá la cotización en el panel de Cotizaciones.",
-      );
+    const valor = Number(String(formulario.precioUsd).replace(",", "."));
+    if (!Number.isFinite(valor)) {
+      setErrorForm("El precio tiene que ser un número.");
       return;
     }
 
-    if (simulado) {
-      setErrorForm(
-        "Hay un blue simulado activo. Quitá la simulación en Cotizaciones para guardar valores reales.",
-      );
+    let ars: number;
+    if (modoBase === "usd") {
+      if (!cotizacionLista) {
+        setErrorForm(
+          "Falta el dólar blue para convertir el precio. Actualizá la cotización o cambiá a Base ARS.",
+        );
+        return;
+      }
+      if (simulado) {
+        setErrorForm(
+          "Hay un blue simulado. Quitalo o cambiá a Base ARS para guardar valores reales.",
+        );
+        return;
+      }
+      ars = arsDesdeUsd(valor, tasas);
+    } else {
+      ars = Math.round(valor);
+    }
+
+    const errorRango = validarPrecioPlanArs(ars);
+    if (errorRango) {
+      setErrorForm(errorRango);
       return;
     }
 
-    // El formulario está en USD: se guarda el ARS equivalente al blue vigente.
-    const usd = Number(String(formulario.precioUsd).replace(",", "."));
     const validado = validarPlanFormulario({
       ...formulario,
-      precioUsd: arsDesdeUsd(usd, tasas),
+      precioUsd: ars,
     });
     if (!validado.ok || !validado.plan) {
       setErrorForm(validado.error ?? "Revisá los datos del plan.");
@@ -264,11 +334,32 @@ export function PlanesCard({
           <div className="min-w-0">
             <h2 className="font-display text-h2 text-ink">Planes</h2>
             <p className="mt-0.5 text-sm text-ink-3">
-              Precio comercial en USD; se guarda el ARS equivalente al dólar
-              blue y ese es el importe que cobra la landing.
+              La base ARS es la que se cobra; USD es la referencia comercial que
+              se convierte con el dólar blue al guardar.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label="Base de edición del precio del plan"
+              className="flex items-center gap-1 rounded-full border border-line p-0.5"
+            >
+              {(["usd", "ars"] as const).map((modo) => (
+                <button
+                  key={modo}
+                  type="button"
+                  aria-pressed={modoBase === modo}
+                  onClick={() => cambiarModoBase(modo)}
+                  className={
+                    modoBase === modo
+                      ? "inline-flex min-h-[28px] items-center rounded-full bg-ink px-2.5 text-[11px] font-semibold text-paper"
+                      : "inline-flex min-h-[28px] items-center rounded-full px-2.5 text-[11px] font-semibold text-ink-2 hover:text-ink"
+                  }
+                >
+                  {modo === "usd" ? "Base USD" : "Base ARS"}
+                </button>
+              ))}
+            </div>
             <EstadoTasas cotizacion={cotizacion} />
             <Button
               variant="outline"
@@ -291,20 +382,47 @@ export function PlanesCard({
           </div>
         </div>
 
-        {!sinSql && (!cotizacionLista || simulado) ? (
-          <p className="flex items-start gap-2 rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink-2">
-            <AlertTriangle
-              aria-hidden="true"
-              className="mt-0.5 h-4 w-4 shrink-0 text-amber"
-            />
-            <span>
-              {simulado
-                ? "Hay un blue simulado activo: los importes son de prueba y no se puede guardar. Quitá la simulación en Cotizaciones."
-                : cargandoCotizacion
-                  ? "Leyendo la cotización del dólar blue…"
-                  : "No tenemos el dólar blue: no se puede convertir el precio a ARS. Actualizá la cotización en Cotizaciones."}
-            </span>
-          </p>
+        {!sinSql && modoBase === "usd" && (!cotizacionLista || simulado) ? (
+          <div className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink-2">
+            <p className="flex items-start gap-2">
+              <AlertTriangle
+                aria-hidden="true"
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber"
+              />
+              <span>
+                {simulado
+                  ? "Hay un blue simulado activo: los importes son de prueba y no se puede guardar en USD."
+                  : cargandoCotizacion
+                    ? "Leyendo la cotización del dólar blue…"
+                    : "No tenemos el dólar blue: no se puede convertir el precio a ARS."}
+              </span>
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2 pl-6">
+              {simulado ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => simular(null)}
+                >
+                  Quitar simulación
+                </Button>
+              ) : null}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void actualizarCotizacion()}
+              >
+                Actualizar cotización
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => cambiarModoBase("ars")}
+              >
+                Usar Base ARS
+              </Button>
+            </div>
+          </div>
         ) : null}
 
         {sinSql ? (
@@ -351,18 +469,25 @@ export function PlanesCard({
                     />
                   </Field>
 
-                  <Field label="Precio mensual (USD)" htmlFor="plan-precio">
+                  <Field
+                    label={
+                      modoBase === "usd"
+                        ? "Precio mensual (USD)"
+                        : "Precio mensual (ARS — se cobra)"
+                    }
+                    htmlFor="plan-precio"
+                  >
                     <Input
                       id="plan-precio"
                       type="number"
-                      min="0"
-                      step="0.01"
-                      inputMode="decimal"
+                      min={modoBase === "ars" ? "1000" : "1"}
+                      step={modoBase === "usd" ? "0.01" : "1"}
+                      inputMode={modoBase === "usd" ? "decimal" : "numeric"}
                       value={formulario.precioUsd}
                       onChange={(evento) =>
                         cambiarCampo("precioUsd", evento.target.value)
                       }
-                      placeholder="50"
+                      placeholder={modoBase === "usd" ? "50" : "50000"}
                     />
                     <p className="mt-1 text-xs text-ink-3">
                       {equivalenciasFormulario ? (
@@ -498,9 +623,14 @@ export function PlanesCard({
                           <span className="font-semibold text-ink">
                             {formatearArs(plan.precioUsd)}
                           </span>{" "}
-                          / mes ·{" "}
+                          ARS / mes ·{" "}
                           <span className="text-ink-3">
-                            ≈ {formatearMoneda(usdDesdeArs(plan.precioUsd, tasas), "USD")} al blue
+                            {cotizacionLista
+                              ? `≈ ${formatearMoneda(
+                                  usdDesdeArs(plan.precioUsd, tasas),
+                                  "USD",
+                                )} de referencia`
+                              : "USD s/ cotización"}
                           </span>{" "}
                           · {plan.diasDuracion} días
                         </p>

@@ -38,7 +38,6 @@ import {
   type PeriodoCatalogo,
   type PeriodosPlanAdmin,
 } from "@/lib/periodosNube";
-import { actualizarPlan, eliminarPlan } from "@/lib/suscripcionNube";
 import { cn } from "@/lib/utils";
 
 interface FilaPeriodo {
@@ -166,19 +165,27 @@ function plazosFallback(): PeriodoCatalogo[] {
  */
 export function PeriodosCard() {
   const { toast } = useToast();
-  const { cotizacion, tasas, simulado, cargando: cargandoCotizacion } =
-    useCotizacionPanel();
+  const {
+    cotizacion,
+    original,
+    tasas,
+    simulado,
+    cargando: cargandoCotizacion,
+    actualizar: actualizarCotizacion,
+    simular,
+  } = useCotizacionPanel();
   const [planes, setPlanes] = useState<PeriodosPlanAdmin[]>([]);
   const [editores, setEditores] = useState<Record<string, EditorPlan>>({});
   const [plazos, setPlazos] = useState<PeriodoCatalogo[]>(plazosFallback);
+  const [planAbierto, setPlanAbierto] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState<string | null>(null);
   const [guardadoExitoso, setGuardadoExitoso] = useState<string | null>(null);
   const [sinSql, setSinSql] = useState(false);
+  const [faltanPlazos, setFaltanPlazos] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Acción de catálogo en curso (días) o de plan (id). */
   const [accionPlazo, setAccionPlazo] = useState<number | null>(null);
-  const [accionPlan, setAccionPlan] = useState<string | null>(null);
   const [nuevoDias, setNuevoDias] = useState("");
   const [plazoEditando, setPlazoEditando] = useState<{
     dias: number;
@@ -217,11 +224,13 @@ export function PeriodosCard() {
       const fallback = fallbackAdmin();
       const fallbackPlazos = plazosFallback();
       setSinSql(Boolean(resultado.sinSql));
+      setFaltanPlazos(Boolean(resultado.faltanPlazos));
       if (!resultado.sinSql) {
         setError(resultado.error ?? "No pudimos leer los precios.");
       }
       setPlanes(fallback);
       setPlazos(fallbackPlazos);
+      setPlanAbierto(fallback[0]?.planId ?? null);
       setEditores(
         Object.fromEntries(
           fallback.map((plan) => [plan.planId, editorDesde(plan, fallbackPlazos)]),
@@ -231,9 +240,16 @@ export function PeriodosCard() {
     }
 
     setSinSql(false);
-    const listaPlazos = resultado.planes[0]?.plazos ?? plazosFallback();
+    setFaltanPlazos(Boolean(resultado.faltanPlazos));
+    const desdeRpc = resultado.planes[0]?.plazos ?? [];
+    const listaPlazos = desdeRpc.length > 0 ? desdeRpc : plazosFallback();
     setPlanes(resultado.planes);
     setPlazos(listaPlazos);
+    setPlanAbierto((actual) =>
+      actual && resultado.planes.some((plan) => plan.planId === actual)
+        ? actual
+        : (resultado.planes[0]?.planId ?? null),
+    );
     setEditores(
       Object.fromEntries(
         resultado.planes.map((plan) => [
@@ -389,10 +405,21 @@ export function PeriodosCard() {
       return;
     }
 
-    if (simulado) {
+    if (simulado && modoBase === "usd") {
       toast({
         title: "Simulación activa",
-        description: "Quitá la simulación del blue para guardar valores reales.",
+        description:
+          "Quitá la simulación o cambiá a Base ARS para guardar valores reales.",
+        tone: "error",
+      });
+      return;
+    }
+
+    if (plazos.length === 0) {
+      toast({
+        title: "Falta el catálogo de plazos",
+        description:
+          "Aplicá la Fase 89 en Supabase y recargá la página antes de guardar.",
         tone: "error",
       });
       return;
@@ -611,71 +638,6 @@ export function PeriodosCard() {
     await cargar();
   };
 
-  const alternarPlan = async (plan: PeriodosPlanAdmin) => {
-    if (plan.planId.startsWith("fallback-")) return;
-    const activo = plan.activo !== false;
-    setAccionPlan(plan.planId);
-    const resultado = await actualizarPlan(plan.planId, { activo: !activo });
-    setAccionPlan(null);
-
-    if (!resultado.ok) {
-      toast({
-        title: "No pudimos cambiar el plan",
-        description: resultado.error ?? "Probá de nuevo.",
-        tone: "error",
-      });
-      return;
-    }
-
-    toast({
-      title: activo ? "Plan desactivado" : "Plan activado",
-      description: plan.nombre,
-      tone: "success",
-    });
-    await cargar();
-  };
-
-  const quitarPlan = async (plan: PeriodosPlanAdmin) => {
-    if (plan.planId.startsWith("fallback-")) {
-      toast({
-        title: "Modo respaldo",
-        description: "Aplicá la Fase 89 en Supabase para administrar los planes.",
-        tone: "error",
-      });
-      return;
-    }
-    const confirmado = window.confirm(
-      `¿Eliminar el plan "${plan.nombre}"? Si tiene suscripciones, el sistema te va a pedir desactivarlo.`,
-    );
-    if (!confirmado) return;
-
-    setAccionPlan(plan.planId);
-    const resultado = await eliminarPlan(plan.planId);
-    setAccionPlan(null);
-
-    if (!resultado.ok) {
-      const mensaje =
-        resultado.motivo === "con_suscripciones"
-          ? "El plan tiene suscripciones asociadas. Desactivalo para ocultarlo sin romper a los negocios que lo usan."
-          : resultado.motivo === "ultimo"
-            ? "No podés eliminar el último plan."
-            : mensajeCatalogo(resultado.motivo);
-      toast({
-        title: "No pudimos eliminar el plan",
-        description: mensaje,
-        tone: "error",
-      });
-      return;
-    }
-
-    toast({
-      title: "Plan eliminado",
-      description: plan.nombre,
-      tone: "success",
-    });
-    await cargar();
-  };
-
   return (
     <Card>
       <div className="space-y-4 p-4 md:p-5">
@@ -770,30 +732,63 @@ export function PeriodosCard() {
         </div>
 
         {modoBase === "usd" && !cotizacionLista && !cargandoCotizacion ? (
-          <p className="flex items-start gap-2 rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink-2">
-            <AlertTriangle
-              aria-hidden="true"
-              className="mt-0.5 h-4 w-4 shrink-0 text-amber"
-            />
-            <span>
-              No tenemos el dólar blue: se muestra la referencia nominal
-              (÷ $1.000) y no se puede guardar. Actualizá la cotización en el
-              panel de Cotizaciones.
-            </span>
-          </p>
+          <div className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink-2">
+            <p className="flex items-start gap-2">
+              <AlertTriangle
+                aria-hidden="true"
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber"
+              />
+              <span>
+                No tenemos el dólar blue: los totales se muestran como
+                referencia y no se puede guardar en USD. Actualizá la cotización
+                o pasá a Base ARS.
+              </span>
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2 pl-6">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void actualizarCotizacion()}
+              >
+                Actualizar cotización
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => cambiarModoBase("ars")}
+              >
+                Usar Base ARS
+              </Button>
+            </div>
+          </div>
         ) : null}
 
-        {simulado ? (
-          <p className="flex items-start gap-2 rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink-2">
-            <AlertTriangle
-              aria-hidden="true"
-              className="mt-0.5 h-4 w-4 shrink-0 text-amber"
-            />
-            <span>
-              Estás viendo un <strong className="font-semibold">blue simulado</strong>.
-              Quitá la simulación en Cotizaciones para guardar valores reales.
-            </span>
-          </p>
+        {simulado && modoBase === "usd" ? (
+          <div className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink-2">
+            <p className="flex items-start gap-2">
+              <AlertTriangle
+                aria-hidden="true"
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber"
+              />
+              <span>
+                Hay un <strong className="font-semibold">blue simulado</strong>{" "}
+                ({formatearMoneda(cotizacion.arsPorUsd, "ARS")}). No se puede
+                guardar en USD con una simulación; quitala o pasá a Base ARS.
+              </span>
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2 pl-6">
+              <Button variant="outline" size="sm" onClick={() => simular(null)}>
+                Quitar simulación
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => cambiarModoBase("ars")}
+              >
+                Usar Base ARS
+              </Button>
+            </div>
+          </div>
         ) : null}
 
         {sinSql ? (
@@ -812,6 +807,24 @@ export function PeriodosCard() {
           </p>
         ) : null}
 
+        {faltanPlazos ? (
+          <p className="flex items-start gap-2 rounded-md border border-danger/40 bg-danger-soft/40 px-3 py-2 text-sm text-danger">
+            <AlertTriangle
+              aria-hidden="true"
+              className="mt-0.5 h-4 w-4 shrink-0"
+            />
+            <span>
+              La base no devolvió el catálogo de plazos. Falta aplicar la Fase
+              89 (
+              <code className="rounded bg-paper/60 px-1 text-xs">
+                supabase/sql/fase89-planes-plazos.sql
+              </code>
+              ) o el navegador quedó con datos viejos. El guardado queda
+              bloqueado hasta recargar con la migración aplicada.
+            </span>
+          </p>
+        ) : null}
+
         {error ? (
           <p role="alert" className="text-sm text-danger">
             {error}
@@ -823,7 +836,7 @@ export function PeriodosCard() {
             const editor = editores[plan.planId];
             if (!editor) return null;
             const esFallback = plan.planId.startsWith("fallback-");
-            const bloqueado = sinSql || esFallback || cargando;
+            const bloqueado = sinSql || faltanPlazos || esFallback || cargando;
             const baseArs = Number(editor.base);
             const equivalencias =
               Number.isFinite(baseArs) && baseArs > 0
@@ -848,52 +861,32 @@ export function PeriodosCard() {
                       <Badge tone={plan.activo !== false ? "accent" : "outline"}>
                         {plan.activo !== false ? "Activo" : "Inactivo"}
                       </Badge>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setPlanAbierto((actual) =>
+                            actual === plan.planId ? null : plan.planId,
+                          )
+                        }
+                        aria-expanded={planAbierto === plan.planId}
+                      >
+                        {planAbierto === plan.planId ? "Ocultar" : "Editar"}
+                      </Button>
                     </div>
                     <p className="text-xs text-ink-3">
                       Precio por negocio · 1 mes base = 30 días
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void alternarPlan(plan)}
-                      loading={accionPlan === plan.planId}
-                      disabled={
-                        sinSql ||
-                        esFallback ||
-                        accionPlan !== null ||
-                        guardando !== null
-                      }
-                      iconLeft={<Power className="h-4 w-4" />}
-                    >
-                      {plan.activo !== false ? "Desactivar" : "Activar"}
-                    </Button>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      onClick={() => void quitarPlan(plan)}
-                      loading={accionPlan === plan.planId}
-                      disabled={
-                        sinSql ||
-                        esFallback ||
-                        accionPlan !== null ||
-                        guardando !== null
-                      }
-                      iconLeft={<Trash2 className="h-4 w-4" />}
-                    >
-                      Eliminar
-                    </Button>
-                  </div>
                   <div className="w-full max-w-[240px]">
                     <label
                       htmlFor={`base-${plan.planId}`}
                       className="text-[11px] font-medium text-ink-2"
                     >
                       {modoBase === "usd"
-                        ? "Precio mensual base (USD)"
-                        : "Precio mensual base (ARS)"}
+                        ? "Base USD (referencia comercial)"
+                        : "Base ARS (se guarda)"}
                     </label>
                     <Input
                       id={`base-${plan.planId}`}
@@ -938,6 +931,8 @@ export function PeriodosCard() {
                   </div>
                 </div>
 
+                {planAbierto === plan.planId ? (
+                <>
                 <div className="mt-3 space-y-2">
                   {plazos.map((plazo) => {
                     const dias = plazo.dias;
@@ -987,7 +982,7 @@ export function PeriodosCard() {
 
                         <label className="block">
                           <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-2">
-                            Total ARS — Se ve en landing
+                            Total ARS (landing)
                           </span>
                           <Input
                             type="number"
@@ -1150,6 +1145,8 @@ export function PeriodosCard() {
                       : `Guardar ${plan.nombre}`}
                   </Button>
                 </div>
+                </>
+                ) : null}
               </div>
             );
           })}

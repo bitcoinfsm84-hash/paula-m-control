@@ -21,6 +21,7 @@ import { PlanesCard } from "./suscripciones/planes-card";
 import { ReciboSheet, type ReciboPago } from "./suscripciones/recibo-sheet";
 import { pareceFaltaSql } from "./suscripciones/panelHelpers";
 import { MetricasSaas } from "./metricas-saas";
+import { CotizacionesCard } from "./cotizaciones-card";
 
 /**
  * Panel de Suscripciones y billetera (Fase 4) para el superadmin.
@@ -174,7 +175,7 @@ export function SuscripcionesPanel() {
     <section className="space-y-4">
       <SectionHeading
         title="Suscripciones y billetera"
-        hint="Planes en ARS, estado de cada negocio y cargas de saldo prepago. El recibo se comparte por WhatsApp con el dueño."
+        hint="Planes con cobro en ARS y referencia en USD, estado de cada negocio y cargas de saldo prepago. El recibo se comparte por WhatsApp con el dueño."
         action={
           <Button
             variant="outline"
@@ -187,6 +188,8 @@ export function SuscripcionesPanel() {
           </Button>
         }
       />
+
+      <CotizacionesCard />
 
       <MetricasSaas />
 

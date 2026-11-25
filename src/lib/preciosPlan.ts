@@ -61,6 +61,24 @@ export function equivalenciasDeUsd(
   return salida;
 }
 
+/** Límites de `planes.precio_usd` (ARS) definidos por la base (Fase 82). */
+export const PRECIO_MINIMO_PLAN_ARS = 1_000;
+export const PRECIO_MAXIMO_PLAN_ARS = 5_000_000;
+
+/** Mensaje de validación del precio en ARS, o `null` si está dentro del rango. */
+export function validarPrecioPlanArs(ars: number): string | null {
+  if (!Number.isFinite(ars) || ars <= 0) {
+    return "El precio tiene que ser un número mayor a 0.";
+  }
+  if (ars < PRECIO_MINIMO_PLAN_ARS) {
+    return `El precio mínimo es ${PRECIO_MINIMO_PLAN_ARS.toLocaleString("es-AR")} ARS por mes.`;
+  }
+  if (ars > PRECIO_MAXIMO_PLAN_ARS) {
+    return `El precio máximo es ${PRECIO_MAXIMO_PLAN_ARS.toLocaleString("es-AR")} ARS por mes.`;
+  }
+  return null;
+}
+
 /**
  * ¿Se puede convertir USD ⇄ ARS con esta cotización?
  * Con `stale` (fallback de $1.000) el ARS guardado quedaría distorsionado.

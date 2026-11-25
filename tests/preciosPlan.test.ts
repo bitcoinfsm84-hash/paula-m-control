@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  PRECIO_MAXIMO_PLAN_ARS,
+  PRECIO_MINIMO_PLAN_ARS,
   arsDesdeUsd,
   cotizacionConvertible,
   desfaseDelPlan,
@@ -9,6 +11,7 @@ import {
   precioPeriodoDesdeUsd,
   usdDesdeArs,
   usdNominalDesdeArs,
+  validarPrecioPlanArs,
 } from "../src/lib/preciosPlan.ts";
 import { MONEDAS } from "../src/lib/monedas.ts";
 import {
@@ -95,4 +98,23 @@ test("desfaseDelPlan detecta planes por debajo del tarifario", () => {
   assert.equal(tolerado.vencido, false);
   assert.equal(tolerado.arsSugerido, 30_000);
   assert.ok(TOLERANCIA_PISO_ARS > 0.05);
+});
+
+test("validarPrecioPlanArs respeta el rango de la base (1000–5.000.000)", () => {
+  assert.equal(validarPrecioPlanArs(50_000), null);
+  assert.equal(validarPrecioPlanArs(PRECIO_MINIMO_PLAN_ARS), null);
+  assert.equal(validarPrecioPlanArs(PRECIO_MAXIMO_PLAN_ARS), null);
+
+  assert.match(String(validarPrecioPlanArs(0)), /mayor a 0/);
+  assert.match(String(validarPrecioPlanArs(-1)), /mayor a 0/);
+  assert.match(String(validarPrecioPlanArs(999)), /mínimo/);
+  assert.match(String(validarPrecioPlanArs(5_000_001)), /máximo/);
+  assert.match(String(validarPrecioPlanArs(Number.NaN)), /mayor a 0/);
+});
+
+test("cotizacionConvertible distingue simulación/fallback", () => {
+  // La simulación llega con stale=false, pero el guardado la bloquea aparte.
+  assert.equal(cotizacionConvertible({ stale: false, arsPorUsd: 1_800 }), true);
+  assert.equal(cotizacionConvertible({ stale: true, arsPorUsd: 1_800 }), false);
+  assert.equal(cotizacionConvertible({ stale: false, arsPorUsd: -1 }), false);
 });
