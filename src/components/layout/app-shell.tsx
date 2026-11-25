@@ -19,6 +19,7 @@ import { esRutaPublica } from "@/lib/authRoutes";
 import { AppHeader } from "./app-header";
 import { BottomNav } from "./bottom-nav";
 import { RailNav } from "./rail-nav";
+import { IntroSplash } from "./IntroSplash";
 
 export interface AppShellProps {
   children: React.ReactNode;
@@ -111,6 +112,7 @@ function ProtectedShell({ children }: AppShellProps) {
     <AccesoProvider>
       <SuscripcionProvider>
         <div className="min-h-dvh bg-paper">
+        <IntroSplash />
         <a
           href="#contenido"
           className="fixed left-4 top-4 z-[80] -translate-y-24 rounded-md bg-accent px-4 py-3 text-sm font-semibold text-surface shadow-sheet transition-transform duration-[var(--dur)] ease-paper focus:translate-y-0 focus-ring"
