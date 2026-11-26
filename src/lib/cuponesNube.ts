@@ -112,3 +112,32 @@ export async function canjearCupon(
     };
   }
 }
+
+/**
+ * Mensaje humano para el canje.
+ *
+ * El RPC devuelve `codigo_invalido` tanto para inexistente, agotado o inactivo:
+ * no se enumeran estados. Los errores de red/SQL también caen en un texto
+ * genérico para no exponer detalles internos.
+ */
+export function mensajeCanjeCupon(
+  motivo?: string | null,
+  error?: string | null,
+): string {
+  switch ((motivo ?? "").trim()) {
+    case "codigo_invalido":
+      return "El código no es válido, ya se usó o está agotado.";
+    case "sin_negocio":
+      return "Tu cuenta todavía no tiene un negocio activo. Terminá el alta y volvé a intentar.";
+    case "sin_sesion":
+      return "Se venció la sesión: volvé a iniciar sesión y probá de nuevo.";
+    default:
+      break;
+  }
+
+  const detalle = (error ?? "").toLowerCase();
+  if (detalle.includes("supabase no configurado")) {
+    return "El servicio de suscripciones no está configurado.";
+  }
+  return "No pudimos canjear el código ahora. Revisá la conexión e intentá de nuevo.";
+}

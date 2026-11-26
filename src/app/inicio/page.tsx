@@ -1094,6 +1094,17 @@ export default async function InicioPage() {
             capacidades={CAPACIDADES_INCLUIDAS}
           />
 
+          <p className="mt-3 text-sm text-ink-2">
+            ¿Ya tenés un código prepago?{" "}
+            <Link
+              href="/suscripcion#codigo-prepago"
+              className="font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              Canjealo en Mi suscripción
+            </Link>
+            .
+          </p>
+
           <p className="mt-6 rounded-lg border border-accent/20 bg-accent-soft/35 px-4 py-3 text-sm text-ink-2">
             Al contratar y pagar tu plan incluimos{" "}
             <strong className="font-semibold text-ink">

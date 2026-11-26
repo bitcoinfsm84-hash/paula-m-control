@@ -14,11 +14,12 @@ import {
   RefreshCw,
   ShieldCheck,
   Smartphone,
+  Ticket,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Segmented } from "@/components/ui/segmented";
@@ -43,6 +44,7 @@ import {
   cerrarSesionCompleta,
   cerrarSesionYBorrarDatosLocales,
 } from "@/lib/sesionSalida";
+import { cn } from "@/lib/utils";
 import { useSyncStatus } from "@/hooks/useData";
 
 function fecha(valor: string | null | undefined): string {
@@ -299,6 +301,32 @@ export default function CuentaPage() {
               className="h-4 w-4"
               strokeWidth={1.75}
             />
+          </Link>
+        </div>
+      </Card>
+
+      <Card>
+        <div className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between md:p-5">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+              <Ticket className="h-5 w-5" aria-hidden="true" strokeWidth={1.75} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-h2 text-ink">¿Tenés un código prepago?</h2>
+              <p className="mt-1 text-sm text-ink-2">
+                Canjealo en Mi suscripción para sumar días o saldo a tu plan.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/suscripcion#codigo-prepago"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "shrink-0 gap-1.5",
+            )}
+          >
+            Canjear código
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
       </Card>

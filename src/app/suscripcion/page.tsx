@@ -31,7 +31,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { ContratarPlan } from "@/components/suscripcion/contratar-plan";
-import { canjearCupon } from "@/lib/cuponesNube";
+import { canjearCupon, mensajeCanjeCupon } from "@/lib/cuponesNube";
 import { formatDateShort } from "@/lib/format";
 import {
   datosDeCobro,
@@ -130,7 +130,7 @@ export default function SuscripcionPage() {
     if (!resultado.ok) {
       toast({
         title: "No pudimos canjear el código",
-        description: resultado.error ?? "Verificá el código e intentá de nuevo.",
+        description: mensajeCanjeCupon(resultado.motivo, resultado.error),
         tone: "error",
       });
       return;
@@ -218,6 +218,67 @@ export default function SuscripcionPage() {
       {header}
 
       <ContratarPlan negocioNombre={nombreDelNegocio ?? null} cobro={COBRO} />
+
+      <Card id="codigo-prepago" className="scroll-mt-24">
+        <div className="space-y-4 p-4 md:p-5">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+              <Ticket aria-hidden="true" className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="text-h3 text-ink">Canjear Código Prepago</h2>
+              <p className="mt-1 text-sm text-ink-2">
+                Ingresá el código que te compartió la plataforma para sumar días
+                o saldo a tu suscripción.
+              </p>
+            </div>
+          </div>
+
+          {sinSql ? (
+            <p
+              role="status"
+              className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink-2"
+            >
+              El canje todavía no está disponible porque falta aplicar el SQL de
+              suscripciones. El campo queda deshabilitado hasta regularizarlo.
+            </p>
+          ) : null}
+
+          <form
+            className="flex flex-col gap-2 sm:flex-row sm:items-end"
+            onSubmit={(evento) => {
+              evento.preventDefault();
+              void canjear();
+            }}
+          >
+            <div className="min-w-0 flex-1">
+              <Field label="Código prepago" htmlFor="codigo-prepago">
+                <Input
+                  id="codigo-prepago"
+                  value={codigoPrepago}
+                  onChange={(evento) =>
+                    setCodigoPrepago(evento.target.value.toUpperCase())
+                  }
+                  placeholder="PROMO-30D-ABCD"
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={40}
+                  disabled={sinSql || canjeando}
+                  className="font-mono uppercase"
+                />
+              </Field>
+            </div>
+            <Button
+              type="submit"
+              loading={canjeando}
+              disabled={sinSql || !codigoPrepago.trim()}
+              className="sm:mb-0"
+            >
+              Canjear
+            </Button>
+          </form>
+        </div>
+      </Card>
 
       {sinSql ? (
         <Card tone="amber">
@@ -513,57 +574,6 @@ export default function SuscripcionPage() {
                     Cargar Saldo
                   </Button>
                 )}
-                <Card id="codigo-prepago" className="scroll-mt-24">
-        <div className="space-y-4 p-4 md:p-5">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
-              <Ticket aria-hidden="true" className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="text-h3 text-ink">Canjear Código Prepago</h2>
-              <p className="mt-1 text-sm text-ink-2">
-                Ingresá el código que te compartió la plataforma para sumar días
-                o saldo a tu suscripción.
-              </p>
-            </div>
-          </div>
-          <form
-            className="flex flex-col gap-2 sm:flex-row sm:items-end"
-            onSubmit={(evento) => {
-              evento.preventDefault();
-              void canjear();
-            }}
-          >
-            <div className="min-w-0 flex-1">
-              <Field label="Código prepago" htmlFor="codigo-prepago">
-                <Input
-                  id="codigo-prepago"
-                  value={codigoPrepago}
-                  onChange={(evento) => setCodigoPrepago(evento.target.value.toUpperCase())}
-                  placeholder="PROMO-30D-ABCD"
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="font-mono uppercase"
-                />
-              </Field>
-            </div>
-            <Button
-              type="submit"
-              loading={canjeando}
-              disabled={!codigoPrepago.trim()}
-              className="sm:mb-0"
-            >
-              Canjear
-            </Button>
-          </form>
-        </div>
-      </Card>
-
-      {!COBRO.configurado ? (
-                  <p className="text-xs text-amber">
-                    Faltan configurar los datos de cobro.
-                  </p>
-                ) : null}
               </div>
             </div>
           </Card>
