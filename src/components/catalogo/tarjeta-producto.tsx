@@ -110,8 +110,8 @@ export function TarjetaProducto({
   ].filter(Boolean) as Array<{ label: string; className: string }>;
 
   return (
-    <article className="catalogo-card group flex h-full flex-col overflow-hidden rounded-xl border border-line shadow-sm transition-[border-color,box-shadow] duration-200 ease-paper hover:border-line-strong hover:shadow-md">
-      <div className="relative">
+    <article className="catalogo-card group relative flex h-full flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition-[border-color,box-shadow,transform] duration-200 ease-paper hover:border-line-strong hover:shadow-md active:scale-[0.98] transition-transform duration-200">
+      <div className="relative overflow-hidden">
         <Link
           href={href}
           onClick={(evento) => {
@@ -120,16 +120,19 @@ export function TarjetaProducto({
           }}
           className="focus-ring block overflow-hidden"
         >
-          <ImagenProducto
-            producto={producto}
-            alt=""
-            className="rounded-xl"
-            aspecto="4/5"
-            encuadre="cover"
-          />
+          <div className="relative overflow-hidden transition-transform duration-500 ease-out group-hover:scale-105">
+            <ImagenProducto
+              producto={producto}
+              alt=""
+              className="rounded-t-2xl group-hover:scale-105 transition-transform duration-500 ease-out"
+              aspecto="4/5"
+              encuadre="cover"
+            />
+          </div>
         </Link>
+        {/* Badges: línea compacta en móvil */}
         {badges.length > 0 ? (
-          <div className="pointer-events-none absolute left-2 top-2 z-20 flex max-w-[calc(100%-1rem)] flex-col items-start gap-1">
+          <div className="pointer-events-none absolute left-2 top-2 z-20 flex w-full max-w-[calc(100%-1rem)] flex-wrap items-start gap-1">
             {badges.map((badge) => (
               <span
                 key={badge.label}
@@ -141,6 +144,7 @@ export function TarjetaProducto({
           </div>
         ) : null}
 
+        {/* Botón favorito: esquina superior derecha de la foto */}
         {onFavorito ? (
           <button
             type="button"
@@ -152,11 +156,11 @@ export function TarjetaProducto({
                 : `Guardar ${producto.nombre} para después`
             }
             title={favorito ? "Quitar de guardados" : "Guardar para después"}
-            className="focus-ring absolute right-1.5 top-1.5 z-20 inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full bg-surface/90 px-2 text-ink shadow-sm backdrop-blur-sm transition hover:bg-surface"
+            className="focus-ring absolute right-2 top-2 z-20 h-11 min-w-11 items-center justify-center gap-1 rounded-full bg-white/80 backdrop-blur-sm shadow-sm rounded-full px-2 text-ink shadow-sm backdrop-blur-sm transition hover:bg-surface"
           >
             <Heart
               aria-hidden="true"
-              className={favorito ? "h-4 w-4 fill-danger text-danger" : "h-4 w-4"}
+              className={favorito ? "h-3.5 w-3.5 fill-danger text-danger" : "h-3.5 w-3.5"}
               strokeWidth={1.9}
             />
             {Number.isFinite(guardadosNumero) && guardadosNumero > 0 ? (
@@ -164,6 +168,26 @@ export function TarjetaProducto({
                 {guardadosNumero}
               </span>
             ) : null}
+          </button>
+        ) : null}
+
+        {/* Botón flotante de consulta/carrito: esquina inferior derecha de la imagen */}
+        {onAgregar ? (
+          <button
+            type="button"
+            onClick={() => onAgregar(producto)}
+            aria-label="Agregar a la consulta"
+            title="Agregar a la consulta"
+            className="focus-ring absolute right-2 bottom-2 z-20 flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full bg-white/80 backdrop-blur-sm shadow-sm border border-gray-100 rounded-full px-2 text-ink shadow-sm backdrop-blur-sm transition-transform duration-150 active:scale-[0.98] hover:bg-gray-50"
+          >
+            {cantidadEnCarrito > 0 ? (
+              <>
+                <ShoppingBag aria-hidden="true" className="h-3 w-3" strokeWidth={1.9} />
+                <span className="tabular text-[11px] font-bold leading-none">{cantidadEnCarrito}</span>
+              </>
+            ) : (
+              <Plus aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
+            )}
           </button>
         ) : null}
       </div>
@@ -186,13 +210,13 @@ export function TarjetaProducto({
           <InsigniaOcasion
             etiqueta={insigniaOcasion.etiqueta}
             motivo={insigniaOcasion.motivo}
-            className="mt-1"
+            className="mt-0.5"
           />
         ) : null}
 
-        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.25">
           {oferta ? (
-            <span className="flex flex-wrap items-baseline gap-1.5">
+            <span className="flex flex-wrap items-baseline gap-1">
               <span className="text-xs text-ink-3 line-through">
                 {precioCatalogo(producto.precio_venta, negocio.moneda)}
               </span>
@@ -201,7 +225,7 @@ export function TarjetaProducto({
               </span>
             </span>
           ) : (
-            <span className="amount text-[1.15rem] font-bold leading-none text-ink">
+            <span className="amount text-[1rem] font-bold leading-none text-ink">
               {precioCatalogo(producto.precio_venta, negocio.moneda)}
             </span>
           )}
@@ -213,7 +237,7 @@ export function TarjetaProducto({
         </div>
 
         {resumenCuotas ? (
-          <p className="mt-1 text-[0.7rem] font-medium leading-tight text-ink-2">
+          <p className="mt-1 text-[0.7rem] font-medium leading-tight text-zinc-500">
             En cuotas: {resumenCuotas}
           </p>
         ) : null}
@@ -243,17 +267,35 @@ export function TarjetaProducto({
             >
               {cantidadEnCarrito > 0 ? (
                 <>
-                  <ShoppingBag aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.9} />
+                  <ShoppingBag aria-hidden="true" className="h-3 w-3" strokeWidth={1.9} />
                   En la consulta · {cantidadEnCarrito}
                 </>
               ) : (
                 <>
-                  <Plus aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
+                  <Plus aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
                   Agregar
                 </>
               )}
             </button>
           )
+        ) : null}
+
+        {/* Botón de consulta/bolsa flotante en esquina inferior derecha (móvil) */}
+        {onAgregar && !onRestar ? (
+          <button
+            type="button"
+            onClick={() => onAgregar(producto)}
+            className="focus-ring absolute right-2 bottom-2 z-20 flex h-11 min-w-11 items-center justify-center gap-1 rounded-full bg-white/80 backdrop-blur-sm shadow-sm rounded-full px-2 text-ink shadow-sm backdrop-blur-sm transition hover:bg-surface"
+          >
+            {cantidadEnCarrito > 0 ? (
+              <>
+                <ShoppingBag aria-hidden="true" className="h-5 w-5" strokeWidth={1.9} />
+                <span className="tabular text-[11px] font-bold leading-none">{cantidadEnCarrito}</span>
+              </>
+            ) : (
+              <Plus aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
+            )}
+          </button>
         ) : null}
       </div>
     </article>

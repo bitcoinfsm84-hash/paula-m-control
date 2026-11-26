@@ -136,7 +136,12 @@ export default async function CatalogoPublicoPage({
   // encabezado. La RPC valida que sea miembro activo del negocio; si no, null.
   // Fase 54: sólo la revendedora es pública; una empleada deja referencia
   // interna y el WhatsApp va al negocio.
-  const vendedor = referido ? await obtenerDatosVendedor(negocio.slug, referido) : null;
+  const vendedor = referido
+    ? await obtenerDatosVendedor(negocio.slug, referido).catch((error) => {
+        console.warn("[Catalogo] Error obteniendo datos de vendedor:", error);
+        return null;
+      })
+    : null;
   const vendedorPublico = esVendedorPublico(vendedor?.rol);
   const vendedorNombre = vendedorPublico
     ? limpiarNombreVendedor(vendedor?.nombre)
@@ -146,38 +151,66 @@ export default async function CatalogoPublicoPage({
   // Fase 58: combos activos y disponibles (si la migración no está, no rompe).
   // Se pasa el catálogo visible y el negocio para un respaldo directo por si
   // la RPC pública no está disponible o el schema cache quedó viejo.
-  const combosPublicos = await consultarCombosPublicos(
-    negocio.slug,
-    visibles,
-    negocio.id,
-  );
-  const combos = combosPublicos.estado === "ok" ? combosPublicos.combos : [];
+  let combos: any[] = [];
+  try {
+    const combosPublicos = await consultarCombosPublicos(
+      negocio.slug,
+      visibles,
+      negocio.id,
+    );
+    combos = combosPublicos.estado === "ok" ? combosPublicos.combos : [];
+  } catch (error) {
+    console.warn("[Catalogo] Error obteniendo combos:", error);
+    combos = [];
+  }
 
   // F3b: sondeo de demanda activo (si la Fase 64 no está, no rompe).
-  const sondeoPublico = await consultarSondeoActivo(negocio.slug);
-  const sondeo = sondeoPublico.estado === "ok" ? sondeoPublico.sondeo : null;
+  let sondeo: any = null;
+  try {
+    const sondeoPublico = await consultarSondeoActivo(negocio.slug);
+    sondeo = sondeoPublico.estado === "ok" ? sondeoPublico.sondeo : null;
+  } catch (error) {
+    console.warn("[Catalogo] Error obteniendo sondeo:", error);
+    sondeo = null;
+  }
 
   // Fase 69: testeo orgánico de productos (si no está desplegado, no rompe).
-  const testeoPublico = await consultarTesteoActivo(negocio.slug);
-  const testeo = testeoPublico.estado === "ok" ? testeoPublico.testeo : null;
+  let testeo: any = null;
+  try {
+    const testeoPublico = await consultarTesteoActivo(negocio.slug);
+    testeo = testeoPublico.estado === "ok" ? testeoPublico.testeo : null;
+  } catch (error) {
+    console.warn("[Catalogo] Error obteniendo testeo:", error);
+    testeo = null;
+  }
 
   // Fase 75: varias promos vigentes en simultáneo; fallback a la RPC anterior.
-  const promosPublicas = await consultarPromosActivas(negocio.slug);
-  let promos = promosPublicas.estado === "ok" ? promosPublicas.promos : [];
-  // Fallback al contrato viejo sólo si la RPC nueva no existe. Un array vacío
-  // es un resultado legítimo y no justifica una segunda consulta por visita.
-  if (promosPublicas.estado === "no_sql") {
-    const promoAnterior = await consultarPromoActiva(negocio.slug);
-    promos =
-      promoAnterior.estado === "ok" && promoAnterior.promo
-        ? [promoAnterior.promo]
-        : [];
+  let promos: any[] = [];
+  try {
+    const promosPublicas = await consultarPromosActivas(negocio.slug);
+    promos = promosPublicas.estado === "ok" ? promosPublicas.promos : [];
+    if (promosPublicas.estado === "no_sql") {
+      const promoAnterior = await consultarPromoActiva(negocio.slug);
+      promos =
+        promoAnterior.estado === "ok" && promoAnterior.promo
+          ? [promoAnterior.promo]
+          : [];
+    }
+  } catch (error) {
+    console.warn("[Catalogo] Error obteniendo promos:", error);
+    promos = [];
   }
 
   // Fase 60: tira de "lo más guardado" (vacía si la migración no está).
-  const favoritosPublicos = await consultarFavoritosTop(negocio.slug);
-  const favoritosTop =
-    favoritosPublicos.estado === "ok" ? favoritosPublicos.productos : [];
+  let favoritosTop: any[] = [];
+  try {
+    const favoritosPublicos = await consultarFavoritosTop(negocio.slug);
+    favoritosTop =
+      favoritosPublicos.estado === "ok" ? favoritosPublicos.productos : [];
+  } catch (error) {
+    console.warn("[Catalogo] Error obteniendo favoritos:", error);
+    favoritosTop = [];
+  }
 
   return (
     <TemaCatalogo tema={negocio.tema_catalogo} modoInicial={negocio.modo_catalogo} slug={negocio.slug}>
