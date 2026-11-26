@@ -126,8 +126,9 @@ export function CarritoConsulta({
       : `/catalogo/${encodeURIComponent(negocio.slug)}`;
 
   // B3: link directo con los productos y el plan para cargar la venta.
-   // B3-extended: incluye modalidad (cuotas/contado) y plan acordado.
-  const linkVenta = urlVenta({
+  // B3-extended: incluye modalidad (cuotas/contado) y plan acordado.
+  // Convertir a URL absoluta para que sea clickeable en WhatsApp.
+  const linkVentaRelativa = urlVenta({
     items: items
       .filter((item) => item.cantidad > 0)
       .map((item) => ({
@@ -140,6 +141,11 @@ export function CarritoConsulta({
       ? parametrosPlanParaVenta(items, modalidad)
       : {}),
   });
+
+  const linkVenta =
+    typeof window !== "undefined" && linkVentaRelativa.startsWith("/")
+      ? `${window.location.origin}${linkVentaRelativa}`
+      : linkVentaRelativa;
 
   const mensaje = validacion.ok
     ? `${mensajeConsultaCatalogo({
@@ -207,7 +213,7 @@ export function CarritoConsulta({
     toast({
       title: resultado.repetida ? "Propuesta ya enviada" : "Propuesta enviada",
       description:
-        "La dueña revisa stock, imagen y descuento. No se publica ni se cobra automáticamente.",
+        "La dueña revisa stock, imagen y precio. No se publica ni se cobra automáticamente.",
       tone: "success",
     });
   };
