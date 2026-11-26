@@ -73,7 +73,10 @@ export function DemoPanel({ demoPublicado }: DemoPanelProps) {
   const [pestana, setPestana] = useState<Pestana>("catalogo");
 
   return (
-    <div className="rounded-xl border border-line bg-paper/80 shadow-sm">
+    <div
+      data-neu="on"
+      className="neu-raised rounded-xl border border-line bg-paper/80"
+    >
       <div className="flex flex-col gap-4 border-b border-line px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
           <p className="text-xs font-medium uppercase tracking-[0.16em] text-ink-3">
@@ -106,7 +109,7 @@ export function DemoPanel({ demoPublicado }: DemoPanelProps) {
             aria-controls={`demo-${id}`}
             onClick={() => setPestana(id)}
             className={cn(
-              "focus-ring inline-flex min-h-[40px] items-center gap-2 rounded-full px-3 text-sm transition",
+              "focus-ring neu-flat inline-flex min-h-[40px] items-center gap-2 rounded-full px-3 text-sm transition",
               pestana === id
                 ? "bg-ink text-paper"
                 : "text-ink-2 hover:bg-surface-2 hover:text-ink",

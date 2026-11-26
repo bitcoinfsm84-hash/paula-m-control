@@ -76,7 +76,7 @@ function TarjetaDemo({
   const stock = Math.max(0, Math.trunc(Number(producto.stock_actual) || 0));
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-paper">
+    <article className="neu-raised group flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
       <div className="relative aspect-[4/5] overflow-hidden bg-surface-2">
         <button
           type="button"
@@ -456,7 +456,7 @@ export function DemoCatalogo({ demoPublicado }: DemoCatalogoProps) {
   return (
     <section aria-label="Catálogo vivo de la demo" className="space-y-4">
       {/* Escenario --------------------------------------------------------- */}
-      <div className="rounded-lg border border-line bg-surface p-3">
+      <div className="neu-flat rounded-lg border border-line bg-surface p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-2">
             <CalendarDays aria-hidden="true" className="h-3.5 w-3.5" />
@@ -603,7 +603,7 @@ export function DemoCatalogo({ demoPublicado }: DemoCatalogoProps) {
             value={texto}
             onChange={(evento) => setTexto(evento.target.value)}
             placeholder="¿Qué buscás? Ej. regalo para mamá, algo para la casa…"
-            className="focus-ring min-h-[44px] w-full rounded-full border border-line bg-surface py-2.5 pl-10 pr-10 text-sm text-ink placeholder:text-ink-3"
+            className="focus-ring neu-inset min-h-[44px] w-full rounded-full border border-line bg-surface py-2.5 pl-10 pr-10 text-sm text-ink placeholder:text-ink-3"
           />
           {texto ? (
             <button
@@ -648,7 +648,7 @@ export function DemoCatalogo({ demoPublicado }: DemoCatalogoProps) {
                 setTexto(ocasion.texto);
                 setCategoria(null);
               }}
-              className="focus-ring min-h-[36px] shrink-0 rounded-full border border-line bg-surface px-3 text-xs text-ink-2 hover:border-line-strong hover:text-ink"
+              className="focus-ring neu-flat min-h-[36px] shrink-0 rounded-full border border-line bg-surface px-3 text-xs text-ink-2 hover:border-line-strong hover:text-ink"
             >
               {ocasion.etiqueta}
             </button>
@@ -672,7 +672,7 @@ export function DemoCatalogo({ demoPublicado }: DemoCatalogoProps) {
                   aria-pressed={activa}
                   onClick={() => alternarPreferencia(preferencia.id)}
                   className={cn(
-                    "focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-xs",
+                    "focus-ring neu-flat inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-xs",
                     activa
                       ? "border-accent bg-accent-soft text-accent"
                       : "border-line bg-surface text-ink-2 hover:border-line-strong",
@@ -704,7 +704,7 @@ export function DemoCatalogo({ demoPublicado }: DemoCatalogoProps) {
                     setFiltro(activo ? null : (opcionFiltro.valor as FiltroPromocion))
                   }
                   className={cn(
-                    "focus-ring min-h-[36px] rounded-full border px-3 text-xs",
+                    "focus-ring neu-flat min-h-[36px] rounded-full border px-3 text-xs",
                     activo
                       ? "border-ink bg-ink text-paper"
                       : "border-line bg-surface text-ink-2 hover:border-line-strong",
@@ -740,7 +740,7 @@ export function DemoCatalogo({ demoPublicado }: DemoCatalogoProps) {
           onClick={() => setCategoria(null)}
           aria-pressed={categoria === null}
           className={cn(
-            "focus-ring min-h-[36px] shrink-0 rounded-full border px-3 text-xs",
+            "focus-ring neu-flat min-h-[36px] shrink-0 rounded-full border px-3 text-xs",
             categoria === null
               ? "border-ink bg-ink text-paper"
               : "border-line bg-surface text-ink-2 hover:border-line-strong",
@@ -755,7 +755,7 @@ export function DemoCatalogo({ demoPublicado }: DemoCatalogoProps) {
             onClick={() => setCategoria(nombre)}
             aria-pressed={categoria === nombre}
             className={cn(
-              "focus-ring min-h-[36px] shrink-0 rounded-full border px-3 text-xs",
+              "focus-ring neu-flat min-h-[36px] shrink-0 rounded-full border px-3 text-xs",
               categoria === nombre
                 ? "border-ink bg-ink text-paper"
                 : "border-line bg-surface text-ink-2 hover:border-line-strong",

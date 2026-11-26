@@ -1073,6 +1073,7 @@ export default async function InicioPage() {
         <section
           id="precios"
           aria-labelledby="precios-titulo"
+          data-neu="on"
           className="mt-12 border-t border-line pt-8 sm:mt-16 lg:mt-24 lg:pt-14"
         >
           <div className="flex flex-wrap items-end justify-between gap-4">

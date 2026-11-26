@@ -60,12 +60,12 @@
        El interruptor `data-neu="on"` se activa recién en el piloto. */
     --neu-hi: 255 255 255;
     --neu-lo: 25 23 18;
-    --neu-hi-a: 0.72;
-    --neu-lo-a: 0.1;
-    --neu-hi-flat-a: 0.45;
-    --neu-lo-flat-a: 0.12;
+    --neu-hi-a: 0.55;
+    --neu-lo-a: 0.07;
+    --neu-hi-flat-a: 0.35;
+    --neu-lo-flat-a: 0.08;
     --neu-d: 3px;
-    --neu-b: 8px;
+    --neu-b: 12px;
     --neu-raised:
       calc(-1 * var(--neu-d)) calc(-1 * var(--neu-d)) var(--neu-b)
         rgb(var(--neu-hi) / var(--neu-hi-a)),
@@ -144,15 +144,15 @@
     --shadow-card-forward-hover: 0 0 0 1px rgb(var(--accent) / 0.58), 0 1px 0 rgb(255 255 255 / 0.12), 0 60px 102px -30px rgb(var(--accent) / 0.56);
 
     /* En noche el relieve baja el brillo y sube la sombra, sin gris de barro.
-       Fase 0: el brillo nocturno queda entre 0.06 y 0.08 (decisión de diseño). */
+       Fase 1 (más sutil): brillo 0.05 y sombra 0.45. */
     --neu-hi: 255 255 255;
     --neu-lo: 0 0 0;
-    --neu-hi-a: 0.07;
-    --neu-lo-a: 0.55;
-    --neu-hi-flat-a: 0.05;
-    --neu-lo-flat-a: 0.35;
+    --neu-hi-a: 0.05;
+    --neu-lo-a: 0.45;
+    --neu-hi-flat-a: 0.04;
+    --neu-lo-flat-a: 0.3;
     --neu-d: 3px;
-    --neu-b: 7px;
+    --neu-b: 9px;
     --soft-light: var(--neu-hi);
     --soft-dark: var(--neu-lo);
     --shadow-soft-raised: var(--neu-raised);
@@ -764,13 +764,13 @@
   @media (max-width: 640px) {
     :root {
       --neu-d: 2px;
-      --neu-b: 5px;
+      --neu-b: 6px;
     }
 
     .dark {
       --neu-d: 2px;
-      --neu-b: 4px;
-      --neu-hi-a: 0.06;
+      --neu-b: 5px;
+      --neu-hi-a: 0.05;
     }
   }
 

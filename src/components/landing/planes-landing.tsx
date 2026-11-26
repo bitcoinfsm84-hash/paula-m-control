@@ -64,8 +64,8 @@ export function PlanesLanding({
                 className={cn(
                   "focus-ring min-h-[40px] rounded-full border px-3 text-xs font-medium transition",
                   activo
-                    ? "border-ink bg-ink text-paper"
-                    : "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink",
+                    ? "neu-inset border-ink bg-ink text-paper"
+                    : "neu-flat border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink",
                 )}
               >
                 {etiquetaDuracion(dias)}
@@ -86,7 +86,7 @@ export function PlanesLanding({
           id="landing-moneda"
           value={moneda}
           onChange={(evento) => setMoneda(evento.target.value as Moneda)}
-          className="focus-ring min-h-[36px] rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink-2"
+          className="focus-ring neu-inset min-h-[36px] rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink-2"
         >
           {MONEDAS.map((codigo) => (
             <option key={codigo} value={codigo}>
@@ -117,12 +117,12 @@ export function PlanesLanding({
             type="button"
             onClick={() => void reintentar()}
             disabled={cargando}
-            className="focus-ring rounded-sm text-xs font-semibold text-accent underline-offset-4 hover:underline disabled:opacity-60"
+            className="focus-ring neu-flat rounded-sm text-xs font-semibold text-accent underline-offset-4 hover:underline disabled:opacity-60"
           >
             {cargando ? "Actualizando…" : "Reintentar"}
           </button>
         ) : null}
-        <EstadoTasas cotizacion={cotizacion} />
+        <EstadoTasas cotizacion={cotizacion} className="neu-flat" />
       </div>
 
       <div
@@ -150,7 +150,7 @@ export function PlanesLanding({
             <article
               key={plan.id}
               className={cn(
-                "relative flex flex-col rounded-lg border bg-surface p-5 md:p-4 lg:p-6",
+                "neu-raised relative flex flex-col rounded-lg border bg-surface p-5 md:p-4 lg:p-6",
                 plan.destacado
                   ? "plan-card-forward border-accent/60 lg:z-10 lg:-my-6"
                   : "plan-card border-line hover:border-line-strong focus-within:border-line-strong dark:border-line-strong",

@@ -36,8 +36,11 @@ test("define los tokens --neu-* y sus aliases históricos", () => {
   }
 });
 
-test("el relieve nocturno es sutil (brillo 0.06–0.08)", () => {
-  assert.match(CSS, /\.dark\s*\{[\s\S]*--neu-hi-a:\s*0\.0[6-8]/);
+test("el relieve es sutil en claro y noche", () => {
+  // Fase 1 ajustada: claro 0.55/0.07, noche 0.05/0.45.
+  assert.match(CSS, /:root\s*\{[\s\S]*--neu-hi-a:\s*0\.55/);
+  assert.match(CSS, /\.dark\s*\{[\s\S]*--neu-hi-a:\s*0\.05/);
+  assert.match(CSS, /\.dark\s*\{[\s\S]*--neu-lo-a:\s*0\.45/);
   assert.match(CSS, /\.dark\s*\{[\s\S]*--neu-lo:\s*0 0 0/);
 });
 
