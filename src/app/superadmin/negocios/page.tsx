@@ -469,7 +469,7 @@ export default function NegociosPage() {
                     {negocio.suscripcion.esLifetime ? "Quitar Founder" : "Hacer Founder"}
                   </Button>
                   <Link
-                    href="/superadmin/ingresos"
+                    href={`/superadmin/negocios/${negocio.id}`}
                     className={cn(
                       buttonVariants({ variant: "ghost", size: "sm" }),
                       "gap-1.5",
