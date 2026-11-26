@@ -4,7 +4,9 @@ import Link from "next/link";
 import {
   Heart,
   Plus,
+  Minus,
   ShoppingBag,
+  Gift,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -49,13 +51,6 @@ export interface TarjetaProductoProps {
   onFavorito?: (producto: ProductoCatalogo) => void;
 }
 
-/**
- * Ficha de la vidriera estilo Instagram: foto 4:5, nombre a una línea y precio.
- *
- * La imagen y el nombre son UN solo link a la ficha (sin links anidados). El
- * aviso de stock aparece con 1 a 3 unidades (dato real), y las acciones de
- * carrito/favoritos se muestran solo cuando la vidriera pasa los callbacks.
- */
 export function TarjetaProducto({
   negocio,
   producto,
@@ -109,8 +104,13 @@ export function TarjetaProducto({
     })),
   ].filter(Boolean) as Array<{ label: string; className: string }>;
 
+  const cantidad = cantidadEnCarrito ?? 0;
+
+  const tieneCantidad = cantidad > 0;
+
   return (
-    <article className="catalogo-card group relative flex h-full flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition-[border-color,box-shadow,transform] duration-200 ease-paper hover:border-line-strong hover:shadow-md active:scale-[0.98] transition-transform duration-200">
+    <article className="catalogo-card compacto group relative flex h-full flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition-[border-color,box-shadow,transform] duration-200 ease-paper hover:border-line-strong hover:shadow-md active:scale-[0.98] transition-transform duration-200">
+      {/* Contenedor de imagen con badges y botones flotantes */}
       <div className="relative overflow-hidden">
         <Link
           href={href}
@@ -144,7 +144,7 @@ export function TarjetaProducto({
           </div>
         ) : null}
 
-        {/* Botón favorito: esquina superior derecha de la foto */}
+        {/* Botón favorito: esquina superior derecha de la foto - centrado perfecto */}
         {onFavorito ? (
           <button
             type="button"
@@ -156,13 +156,15 @@ export function TarjetaProducto({
                 : `Guardar ${producto.nombre} para después`
             }
             title={favorito ? "Quitar de guardados" : "Guardar para después"}
-            className="focus-ring absolute right-2 top-2 z-20 h-11 min-w-11 items-center justify-center gap-1 rounded-full bg-white/80 backdrop-blur-sm shadow-sm rounded-full px-2 text-ink shadow-sm backdrop-blur-sm transition hover:bg-surface"
+            className="focus-ring absolute right-2 top-2 z-20 flex h-11 min-w-11 items-center justify-center gap-1 rounded-full bg-white/80 backdrop-blur-sm shadow-sm px-2 text-ink transition-transform duration-150 active:scale-[0.98] hover:bg-white"
           >
-            <Heart
-              aria-hidden="true"
-              className={favorito ? "h-3.5 w-3.5 fill-danger text-danger" : "h-3.5 w-3.5"}
-              strokeWidth={1.9}
-            />
+            <div className="flex h-4 w-4 items-center justify-center leading-none">
+              <Heart
+                aria-hidden="true"
+                className={favorito ? "h-4 w-4 fill-danger text-danger" : "h-4 w-4"}
+                strokeWidth={2}
+              />
+            </div>
             {Number.isFinite(guardadosNumero) && guardadosNumero > 0 ? (
               <span className="tabular text-[11px] font-bold leading-none">
                 {guardadosNumero}
@@ -171,27 +173,42 @@ export function TarjetaProducto({
           </button>
         ) : null}
 
-        {/* Botón flotante de consulta/carrito: esquina inferior derecha de la imagen */}
-        {onAgregar ? (
-          <button
-            type="button"
-            onClick={() => onAgregar(producto)}
-            aria-label="Agregar a la consulta"
-            title="Agregar a la consulta"
-            className="focus-ring absolute right-2 bottom-2 z-20 flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full bg-white/80 backdrop-blur-sm shadow-sm border border-gray-100 rounded-full px-2 text-ink shadow-sm backdrop-blur-sm transition-transform duration-150 active:scale-[0.98] hover:bg-gray-50"
+        {/* Insignia de ocasión: ícono flotante esquina inferior izquierda */}
+        {insigniaOcasion ? (
+          <span
+            className="absolute bottom-2 left-2 z-20 flex h-11 min-w-11 items-center justify-center rounded-full bg-white/85 backdrop-blur-sm border border-gray-100 shadow-sm p-1.5 text-ink transition-transform duration-150 active:scale-[0.98]"
+            aria-label={insigniaOcasion.etiqueta}
+            title={insigniaOcasion.etiqueta}
           >
-            {cantidadEnCarrito > 0 ? (
-              <>
-                <ShoppingBag aria-hidden="true" className="h-3 w-3" strokeWidth={1.9} />
-                <span className="tabular text-[11px] font-bold leading-none">{cantidadEnCarrito}</span>
-              </>
-            ) : (
-              <Plus aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
-            )}
-          </button>
+            <Gift aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+          </span>
+        ) : null}
+
+        {/* Botón de cantidad: si hay producto en consulta, muestra stepper; si no, botón de agregar */}
+        {(onRestar || onAgregar) ? (
+          tieneCantidad ? (
+            <ControlCantidadConsulta
+              producto={producto}
+              cantidad={cantidad}
+              onAgregar={onAgregar!}
+              onRestar={onRestar!}
+              compacto
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => onAgregar?.(producto)}
+              aria-label="Agregar a la consulta"
+              title="Agregar a la consulta"
+              className="focus-ring absolute right-2 bottom-2 z-20 flex h-11 min-w-11 items-center justify-center rounded-full bg-white/90 backdrop-blur-sm shadow-sm border border-gray-100 px-2 text-ink transition-transform duration-150 active:scale-[0.98] hover:bg-gray-50"
+            >
+              <ShoppingBag aria-hidden="true" className="h-5 w-5" strokeWidth={2} />
+            </button>
+          )
         ) : null}
       </div>
 
+      {/* Contenido inferior de la tarjeta */}
       <div className="flex flex-1 flex-col p-2.5 sm:p-3">
         <Link
           href={href}
@@ -205,14 +222,6 @@ export function TarjetaProducto({
             {producto.nombre}
           </h3>
         </Link>
-
-        {insigniaOcasion ? (
-          <InsigniaOcasion
-            etiqueta={insigniaOcasion.etiqueta}
-            motivo={insigniaOcasion.motivo}
-            className="mt-0.5"
-          />
-        ) : null}
 
         <div className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.25">
           {oferta ? (
@@ -248,56 +257,7 @@ export function TarjetaProducto({
             {producto.variantes.length === 1 ? "color" : "colores"} disponibles
           </p>
         ) : null}
-
-        {onAgregar ? (
-          onRestar ? (
-            <ControlCantidadConsulta
-              producto={producto}
-              cantidad={cantidadEnCarrito}
-              onAgregar={onAgregar}
-              onRestar={onRestar}
-              compacto
-              className="mt-auto"
-            />
-          ) : (
-            <button
-              type="button"
-              onClick={() => onAgregar(producto)}
-              className="focus-ring mt-auto inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-2 text-xs font-semibold text-ink transition hover:border-line-strong hover:bg-surface-2"
-            >
-              {cantidadEnCarrito > 0 ? (
-                <>
-                  <ShoppingBag aria-hidden="true" className="h-3 w-3" strokeWidth={1.9} />
-                  En la consulta · {cantidadEnCarrito}
-                </>
-              ) : (
-                <>
-                  <Plus aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
-                  Agregar
-                </>
-              )}
-            </button>
-          )
-        ) : null}
-
-        {/* Botón de consulta/bolsa flotante en esquina inferior derecha (móvil) */}
-        {onAgregar && !onRestar ? (
-          <button
-            type="button"
-            onClick={() => onAgregar(producto)}
-            className="focus-ring absolute right-2 bottom-2 z-20 flex h-11 min-w-11 items-center justify-center gap-1 rounded-full bg-white/80 backdrop-blur-sm shadow-sm rounded-full px-2 text-ink shadow-sm backdrop-blur-sm transition hover:bg-surface"
-          >
-            {cantidadEnCarrito > 0 ? (
-              <>
-                <ShoppingBag aria-hidden="true" className="h-5 w-5" strokeWidth={1.9} />
-                <span className="tabular text-[11px] font-bold leading-none">{cantidadEnCarrito}</span>
-              </>
-            ) : (
-              <Plus aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
-            )}
-          </button>
-        ) : null}
       </div>
     </article>
-  );
+);
 }
