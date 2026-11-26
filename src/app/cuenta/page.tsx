@@ -303,7 +303,7 @@ export default function CuentaPage() {
         </div>
       </Card>
 
-      <Card>
+      <Card tone="flat" className="soft-raised">
         <div className="space-y-4 p-4 md:p-5">
           <div className="flex items-center gap-2">
             <Palette className="h-5 w-5 text-accent" aria-hidden="true" />
@@ -398,7 +398,7 @@ export default function CuentaPage() {
         </div>
       </Card>
 
-      <Card className="border-danger/30">
+      <Card tone="flat" className="soft-raised border-danger/30">
         <div className="space-y-3 p-4 md:p-5">
           <div className="flex items-center gap-2">
             <HardDrive

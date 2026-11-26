@@ -54,6 +54,38 @@
     --shadow-card-forward: 0 0 0 1px rgb(var(--accent) / 0.32), 0 3px 6px rgb(25 23 18 / 0.08), 0 42px 72px -22px rgb(25 23 18 / 0.7);
     --shadow-card-forward-hover: 0 0 0 1px rgb(var(--accent) / 0.4), 0 6px 12px rgb(25 23 18 / 0.1), 0 54px 90px -24px rgb(25 23 18 / 0.76);
 
+    /* Relieve suave opt-in ("Libreta soft-touch", Fase 93 / Fase 0 neu).
+       No reemplaza --shadow-paper: sólo lo usan los selectores .neu-* y .soft-*.
+       Sin filtros ni blur: son dos box-shadow estáticas.
+       El interruptor `data-neu="on"` se activa recién en el piloto. */
+    --neu-hi: 255 255 255;
+    --neu-lo: 25 23 18;
+    --neu-hi-a: 0.72;
+    --neu-lo-a: 0.1;
+    --neu-hi-flat-a: 0.45;
+    --neu-lo-flat-a: 0.12;
+    --neu-d: 3px;
+    --neu-b: 8px;
+    --neu-raised:
+      calc(-1 * var(--neu-d)) calc(-1 * var(--neu-d)) var(--neu-b)
+        rgb(var(--neu-hi) / var(--neu-hi-a)),
+      var(--neu-d) var(--neu-d) var(--neu-b)
+        rgb(var(--neu-lo) / var(--neu-lo-a));
+    --neu-inset:
+      inset var(--neu-d) var(--neu-d) calc(var(--neu-b) - 2px)
+        rgb(var(--neu-lo) / var(--neu-lo-a)),
+      inset calc(-1 * var(--neu-d)) calc(-1 * var(--neu-d))
+        calc(var(--neu-b) - 2px) rgb(var(--neu-hi) / var(--neu-hi-a));
+    --neu-flat:
+      0 1px 0 rgb(var(--neu-hi) / var(--neu-hi-flat-a)) inset,
+      0 1px 2px rgb(var(--neu-lo) / var(--neu-lo-flat-a));
+    /* Aliases históricos (Fase 93): una sola fuente de sombras. */
+    --soft-light: var(--neu-hi);
+    --soft-dark: var(--neu-lo);
+    --r-soft: 18px;
+    --shadow-soft-raised: var(--neu-raised);
+    --shadow-soft-pressed: var(--neu-inset);
+
     /* Movimiento */
     --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
     --dur: 180ms;
@@ -110,6 +142,21 @@
     --shadow-card-hover: 0 1px 0 rgb(255 255 255 / 0.08), 0 40px 70px -26px rgb(var(--accent) / 0.5);
     --shadow-card-forward: 0 0 0 1px rgb(var(--accent) / 0.45), 0 1px 0 rgb(255 255 255 / 0.09), 0 50px 88px -28px rgb(var(--accent) / 0.48);
     --shadow-card-forward-hover: 0 0 0 1px rgb(var(--accent) / 0.58), 0 1px 0 rgb(255 255 255 / 0.12), 0 60px 102px -30px rgb(var(--accent) / 0.56);
+
+    /* En noche el relieve baja el brillo y sube la sombra, sin gris de barro.
+       Fase 0: el brillo nocturno queda entre 0.06 y 0.08 (decisión de diseño). */
+    --neu-hi: 255 255 255;
+    --neu-lo: 0 0 0;
+    --neu-hi-a: 0.07;
+    --neu-lo-a: 0.55;
+    --neu-hi-flat-a: 0.05;
+    --neu-lo-flat-a: 0.35;
+    --neu-d: 3px;
+    --neu-b: 7px;
+    --soft-light: var(--neu-hi);
+    --soft-dark: var(--neu-lo);
+    --shadow-soft-raised: var(--neu-raised);
+    --shadow-soft-pressed: var(--neu-inset);
   }
 
   /* --------------------------------------------------------------------------
@@ -662,6 +709,103 @@
     box-shadow: var(--shadow-paper);
   }
 
+  /* --------------------------------------------------------------------------
+     Relieve suave opt-in ("Libreta soft-touch", Fase 93 / Fase 0 neu).
+     No se aplica a `.surface` ni a `Card` por defecto: sólo a las superficies
+     que lo pidan explícitamente y con el interruptor `data-neu="on"`.
+     Mantiene borde y contraste; el relieve es un extra táctil, no el único
+     indicador de estado. Con el flag apagado no cambia nada.
+     ------------------------------------------------------------------------ */
+  [data-neu="on"] .neu-raised,
+  [data-neu="on"].neu-raised {
+    box-shadow: var(--neu-raised);
+  }
+
+  [data-neu="on"] .neu-inset,
+  [data-neu="on"].neu-inset {
+    box-shadow: var(--neu-inset);
+  }
+
+  [data-neu="on"] .neu-flat,
+  [data-neu="on"].neu-flat {
+    box-shadow: var(--neu-flat);
+  }
+
+  [data-neu="on"] .soft-raised,
+  [data-neu="on"].soft-raised {
+    background-color: rgb(var(--surface));
+    box-shadow: var(--shadow-soft-raised);
+  }
+
+  [data-neu="on"] .soft-pressed,
+  [data-neu="on"].soft-pressed {
+    box-shadow: var(--shadow-soft-pressed);
+  }
+
+  /* Catálogo público y Superadmin quedan planos aunque el flag esté global:
+     el catálogo tiene sus propias paletas y el panel usa alto contraste. */
+  [data-neu="on"] [data-catalogo-tema] .neu-raised,
+  [data-neu="on"] [data-catalogo-tema] .soft-raised,
+  [data-neu="on"] .sa-shell .neu-raised,
+  [data-neu="on"] .sa-shell .soft-raised {
+    box-shadow: var(--shadow-paper);
+  }
+
+  [data-neu="on"] [data-catalogo-tema] .neu-inset,
+  [data-neu="on"] [data-catalogo-tema] .neu-flat,
+  [data-neu="on"] [data-catalogo-tema] .soft-pressed,
+  [data-neu="on"] .sa-shell .neu-inset,
+  [data-neu="on"] .sa-shell .neu-flat,
+  [data-neu="on"] .sa-shell .soft-pressed {
+    box-shadow: none;
+  }
+
+  /* Móvil: menos distancia y blur para no castigar gama baja. */
+  @media (max-width: 640px) {
+    :root {
+      --neu-d: 2px;
+      --neu-b: 5px;
+    }
+
+    .dark {
+      --neu-d: 2px;
+      --neu-b: 4px;
+      --neu-hi-a: 0.06;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-neu="on"] .neu-raised,
+    [data-neu="on"] .neu-inset,
+    [data-neu="on"] .neu-flat,
+    [data-neu="on"] .soft-raised,
+    [data-neu="on"] .soft-pressed {
+      transition: none;
+    }
+  }
+
+  /* Quien pide más contraste recibe superficies planas con borde. */
+  @media (prefers-contrast: more) {
+    [data-neu="on"] .neu-raised,
+    [data-neu="on"] .neu-inset,
+    [data-neu="on"] .neu-flat,
+    [data-neu="on"] .soft-raised,
+    [data-neu="on"] .soft-pressed {
+      box-shadow: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    [data-neu="on"] .neu-raised,
+    [data-neu="on"] .neu-inset,
+    [data-neu="on"] .neu-flat,
+    [data-neu="on"] .soft-raised,
+    [data-neu="on"] .soft-pressed {
+      box-shadow: none;
+      border: 1px solid CanvasText;
+    }
+  }
+
   /**
    * Vidrio liviano (Fase 90).
    *
@@ -1116,4 +1260,14 @@ html[data-soporte="lectura"] [data-soporte-accion]:not([data-soporte-permitido])
     transform: none;
     pointer-events: none;
   }
+}
+
+/* ============================================================================
+   Fase 1: piloto soft-UI (/demo y /inicio#precios)
+   Fuera de @layer para ganarle a las utilidades `shadow-*` que ya usan las
+   tarjetas de plan. No toca `.neu-inset` para no pisar el anillo de foco.
+   ========================================================================== */
+[data-neu="on"] .plan-card.neu-raised,
+[data-neu="on"] .plan-card-forward.neu-raised {
+  box-shadow: var(--neu-raised);
 }

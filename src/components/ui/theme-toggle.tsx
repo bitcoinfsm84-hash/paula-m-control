@@ -328,9 +328,9 @@ export function ThemeColorPicker({ className }: ThemeColorPickerProps) {
             aria-label={`${tema.label}: ${tema.description}`}
             onClick={() => setColorTheme(tema.id)}
             className={cn(
-              "focus-ring flex min-h-[58px] items-center gap-2.5 rounded-md border px-2.5 py-2 text-left transition-colors duration-[var(--dur)] ease-paper",
+              "soft-raised focus-ring flex min-h-[58px] items-center gap-2.5 rounded-md border px-2.5 py-2 text-left transition-colors duration-[var(--dur)] ease-paper",
               activo
-                ? "border-accent bg-accent-soft/60 ring-1 ring-accent"
+                ? "soft-pressed border-accent bg-accent-soft/60 ring-1 ring-accent"
                 : "border-line bg-surface hover:bg-surface-2/70",
             )}
           >

@@ -116,6 +116,10 @@ const config: Config = {
       boxShadow: {
         paper: "var(--shadow-paper)",
         sheet: "var(--shadow-sheet)",
+        /* Fase 0 soft-UI: sólo tienen efecto con `data-neu="on"`. */
+        neu: "var(--neu-raised)",
+        "neu-inset": "var(--neu-inset)",
+        "neu-flat": "var(--neu-flat)",
       },
       maxWidth: {
         content: "1200px",
