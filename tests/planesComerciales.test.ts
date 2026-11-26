@@ -850,5 +850,9 @@ test("la Fase 92 crea tenencia por revendedora sin tocar el stock total", () => 
   assert.match(plano, /security definer/);
   // El trigger descuenta tenencia, nunca el stock total.
   assert.doesNotMatch(plano, /update public\.productos/);
+  // Regresión Fase 92: el excluded.cantidad del trigger viene negativo, así que
+  // el saldo se actualiza sumándolo (restarlo lo incrementaba por error).
+  assert.match(plano, /\+ excluded\.cantidad/);
+  assert.doesNotMatch(plano, /- excluded\.cantidad/);
   assert.match(plano, /notify pgrst, 'reload schema'/);
 });

@@ -131,7 +131,7 @@ begin
             v_negocio, new.producto_id, v_rev, -new.cantidad, timezone('utc'::text, now())
         )
         on conflict (negocio_id, producto_id, revendedor_id) do update
-            set cantidad = public.tenencia_saldos.cantidad - excluded.cantidad,
+            set cantidad = public.tenencia_saldos.cantidad + excluded.cantidad,
                 actualizado_en = timezone('utc'::text, now());
     end if;
 
