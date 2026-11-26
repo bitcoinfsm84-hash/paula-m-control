@@ -187,13 +187,15 @@ export function TarjetaProducto({
         {/* Botón de cantidad: si hay producto en consulta, muestra stepper; si no, botón de agregar */}
         {(onRestar || onAgregar) ? (
           tieneCantidad ? (
-            <ControlCantidadConsulta
-              producto={producto}
-              cantidad={cantidad}
-              onAgregar={onAgregar!}
-              onRestar={onRestar!}
-              compacto
-            />
+            <div className="absolute right-2 bottom-2 z-20">
+              <ControlCantidadConsulta
+                producto={producto}
+                cantidad={cantidad}
+                onAgregar={onAgregar!}
+                onRestar={onRestar!}
+                compacto
+              />
+            </div>
           ) : (
             <button
               type="button"
