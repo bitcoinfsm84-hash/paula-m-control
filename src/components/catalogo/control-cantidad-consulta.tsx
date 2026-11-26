@@ -61,7 +61,7 @@ export function ControlCantidadConsulta({
   return (
     <div
       data-control-cantidad="control"
-      className={cn("flex items-stretch gap-1", compacto ? "min-h-[40px]" : "min-h-[44px]", className)}
+      className={cn("flex items-stretch gap-1", compacto ? "min-h-[36px]" : "min-h-[44px]", className)}
     >
       <button
         type="button"
@@ -70,14 +70,14 @@ export function ControlCantidadConsulta({
         title="Restar una unidad"
         className="focus-ring inline-flex w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-2 transition hover:border-line-strong hover:bg-surface-2"
       >
-        <Minus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+        <Minus aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
       </button>
       <span className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-md border border-line bg-surface-2/60 px-1 text-center">
-        <span className="text-[10px] font-medium leading-tight text-ink-3">
+        <span className="text-[9px] font-medium leading-tight text-ink-3">
           En la consulta
         </span>
         <span
-          className="tabular text-xs font-bold leading-tight text-ink"
+          className="tabular text-[11px] font-bold leading-tight text-ink"
           aria-live="polite"
           aria-atomic="true"
         >
@@ -96,7 +96,7 @@ export function ControlCantidadConsulta({
         title={estado.puedeSumar ? "Sumar una unidad" : "Sin más stock"}
         className="focus-ring inline-flex w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-2 transition hover:border-line-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
       >
-        <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+        <Plus aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
       </button>
     </div>
   );
