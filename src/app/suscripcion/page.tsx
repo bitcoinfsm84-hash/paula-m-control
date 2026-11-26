@@ -373,11 +373,11 @@ export default function SuscripcionPage() {
               />
             </span>
             <h2 className="font-display text-title text-ink">
-              Todavía no pudimos leer tu plan
+              No tenés suscripción activa
             </h2>
             <p className="mx-auto max-w-sm text-sm text-ink-2">
-              Puede ser un problema de conexión o que la suscripción todavía no
-              esté creada. Probá de nuevo; tus datos siguen guardados.
+              Tu negocio todavía no tiene un plan asignado. Elegí uno abajo o canjeá
+              un código prepago.
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               <Button

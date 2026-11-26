@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CreditCard } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { CampanaNotificaciones } from "@/components/notificaciones/campana";
 import { useAcceso } from "@/components/auth/AccesoProvider";
@@ -86,6 +87,19 @@ export function AppHeader({
         <div className="relative z-50 ml-auto flex shrink-0 items-center gap-2">
           {title ? null : <SyncBadge className="mr-1 hidden sm:inline-flex" />}
           {action}
+          {title ? null : <BotonSincronizar />}
+          {negocio && rol !== "superadmin" ? (
+            <Link
+              href="/suscripcion"
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "sm" }),
+                "gap-1.5 hidden sm:inline-flex",
+              )}
+            >
+              <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+              Mi suscripción
+            </Link>
+          ) : null}
           {title ? null : <BotonSincronizar />}
           <CampanaNotificaciones />
           <ProfileButton />

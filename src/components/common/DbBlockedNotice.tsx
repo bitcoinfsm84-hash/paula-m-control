@@ -26,7 +26,11 @@ export function DbBlockedNotice() {
           <p className="text-sm font-semibold text-ink">
             {bloqueada ? "Actualizando la libreta" : "No pudimos abrir la libreta"}
           </p>
-          <p className="mt-0.5 text-sm leading-snug text-ink-2">{error}</p>
+          <p className="mt-0.5 text-sm leading-snug text-ink-2">
+            {bloqueada
+              ? "Actualizando la libreta. Si no tenés otra pestaña abierta, recargá la página."
+              : "No pudimos abrir la libreta. Si no tenés otra pestaña abierta, recargá la página."}
+          </p>
           <button
             type="button"
             onClick={() => window.location.reload()}

@@ -27,6 +27,7 @@ import {
   LockKeyhole,
   X,
   Sheet as SheetIcon,
+  CreditCard,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
@@ -174,6 +175,13 @@ function AdminContenido({ negocioId }: { negocioId: string | null }) {
           >
             <Users className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             Mi equipo
+          </Link>
+          <Link
+            href="/suscripcion"
+            className={buttonVariants({ variant: "outline", size: "md" })}
+          >
+            <CreditCard className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            Mi suscripción
           </Link>
           {boveda ? (
             <Button
