@@ -1,6 +1,10 @@
 import { limpiarAccesoActual } from "@/lib/accesoActual";
 import { limpiarAccesoCache } from "@/lib/accesoNube";
 import { limpiarSesionBoveda } from "@/lib/bovedaSesion";
+import {
+  prepararBorradoLocal,
+  type ResultadoBorradoLocal,
+} from "@/lib/limpiezaLocal";
 import { clearActiveUser } from "@/lib/session";
 import {
   cerrarSesion,
@@ -77,7 +81,9 @@ async function asegurarSinSesionLocal(): Promise<void> {
 }
 
 /** Cierra la sesión y recarga en `/login` (ver comentario del módulo). */
-export async function cerrarSesionCompleta(): Promise<void> {
+export async function cerrarSesionCompleta(
+  opciones: { saltarCacheAcceso?: boolean } = {},
+): Promise<void> {
   // 1. signOut remoto, sin poder colgar la UI.
   try {
     await conTope(cerrarSesion(), TOPE_SIGNOUT_MS);
@@ -91,10 +97,12 @@ export async function cerrarSesionCompleta(): Promise<void> {
   // 3. Estado local y caches de acceso.
   limpiarAccesoActual();
   limpiarSesionBoveda();
-  try {
-    await limpiarAccesoCache();
-  } catch {
-    /* IndexedDB bloqueada: el cache es solo una ayuda */
+  if (!opciones.saltarCacheAcceso) {
+    try {
+      await limpiarAccesoCache();
+    } catch {
+      /* IndexedDB bloqueada: el cache es solo una ayuda */
+    }
   }
   try {
     clearActiveUser();
@@ -107,4 +115,17 @@ export async function cerrarSesionCompleta(): Promise<void> {
   if (typeof window !== "undefined") {
     window.location.href = RUTA_SALIDA;
   }
+}
+
+/**
+ * Acción explícita de dispositivo compartido: valida pendientes, borra la base
+ * local de esta cuenta y recién después cierra sesión. Si hay cambios sin
+ * sincronizar no cierra sesión: devuelve el bloqueo para que la UI avise.
+ */
+export async function cerrarSesionYBorrarDatosLocales(): Promise<ResultadoBorradoLocal> {
+  const borrado = await prepararBorradoLocal();
+  if (!borrado.ok) return borrado;
+
+  await cerrarSesionCompleta({ saltarCacheAcceso: true });
+  return borrado;
 }

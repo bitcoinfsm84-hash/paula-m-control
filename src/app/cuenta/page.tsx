@@ -20,6 +20,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Segmented } from "@/components/ui/segmented";
 import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
 import { tonoEstadoSuscripcion } from "@/components/suscripcion/helpers";
@@ -38,7 +39,10 @@ import {
   textoDiasRestantes,
 } from "@/lib/suscripcion";
 import { getSupabaseSessionConTiempo } from "@/lib/supabase/client";
-import { cerrarSesionCompleta } from "@/lib/sesionSalida";
+import {
+  cerrarSesionCompleta,
+  cerrarSesionYBorrarDatosLocales,
+} from "@/lib/sesionSalida";
 import { useSyncStatus } from "@/hooks/useData";
 
 function fecha(valor: string | null | undefined): string {
@@ -77,6 +81,8 @@ export default function CuentaPage() {
   const [nombre, setNombre] = useState<string | null>(null);
   const [sincronizando, setSincronizando] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
+  const [confirmarBorrado, setConfirmarBorrado] = useState(false);
+  const [borrando, setBorrando] = useState(false);
 
   useEffect(() => {
     let activo = true;
@@ -127,6 +133,32 @@ export default function CuentaPage() {
     // signOut con tope + limpieza de cache del rol/negocio + recarga completa.
     await cerrarSesionCompleta();
   }, []);
+
+  const borrarDatosYSalir = useCallback(async () => {
+    setBorrando(true);
+    const resultado = await cerrarSesionYBorrarDatosLocales();
+    setBorrando(false);
+    setConfirmarBorrado(false);
+
+    if (resultado.ok) return; // recarga a /login desde cerrarSesionCompleta
+
+    if (resultado.motivo === "pendientes") {
+      toast({
+        title: "Sincronizá antes de borrar",
+        description: `Tenés ${resultado.pendientes ?? 0} ${
+          resultado.pendientes === 1 ? "cambio" : "cambios"
+        } sin subir. La libreta no se borró.`,
+        tone: "error",
+      });
+      return;
+    }
+
+    toast({
+      title: "No pudimos borrar los datos locales",
+      description: resultado.error ?? "Intentá de nuevo.",
+      tone: "error",
+    });
+  }, [toast]);
 
   return (
     <div className="space-y-5">
@@ -365,6 +397,50 @@ export default function CuentaPage() {
           </p>
         </div>
       </Card>
+
+      <Card className="border-danger/30">
+        <div className="space-y-3 p-4 md:p-5">
+          <div className="flex items-center gap-2">
+            <HardDrive
+              className="h-5 w-5 text-danger"
+              aria-hidden="true"
+              strokeWidth={1.75}
+            />
+            <h2 className="text-h2 text-ink">Datos locales de esta cuenta</h2>
+          </div>
+          <p className="text-sm text-ink-2">
+            Esta libreta guarda una copia en el dispositivo para funcionar sin
+            internet. Si el dispositivo es compartido, podés cerrar sesión y
+            borrar esa copia local. <strong className="text-ink">La nube no se
+            toca</strong>: al volver a entrar, se descarga de nuevo.
+          </p>
+          <p className="text-xs text-ink-3">
+            Sólo se borra esta cuenta en este dispositivo. Si hay cambios sin
+            sincronizar, la acción se bloquea para no perderlos.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setConfirmarBorrado(true)}
+            disabled={saliendo || borrando}
+            className="gap-2 text-danger"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            Cerrar sesión y borrar datos locales
+          </Button>
+        </div>
+      </Card>
+
+      <ConfirmDialog
+        open={confirmarBorrado}
+        onClose={() => setConfirmarBorrado(false)}
+        onConfirm={() => void borrarDatosYSalir()}
+        title="¿Borrar los datos locales de esta cuenta?"
+        description="Se van a borrar de este dispositivo los clientes, ventas, pagos, cuotas y la cola local de esta cuenta. La copia en la nube no se toca. Esta acción no se puede deshacer."
+        confirmLabel="Borrar y cerrar sesión"
+        tone="danger"
+        loading={borrando}
+      />
     </div>
   );
 }

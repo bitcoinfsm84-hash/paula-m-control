@@ -388,8 +388,13 @@ test("la landing no vuelve a hardcodear los precios viejos", () => {
   );
   assert.match(
     pagina,
-    /leerPlanesPublicos/,
-    "la landing debería leer los planes públicos de Supabase",
+    /cargarPlanesLanding/,
+    "la landing debería leer los planes públicos con el cache server-side",
+  );
+  assert.match(
+    pagina,
+    /cargarVideosLanding/,
+    "la landing debería leer los videos públicos con el cache server-side",
   );
   assert.match(
     pagina,
@@ -817,6 +822,9 @@ test("la Fase 90 devuelve stock y audita sin borrar ventas", () => {
   assert.match(plano, /create or replace function public\.registrar_devolucion/);
   assert.match(plano, /security definer/);
   assert.match(plano, /stock_actual = p\.stock_actual \+ v_cantidad/);
+  assert.match(plano, /producto_ajeno/);
+  assert.match(plano, /p\.negocio_id = v_venta\.negocio_id/);
+  assert.match(plano, /trg_venta_item_producto_negocio/);
   assert.match(plano, /insert into public\.audit_log/);
   assert.match(plano, /grant execute on function public\.registrar_devolucion/);
   assert.doesNotMatch(plano, /delete from public\.ventas|truncate/i);

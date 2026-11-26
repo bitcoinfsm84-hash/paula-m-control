@@ -9,9 +9,8 @@
 --
 -- Esta fase agrega `planes.precio_base_usd` (USD comercial) y lo expone en las
 -- RPC. El ARS guardado sigue siendo la fuente de verdad para el cobro; el USD
--- base solo se usa para mostrar. La Fase 91 también devuelve `volatile` a
--- `planes_publicos()` (la Fase 89 la había dejado `stable`, permitiendo cacheo
--- de precios viejos).
+-- base solo se usa para mostrar. `planes_publicos()` queda `stable` (sólo lee)
+-- y el TTL de la landing lo maneja el cache server-side de 5 minutos.
 --
 -- Idempotente. No toca suscripciones, gastos, caja, balance ni sync.
 -- ============================================================================
@@ -43,7 +42,8 @@ comment on column public.planes.precio_base_usd is
   'Fase 91: precio comercial mensual en USD (15/30/60). NULL = todavía no guardado; la landing deriva el USD con el blue vigente.';
 
 -- ----------------------------------------------------------------------------
--- 2. Landing: devuelve el USD base y vuelve a ser VOLATILE (sin caché).
+-- 2. Landing: devuelve el USD base. stable porque sólo lee; el TTL lo pone
+--    unstable_cache en la página (M3).
 -- ----------------------------------------------------------------------------
 drop function if exists public.planes_publicos();
 
@@ -60,7 +60,7 @@ returns table (
   plazos jsonb
 )
 language sql
-volatile
+stable
 security definer
 set search_path = public
 as $$

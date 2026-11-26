@@ -26,10 +26,9 @@ import { PlanesLanding } from "@/components/landing/planes-landing";
 import { VideoYouTubeTabs } from "@/components/contenido/video-youtube-tabs";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { leerVideosLandingPublico } from "@/lib/contenidoLandingPublico";
 import { formatMoney } from "@/lib/format";
+import { cargarPlanesLanding, cargarVideosLanding } from "@/lib/landingCache";
 import { combinarPlanes, DIAS_PRUEBA } from "@/lib/planesComerciales";
-import { leerPlanesPublicos } from "@/lib/planesPublicosNube";
 import { cn } from "@/lib/utils";
 
 /**
@@ -400,8 +399,8 @@ function PilaDelMostrador() {
 
 export default async function InicioPage() {
   const [planesNube, videos] = await Promise.all([
-    leerPlanesPublicos(),
-    leerVideosLandingPublico(),
+    cargarPlanesLanding(),
+    cargarVideosLanding(),
   ]);
   const planes = combinarPlanes(planesNube);
 
