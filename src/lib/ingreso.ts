@@ -1,5 +1,6 @@
 import { limpiarAccesoActual } from "@/lib/accesoActual";
 import { limpiarAccesoCache } from "@/lib/accesoNube";
+import { limpiarSesionBoveda } from "@/lib/bovedaSesion";
 import {
   clearActiveUser,
   getActiveUserId,
@@ -48,6 +49,7 @@ export function finalizarSalida(): void {
   if (typeof window === "undefined") return;
 
   limpiarAccesoActual();
+  limpiarSesionBoveda();
   // El cache vive en IndexedDB; si falla, la recarga igual limpia la memoria.
   void limpiarAccesoCache().catch(() => undefined);
 

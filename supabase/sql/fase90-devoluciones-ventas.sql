@@ -146,6 +146,18 @@ begin
             return jsonb_build_object('ok', false, 'motivo', 'item_no_existe');
         end if;
 
+        -- Aislamiento multitenant: el producto del item tiene que ser del
+        -- mismo negocio que la venta. Sin esto, una venta propia podía
+        -- apuntar a un producto de otro negocio y esta RPC le tocaba stock.
+        if v_venta_item.producto_id is not null and not exists (
+            select 1
+              from public.productos p
+             where p.id = v_venta_item.producto_id
+               and p.negocio_id = v_venta.negocio_id
+        ) then
+            return jsonb_build_object('ok', false, 'motivo', 'producto_ajeno');
+        end if;
+
         select coalesce(sum((e ->> 'cantidad')::integer), 0)
           into v_ya_devuelta
           from jsonb_array_elements(v_entradas) e
@@ -192,6 +204,7 @@ begin
                set stock_actual = p.stock_actual + v_cantidad,
                    updated_at = timezone('utc'::text, now())
              where p.id = v_producto
+               and p.negocio_id = v_venta.negocio_id
              returning p.stock_actual into v_stock_actual;
 
             if found then
@@ -262,6 +275,43 @@ begin
     );
 end;
 $fn$;
+
+-- ----------------------------------------------------------------------------
+-- Guard de aislamiento: un venta_item no puede apuntar a un producto de otro
+-- negocio. Cubre inserts de la app, sync y llamadas REST directas.
+-- ----------------------------------------------------------------------------
+create or replace function public.fn_venta_item_producto_negocio()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+    v_producto_negocio uuid;
+begin
+    if new.producto_id is null or new.negocio_id is null then
+        return new;
+    end if;
+
+    select p.negocio_id into v_producto_negocio
+      from public.productos p
+     where p.id = new.producto_id;
+
+    -- Producto inexistente: lo rechaza la FK. Producto legacy sin tenant:
+    -- se tolera para no romper filas históricas.
+    if found and v_producto_negocio is not null
+       and v_producto_negocio is distinct from new.negocio_id then
+        raise exception 'producto_ajeno' using errcode = '23514';
+    end if;
+
+    return new;
+end;
+$fn$;
+
+drop trigger if exists trg_venta_item_producto_negocio on public.venta_items;
+create trigger trg_venta_item_producto_negocio
+    before insert or update of producto_id, negocio_id on public.venta_items
+    for each row execute function public.fn_venta_item_producto_negocio();
 
 revoke all on function public.registrar_devolucion(uuid, jsonb, text, text) from public;
 grant execute on function public.registrar_devolucion(uuid, jsonb, text, text) to authenticated;

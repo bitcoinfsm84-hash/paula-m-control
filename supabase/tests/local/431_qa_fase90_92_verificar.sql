@@ -578,6 +578,96 @@ end;
 $t$;
 
 -- ----------------------------------------------------------------------------
+-- 10.b Aislamiento C1: producto de otro negocio
+-- ----------------------------------------------------------------------------
+do $t$
+declare
+    v_venta uuid := 'e0000000-0000-4000-8000-000000000009';
+    v_item_malo uuid := 'f0000000-0000-4000-8000-000000000012';
+    v_json jsonb;
+    v_stock integer;
+begin
+    -- Segundo tenant y producto ajeno (todo dentro de esta transacción).
+    insert into public.negocios (id, nombre_negocio, dueno_id) values (
+        'b0000000-0000-4000-8000-0000000000e3',
+        'QA-E2E-92 Otro negocio',
+        'a0000000-0000-4000-8000-000000000001'
+    );
+    insert into public.productos (
+        id, user_id, negocio_id, nombre, categoria, precio_costo, precio_venta,
+        stock_actual, activo, oculto
+    ) values (
+        'd0000000-0000-4000-8000-000000000099',
+        'a0000000-0000-4000-8000-000000000001',
+        'b0000000-0000-4000-8000-0000000000e3',
+        'QA-E2E-92 Producto ajeno', 'Perfumes', 1000, 2000, 7, true, false
+    );
+
+    insert into public.ventas (
+        id, user_id, negocio_id, creado_por, cliente_id, fecha, total,
+        tipo_pago, frecuencia_cuotas, cantidad_cuotas, estado, notas
+    ) values (
+        v_venta,
+        'a0000000-0000-4000-8000-000000000001',
+        'b0000000-0000-4000-8000-0000000000e2',
+        'a0000000-0000-4000-8000-000000000001',
+        'c0000000-0000-4000-8000-000000000003',
+        now(), 2000, 'contado', 'mensual', 1, 'activa',
+        'QA-E2E-92 aislamiento producto ajeno'
+    );
+
+    -- El trigger normal debe rechazar el item cruzado.
+    begin
+        insert into public.venta_items (
+            id, user_id, negocio_id, venta_id, producto_id, nombre_producto,
+            cantidad, precio_unitario, subtotal
+        ) values (
+            'f0000000-0000-4000-8000-000000000013',
+            'a0000000-0000-4000-8000-000000000001',
+            'b0000000-0000-4000-8000-0000000000e2',
+            v_venta,
+            'd0000000-0000-4000-8000-000000000099',
+            'QA-E2E-92 Producto ajeno', 1, 2000, 2000
+        );
+        raise exception 'El trigger no bloqueó el producto ajeno';
+    exception
+        when sqlstate '23514' then
+            perform pg_temp.ok(true, 'trigger de venta_items rechaza producto ajeno');
+        end;
+
+    -- Fila legacy malformada: se saltea el trigger para probar la defensa de
+    -- la RPC, que también debe rechazarla.
+    perform set_config('session_replication_role', 'replica', true);
+    insert into public.venta_items (
+        id, user_id, negocio_id, venta_id, producto_id, nombre_producto,
+        cantidad, precio_unitario, subtotal
+    ) values (
+        v_item_malo,
+        'a0000000-0000-4000-8000-000000000001',
+        'b0000000-0000-4000-8000-0000000000e2',
+        v_venta,
+        'd0000000-0000-4000-8000-000000000099',
+        'QA-E2E-92 Producto ajeno', 1, 2000, 2000
+    );
+    perform set_config('session_replication_role', 'origin', true);
+
+    perform set_config('request.jwt.claims',
+        '{"sub":"a0000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+    v_json := public.registrar_devolucion(
+        v_venta,
+        jsonb_build_array(jsonb_build_object('venta_item_id', v_item_malo, 'cantidad', 1)),
+        'Intento de devolución con producto ajeno', 'qa-c1');
+    perform pg_temp.ok((v_json->>'ok')::boolean is false
+        and v_json->>'motivo' = 'producto_ajeno',
+        'la RPC también rechaza producto de otro negocio');
+
+    select stock_actual into v_stock from public.productos
+     where id = 'd0000000-0000-4000-8000-000000000099';
+    perform pg_temp.ok(v_stock = 7, 'el stock del producto ajeno no cambió');
+end;
+$t$;
+
+-- ----------------------------------------------------------------------------
 -- 11. Resumen y rollback: no quedan mutaciones de esta verificación
 -- ----------------------------------------------------------------------------
 do $t$

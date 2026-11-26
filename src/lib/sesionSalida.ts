@@ -1,5 +1,6 @@
 import { limpiarAccesoActual } from "@/lib/accesoActual";
 import { limpiarAccesoCache } from "@/lib/accesoNube";
+import { limpiarSesionBoveda } from "@/lib/bovedaSesion";
 import { clearActiveUser } from "@/lib/session";
 import {
   cerrarSesion,
@@ -89,6 +90,7 @@ export async function cerrarSesionCompleta(): Promise<void> {
 
   // 3. Estado local y caches de acceso.
   limpiarAccesoActual();
+  limpiarSesionBoveda();
   try {
     await limpiarAccesoCache();
   } catch {

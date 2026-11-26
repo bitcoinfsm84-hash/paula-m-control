@@ -7,9 +7,11 @@ import {
   BOVEDA_TTL_MS,
   claveEstado,
   claveHasPin,
+  esClaveBoveda,
   estadoAlDesbloquear,
   estadoVencido,
   leerHasPinCache,
+  limpiarAlmacenBoveda,
   marcarActividad,
   minutosRestantes,
   parsearEstado,
@@ -30,6 +32,36 @@ const T0 = 1_700_000_000_000;
 test("las claves de storage incluyen el usuario", () => {
   assert.equal(claveEstado("abc"), "pm.boveda.unlocked.abc");
   assert.equal(claveHasPin("abc"), "pm.boveda.hasPin.abc");
+});
+
+test("reconoce y limpia todas las claves de Bóveda sin tocar otras", () => {
+  assert.equal(esClaveBoveda("pm.boveda.unlocked.abc"), true);
+  assert.equal(esClaveBoveda("pm.boveda.hasPin.abc"), true);
+  assert.equal(esClaveBoveda("pm.boveda.credential.abc"), true);
+  assert.equal(esClaveBoveda("pm.sync.ultimo"), false);
+  assert.equal(esClaveBoveda(null), false);
+
+  const datos = new Map<string, string>([
+    ["pm.boveda.unlocked.abc", "{}"],
+    ["pm.boveda.hasPin.abc", "{}"],
+    ["pm.boveda.credential.abc", "cred"],
+    ["pm.sync.ultimo", "1"],
+    ["otra.clave", "x"],
+  ]);
+  const almacen = {
+    get length() {
+      return datos.size;
+    },
+    key(indice: number): string | null {
+      return [...datos.keys()][indice] ?? null;
+    },
+    removeItem(clave: string): void {
+      datos.delete(clave);
+    },
+  };
+
+  assert.equal(limpiarAlmacenBoveda(almacen), 3);
+  assert.deepEqual([...datos.keys()].sort(), ["otra.clave", "pm.sync.ultimo"]);
 });
 
 test("serializa y reconstruye el estado", () => {

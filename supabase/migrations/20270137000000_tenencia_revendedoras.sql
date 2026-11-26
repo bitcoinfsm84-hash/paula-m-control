@@ -113,6 +113,17 @@ begin
         return new;
     end if;
 
+    -- Defensa extra: un item mal formado no debe crear tenencia apuntando a
+    -- un producto de otro negocio (el trigger de venta_items lo bloquea antes).
+    if not exists (
+        select 1
+          from public.productos p
+         where p.id = new.producto_id
+           and p.negocio_id = v_negocio
+    ) then
+        return new;
+    end if;
+
     insert into public.tenencia_movimientos (
         negocio_id, producto_id, revendedor_id, tipo, cantidad,
         venta_id, venta_item_id, creado_por, nota

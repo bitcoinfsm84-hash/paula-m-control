@@ -43,6 +43,7 @@ const MOTIVOS: Record<string, string> = {
   item_duplicado: "Hay items repetidos en la devolución.",
   cantidad: "Las cantidades tienen que ser mayores a 0.",
   item_no_existe: "Uno de los items ya no pertenece a la venta.",
+  producto_ajeno: "Uno de los productos no pertenece a este negocio.",
   cantidad_excedida: "Estás devolviendo más unidades de las vendidas.",
   plan_invalido: "No pudimos validar la venta.",
 };

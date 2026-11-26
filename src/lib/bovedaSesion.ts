@@ -42,6 +42,53 @@ export function claveHasPin(usuarioId: string): string {
   return `pm.boveda.hasPin.${usuarioId}`;
 }
 
+/** Prefijo de TODAS las claves locales de la Bóveda (sesión, PIN y biometría). */
+export const PREFIJO_CLAVES_BOVEDA = "pm.boveda.";
+
+/** Almacén mínimo compatible con `sessionStorage`/`localStorage`. */
+export interface AlmacenClaves {
+  readonly length: number;
+  key(indice: number): string | null;
+  removeItem(clave: string): void;
+}
+
+export function esClaveBoveda(clave: string | null | undefined): boolean {
+  return typeof clave === "string" && clave.startsWith(PREFIJO_CLAVES_BOVEDA);
+}
+
+/**
+ * Borra todas las claves `pm.boveda.*` de un almacén y devuelve cuántas quitó.
+ * Es puro respecto de React y testeable con un almacén falso.
+ */
+export function limpiarAlmacenBoveda(almacen: AlmacenClaves): number {
+  const claves: string[] = [];
+  for (let indice = 0; indice < almacen.length; indice += 1) {
+    const clave = almacen.key(indice);
+    if (esClaveBoveda(clave) && clave) claves.push(clave);
+  }
+  for (const clave of claves) almacen.removeItem(clave);
+  return claves.length;
+}
+
+/**
+ * Limpieza de cierre de sesión: borra la sesión desbloqueada, el cache de
+ * `hasPin` y la credencial WebAuthn local. No toca la base Dexie ni la sesión
+ * de Supabase (eso lo hace `cerrarSesionCompleta`).
+ */
+export function limpiarSesionBoveda(): void {
+  if (typeof window === "undefined") return;
+  try {
+    limpiarAlmacenBoveda(window.sessionStorage);
+  } catch {
+    /* storage bloqueado */
+  }
+  try {
+    limpiarAlmacenBoveda(window.localStorage);
+  } catch {
+    /* storage bloqueado */
+  }
+}
+
 /** Serializa sin tolerar valores inválidos. */
 export function serializarEstado(estado: EstadoBoveda): string {
   return JSON.stringify({ at: estado.at, last: estado.last });
