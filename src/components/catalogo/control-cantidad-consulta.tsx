@@ -61,21 +61,18 @@ export function ControlCantidadConsulta({
   return (
     <div
       data-control-cantidad="control"
-      className={cn("flex items-stretch gap-1", compacto ? "min-h-[36px]" : "min-h-[44px]", className)}
+      className={cn("flex items-stretch gap-1", compacto ? "min-h-[32px]" : "min-h-[44px]", className)}
     >
       <button
         type="button"
         onClick={() => onRestar(producto)}
         aria-label={`Restar una unidad de ${producto.nombre}`}
         title="Restar una unidad"
-        className="focus-ring inline-flex w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-2 transition hover:border-line-strong hover:bg-surface-2"
+        className="focus-ring inline-flex w-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-2 transition hover:border-line-strong hover:bg-surface-2"
       >
         <Minus aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
       </button>
-      <span className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-md border border-line bg-surface-2/60 px-1 text-center">
-        <span className="text-[9px] font-medium leading-tight text-ink-3">
-          En la consulta
-        </span>
+      <span className="flex min-w-0 items-center justify-center rounded-md border border-line bg-surface-2/60 px-1.5 text-center">
         <span
           className="tabular text-[11px] font-bold leading-tight text-ink"
           aria-live="polite"
@@ -94,7 +91,7 @@ export function ControlCantidadConsulta({
             : `${producto.nombre} alcanzó el stock disponible`
         }
         title={estado.puedeSumar ? "Sumar una unidad" : "Sin más stock"}
-        className="focus-ring inline-flex w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-2 transition hover:border-line-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
+        className="focus-ring inline-flex w-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-2 transition hover:border-line-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
       >
         <Plus aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
       </button>

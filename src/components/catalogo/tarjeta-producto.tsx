@@ -173,15 +173,13 @@ export function TarjetaProducto({
           </button>
         ) : null}
 
-        {/* Insignia de ocasión: ícono flotante esquina inferior izquierda */}
+        {/* Ícono de regalo sutil en blanco sobre foto */}
         {insigniaOcasion ? (
-          <span
-            className="absolute bottom-2 left-2 z-20 flex h-11 min-w-11 items-center justify-center rounded-full bg-white/85 backdrop-blur-sm border border-gray-100 shadow-sm p-1.5 text-ink transition-transform duration-150 active:scale-[0.98]"
-            aria-label={insigniaOcasion.etiqueta}
-            title={insigniaOcasion.etiqueta}
-          >
-            <Gift aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
-          </span>
+          <Gift
+            aria-hidden="true"
+            className="absolute bottom-2.5 left-2.5 z-20 h-5 w-5 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]"
+            strokeWidth={2}
+          />
         ) : null}
 
         {/* Botón de cantidad: si hay producto en consulta, muestra stepper; si no, botón de agregar */}
