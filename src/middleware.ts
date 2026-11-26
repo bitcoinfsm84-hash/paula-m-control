@@ -131,8 +131,10 @@ function hayCookieDeSesion(request: NextRequest): boolean {
  * Si Supabase Auth está lento, el middleware no puede quedarse esperando hasta
  * que Vercel lo mate con `MIDDLEWARE_INVOCATION_TIMEOUT`. Con cookie presente,
  * dejamos pasar la navegación y AuthGate (con su propio timeout) + RLS deciden.
+ *
+ * Ajustado a 4s para tolerar demoras cortas de Supabase sin redirecciones falsas.
  */
-const TIMEOUT_VALIDACION_SESION_MS = 2_000;
+const TIMEOUT_VALIDACION_SESION_MS = 4_000;
 
 /**
  * Valida la firma de la sesión contra Supabase, no solo la existencia de una

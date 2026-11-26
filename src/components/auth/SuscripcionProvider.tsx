@@ -19,9 +19,10 @@ import {
   subscribeSuscripcion,
 } from "@/lib/suscripcionActual";
 import {
-  consultarMiSuscripcion,
+  consultarMiSuscripcion as consultarMiSuscripcionNube,
   guardarSuscripcionCache,
   leerSuscripcionCache,
+  limpiarCacheMiSuscripcion,
 } from "@/lib/suscripcionNube";
 
 /**
@@ -130,7 +131,7 @@ export function SuscripcionProvider({
   }, []);
 
   const consultar = React.useCallback(async () => {
-    const resultado = await consultarMiSuscripcion();
+    const resultado = await consultarMiSuscripcionNube();
 
     if (resultado.ok && resultado.suscripcion) {
       aplicar(resultado.suscripcion);

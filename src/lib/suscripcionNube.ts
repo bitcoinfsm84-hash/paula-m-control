@@ -130,8 +130,17 @@ function esFuncionInexistente(error: {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Cache local de la suscripción                                              */
+/* Cache local de la suscripción (ligero, TTL corto)                          */
 /* -------------------------------------------------------------------------- */
+
+// TTL corto para permitir reinicios rápidos pero evitar picos de traffic
+const CACHE_TTL_MS = 2_000;
+
+// Estado de caché del último resultado (solo lectura, no thread-safe pero sirve)
+let cacheMiSuscripcion: {
+  timestamp: number;
+  resultado: ResultadoMiSuscripcion;
+} | null = null;
 
 export async function leerSuscripcionCache(): Promise<Suscripcion | null> {
   try {
@@ -248,6 +257,11 @@ function parseSuscripcion(valor: unknown): Suscripcion | null {
 
 /** Lee la suscripción del negocio de la persona logueada. */
 export async function consultarMiSuscripcion(): Promise<ResultadoMiSuscripcion> {
+  // Caché liviano con TTL corto para evitar llamadas repetidas
+  if (cacheMiSuscripcion && Date.now() - cacheMiSuscripcion.timestamp < CACHE_TTL_MS) {
+    return cacheMiSuscripcion.resultado;
+  }
+
   const cliente = getSupabaseClient();
   if (!cliente) {
     return { ok: false, motivo: "sin_sql", error: "Supabase no configurado." };
@@ -256,6 +270,21 @@ export async function consultarMiSuscripcion(): Promise<ResultadoMiSuscripcion> 
   const usuarioId = await usuarioActual();
   if (!usuarioId) return { ok: false, motivo: "sin_sesion" };
 
+  // Intento principal
+  let resultado = await hacerConsultaMiSuscripcion(cliente);
+
+  // Reintento único con backoff suave si falla por red/transitorio
+  if (!resultado.ok && !resultado.motivo) {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    resultado = await hacerConsultaMiSuscripcion(cliente);
+  }
+
+  // Actualizar caché
+  cacheMiSuscripcion = { timestamp: Date.now(), resultado };
+  return resultado;
+}
+
+async function hacerConsultaMiSuscripcion(cliente: NonNullable<ReturnType<typeof getSupabaseClient>>): Promise<ResultadoMiSuscripcion> {
   try {
     const { data, error } = await cliente.rpc("mi_suscripcion");
 
@@ -294,6 +323,11 @@ export async function consultarMiSuscripcion(): Promise<ResultadoMiSuscripcion> 
   }
 }
 
+/** Limpia el cache (útil para tests o logout). */
+export function limpiarCacheMiSuscripcion(): void {
+  cacheMiSuscripcion = null;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Superadmin: negocios, saldo y planes                                       */
 /* -------------------------------------------------------------------------- */
@@ -313,11 +347,8 @@ export interface NegocioAdmin {
   plan: PlanSuscripcion | null;
   suscripcion: {
     esLifetime: boolean;
-    /** Fase A: cuándo se otorgó la licencia Founder (null si no aplica). */
     lifetimeOtorgadoEn: string | null;
-    /** Fase A: motivo que dejó el superadmin al otorgarla. */
     lifetimeMotivo: string | null;
-    /** Fase A: sin tope de equipo (Founder). */
     limitesIlimitados: boolean;
     estado: EstadoSuscripcion;
     estadoEfectivo: EstadoSuscripcion;
@@ -329,13 +360,6 @@ export interface NegocioAdmin {
     motivo: MotivoBloqueo;
   };
   uso: UsoSuscripcion;
-}
-
-export interface ResultadoNegociosAdmin {
-  ok: boolean;
-  negocios: NegocioAdmin[];
-  motivo?: string;
-  error?: string;
 }
 
 function parseNegocioAdmin(valor: unknown): NegocioAdmin | null {
@@ -394,7 +418,13 @@ function parseNegocioAdmin(valor: unknown): NegocioAdmin | null {
   };
 }
 
-/** Todos los negocios con dueño, plan, suscripción y uso (solo superadmin). */
+export interface ResultadoNegociosAdmin {
+  ok: boolean;
+  negocios: NegocioAdmin[];
+  motivo?: string;
+  error?: string;
+}
+
 export async function listarNegociosAdmin(): Promise<ResultadoNegociosAdmin> {
   const cliente = getSupabaseClient();
   if (!cliente) {

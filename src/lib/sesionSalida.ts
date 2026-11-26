@@ -6,6 +6,7 @@ import {
   type ResultadoBorradoLocal,
 } from "@/lib/limpiezaLocal";
 import { clearActiveUser } from "@/lib/session";
+import { limpiarCacheMiSuscripcion } from "@/lib/suscripcionNube";
 import {
   cerrarSesion,
   getSupabaseClient,
@@ -110,6 +111,9 @@ export async function cerrarSesionCompleta(
     /* localStorage bloqueado */
   }
   limpiarClavesDeSincronizacion();
+
+  // 3b. Cache de suscripción (evita datos viejos al volver)
+  limpiarCacheMiSuscripcion();
 
   // 4. Recarga completa: la PWA/middleware no pueden reusar la sesión vieja.
   if (typeof window !== "undefined") {

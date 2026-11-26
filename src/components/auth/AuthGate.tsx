@@ -43,7 +43,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     };
 
     (async () => {
-      const usuario = await getSupabaseUserConTiempo(6000);
+      const usuario = await getSupabaseUserConTiempo(15000);
       if (cancelado) return;
 
       if (usuario) {
