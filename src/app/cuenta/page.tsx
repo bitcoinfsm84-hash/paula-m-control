@@ -354,8 +354,8 @@ export default function CuentaPage() {
             <p className="text-sm font-medium text-ink">Tema de la libreta</p>
             <ThemeColorPicker />
             <p className="text-xs text-ink-2">
-              Cinco estilos: Libreta, Noir, Tinta, Rosé y Bosque. Cada uno tiene
-              su versión clara y oscura.
+              Quince paletas en tres familias: clásicas, vivaces y gradiente.
+              Cada una tiene su versión Día y Noche, con contraste verificado.
             </p>
           </div>
         </div>

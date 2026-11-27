@@ -232,7 +232,7 @@ export function ManualOperativo() {
           className="mx-auto h-5 w-5 text-ink-3 print:hidden"
         />
         <p className="mt-2 text-xs leading-relaxed text-ink-3">
-          Este manual se adapta al tema Día/Noche y a las cinco paletas de la
+          Este manual se adapta al tema Día/Noche y a las paletas de la
           libreta. Si lo imprimís, se ocultan los filtros y queda sólo el
           contenido.
         </p>

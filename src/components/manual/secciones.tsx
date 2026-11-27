@@ -27,7 +27,7 @@ import {
  *
  * Todo sale de los tokens de `globals.css` (`--surface`, `--ink`, `--line`,
  * `--accent`, `--amber`): no hay colores nuevos ni estilos globales, así el
- * manual hereda Día/Noche y las cinco paletas sin tocar el CSS de la app.
+ * manual hereda Día/Noche y todas las paletas sin tocar el CSS de la app.
  */
 
 /* -------------------------------------------------------------------------- */

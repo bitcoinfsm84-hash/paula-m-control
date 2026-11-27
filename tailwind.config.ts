@@ -62,8 +62,12 @@ const config: Config = {
           foreground: v("surface"),
         },
         secondary: {
-          DEFAULT: v("surface-2"),
-          foreground: v("ink"),
+          /* Fase E1: paleta secundaria real (antes apuntaba a surface-2).
+             Triada equivalente a la del acento: relleno, suave y texto AA. */
+          DEFAULT: v("secondary"),
+          soft: v("secondary-soft"),
+          ink: v("secondary-ink"),
+          foreground: v("secondary-ink"),
         },
         muted: {
           DEFAULT: v("surface-2"),

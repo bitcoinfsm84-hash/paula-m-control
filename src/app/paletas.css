@@ -1,0 +1,786 @@
+/*
+ * paletas.css — GENERADO, no editar a mano.
+ *
+ * Fuente: src/lib/paletas.ts
+ * Regenerar: npm run paletas:css
+ *
+ * Cada paleta define Día (`:root[data-tema="x"]`) y Noche
+ * (`:root.dark[data-tema="x"]`). Los valores de texto ya vienen ajustados
+ * para cumplir AA contra paper, surface y surface-2 (>= 4.6 ink/ink-3/accent,
+ * >= 6.0 ink-2, >= 7.0 accent-ink). El test tests/paletasContraste.test.ts
+ * verifica el contraste y que este archivo coincida con el generador.
+ */
+
+/* Libreta — Día */
+:root[data-tema="libreta"] {
+  --paper: 244 241 233;
+  --surface: 252 250 245;
+  --surface-2: 240 236 225;
+  --ink: 25 23 18;
+  --ink-2: 87 83 74;
+  --ink-3: 109 104 93;
+  --line: 213 210 203;
+  --line-strong: 191 189 181;
+  --accent: 12 92 70;
+  --accent-ink: 8 64 47;
+  --accent-soft: 228 234 228;
+  --secondary: 92 127 112;
+  --secondary-soft: 233 235 229;
+  --secondary-ink: 79 109 96;
+  --amber: 151 89 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 5 4 3;
+  --glass-hi-color: 254 254 253;
+  --neu-hi: 254 253 252;
+  --neu-lo: 8 7 5;
+}
+
+/* Libreta — Noche */
+:root.dark[data-tema="libreta"] {
+  --paper: 18 17 13;
+  --surface: 25 24 18;
+  --surface-2: 32 30 23;
+  --ink: 243 239 227;
+  --ink-2: 180 173 156;
+  --ink-3: 140 134 120;
+  --line: 63 61 56;
+  --line-strong: 85 84 77;
+  --accent: 111 195 160;
+  --accent-ink: 168 224 198;
+  --accent-soft: 42 58 46;
+  --secondary: 92 127 112;
+  --secondary-soft: 37 43 35;
+  --secondary-ink: 125 153 141;
+  --amber: 224 166 75;
+  --danger: 228 133 122;
+  --success: 111 195 160;
+  --shadow-ink: 18 31 26;
+  --glass-hi-color: 212 237 227;
+  --neu-hi: 223 242 234;
+  --neu-lo: 8 8 6;
+}
+
+/* Noir — Día */
+:root[data-tema="noir"] {
+  --paper: 239 237 231;
+  --surface: 250 248 243;
+  --surface-2: 230 226 216;
+  --ink: 20 19 18;
+  --ink-2: 78 73 64;
+  --ink-3: 103 97 86;
+  --line: 208 206 201;
+  --line-strong: 186 185 180;
+  --accent: 124 95 42;
+  --accent-ink: 89 67 26;
+  --accent-soft: 237 233 223;
+  --secondary: 169 139 74;
+  --secondary-soft: 240 235 223;
+  --secondary-ink: 115 95 50;
+  --amber: 142 84 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 4 3 3;
+  --glass-hi-color: 254 253 252;
+  --neu-hi: 253 253 251;
+  --neu-lo: 6 6 5;
+}
+
+/* Noir — Noche */
+:root.dark[data-tema="noir"] {
+  --paper: 11 11 12;
+  --surface: 21 21 23;
+  --surface-2: 30 30 33;
+  --ink: 244 241 232;
+  --ink-2: 188 183 170;
+  --ink-3: 140 135 123;
+  --line: 58 57 56;
+  --line-strong: 81 80 78;
+  --accent: 212 175 55;
+  --accent-ink: 240 218 140;
+  --accent-soft: 59 52 29;
+  --secondary: 169 139 74;
+  --secondary-soft: 48 42 32;
+  --secondary-ink: 172 144 81;
+  --amber: 224 166 75;
+  --danger: 228 133 122;
+  --success: 111 195 160;
+  --shadow-ink: 34 28 9;
+  --glass-hi-color: 242 231 195;
+  --neu-hi: 246 237 211;
+  --neu-lo: 5 5 5;
+}
+
+/* Tinta — Día */
+:root[data-tema="tinta"] {
+  --paper: 232 238 242;
+  --surface: 247 250 252;
+  --surface-2: 221 231 239;
+  --ink: 20 32 46;
+  --ink-2: 63 78 94;
+  --ink-3: 90 102 115;
+  --line: 202 209 215;
+  --line-strong: 181 189 195;
+  --accent: 30 78 121;
+  --accent-ink: 22 57 89;
+  --accent-soft: 225 233 239;
+  --secondary: 90 127 160;
+  --secondary-soft: 228 235 241;
+  --secondary-ink: 74 104 131;
+  --amber: 148 87 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 4 6 8;
+  --glass-hi-color: 253 254 254;
+  --neu-hi: 252 253 254;
+  --neu-lo: 6 10 14;
+}
+
+/* Tinta — Noche */
+:root.dark[data-tema="tinta"] {
+  --paper: 11 18 25;
+  --surface: 17 27 36;
+  --surface-2: 23 37 47;
+  --ink: 230 238 245;
+  --ink-2: 176 195 211;
+  --ink-3: 132 151 168;
+  --line: 55 62 69;
+  --line-strong: 77 84 91;
+  --accent: 127 180 217;
+  --accent-ink: 196 224 240;
+  --accent-soft: 39 58 72;
+  --secondary: 90 127 160;
+  --secondary-soft: 30 45 58;
+  --secondary-ink: 123 153 179;
+  --amber: 224 166 75;
+  --danger: 228 133 122;
+  --success: 111 195 160;
+  --shadow-ink: 20 29 35;
+  --glass-hi-color: 217 233 244;
+  --neu-hi: 227 239 247;
+  --neu-lo: 5 8 11;
+}
+
+/* Rosé — Día */
+:root[data-tema="rose"] {
+  --paper: 248 239 238;
+  --surface: 255 251 250;
+  --surface-2: 243 227 229;
+  --ink: 58 36 40;
+  --ink-2: 98 70 76;
+  --ink-3: 120 95 99;
+  --line: 221 211 210;
+  --line-strong: 202 190 190;
+  --accent: 160 75 91;
+  --accent-ink: 123 52 67;
+  --accent-soft: 246 233 234;
+  --secondary: 192 126 138;
+  --secondary-soft: 247 236 237;
+  --secondary-ink: 134 88 97;
+  --amber: 148 87 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 10 6 7;
+  --glass-hi-color: 255 254 254;
+  --neu-hi: 255 254 253;
+  --neu-lo: 17 11 12;
+}
+
+/* Rosé — Noche */
+:root.dark[data-tema="rose"] {
+  --paper: 27 17 19;
+  --surface: 36 22 25;
+  --surface-2: 46 28 32;
+  --ink: 247 233 235;
+  --ink-2: 214 176 184;
+  --ink-3: 167 129 137;
+  --line: 71 60 62;
+  --line-strong: 93 82 84;
+  --accent: 232 160 172;
+  --accent-ink: 248 205 212;
+  --accent-soft: 75 50 54;
+  --secondary: 192 126 138;
+  --secondary-soft: 64 41 45;
+  --secondary-ink: 197 136 147;
+  --amber: 224 166 75;
+  --danger: 228 133 122;
+  --success: 111 195 160;
+  --shadow-ink: 37 26 28;
+  --glass-hi-color: 248 227 230;
+  --neu-hi: 250 234 237;
+  --neu-lo: 12 8 9;
+}
+
+/* Bosque — Día */
+:root[data-tema="bosque"] {
+  --paper: 240 238 227;
+  --surface: 250 248 240;
+  --surface-2: 232 229 214;
+  --ink: 36 37 26;
+  --ink-2: 75 79 59;
+  --ink-3: 99 102 84;
+  --line: 211 210 199;
+  --line-strong: 191 190 179;
+  --accent: 91 107 47;
+  --accent-ink: 65 79 31;
+  --accent-soft: 234 234 221;
+  --secondary: 138 149 87;
+  --secondary-soft: 237 236 222;
+  --secondary-ink: 97 104 61;
+  --amber: 145 86 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 6 7 5;
+  --glass-hi-color: 254 253 252;
+  --neu-hi: 253 253 250;
+  --neu-lo: 11 11 8;
+}
+
+/* Bosque — Noche */
+:root.dark[data-tema="bosque"] {
+  --paper: 18 21 15;
+  --surface: 28 32 22;
+  --surface-2: 37 43 30;
+  --ink: 237 239 226;
+  --ink-2: 185 198 166;
+  --ink-3: 140 153 121;
+  --line: 62 65 57;
+  --line-strong: 84 86 78;
+  --accent: 181 199 122;
+  --accent-ink: 217 231 170;
+  --accent-soft: 59 65 42;
+  --secondary: 138 149 87;
+  --secondary-soft: 48 53 34;
+  --secondary-ink: 152 162 107;
+  --amber: 224 166 75;
+  --danger: 228 133 122;
+  --success: 111 195 160;
+  --shadow-ink: 29 32 20;
+  --glass-hi-color: 233 238 215;
+  --neu-hi: 239 243 226;
+  --neu-lo: 8 9 7;
+}
+
+/* Pizarra — Día */
+:root[data-tema="pizarra"] {
+  --paper: 197 186 196;
+  --surface: 231 226 230;
+  --surface-2: 187 177 186;
+  --ink: 25 29 35;
+  --ink-2: 50 50 56;
+  --ink-3: 68 67 73;
+  --line: 173 164 173;
+  --line-strong: 156 148 157;
+  --accent: 54 69 76;
+  --accent-ink: 31 40 44;
+  --accent-soft: 213 210 215;
+  --secondary: 123 145 156;
+  --secondary-soft: 218 216 221;
+  --secondary-ink: 59 70 75;
+  --amber: 99 58 4;
+  --danger: 128 35 26;
+  --success: 10 79 60;
+  --shadow-ink: 5 5 6;
+  --glass-hi-color: 250 249 250;
+  --neu-hi: 247 245 246;
+  --neu-lo: 8 9 11;
+}
+
+/* Pizarra — Noche */
+:root.dark[data-tema="pizarra"] {
+  --paper: 14 16 19;
+  --surface: 31 33 36;
+  --surface-2: 45 47 50;
+  --ink: 249 248 249;
+  --ink-2: 202 202 203;
+  --ink-3: 164 165 166;
+  --line: 61 62 65;
+  --line-strong: 85 86 88;
+  --accent: 137 155 162;
+  --accent-ink: 178 189 194;
+  --accent-soft: 42 45 49;
+  --secondary: 123 145 156;
+  --secondary-soft: 48 53 58;
+  --secondary-ink: 144 163 172;
+  --amber: 224 166 75;
+  --danger: 228 133 122;
+  --success: 111 195 160;
+  --shadow-ink: 22 25 26;
+  --glass-hi-color: 220 225 227;
+  --neu-hi: 229 233 235;
+  --neu-lo: 6 7 9;
+}
+
+/* Cobalto — Día */
+:root[data-tema="cobalto"] {
+  --paper: 240 247 255;
+  --surface: 249 252 255;
+  --surface-2: 226 234 243;
+  --ink: 11 31 59;
+  --ink-2: 57 74 98;
+  --ink-3: 89 105 125;
+  --line: 208 217 228;
+  --line-strong: 185 195 208;
+  --accent: 35 93 221;
+  --accent-ink: 26 69 165;
+  --accent-soft: 228 236 252;
+  --secondary: 96 165 250;
+  --secondary-soft: 231 242 254;
+  --secondary-ink: 60 102 155;
+  --amber: 151 89 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 2 6 11;
+  --glass-hi-color: 254 254 255;
+  --neu-hi: 253 254 255;
+  --neu-lo: 3 9 18;
+}
+
+/* Cobalto — Noche */
+:root.dark[data-tema="cobalto"] {
+  --paper: 6 17 32;
+  --surface: 23 34 48;
+  --surface-2: 38 48 61;
+  --ink: 254 254 255;
+  --ink-2: 204 207 210;
+  --ink-3: 164 169 175;
+  --line: 56 64 77;
+  --line-strong: 80 88 99;
+  --accent: 111 152 242;
+  --accent-ink: 163 189 247;
+  --accent-soft: 32 46 67;
+  --secondary: 96 165 250;
+  --secondary-soft: 36 58 84;
+  --secondary-ink: 99 167 250;
+  --amber: 224 166 75;
+  --danger: 228 133 122;
+  --success: 111 195 160;
+  --shadow-ink: 18 24 39;
+  --glass-hi-color: 212 224 251;
+  --neu-hi: 223 232 252;
+  --neu-lo: 3 8 14;
+}
+
+/* Lavanda — Día */
+:root[data-tema="lavanda"] {
+  --paper: 247 248 255;
+  --surface: 252 252 255;
+  --surface-2: 233 234 242;
+  --ink: 13 11 45;
+  --ink-2: 60 58 87;
+  --ink-3: 97 96 121;
+  --line: 214 215 226;
+  --line-strong: 191 191 205;
+  --accent: 89 74 250;
+  --accent-ink: 66 54 184;
+  --accent-soft: 236 234 255;
+  --secondary: 167 139 250;
+  --secondary-soft: 242 238 254;
+  --secondary-ink: 110 92 165;
+  --amber: 151 89 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 2 2 8;
+  --glass-hi-color: 254 254 255;
+  --neu-hi: 254 254 255;
+  --neu-lo: 4 3 14;
+}
+
+/* Lavanda — Noche */
+:root.dark[data-tema="lavanda"] {
+  --paper: 7 6 25;
+  --surface: 24 23 41;
+  --surface-2: 39 38 55;
+  --ink: 254 254 255;
+  --ink-2: 205 205 209;
+  --ink-3: 165 165 172;
+  --line: 56 56 71;
+  --line-strong: 81 80 94;
+  --accent: 140 129 255;
+  --accent-ink: 176 169 255;
+  --accent-soft: 36 34 62;
+  --secondary: 167 139 250;
+  --secondary-soft: 50 44 79;
+  --secondary-ink: 167 139 250;
+  --amber: 224 166 75;
+  --danger: 228 133 122;
+  --success: 111 195 160;
+  --shadow-ink: 22 21 41;
+  --glass-hi-color: 221 217 255;
+  --neu-hi: 230 227 255;
+  --neu-lo: 3 3 11;
+}
+
+/* Amatista — Día */
+:root[data-tema="violeta"] {
+  --paper: 250 249 255;
+  --surface: 253 252 255;
+  --surface-2: 240 236 251;
+  --ink: 87 32 175;
+  --ink-2: 106 65 169;
+  --ink-3: 121 91 171;
+  --line: 227 219 244;
+  --line-strong: 211 197 236;
+  --accent: 120 79 212;
+  --accent-ink: 89 59 157;
+  --accent-soft: 240 235 251;
+  --secondary: 199 179 255;
+  --secondary-soft: 247 243 255;
+  --secondary-ink: 111 100 143;
+  --amber: 154 91 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 16 6 32;
+  --glass-hi-color: 255 254 255;
+  --neu-hi: 254 254 255;
+  --neu-lo: 26 10 53;
+}
+
+/* Amatista — Noche */
+:root.dark[data-tema="violeta"] {
+  --paper: 50 18 100;
+  --surface: 64 35 111;
+  --surface-2: 77 49 120;
+  --ink: 255 254 255;
+  --ink-2: 214 207 224;
+  --ink-3: 181 169 199;
+  --line: 91 65 131;
+  --line-strong: 112 89 147;
+  --accent: 188 160 250;
+  --accent-ink: 220 206 252;
+  --accent-soft: 76 48 125;
+  --secondary: 199 179 255;
+  --secondary-soft: 88 61 137;
+  --secondary-ink: 199 179 255;
+  --amber: 224 166 75;
+  --danger: 232 153 143;
+  --success: 111 195 160;
+  --shadow-ink: 30 26 40;
+  --glass-hi-color: 235 227 254;
+  --neu-hi: 240 234 254;
+  --neu-lo: 23 8 45;
+}
+
+/* Durazno — Día */
+:root[data-tema="durazno"] {
+  --paper: 255 248 239;
+  --surface: 255 252 248;
+  --surface-2: 242 235 227;
+  --ink: 31 29 43;
+  --ink-2: 76 73 82;
+  --ink-3: 108 104 109;
+  --line: 224 217 212;
+  --line-strong: 201 195 192;
+  --accent: 168 81 0;
+  --accent-ink: 122 59 0;
+  --accent-soft: 246 235 223;
+  --secondary: 255 169 77;
+  --secondary-soft: 255 242 227;
+  --secondary-ink: 143 95 43;
+  --amber: 151 89 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 6 5 8;
+  --glass-hi-color: 255 254 253;
+  --neu-hi: 255 254 253;
+  --neu-lo: 9 9 13;
+}
+
+/* Durazno — Noche */
+:root.dark[data-tema="durazno"] {
+  --paper: 17 16 24;
+  --surface: 34 33 40;
+  --surface-2: 48 47 54;
+  --ink: 255 254 253;
+  --ink-2: 207 207 207;
+  --ink-3: 169 168 171;
+  --line: 65 64 70;
+  --line-strong: 88 87 93;
+  --accent: 255 122 0;
+  --accent-ink: 255 173 97;
+  --accent-soft: 65 45 34;
+  --secondary: 255 169 77;
+  --secondary-soft: 74 57 47;
+  --secondary-ink: 255 169 77;
+  --amber: 224 166 75;
+  --danger: 228 133 122;
+  --success: 111 195 160;
+  --shadow-ink: 41 20 0;
+  --glass-hi-color: 255 215 179;
+  --neu-hi: 255 226 199;
+  --neu-lo: 8 7 11;
+}
+
+/* Fucsia — Día */
+:root[data-tema="fucsia"] {
+  --paper: 255 249 251;
+  --surface: 255 252 253;
+  --surface-2: 246 235 240;
+  --ink: 109 13 63;
+  --ink-2: 138 60 101;
+  --ink-3: 146 88 118;
+  --line: 235 216 225;
+  --line-strong: 220 192 206;
+  --accent: 184 56 119;
+  --accent-ink: 137 42 89;
+  --accent-soft: 250 238 244;
+  --secondary: 249 168 212;
+  --secondary-soft: 254 242 248;
+  --secondary-ink: 134 91 114;
+  --amber: 154 91 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 20 2 11;
+  --glass-hi-color: 255 254 255;
+  --neu-hi: 255 254 254;
+  --neu-lo: 33 4 19;
+}
+
+/* Fucsia — Noche */
+:root.dark[data-tema="fucsia"] {
+  --paper: 60 7 35;
+  --surface: 74 24 50;
+  --surface-2: 85 39 63;
+  --ink: 255 254 255;
+  --ink-2: 216 205 211;
+  --ink-3: 185 165 175;
+  --line: 99 56 79;
+  --line-strong: 119 81 101;
+  --accent: 241 120 180;
+  --accent-ink: 247 178 212;
+  --accent-soft: 91 34 63;
+  --secondary: 249 168 212;
+  --secondary-soft: 106 50 79;
+  --secondary-ink: 249 168 212;
+  --amber: 224 166 75;
+  --danger: 229 135 125;
+  --success: 111 195 160;
+  --shadow-ink: 39 19 29;
+  --glass-hi-color: 251 215 233;
+  --neu-hi: 252 225 239;
+  --neu-lo: 27 3 16;
+}
+
+/* Turquesa — Día */
+:root[data-tema="turquesa"] {
+  --paper: 248 255 254;
+  --surface: 252 255 255;
+  --surface-2: 234 243 242;
+  --ink: 11 61 59;
+  --ink-2: 57 98 96;
+  --ink-3: 83 113 111;
+  --line: 215 228 227;
+  --line-strong: 191 208 207;
+  --accent: 13 121 110;
+  --accent-ink: 10 88 80;
+  --accent-soft: 235 246 245;
+  --secondary: 153 246 228;
+  --secondary-soft: 240 254 252;
+  --secondary-ink: 70 113 105;
+  --amber: 154 91 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 2 11 11;
+  --glass-hi-color: 254 255 255;
+  --neu-hi: 254 255 255;
+  --neu-lo: 3 18 18;
+}
+
+/* Turquesa — Noche */
+:root.dark[data-tema="turquesa"] {
+  --paper: 6 34 32;
+  --surface: 23 49 48;
+  --surface-2: 38 62 61;
+  --ink: 254 255 255;
+  --ink-2: 205 211 210;
+  --ink-3: 165 175 175;
+  --line: 56 78 77;
+  --line-strong: 80 100 99;
+  --accent: 25 185 168;
+  --accent-ink: 133 218 209;
+  --accent-soft: 23 63 60;
+  --secondary: 153 246 228;
+  --secondary-soft: 46 84 80;
+  --secondary-ink: 153 246 228;
+  --amber: 224 166 75;
+  --danger: 230 143 133;
+  --success: 111 195 160;
+  --shadow-ink: 4 30 27;
+  --glass-hi-color: 186 234 229;
+  --neu-hi: 204 240 236;
+  --neu-lo: 3 15 14;
+}
+
+/* Aurora — Día */
+:root[data-tema="aurora"] {
+  --paper: 251 250 247;
+  --surface: 253 253 252;
+  --surface-2: 237 237 235;
+  --ink: 20 32 51;
+  --ink-2: 66 76 90;
+  --ink-3: 99 106 117;
+  --line: 219 219 220;
+  --line-strong: 196 198 200;
+  --accent: 46 101 192;
+  --accent-ink: 34 75 143;
+  --accent-soft: 232 238 246;
+  --secondary: 167 139 250;
+  --secondary-soft: 243 239 252;
+  --secondary-ink: 110 92 165;
+  --amber: 154 91 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 4 6 9;
+  --glass-hi-color: 255 255 254;
+  --neu-hi: 254 254 254;
+  --neu-lo: 6 10 15;
+  --grad-1: 59 130 246;
+  --grad-2: 96 165 250;
+  --grad-3: 167 139 250;
+  --grad-4: 251 207 232;
+}
+
+/* Aurora — Noche */
+:root.dark[data-tema="aurora"] {
+  --paper: 11 18 28;
+  --surface: 28 34 44;
+  --surface-2: 43 48 58;
+  --ink: 255 255 254;
+  --ink-2: 206 207 209;
+  --ink-3: 167 169 173;
+  --line: 60 65 73;
+  --line-strong: 84 89 96;
+  --accent: 94 153 248;
+  --accent-ink: 157 193 251;
+  --accent-soft: 35 46 64;
+  --secondary: 167 139 250;
+  --secondary-soft: 53 53 81;
+  --secondary-ink: 172 146 250;
+  --amber: 224 166 75;
+  --danger: 228 133 122;
+  --success: 111 195 160;
+  --shadow-ink: 15 24 40;
+  --glass-hi-color: 207 224 253;
+  --neu-hi: 220 233 253;
+  --neu-lo: 5 8 13;
+  --grad-1: 59 130 246;
+  --grad-2: 96 165 250;
+  --grad-3: 167 139 250;
+  --grad-4: 251 207 232;
+}
+
+/* Sunset — Día */
+:root[data-tema="sunset"] {
+  --paper: 255 250 243;
+  --surface: 255 253 250;
+  --surface-2: 242 237 230;
+  --ink: 42 28 18;
+  --ink-2: 85 72 63;
+  --ink-3: 114 104 95;
+  --line: 225 219 212;
+  --line-strong: 204 197 189;
+  --accent: 178 74 14;
+  --accent-ink: 131 54 11;
+  --accent-soft: 247 235 226;
+  --secondary: 251 185 49;
+  --secondary-soft: 255 245 226;
+  --secondary-ink: 136 100 26;
+  --amber: 154 91 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 8 5 3;
+  --glass-hi-color: 255 255 254;
+  --neu-hi: 255 254 253;
+  --neu-lo: 13 8 5;
+  --grad-1: 234 97 19;
+  --grad-2: 248 143 34;
+  --grad-3: 251 185 49;
+  --grad-4: 255 227 179;
+}
+
+/* Sunset — Noche */
+:root.dark[data-tema="sunset"] {
+  --paper: 23 15 10;
+  --surface: 39 32 27;
+  --surface-2: 53 47 42;
+  --ink: 255 255 254;
+  --ink-2: 209 207 205;
+  --ink-3: 172 168 166;
+  --line: 69 63 59;
+  --line-strong: 93 87 83;
+  --accent: 237 122 57;
+  --accent-ink: 244 173 132;
+  --accent-soft: 59 41 30;
+  --secondary: 251 185 49;
+  --secondary-soft: 77 60 31;
+  --secondary-ink: 251 185 49;
+  --amber: 224 166 75;
+  --danger: 228 133 122;
+  --success: 111 195 160;
+  --shadow-ink: 38 20 9;
+  --glass-hi-color: 250 215 196;
+  --neu-hi: 251 226 211;
+  --neu-lo: 10 7 5;
+  --grad-1: 234 97 19;
+  --grad-2: 248 143 34;
+  --grad-3: 251 185 49;
+  --grad-4: 255 227 179;
+}
+
+/* Viola — Día */
+:root[data-tema="viola"] {
+  --paper: 247 251 243;
+  --surface: 252 253 250;
+  --surface-2: 233 238 230;
+  --ink: 20 38 26;
+  --ink-2: 65 81 69;
+  --ink-3: 96 108 98;
+  --line: 215 221 213;
+  --line-strong: 193 200 191;
+  --accent: 33 120 58;
+  --accent-ink: 24 88 42;
+  --accent-soft: 230 240 231;
+  --secondary: 194 221 108;
+  --secondary-soft: 245 249 233;
+  --secondary-ink: 97 110 54;
+  --amber: 154 91 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 4 7 5;
+  --glass-hi-color: 254 255 254;
+  --neu-hi: 254 254 253;
+  --neu-lo: 6 11 8;
+  --grad-1: 109 29 142;
+  --grad-2: 198 77 181;
+  --grad-3: 251 184 110;
+  --grad-4: 255 227 179;
+}
+
+/* Viola — Noche */
+:root.dark[data-tema="viola"] {
+  --paper: 11 21 14;
+  --surface: 28 37 31;
+  --surface-2: 43 51 46;
+  --ink: 254 255 254;
+  --ink-2: 206 208 206;
+  --ink-3: 167 170 168;
+  --line: 60 68 62;
+  --line-strong: 84 91 86;
+  --accent: 48 177 85;
+  --accent-ink: 131 208 153;
+  --accent-soft: 30 51 36;
+  --secondary: 194 221 108;
+  --secondary-soft: 58 70 45;
+  --secondary-ink: 194 221 108;
+  --amber: 224 166 75;
+  --danger: 228 133 122;
+  --success: 111 195 160;
+  --shadow-ink: 8 28 14;
+  --glass-hi-color: 193 232 204;
+  --neu-hi: 209 238 218;
+  --neu-lo: 5 9 6;
+  --grad-1: 109 29 142;
+  --grad-2: 198 77 181;
+  --grad-3: 251 184 110;
+  --grad-4: 255 227 179;
+}
