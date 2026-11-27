@@ -118,9 +118,14 @@ test("resumenCarrito suma unidades y usa el precio vigente (oferta)", () => {
 /* Consulta obligatoria                                                       */
 /* -------------------------------------------------------------------------- */
 
-test("validarConsulta exige mínimo, respeta máximo y limpia control", () => {
-  assert.equal(validarConsulta("").ok, false);
-  assert.equal(validarConsulta("corto").ok, false);
+test("validarConsulta es opcional, respeta máximo y limpia control", () => {
+  // Ahora el texto de consulta es opcional, sin mínimo requerido
+  const vacio = validarConsulta("");
+  assert.equal(vacio.ok, true);
+  if (vacio.ok) {
+    assert.equal(vacio.texto, "");
+  }
+  assert.equal(validarConsulta("corto").ok, true);
   assert.equal(validarConsulta("¿Hacen envíos?").ok, true);
 
   const largo = validarConsulta("x".repeat(501));
@@ -166,7 +171,7 @@ test("mensajeConsultaCatalogo arma saludo, ítems, total, consulta y link", () =
     negocio: { nombre_negocio: "Paula M Control", slug: "paula-m-control" },
     vendedor: { nombre: "Lucía" },
     modalidad: "cuotas",
-    url: "https://app/catalogo/paula-m-control?ref=abc",
+    urlVenta: "https://app/ventas/nueva?items=p-1:2",
   });
 
   assert.match(mensaje, /^¡Hola Lucía!/);
@@ -175,7 +180,7 @@ test("mensajeConsultaCatalogo arma saludo, ítems, total, consulta y link", () =
   assert.match(mensaje, /Modalidad: En cuotas/);
   assert.match(mensaje, /Total en cuotas: \$/);
   assert.match(mensaje, /Mi consulta: «¿Hacen envío a Rosario\?»/);
-  assert.match(mensaje, /Link del catálogo: https:\/\/app\/catalogo/);
+  assert.match(mensaje, /Para cargar la venta:/);
 });
 
 test("sin vendedora saluda al negocio y sin consulta no inventa el bloque", () => {
@@ -189,7 +194,6 @@ test("sin vendedora saluda al negocio y sin consulta no inventa el bloque", () =
 
   assert.match(mensaje, /^¡Hola Paula M Control!/);
   assert.doesNotMatch(mensaje, /Mi consulta/);
-  assert.doesNotMatch(mensaje, /Link del catálogo/);
 });
 
 test("la consulta agrega la referencia interna de la empleada", () => {

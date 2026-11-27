@@ -194,14 +194,12 @@ test("el mensaje de consulta incluye ítems, total, consulta y link de venta", (
     negocio: { nombre_negocio: "Couture Boutique", slug: "couture-boutique" },
     vendedor: { nombre: "Sofía" },
     modalidad: "contado",
-    url: "https://demo.local/catalogo/couture-boutique",
     urlVenta: linkVenta,
   });
 
   assert.ok(mensaje.includes(`2 × ${producto.nombre}`));
   assert.ok(mensaje.includes("Mi consulta:"));
   assert.ok(mensaje.includes("¿Me lo reservás para el sábado?"));
-  assert.ok(mensaje.includes("Link del catálogo:"));
   assert.ok(mensaje.includes("Para cargar la venta:"));
 });
 

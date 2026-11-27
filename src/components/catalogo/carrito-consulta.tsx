@@ -158,11 +158,7 @@ export function CarritoConsulta({
         url,
         urlVenta: linkVenta,
         moneda: negocio.moneda,
-      })}${
-        items.length >= 2
-          ? `\n\nTambién quiero consultar por estos productos como combo (${DESCUENTO_COMBO_SUGERIDO}% sugerido a acordar).`
-          : ""
-      }`
+      })}`
     : "";
   const whatsapp = validacion.ok && destino ? linkWhatsapp(destino.telefono, mensaje) : null;
 
@@ -406,7 +402,7 @@ export function CarritoConsulta({
 
         <div className="space-y-1.5">
           <label htmlFor="consulta-texto" className="text-sm font-medium text-ink-2">
-            Tu consulta <span className="text-danger">*</span>
+            Tu consulta (opcional)
           </label>
           <textarea
             id="consulta-texto"
@@ -419,7 +415,7 @@ export function CarritoConsulta({
           />
           <div className="flex items-center justify-between gap-2 text-xs text-ink-3">
             <span>
-              Mínimo {MIN_CONSULTA} caracteres · máximo {MAX_CONSULTA}
+              Máximo {MAX_CONSULTA} caracteres
             </span>
             <span className="tabular">
               {texto.trim().length}/{MAX_CONSULTA}

@@ -221,7 +221,7 @@ export type ValidacionConsulta =
 /**
  * Valida el texto de la consulta.
  *
- * Obligatorio (mín. 10), máx. 500, sin caracteres de control (se permite salto
+ * Texto opcional (sin mínimo), máx. 500, sin caracteres de control (se permite salto
  * de línea) y sin espacios repetidos al principio/final.
  */
 export function validarConsulta(texto: string | null | undefined): ValidacionConsulta {
@@ -231,12 +231,6 @@ export function validarConsulta(texto: string | null | undefined): ValidacionCon
     .replace(/[ \t]{2,}/g, " ")
     .trim();
 
-  if (crudo.length < MIN_CONSULTA) {
-    return {
-      ok: false,
-      error: `Escribí tu consulta (al menos ${MIN_CONSULTA} caracteres).`,
-    };
-  }
   if (crudo.length > MAX_CONSULTA) {
     return { ok: false, error: `La consulta no puede superar los ${MAX_CONSULTA} caracteres.` };
   }
@@ -256,7 +250,8 @@ export function mensajeConsultaCatalogo(opciones: {
   referenciaInterna?: string | null;
   /** Fase 57: modalidad consultada (contado o plan en cuotas). */
   modalidad?: ModalidadCarrito;
-  url: string;
+  /** Link del catálogo (opcional para no saturar el mensaje). */
+  url?: string | null;
   /** B3: link directo para que la dueña/revendedora cargue la venta. */
   urlVenta?: string | null;
   /** Fase 85: moneda del negocio para los importes del mensaje. */
@@ -309,10 +304,6 @@ export function mensajeConsultaCatalogo(opciones: {
   const interna = String(opciones.referenciaInterna ?? "").trim();
   if (interna) {
     partes.push("", `Link de: ${interna}`);
-  }
-
-  if (url.trim()) {
-    partes.push("", `Link del catálogo: ${url.trim()}`);
   }
 
   const venta = String(opciones.urlVenta ?? "").trim();
