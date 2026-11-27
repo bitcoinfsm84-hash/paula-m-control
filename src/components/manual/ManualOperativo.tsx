@@ -1,222 +1,246 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { BookOpen, Printer, Search, X } from "lucide-react";
+
+import { cn } from "@/lib/utils";
+
 import {
-  BookOpen,
-  ChevronDown,
-  ChevronUp,
-  Download,
-  Search,
-} from "lucide-react";
+  PERFILES,
+  SECCIONES_MANUAL,
+  SUGERENCIAS_BUSQUEDA,
+  type PerfilManual,
+  type SeccionManual as DatosSeccion,
+} from "./contenido";
+import { SeccionManual } from "./secciones";
 
-import { TablaPermisos } from "./secciones";
+type FiltroPerfil = "todos" | PerfilManual;
 
-const SECCIONES = [
-  { id: "primeros-pasos", titulo: "1. Primeros pasos", icono: "🚀" },
-  { id: "roles-permisos", titulo: "2. Mapa de roles, permisos y candados", icono: "🔐" },
-  { id: "duena", titulo: "3. Guía para Paula (Dueña/Admin)", icono: "👑" },
-  { id: "empleada", titulo: "4. Guía para la Empleada", icono: "👩\u200d💼" },
-  { id: "revendedora", titulo: "5. Guía para la Revendedora", icono: "👩\u200d🏪" },
-  { id: "catalogo-publico", titulo: "6. Catálogo público", icono: "📋" },
-  { id: "seguridad-respaldo", titulo: "7. Sincronización, respaldo y seguridad", icono: "🛡️" },
-] as const;
+const FILTROS: readonly { id: FiltroPerfil; etiqueta: string }[] = [
+  { id: "todos", etiqueta: "Todos" },
+  ...PERFILES.map((perfil) => ({ id: perfil.id, etiqueta: perfil.etiqueta })),
+];
 
-interface ContenidoSeccion {
-  titulo: string;
-  items: Array<{ tipo: "texto"; contenido: string } | { tipo: "lista"; items: string[] }>;
+/** Minúsculas y sin acentos: "Sincronización" encuentra "sincronizacion". */
+function normalizar(valor: string): string {
+  return valor
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
-const CONTENIDO: Record<typeof SECCIONES[number]["id"], ContenidoSeccion> = {
-  "primeros-pasos": {
-    titulo: "Primeros pasos",
-    items: [
-      {
-        tipo: "texto",
-        contenido: "La app se conecta con tu cuenta de Google. Cada sesión pertenece a un solo negocio. No se comparten favoritos ni carritos entre sesiones.",
-      },
-      {
-        tipo: "texto",
-        contenido: "Los enlaces de invitación son únicos y no se reutilizan. Una vez usado, el token caduca automáticamente.",
-      },
-      {
-        tipo: "texto",
-        contenido: "Los enlaces de invitación son únicos y no se reutilizan. Una vez usado, el token caduca automáticamente.",
-      },
-      {
-        tipo: "texto",
-        contenido: "Los enlaces de invitación son únicos y no se reutilizan. Una vez usado, el token caduca automáticamente.",
-      },
-    ],
-  },
-  "roles-permisos": {
-    titulo: "Roles y permisos",
-    items: [
-      {
-        tipo: "lista",
-        items: [
-          "Dueña (Paula) - Admin completo: catálogo, costos/márgenes, combos, promos, equipo, arqueo, Bóveda",
-          "Empleada: catálogo, precios contado/cuotas, clientes, ventas, compartir a nombre del negocio",
-          "Revendedora: catálogo solo lectura, compartir con ?ref=, sus ventas, Mi Rendimiento",
-        ],
-      },
-      {
-        tipo: "texto",
-        contenido: "SKU automático: al duplicar un producto, se asigna un SKU correlativo sin colisión. Los SKU son únicos por negocio.",
-      },
-    ],
-  },
-  duena: {
-    titulo: "Guía para Paula (Dueña/Admin)",
-    items: [
-      { tipo: "texto", contenido: "Radar del Día: widgets de ventas, consultas pendientes, stock bajo, mensaje del día" },
-      { tipo: "texto", contenido: "Cierre de Caja: botón en Radar, PIN/biometría requerida" },
-      { tipo: "texto", contenido: "Bóveda: PIN de 6 dígitos, biometría, bloqueo automático 5 min inactividad" },
-    ],
-  },
-  empleada: {
-    titulo: "Guía para la Empleada",
-    items: [
-      { tipo: "lista", items: ["1. Completar nombre y WhatsApp", "2. Subir foto (opcional)", "3. Guardar"] },
-      { tipo: "lista", items: ["Revisar catálogo diariamente", "Notificar stock bajo (< 3 unidades)", "Actualizar fotos"] },
-      { tipo: "lista", items: ["Copiar link de catálogo", "Usar ?ref= para crédito", "Sin comisión automática"] },
-    ],
-  },
-  revendedora: {
-    titulo: "Guía para la Revendedora",
-    items: [
-      { tipo: "texto", contenido: "Activación obligatoria: completar nombre y WhatsApp válido desbloquea el compartir." },
-      { tipo: "lista", items: ["Compartir catálogo con ?ref=", "Atender consultas WhatsApp", "Cargar propias ventas", "Mi Rendimiento (sin costos)"] },
-    ],
-  },
-  "catalogo-publico": {
-    titulo: "Catálogo público",
-    items: [
-      { tipo: "texto", contenido: "Navegación sin registro: landing, carrusel, fotos con zoom" },
-      { tipo: "lista", items: ["1. Seleccionar cantidades", "2. Elegir Contado o En cuotas", "3. Ver comparativa", "4. Agregar a consulta", "5. Envío por WhatsApp"] },
-      { tipo: "lista", items: ["Historias: 1080×1920", "Feed: 1080×1080", "Botón Descargar"] },
-    ],
-  },
-  "seguridad-respaldo": {
-    titulo: "Sincronización, respaldo y seguridad",
-    items: [
-      { tipo: "lista", items: ["Verde: sincronizado", "Naranja: en proceso", "Rojo: error (reintentar)"] },
-      { tipo: "lista", items: ["Antes de cerrar: esperar ícono verde", "Carga fotos: JPG/PNG, max 5MB", "Importar CSV desde /admin"] },
-    ],
-  },
+/** Todo el texto de una sección, para que la búsqueda no deje nada afuera. */
+function textoBuscable(seccion: DatosSeccion): string {
+  return [
+    seccion.eyebrow,
+    seccion.titulo,
+    seccion.paraQue,
+    ...seccion.diaADia.flatMap((paso) => [paso.titulo, paso.detalle]),
+    ...seccion.evitar,
+    seccion.ojo,
+    seccion.tip,
+  ].join(" ");
 }
 
-function RenderItem({ item }: { item: { tipo: "texto"; contenido: string } | { tipo: "lista"; items: string[] } }) {
-  if (item.tipo === "texto") {
-    return <p className="mb-2 text-base text-ink-2">{item.contenido}</p>;
-  }
-  return (
-    <ul className="mb-2 ml-4 space-y-1">
-      {item.items.map((it, i) => (
-        <li key={i} className="text-base text-ink-2">
-          • {it}
-        </li>
-      ))}
-    </ul>
-  );
+function coincide(seccion: DatosSeccion, filtro: FiltroPerfil, texto: string) {
+  const porPerfil =
+    filtro === "todos" ||
+    seccion.para === "todos" ||
+    seccion.para.includes(filtro);
+  if (!porPerfil) return false;
+  if (!texto) return true;
+  return normalizar(textoBuscable(seccion)).includes(normalizar(texto));
 }
 
+/**
+ * Manual Operativo: recorrido didáctico de la libreta.
+ *
+ * Se lee como una serie de situaciones reales (para qué sirve, cómo se usa en
+ * el día a día, qué evitar). El filtro por perfil deja sólo lo que le toca a
+ * cada rol, y la búsqueda busca en todo el texto, no sólo en los títulos.
+ */
 export function ManualOperativo() {
+  const [perfil, setPerfil] = useState<FiltroPerfil>("todos");
   const [busqueda, setBusqueda] = useState("");
 
-  const seccionesFiltradas = useMemo(() => {
-    if (!busqueda.trim()) return SECCIONES;
-    const término = busqueda.toLowerCase().trim();
-    return SECCIONES.filter(
-      (s) =>
-        s.titulo.toLowerCase().includes(término) ||
-        CONTENIDO[s.id].titulo.toLowerCase().includes(término) ||
-        CONTENIDO[s.id].items.some((it) =>
-          it.tipo === "texto"
-            ? it.contenido.toLowerCase().includes(término)
-            : it.items.some((li) => li.toLowerCase().includes(término)),
-        ),
-    );
-  }, [busqueda]);
+  const visibles = useMemo(
+    () => SECCIONES_MANUAL.filter((seccion) => coincide(seccion, perfil, busqueda)),
+    [perfil, busqueda],
+  );
 
-  const handleImprimir = () => {
+  const hayFiltro = perfil !== "todos" || busqueda.trim().length > 0;
+
+  const limpiar = () => {
+    setPerfil("todos");
+    setBusqueda("");
+  };
+
+  const imprimir = () => {
     window.print();
   };
 
   return (
-    <article className="prose max-w-none text-base">
-      <header className="mb-8 flex items-center justify-between">
-        <h1 className="font-display text-3xl font-bold text-ink">
-          Manual Operativo
-        </h1>
-        <button
-          type="button"
-          onClick={handleImprimir}
-          className="focus-ring inline-flex items-center gap-2 rounded-md border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink transition hover:bg-surface-2"
-          aria-label="Guardar como PDF"
-        >
-          <Download className="h-4 w-4" />
-          Guardar PDF
-        </button>
-      </header>
+    <div className="space-y-5">
+      {/* Controles: no se imprimen. */}
+      <div className="space-y-3 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="eyebrow">Filtrar por perfil</p>
+          <button
+            type="button"
+            onClick={imprimir}
+            className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-sm font-semibold text-ink transition-colors hover:bg-surface-2"
+          >
+            <Printer aria-hidden="true" className="h-4 w-4" />
+            Imprimir o guardar PDF
+          </button>
+        </div>
 
-      {/* Búsqueda */}
-      <div className="mb-8">
+        <div
+          role="group"
+          aria-label="Filtrar el manual por perfil"
+          className="flex flex-wrap gap-2"
+        >
+          {FILTROS.map((filtro) => {
+            const activo = perfil === filtro.id;
+            return (
+              <button
+                key={filtro.id}
+                type="button"
+                aria-pressed={activo}
+                onClick={() => setPerfil(filtro.id)}
+                className={cn(
+                  "focus-ring min-h-11 rounded-full border px-3.5 text-sm font-semibold transition-colors",
+                  activo
+                    ? "border-accent/40 bg-accent-soft text-accent-ink"
+                    : "border-line bg-surface text-ink-2 hover:bg-surface-2 hover:text-ink",
+                )}
+              >
+                {filtro.etiqueta}
+              </button>
+            );
+          })}
+        </div>
+
         <div className="relative">
           <Search
-            className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-3"
             aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
           />
           <input
-            type="text"
+            type="search"
             value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar en el manual..."
-            className="w-full rounded-md border border-line bg-surface px-4 py-2 pl-10 text-base text-ink placeholder:text-ink-3 focus:ring-2 focus:ring-accent focus:outline-none"
+            onChange={(evento) => setBusqueda(evento.target.value)}
+            placeholder="Buscar: sincronizar, candado, SKU, devolución…"
+            aria-label="Buscar en el manual"
+            className="focus-ring w-full rounded-md border border-line bg-surface py-2.5 pl-10 pr-10 text-sm text-ink placeholder:text-ink-3"
           />
+          {busqueda ? (
+            <button
+              type="button"
+              onClick={() => setBusqueda("")}
+              aria-label="Borrar la búsqueda"
+              className="focus-ring absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+            >
+              <X aria-hidden="true" className="h-4 w-4" />
+            </button>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
+          <p aria-live="polite" className="tabular">
+            {visibles.length}{" "}
+            {visibles.length === 1 ? "sección" : "secciones"}
+            {hayFiltro
+              ? ` de ${SECCIONES_MANUAL.length} · filtro activo`
+              : " · todo el manual"}
+          </p>
+          {hayFiltro ? (
+            <button
+              type="button"
+              onClick={limpiar}
+              className="focus-ring rounded-sm font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              Limpiar filtros
+            </button>
+          ) : null}
         </div>
       </div>
 
-      {/* Tabla de permisos */}
-      <section id="roles-permisos" className="mb-12">
-        <TablaPermisos />
-      </section>
-
-      {/* Lista de secciones */}
-      <nav className="mb-8">
-        <ul className="space-y-3">
-          {seccionesFiltradas.map((seccion) => {
-            const contenido = CONTENIDO[seccion.id];
-            const colapsada = false;
-            return (
-              <li key={seccion.id}>
-                <div className="rounded-md border border-line bg-surface p-4">
-                  <h2 id={seccion.id} className="font-display text-xl font-semibold text-ink mb-3">
-                    {seccion.titulo}
-                  </h2>
-                  <div className="text-base text-ink-2">
-                    {contenido.items.map((item, i) => (
-                      <div key={i} className="mb-2">
-                        <RenderItem item={item} />
-                      </div>
-                    ))}
-                  </div>
-                </div>
+      {/* Índice: anclas rápidas, tampoco se imprime. */}
+      {visibles.length > 1 ? (
+        <nav aria-label="Índice del manual" className="print:hidden">
+          <ul className="-mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-1">
+            {visibles.map((seccion) => (
+              <li key={`indice-${seccion.id}`} className="snap-start">
+                <a
+                  href={`#${seccion.id}`}
+                  className="focus-ring inline-flex min-h-9 items-center whitespace-nowrap rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+                >
+                  {seccion.titulo}
+                </a>
               </li>
-            );
-          })}
-        </ul>
-      </nav>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
 
-      {/* Nota de impresión */}
-      <div className="rounded-md border border-line/50 bg-surface/50 p-4 text-center text-xs text-ink-3">
-        <BookOpen className="mx-auto mb-2 h-5 w-5" />
-        <p>
-          Imprimí esta página o guardala como PDF para referencia rápida.
-          El contenido se adapta automáticamente al modo día/noche de la app.
+      {/* Secciones */}
+      {visibles.length > 0 ? (
+        <div className="space-y-4">
+          {visibles.map((seccion) => (
+            <SeccionManual key={seccion.id} seccion={seccion} />
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-md border border-dashed border-line bg-surface/60 p-6 text-center print:hidden">
+          <p className="text-sm font-semibold text-ink">
+            No encontramos “{busqueda || perfil}” en el manual
+          </p>
+          <p className="mt-1 text-sm text-ink-2">
+            Probá con una palabra más corta o con uno de estos atajos:
+          </p>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {SUGERENCIAS_BUSQUEDA.map((sugerencia) => (
+              <button
+                key={sugerencia}
+                type="button"
+                onClick={() => {
+                  setPerfil("todos");
+                  setBusqueda(sugerencia);
+                }}
+                className="focus-ring min-h-9 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+              >
+                {sugerencia}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={limpiar}
+            className="focus-ring mt-3 text-xs font-semibold text-accent underline-offset-4 hover:underline"
+          >
+            Ver todo el manual
+          </button>
+        </div>
+      )}
+
+      {/* Pie: sirve en pantalla y en papel. */}
+      <div className="rounded-md border border-line/60 bg-surface-2/40 p-4 text-center">
+        <BookOpen
+          aria-hidden="true"
+          className="mx-auto h-5 w-5 text-ink-3 print:hidden"
+        />
+        <p className="mt-2 text-xs leading-relaxed text-ink-3">
+          Este manual se adapta al tema Día/Noche y a las cinco paletas de la
+          libreta. Si lo imprimís, se ocultan los filtros y queda sólo el
+          contenido.
+        </p>
+        <p className="mt-1.5 text-xs text-ink-3">
+          Si algo no coincide con lo que ves en pantalla, avisale a la dueña
+          antes de enseñarlo al equipo.
         </p>
       </div>
-    </article>
+    </div>
   );
 }
