@@ -1052,3 +1052,367 @@ body:has([data-catalogo-tema="bosque"][data-catalogo-modo="noche"]) {
   --neu-hi: 239 243 226;
   --neu-lo: 8 9 7;
 }
+
+/* Catálogo · Pizarra — Día */
+body:has([data-catalogo-tema="pizarra"][data-catalogo-modo="dia"]) {
+  color-scheme: light;
+  --paper: 197 186 196;
+  --surface: 231 226 230;
+  --surface-2: 187 177 186;
+  --ink: 25 29 35;
+  --ink-2: 50 50 56;
+  --ink-3: 68 67 73;
+  --line: 173 164 173;
+  --line-strong: 156 148 157;
+  --accent: 54 69 76;
+  --accent-ink: 31 40 44;
+  --accent-soft: 213 210 215;
+  --secondary: 123 145 156;
+  --secondary-soft: 218 216 221;
+  --secondary-ink: 59 70 75;
+  --amber: 99 58 4;
+  --danger: 128 35 26;
+  --success: 10 79 60;
+  --shadow-ink: 5 5 6;
+  --glass-hi-color: 250 249 250;
+  --neu-hi: 247 245 246;
+  --neu-lo: 8 9 11;
+}
+
+/* Catálogo · Pizarra — Noche */
+body:has([data-catalogo-tema="pizarra"][data-catalogo-modo="noche"]) {
+  color-scheme: dark;
+  --paper: 14 16 19;
+  --surface: 31 33 36;
+  --surface-2: 45 47 50;
+  --ink: 249 248 249;
+  --ink-2: 202 202 203;
+  --ink-3: 164 165 166;
+  --line: 61 62 65;
+  --line-strong: 85 86 88;
+  --accent: 137 155 162;
+  --accent-ink: 178 189 194;
+  --accent-soft: 42 45 49;
+  --secondary: 123 145 156;
+  --secondary-soft: 48 53 58;
+  --secondary-ink: 144 163 172;
+  --amber: 224 166 75;
+  --danger: 228 133 122;
+  --success: 111 195 160;
+  --shadow-ink: 22 25 26;
+  --glass-hi-color: 220 225 227;
+  --neu-hi: 229 233 235;
+  --neu-lo: 6 7 9;
+}
+
+/* Catálogo · Cobalto — Día */
+body:has([data-catalogo-tema="cobalto"][data-catalogo-modo="dia"]) {
+  color-scheme: light;
+  --paper: 240 247 255;
+  --surface: 249 252 255;
+  --surface-2: 226 234 243;
+  --ink: 11 31 59;
+  --ink-2: 57 74 98;
+  --ink-3: 89 105 125;
+  --line: 208 217 228;
+  --line-strong: 185 195 208;
+  --accent: 35 93 221;
+  --accent-ink: 26 69 165;
+  --accent-soft: 228 236 252;
+  --secondary: 96 165 250;
+  --secondary-soft: 231 242 254;
+  --secondary-ink: 60 102 155;
+  --amber: 151 89 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 2 6 11;
+  --glass-hi-color: 254 254 255;
+  --neu-hi: 253 254 255;
+  --neu-lo: 3 9 18;
+}
+
+/* Catálogo · Cobalto — Noche */
+body:has([data-catalogo-tema="cobalto"][data-catalogo-modo="noche"]) {
+  color-scheme: dark;
+  --paper: 6 17 32;
+  --surface: 23 34 48;
+  --surface-2: 38 48 61;
+  --ink: 254 254 255;
+  --ink-2: 204 207 210;
+  --ink-3: 164 169 175;
+  --line: 56 64 77;
+  --line-strong: 80 88 99;
+  --accent: 111 152 242;
+  --accent-ink: 163 189 247;
+  --accent-soft: 32 46 67;
+  --secondary: 96 165 250;
+  --secondary-soft: 36 58 84;
+  --secondary-ink: 99 167 250;
+  --amber: 224 166 75;
+  --danger: 228 133 122;
+  --success: 111 195 160;
+  --shadow-ink: 18 24 39;
+  --glass-hi-color: 212 224 251;
+  --neu-hi: 223 232 252;
+  --neu-lo: 3 8 14;
+}
+
+/* Catálogo · Lavanda — Día */
+body:has([data-catalogo-tema="lavanda"][data-catalogo-modo="dia"]) {
+  color-scheme: light;
+  --paper: 247 248 255;
+  --surface: 252 252 255;
+  --surface-2: 233 234 242;
+  --ink: 13 11 45;
+  --ink-2: 60 58 87;
+  --ink-3: 97 96 121;
+  --line: 214 215 226;
+  --line-strong: 191 191 205;
+  --accent: 89 74 250;
+  --accent-ink: 66 54 184;
+  --accent-soft: 236 234 255;
+  --secondary: 167 139 250;
+  --secondary-soft: 242 238 254;
+  --secondary-ink: 110 92 165;
+  --amber: 151 89 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 2 2 8;
+  --glass-hi-color: 254 254 255;
+  --neu-hi: 254 254 255;
+  --neu-lo: 4 3 14;
+}
+
+/* Catálogo · Lavanda — Noche */
+body:has([data-catalogo-tema="lavanda"][data-catalogo-modo="noche"]) {
+  color-scheme: dark;
+  --paper: 7 6 25;
+  --surface: 24 23 41;
+  --surface-2: 39 38 55;
+  --ink: 254 254 255;
+  --ink-2: 205 205 209;
+  --ink-3: 165 165 172;
+  --line: 56 56 71;
+  --line-strong: 81 80 94;
+  --accent: 140 129 255;
+  --accent-ink: 176 169 255;
+  --accent-soft: 36 34 62;
+  --secondary: 167 139 250;
+  --secondary-soft: 50 44 79;
+  --secondary-ink: 167 139 250;
+  --amber: 224 166 75;
+  --danger: 228 133 122;
+  --success: 111 195 160;
+  --shadow-ink: 22 21 41;
+  --glass-hi-color: 221 217 255;
+  --neu-hi: 230 227 255;
+  --neu-lo: 3 3 11;
+}
+
+/* Catálogo · Amatista — Día */
+body:has([data-catalogo-tema="violeta"][data-catalogo-modo="dia"]) {
+  color-scheme: light;
+  --paper: 250 249 255;
+  --surface: 253 252 255;
+  --surface-2: 240 236 251;
+  --ink: 87 32 175;
+  --ink-2: 106 65 169;
+  --ink-3: 121 91 171;
+  --line: 227 219 244;
+  --line-strong: 211 197 236;
+  --accent: 120 79 212;
+  --accent-ink: 89 59 157;
+  --accent-soft: 240 235 251;
+  --secondary: 199 179 255;
+  --secondary-soft: 247 243 255;
+  --secondary-ink: 111 100 143;
+  --amber: 154 91 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 16 6 32;
+  --glass-hi-color: 255 254 255;
+  --neu-hi: 254 254 255;
+  --neu-lo: 26 10 53;
+}
+
+/* Catálogo · Amatista — Noche */
+body:has([data-catalogo-tema="violeta"][data-catalogo-modo="noche"]) {
+  color-scheme: dark;
+  --paper: 50 18 100;
+  --surface: 64 35 111;
+  --surface-2: 77 49 120;
+  --ink: 255 254 255;
+  --ink-2: 214 207 224;
+  --ink-3: 181 169 199;
+  --line: 91 65 131;
+  --line-strong: 112 89 147;
+  --accent: 188 160 250;
+  --accent-ink: 220 206 252;
+  --accent-soft: 76 48 125;
+  --secondary: 199 179 255;
+  --secondary-soft: 88 61 137;
+  --secondary-ink: 199 179 255;
+  --amber: 224 166 75;
+  --danger: 232 153 143;
+  --success: 111 195 160;
+  --shadow-ink: 30 26 40;
+  --glass-hi-color: 235 227 254;
+  --neu-hi: 240 234 254;
+  --neu-lo: 23 8 45;
+}
+
+/* Catálogo · Durazno — Día */
+body:has([data-catalogo-tema="durazno"][data-catalogo-modo="dia"]) {
+  color-scheme: light;
+  --paper: 255 248 239;
+  --surface: 255 252 248;
+  --surface-2: 242 235 227;
+  --ink: 31 29 43;
+  --ink-2: 76 73 82;
+  --ink-3: 108 104 109;
+  --line: 224 217 212;
+  --line-strong: 201 195 192;
+  --accent: 168 81 0;
+  --accent-ink: 122 59 0;
+  --accent-soft: 246 235 223;
+  --secondary: 255 169 77;
+  --secondary-soft: 255 242 227;
+  --secondary-ink: 143 95 43;
+  --amber: 151 89 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 6 5 8;
+  --glass-hi-color: 255 254 253;
+  --neu-hi: 255 254 253;
+  --neu-lo: 9 9 13;
+}
+
+/* Catálogo · Durazno — Noche */
+body:has([data-catalogo-tema="durazno"][data-catalogo-modo="noche"]) {
+  color-scheme: dark;
+  --paper: 17 16 24;
+  --surface: 34 33 40;
+  --surface-2: 48 47 54;
+  --ink: 255 254 253;
+  --ink-2: 207 207 207;
+  --ink-3: 169 168 171;
+  --line: 65 64 70;
+  --line-strong: 88 87 93;
+  --accent: 255 122 0;
+  --accent-ink: 255 173 97;
+  --accent-soft: 65 45 34;
+  --secondary: 255 169 77;
+  --secondary-soft: 74 57 47;
+  --secondary-ink: 255 169 77;
+  --amber: 224 166 75;
+  --danger: 228 133 122;
+  --success: 111 195 160;
+  --shadow-ink: 41 20 0;
+  --glass-hi-color: 255 215 179;
+  --neu-hi: 255 226 199;
+  --neu-lo: 8 7 11;
+}
+
+/* Catálogo · Fucsia — Día */
+body:has([data-catalogo-tema="fucsia"][data-catalogo-modo="dia"]) {
+  color-scheme: light;
+  --paper: 255 249 251;
+  --surface: 255 252 253;
+  --surface-2: 246 235 240;
+  --ink: 109 13 63;
+  --ink-2: 138 60 101;
+  --ink-3: 146 88 118;
+  --line: 235 216 225;
+  --line-strong: 220 192 206;
+  --accent: 184 56 119;
+  --accent-ink: 137 42 89;
+  --accent-soft: 250 238 244;
+  --secondary: 249 168 212;
+  --secondary-soft: 254 242 248;
+  --secondary-ink: 134 91 114;
+  --amber: 154 91 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 20 2 11;
+  --glass-hi-color: 255 254 255;
+  --neu-hi: 255 254 254;
+  --neu-lo: 33 4 19;
+}
+
+/* Catálogo · Fucsia — Noche */
+body:has([data-catalogo-tema="fucsia"][data-catalogo-modo="noche"]) {
+  color-scheme: dark;
+  --paper: 60 7 35;
+  --surface: 74 24 50;
+  --surface-2: 85 39 63;
+  --ink: 255 254 255;
+  --ink-2: 216 205 211;
+  --ink-3: 185 165 175;
+  --line: 99 56 79;
+  --line-strong: 119 81 101;
+  --accent: 241 120 180;
+  --accent-ink: 247 178 212;
+  --accent-soft: 91 34 63;
+  --secondary: 249 168 212;
+  --secondary-soft: 106 50 79;
+  --secondary-ink: 249 168 212;
+  --amber: 224 166 75;
+  --danger: 229 135 125;
+  --success: 111 195 160;
+  --shadow-ink: 39 19 29;
+  --glass-hi-color: 251 215 233;
+  --neu-hi: 252 225 239;
+  --neu-lo: 27 3 16;
+}
+
+/* Catálogo · Turquesa — Día */
+body:has([data-catalogo-tema="turquesa"][data-catalogo-modo="dia"]) {
+  color-scheme: light;
+  --paper: 248 255 254;
+  --surface: 252 255 255;
+  --surface-2: 234 243 242;
+  --ink: 11 61 59;
+  --ink-2: 57 98 96;
+  --ink-3: 83 113 111;
+  --line: 215 228 227;
+  --line-strong: 191 208 207;
+  --accent: 13 121 110;
+  --accent-ink: 10 88 80;
+  --accent-soft: 235 246 245;
+  --secondary: 153 246 228;
+  --secondary-soft: 240 254 252;
+  --secondary-ink: 70 113 105;
+  --amber: 154 91 6;
+  --danger: 156 43 32;
+  --success: 12 92 70;
+  --shadow-ink: 2 11 11;
+  --glass-hi-color: 254 255 255;
+  --neu-hi: 254 255 255;
+  --neu-lo: 3 18 18;
+}
+
+/* Catálogo · Turquesa — Noche */
+body:has([data-catalogo-tema="turquesa"][data-catalogo-modo="noche"]) {
+  color-scheme: dark;
+  --paper: 6 34 32;
+  --surface: 23 49 48;
+  --surface-2: 38 62 61;
+  --ink: 254 255 255;
+  --ink-2: 205 211 210;
+  --ink-3: 165 175 175;
+  --line: 56 78 77;
+  --line-strong: 80 100 99;
+  --accent: 25 185 168;
+  --accent-ink: 133 218 209;
+  --accent-soft: 23 63 60;
+  --secondary: 153 246 228;
+  --secondary-soft: 46 84 80;
+  --secondary-ink: 153 246 228;
+  --amber: 224 166 75;
+  --danger: 230 143 133;
+  --success: 111 195 160;
+  --shadow-ink: 4 30 27;
+  --glass-hi-color: 186 234 229;
+  --neu-hi: 204 240 236;
+  --neu-lo: 3 15 14;
+}

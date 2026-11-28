@@ -708,10 +708,18 @@ export async function actualizarNegocio(
   const { data, error } = resultado;
 
   if (error) {
+    // Fase 93: si la base todavía tiene el CHECK viejo (5 paletas), una paleta
+    // nueva rebota con un error técnico. Se traduce a algo accionable.
+    const faltaFase93 =
+      /tema_catalogo/i.test(error.message) &&
+      /check constraint|violates/i.test(error.message);
+
     return {
       ok: false,
-      motivo: esTablaInexistente(error) ? "sin_sql" : "error",
-      error: error.message,
+      motivo: esTablaInexistente(error) || faltaFase93 ? "sin_sql" : "error",
+      error: faltaFase93
+        ? "Falta aplicar la Fase 93 en Supabase (paletas del catálogo). Mientras tanto, el catálogo usa una de las 5 paletas anteriores."
+        : error.message,
     };
   }
 

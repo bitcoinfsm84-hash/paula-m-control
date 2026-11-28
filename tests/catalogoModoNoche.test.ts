@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { IDS_CATALOGO } from "../src/lib/paletas.ts";
+
 const css = readFileSync(
   new URL("../src/app/globals.css", import.meta.url),
   "utf8",
@@ -75,9 +77,10 @@ test("los textos del modo noche superan contraste AA sobre la superficie", () =>
   }
 });
 
-test("las cinco paletas del catálogo tienen tokens nocturnos explícitos", () => {
-  // Desde la Opción A los bloques salen del generador (paletas.css).
-  for (const tema of ["libreta", "noir", "tinta", "rose", "bosque"]) {
+test("las 12 paletas del catálogo tienen tokens de Día y Noche", () => {
+  // Desde la Fase 93 los bloques salen del generador (paletas.css) para las 12
+  // paletas habilitadas: 5 base + 7 estructuradas.
+  for (const tema of IDS_CATALOGO) {
     assert.match(
       paletasCss,
       new RegExp(
@@ -93,17 +96,18 @@ test("las cinco paletas del catálogo tienen tokens nocturnos explícitos", () =
       `falta el bloque Día de ${tema}`,
     );
   }
+  assert.equal(IDS_CATALOGO.length, 12);
 });
 
 test("los tokens del catálogo ya no se escriben a mano en globals.css", () => {
   // Nada de bloques por paleta con valores fijos en el CSS global.
   assert.doesNotMatch(
     css,
-    /body:has\(\[data-catalogo-tema="(?:libreta|noir|tinta|rose|bosque)"\]\)\s*\{/,
+    /body:has\(\[data-catalogo-tema="[a-z-]+"\]\)\s*\{/,
   );
   assert.doesNotMatch(
     css,
-    /body:has\(\[data-catalogo-tema="(?:libreta|noir|tinta|rose|bosque)"\]\[data-catalogo-modo="[a-z]+"\]\)\s*\{/,
+    /body:has\(\[data-catalogo-tema="[a-z-]+"\]\[data-catalogo-modo="[a-z]+"\]\)\s*\{/,
   );
   // Lo que queda es sólo shell (fondo, color-scheme, cards).
   assert.match(css, /body:has\(\[data-catalogo-tema\]\)\s*\{/);

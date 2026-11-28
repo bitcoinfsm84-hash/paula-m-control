@@ -1,14 +1,19 @@
-import { IDS_CATALOGO, PALETAS_POR_ID, type TemaColor } from "./paletas.ts";
+import {
+  IDS_CATALOGO,
+  PALETAS_POR_ID,
+  tokensDesdePaleta,
+  type TemaColor,
+} from "./paletas.ts";
 import { TEMAS_CATALOGO, type TemaCatalogo } from "./temaCatalogo.ts";
 
 /**
- * Puente entre la paleta personal de la app y el tema del catálogo público
- * (Opción A, sin SQL).
+ * Puente entre la paleta personal de la app y el tema del catálogo público.
  *
  * El tema de la libreta es **por dispositivo** (`localStorage`), mientras que
- * el del catálogo es **del negocio** (`negocios.tema_catalogo`, tope de 5
- * valores en la base). Este módulo decide si la paleta elegida se puede llevar
- * al catálogo y, si no, explica por qué. No escribe nada: sólo clasifica.
+ * el del catálogo es **del negocio** (`negocios.tema_catalogo`). Desde la
+ * Fase 93 el catálogo acepta 12 paletas (5 base + 7 estructuradas) y deja
+ * afuera los 3 gradientes. Este módulo decide si la paleta elegida se puede
+ * llevar al catálogo y, si no, explica por qué. No escribe nada.
  */
 
 export interface PaletaCatalogo {
@@ -24,6 +29,38 @@ export const PALETAS_HABILITADAS_CATALOGO: readonly PaletaCatalogo[] =
     label: tema.label,
     descripcion: tema.description,
   }));
+
+export interface OpcionTemaCatalogo extends PaletaCatalogo {
+  /** Muestras reales para el selector (Día y Noche), sin hex a mano. */
+  paper: string;
+  paperDark: string;
+  accent: string;
+  accentDark: string;
+}
+
+/**
+ * Opciones listas para pintar el selector del catálogo con muestra Día|Noche.
+ * Se derivan del mismo `tokensDesdePaleta` que el resto de la app.
+ */
+export const OPCIONES_TEMA_CATALOGO: readonly OpcionTemaCatalogo[] =
+  PALETAS_HABILITADAS_CATALOGO.map(({ id, label, descripcion }) => {
+    const paleta = PALETAS_POR_ID.get(id);
+    if (!paleta) {
+      throw new Error(`Paleta de catálogo sin semilla: ${id}`);
+    }
+    const dia = tokensDesdePaleta(paleta, "dia");
+    const noche = tokensDesdePaleta(paleta, "noche");
+
+    return {
+      id,
+      label,
+      descripcion,
+      paper: dia.paper,
+      paperDark: noche.paper,
+      accent: dia.accent,
+      accentDark: noche.accent,
+    };
+  });
 
 const IDS_HABILITADOS: ReadonlySet<string> = new Set(IDS_CATALOGO);
 
@@ -70,10 +107,10 @@ export type EstadoPuente =
 /**
  * Clasifica la situación de la paleta elegida respecto del catálogo.
  *
- * - `disponible`: está entre las 5 y es distinta a la actual → se puede aplicar.
+ * - `disponible`: está entre las 12 y es distinta a la actual → se puede aplicar.
  * - `ya_aplicado`: el catálogo ya usa esa paleta.
- * - `no_habilitada`: Fucsia, Violeta, Aurora, etc. Todavía requieren ampliar el
- *   dominio en la base (migración), así que se explica en vez de fallar.
+ * - `no_habilitada`: sólo los 3 gradientes (`aurora`, `sunset`, `viola`) y los
+ *   ids desconocidos. Se explica en vez de fallar.
  */
 export function estadoPuenteCatalogo(
   color: string,

@@ -534,11 +534,12 @@ export const ALIAS_LEGACY: Readonly<Record<string, TemaColor>> = {
 export const TEMA_COLOR_DEFAULT: TemaColor = "libreta";
 
 /**
- * Paletas que el catálogo público puede elegir (Opción A).
+ * Paletas que el catálogo público puede elegir (Opción B, Fase 93).
  *
- * Es el mismo conjunto que acepta la base (`negocios.tema_catalogo`): ampliarlo
- * exige migración + actualizar `TEMAS_CATALOGO`. Existe para que el CSS del
- * catálogo salga del mismo generador que el del resto de la app.
+ * 5 base + 7 estructuradas = 12. Los 3 gradientes (`aurora`, `sunset`,
+ * `viola`) quedan **fuera**: un degradé de fondo compite con las fotos de
+ * producto. La base acepta exactamente este conjunto (migración
+ * `20270138000000_catalogo_paletas.sql`); ampliarlo exige otra migración.
  */
 export const IDS_CATALOGO = [
   "libreta",
@@ -546,6 +547,13 @@ export const IDS_CATALOGO = [
   "tinta",
   "rose",
   "bosque",
+  "pizarra",
+  "cobalto",
+  "lavanda",
+  "violeta",
+  "durazno",
+  "fucsia",
+  "turquesa",
 ] as const;
 
 export type TemaCatalogoPublico = (typeof IDS_CATALOGO)[number];

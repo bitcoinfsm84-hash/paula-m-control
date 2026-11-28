@@ -64,11 +64,49 @@ function triplete(hex: string): string {
     .join(" ");
 }
 
-test("el catálogo mantiene exactamente las 5 paletas de la base", () => {
+test("el catálogo acepta 12 paletas: las 5 base y las 7 estructuradas", () => {
   assert.deepEqual(
     PALETAS_CATALOGO.map((paleta) => paleta.id),
-    ["libreta", "noir", "tinta", "rose", "bosque"],
+    [
+      "libreta",
+      "noir",
+      "tinta",
+      "rose",
+      "bosque",
+      "pizarra",
+      "cobalto",
+      "lavanda",
+      "violeta",
+      "durazno",
+      "fucsia",
+      "turquesa",
+    ],
   );
+  assert.equal(PALETAS_CATALOGO.length, 12);
+});
+
+test("los 3 gradientes no emiten bloques de catálogo", () => {
+  for (const id of ["aurora", "sunset", "viola"] as const) {
+    assert.equal(
+      paletasCss.includes(`body:has([data-catalogo-tema="${id}"]`),
+      false,
+      `${id} no debería tener bloque de catálogo`,
+    );
+  }
+});
+
+test("Fucsia tiene bloque Día y Noche con AA", () => {
+  for (const modo of MODOS) {
+    const bloque = bloqueCatalogo("fucsia", modo);
+    const tokens = tokensDesdePaleta(
+      PALETAS_CATALOGO.find((paleta) => paleta.id === "fucsia")!,
+      modo,
+    );
+    assert.equal(tokenDe(bloque, "paper"), triplete(tokens.paper));
+    assert.equal(tokenDe(bloque, "ink-3"), triplete(tokens.ink3));
+    const fondos = [tokens.paper, tokens.surface, tokens.surface2];
+    assert.ok(peorContraste(tokens.ink3, fondos) >= OBJETIVOS.ink3);
+  }
 });
 
 for (const paleta of PALETAS_CATALOGO) {

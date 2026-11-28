@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
-import { Camera, Check, ChevronDown, Instagram, Mail, MapPin, Palette, Phone, ShieldCheck, Store, UserRound } from "lucide-react";
+import { Camera, Check, Instagram, Mail, MapPin, Phone, ShieldCheck, Store, UserRound } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
@@ -29,11 +29,11 @@ import { OPCIONES_GENERO, type GeneroRol } from "@/lib/rolGenero";
 import {
   MODOS_CATALOGO,
   MODO_CATALOGO_DEFAULT,
-  TEMAS_CATALOGO,
   TEMA_CATALOGO_DEFAULT,
   type ModoCatalogo,
   type TemaCatalogo,
 } from "@/lib/temaCatalogo";
+import { SelectorTemaCatalogo } from "@/components/perfil/selector-tema-catalogo";
 import {
   estadoPuenteCatalogo,
   listaPaletasCatalogo,
@@ -225,9 +225,11 @@ export default function PerfilPage() {
         negocioOk = resultado.ok;
         if (!resultado.ok) {
           setError(
-            resultado.motivo === "sin_sql"
-              ? "Falta aplicar la Fase 5 en Supabase (supabase/sql/fase5-identidad-negocio.sql). El perfil personal se guardó igual."
-              : resultado.error ?? "No pudimos guardar los datos del negocio.",
+            resultado.error?.includes("Fase 93")
+              ? resultado.error
+              : resultado.motivo === "sin_sql"
+                ? "Falta aplicar la Fase 5 en Supabase (supabase/sql/fase5-identidad-negocio.sql). El perfil personal se guardó igual."
+                : resultado.error ?? "No pudimos guardar los datos del negocio.",
           );
           // Igual guardamos lo personal (abajo) para no perder el resto.
         } else {
@@ -299,10 +301,7 @@ export default function PerfilPage() {
       if (!resultado.ok) {
         toast({
           title: "No pudimos cambiar el catálogo",
-          description:
-            resultado.motivo === "sin_sql"
-              ? "Falta aplicar la Fase 5 en Supabase (identidad del negocio)."
-              : resultado.error ?? "Intentá de nuevo.",
+          description: resultado.error ?? "Intentá de nuevo.",
           tone: "error",
         });
         return;
@@ -641,35 +640,12 @@ export default function PerfilPage() {
 
             <Field
               label="Tema del Catálogo Público"
-              htmlFor="perfil-tema-catalogo"
               hint="La clienta ve este tema siempre, aunque su teléfono esté en modo claro u oscuro. No cambia el tema privado de la libreta."
             >
-              <div className="relative">
-                <Palette
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
-                  aria-hidden="true"
-                />
-                <select
-                  id="perfil-tema-catalogo"
-                  value={form.temaCatalogo}
-                  onChange={(e) =>
-                    cambiar("temaCatalogo", e.target.value as TemaCatalogo)
-                  }
-                  disabled={!esAdmin}
-                  aria-label="Tema del catálogo público"
-                  className="focus-ring h-11 w-full appearance-none rounded-md border border-line bg-surface pl-9 pr-9 text-body text-ink transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {TEMAS_CATALOGO.map((tema) => (
-                    <option key={tema.id} value={tema.id}>
-                      {tema.label} — {tema.description}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
-                />
-              </div>
+              <SelectorTemaCatalogo
+                value={form.temaCatalogo}
+                onChange={(tema) => cambiar("temaCatalogo", tema)}
+              />
             </Field>
 
             <Field
