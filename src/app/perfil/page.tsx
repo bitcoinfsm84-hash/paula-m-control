@@ -34,6 +34,10 @@ import {
   type ModoCatalogo,
   type TemaCatalogo,
 } from "@/lib/temaCatalogo";
+import {
+  estadoPuenteCatalogo,
+  listaPaletasCatalogo,
+} from "@/lib/puenteCatalogo";
 
 const MODOS_APARIENCIA: Array<{ value: string; label: string }> = [
   { value: "light", label: "Día" },
@@ -76,11 +80,12 @@ const VACIO: FormularioPerfil = {
 export default function PerfilPage() {
   const { toast } = useToast();
   const { settings, updateSettings, isLoading } = useSettings();
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, colorTheme } = useTheme();
   const { esAdmin, negocio, refrescar } = useAcceso();
   const { genero, setGenero } = useGeneroRol();
   const [form, setForm] = useState<FormularioPerfil>(VACIO);
   const [guardando, setGuardando] = useState(false);
+  const [aplicandoCatalogo, setAplicandoCatalogo] = useState(false);
   const [error, setError] = useState("");
   const inputFoto = useRef<HTMLInputElement>(null);
   const inputLogo = useRef<HTMLInputElement>(null);
@@ -277,6 +282,49 @@ export default function PerfilPage() {
 
   const nombreVisible = form.perfilNombre || form.negocioNombre || "Tu perfil";
   const nombreNegocioVisible = negocio.nombre?.trim() || form.negocioNombre || "Mi negocio";
+
+  // Puente apariencia → catálogo (Opción A): sólo clasifica; no escribe solo.
+  const puente = estadoPuenteCatalogo(colorTheme, form.temaCatalogo);
+
+  const aplicarAlCatalogo = async () => {
+    if (puente.estado !== "disponible") return;
+
+    setAplicandoCatalogo(true);
+    try {
+      const resultado = await actualizarNegocio({
+        nombre: form.negocioNombre.trim() || "Paula M control",
+        temaCatalogo: puente.tema,
+      });
+
+      if (!resultado.ok) {
+        toast({
+          title: "No pudimos cambiar el catálogo",
+          description:
+            resultado.motivo === "sin_sql"
+              ? "Falta aplicar la Fase 5 en Supabase (identidad del negocio)."
+              : resultado.error ?? "Intentá de nuevo.",
+          tone: "error",
+        });
+        return;
+      }
+
+      setForm((actual) => ({ ...actual, temaCatalogo: puente.tema }));
+      await refrescar();
+      toast({
+        title: "Catálogo actualizado",
+        description: `El catálogo público ahora usa «${puente.label}». Se ve al recargar el link.`,
+        tone: "success",
+      });
+    } catch {
+      toast({
+        title: "No pudimos cambiar el catálogo",
+        description: "Revisá la conexión e intentá de nuevo.",
+        tone: "error",
+      });
+    } finally {
+      setAplicandoCatalogo(false);
+    }
+  };
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5 pb-8">
@@ -688,8 +736,10 @@ export default function PerfilPage() {
             <div>
               <h2 className="text-h3 text-ink">Apariencia</h2>
               <p className="mt-1 text-sm text-ink-2">
-                Elegí el tema de la app y de los comprobantes. Cada estilo tiene
-                su versión día y noche.
+                Elegí el tema de la app y de los comprobantes. Es{" "}
+                <strong className="text-ink">sólo para este dispositivo</strong>:
+                el catálogo público tiene su propio tema, que se elige en «Tu
+                negocio».
               </p>
             </div>
 
@@ -708,6 +758,47 @@ export default function PerfilPage() {
             <p className="text-xs text-ink-3">
               Los comprobantes nuevos usan el tema activo de la app.
             </p>
+
+            {esAdmin ? (
+              <div className="rounded-md border border-line bg-surface-2/40 p-3">
+                <p className="flex items-center gap-2 text-sm font-medium text-ink">
+                  <Store
+                    className="h-4 w-4 shrink-0 text-accent"
+                    aria-hidden="true"
+                  />
+                  Llevar el tema al catálogo público
+                </p>
+
+                {puente.estado === "disponible" ? (
+                  <>
+                    <p className="mt-1 text-xs leading-relaxed text-ink-2">
+                      El catálogo hoy usa «{puente.actual}». Podés aplicar «{puente.label}» para que todas las clientas lo vean así.
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-2"
+                      onClick={() => void aplicarAlCatalogo()}
+                      loading={aplicandoCatalogo}
+                      disabled={aplicandoCatalogo}
+                    >
+                      Usar «{puente.label}» en el catálogo
+                    </Button>
+                  </>
+                ) : (
+                  <p className="mt-1 text-xs leading-relaxed text-ink-2">
+                    {puente.detalle}
+                    {puente.estado === "no_habilitada" ? (
+                      <>
+                        {" "}
+                        Por ahora el catálogo admite:{" "}
+                        {listaPaletasCatalogo()}.
+                      </>
+                    ) : null}
+                  </p>
+                )}
+              </div>
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">

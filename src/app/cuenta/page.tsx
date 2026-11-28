@@ -356,6 +356,9 @@ export default function CuentaPage() {
             <p className="text-xs text-ink-2">
               Quince paletas en tres familias: clásicas, vivaces y gradiente.
               Cada una tiene su versión Día y Noche, con contraste verificado.
+              Esta elección es <strong className="text-ink">sólo para este
+              dispositivo</strong>: el catálogo público usa el tema del negocio,
+              que se define en Mi perfil.
             </p>
           </div>
         </div>
