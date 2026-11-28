@@ -7,6 +7,7 @@ import {
   IDS_PALETAS,
   OBJETIVOS,
   PALETAS,
+  PALETAS_CATALOGO,
   contraste,
   generarCssPaletas,
   migrarIdPaleta,
@@ -191,10 +192,12 @@ test("cada paleta tiene bloque Día y bloque Noche en el CSS", () => {
     );
   }
 
-  // Los tres tokens de la secundaria existen en todos los bloques.
-  assert.equal((css.match(/--secondary:/g) ?? []).length, 30);
-  assert.equal((css.match(/--secondary-soft:/g) ?? []).length, 30);
-  assert.equal((css.match(/--secondary-ink:/g) ?? []).length, 30);
+  // Los tres tokens de la secundaria existen en todos los bloques
+  // (30 de la app + 10 del catálogo público).
+  const bloques = (PALETAS.length + PALETAS_CATALOGO.length) * 2;
+  assert.equal((css.match(/--secondary:/g) ?? []).length, bloques);
+  assert.equal((css.match(/--secondary-soft:/g) ?? []).length, bloques);
+  assert.equal((css.match(/--secondary-ink:/g) ?? []).length, bloques);
 });
 
 test("sólo las paletas de gradiente emiten --grad-*", () => {

@@ -533,6 +533,27 @@ export const ALIAS_LEGACY: Readonly<Record<string, TemaColor>> = {
 
 export const TEMA_COLOR_DEFAULT: TemaColor = "libreta";
 
+/**
+ * Paletas que el catálogo público puede elegir (Opción A).
+ *
+ * Es el mismo conjunto que acepta la base (`negocios.tema_catalogo`): ampliarlo
+ * exige migración + actualizar `TEMAS_CATALOGO`. Existe para que el CSS del
+ * catálogo salga del mismo generador que el del resto de la app.
+ */
+export const IDS_CATALOGO = [
+  "libreta",
+  "noir",
+  "tinta",
+  "rose",
+  "bosque",
+] as const;
+
+export type TemaCatalogoPublico = (typeof IDS_CATALOGO)[number];
+
+export const PALETAS_CATALOGO: readonly SemillaPaleta[] = PALETAS.filter(
+  (paleta) => (IDS_CATALOGO as readonly string[]).includes(paleta.id),
+);
+
 export function esTemaColor(valor: unknown): valor is TemaColor {
   return typeof valor === "string" && PALETAS_POR_ID.has(valor as TemaColor);
 }
@@ -757,8 +778,58 @@ export function cssDePaleta(paleta: SemillaPaleta): string {
   ].join("\n");
 }
 
+/**
+ * Catálogo público (Opción A).
+ *
+ * El catálogo no tiene un shell propio: el `body` queda fuera del wrapper, así
+ * que los tokens se aplican en `body:has([data-catalogo-tema][data-catalogo-modo])`
+ * (uno por paleta y por modo). Antes esos bloques estaban escritos a mano en
+ * `globals.css` (279 líneas, con los valores viejos y sin material); ahora
+ * salen del mismo `tokensDesdePaleta` que el resto de la app.
+ *
+ * El modo es explícito (`TemaCatalogo` siempre escribe `data-catalogo-modo`),
+ * por eso alcanza con 2 bloques por paleta y desaparece el caso especial de
+ * Noir en Día.
+ */
+export function cssDePaletaCatalogo(paleta: SemillaPaleta): string {
+  const bloques = (["dia", "noche"] as const).map((modo) => {
+    const tokens = tokensDesdePaleta(paleta, modo);
+    const etiqueta = modo === "dia" ? "Día" : "Noche";
+    const lineas = [
+      `  color-scheme: ${modo === "dia" ? "light" : "dark"};`,
+      ...cuerpoCss(tokens, paleta),
+    ];
+
+    return [
+      `/* Catálogo · ${paleta.label} — ${etiqueta} */`,
+      `body:has([data-catalogo-tema="${paleta.id}"][data-catalogo-modo="${modo}"]) {`,
+      ...lineas,
+      `}`,
+      "",
+    ].join("\n");
+  });
+
+  return bloques.join("\n");
+}
+
+const CABECERA_CATALOGO = `/* ==========================================================================
+ * Catálogo público — mismas paletas, mismo generador.
+ *
+ * El wrapper del catálogo no tiene tokens propios: viven en el body para que
+ * el fondo, el footer y las tarjetas usen exactamente el mismo tema. El modo
+ * siempre está presente (\`data-catalogo-modo="dia|noche"\`).
+ * ========================================================================== */
+`;
+
 /** Contenido completo de `src/app/paletas.css`. */
 export function generarCssPaletas(): string {
   const bloques = PALETAS.map((paleta) => cssDePaleta(paleta)).join("\n");
-  return `${CABECERA}\n${bloques}`.replace(/\n{3,}/g, "\n\n");
+  const catalogo = PALETAS_CATALOGO.map((paleta) =>
+    cssDePaletaCatalogo(paleta),
+  ).join("\n");
+
+  return `${CABECERA}\n${bloques}\n${CABECERA_CATALOGO}\n${catalogo}`.replace(
+    /\n{3,}/g,
+    "\n\n",
+  );
 }

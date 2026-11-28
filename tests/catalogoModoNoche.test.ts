@@ -6,12 +6,16 @@ const css = readFileSync(
   new URL("../src/app/globals.css", import.meta.url),
   "utf8",
 );
+const paletasCss = readFileSync(
+  new URL("../src/app/paletas.css", import.meta.url),
+  "utf8",
+);
 
 function bloqueDark(): string {
-  const inicio = css.indexOf(".dark {");
-  assert.ok(inicio >= 0, "falta el bloque .dark");
+  const inicio = css.indexOf(":root.dark {");
+  assert.ok(inicio >= 0, "falta el bloque :root.dark");
   const fin = css.indexOf("\n  }", inicio);
-  assert.ok(fin > inicio, "bloque .dark incompleto");
+  assert.ok(fin > inicio, "bloque :root.dark incompleto");
   return css.slice(inicio, fin);
 }
 
@@ -72,12 +76,42 @@ test("los textos del modo noche superan contraste AA sobre la superficie", () =>
 });
 
 test("las cinco paletas del catálogo tienen tokens nocturnos explícitos", () => {
+  // Desde la Opción A los bloques salen del generador (paletas.css).
   for (const tema of ["libreta", "noir", "tinta", "rose", "bosque"]) {
     assert.match(
-      css,
+      paletasCss,
       new RegExp(
         `body:has\\(\\[data-catalogo-tema="${tema}"\\]\\[data-catalogo-modo="noche"\\]\\)\\s*\\{[\\s\\S]*?--paper:`,
       ),
+      `falta el bloque Noche de ${tema}`,
+    );
+    assert.match(
+      paletasCss,
+      new RegExp(
+        `body:has\\(\\[data-catalogo-tema="${tema}"\\]\\[data-catalogo-modo="dia"\\]\\)\\s*\\{[\\s\\S]*?--paper:`,
+      ),
+      `falta el bloque Día de ${tema}`,
     );
   }
+});
+
+test("los tokens del catálogo ya no se escriben a mano en globals.css", () => {
+  // Nada de bloques por paleta con valores fijos en el CSS global.
+  assert.doesNotMatch(
+    css,
+    /body:has\(\[data-catalogo-tema="(?:libreta|noir|tinta|rose|bosque)"\]\)\s*\{/,
+  );
+  assert.doesNotMatch(
+    css,
+    /body:has\(\[data-catalogo-tema="(?:libreta|noir|tinta|rose|bosque)"\]\[data-catalogo-modo="[a-z]+"\]\)\s*\{/,
+  );
+  // Lo que queda es sólo shell (fondo, color-scheme, cards).
+  assert.match(css, /body:has\(\[data-catalogo-tema\]\)\s*\{/);
+});
+
+test("el bloque de tokens de la app está anclado a :root", () => {
+  // Si `.dark` no estuviera anclado, el wrapper del catálogo heredaría los
+  // tokens de la app y pisaría la paleta del negocio (bug de cascada).
+  assert.match(css, /^  :root\.dark\s*\{/m);
+  assert.doesNotMatch(css, /^  \.dark\s*\{/m);
 });

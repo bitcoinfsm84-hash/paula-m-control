@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { PALETAS, tokensDesdePaleta } from "../src/lib/paletas.ts";
+import { PALETAS, PALETAS_CATALOGO, tokensDesdePaleta } from "../src/lib/paletas.ts";
 
 /**
  * E4 — Material por paleta: sombras, vidrio y relieve tintados.
@@ -16,6 +16,9 @@ const css = readFileSync(
   new URL("../src/app/paletas.css", import.meta.url),
   "utf8",
 ).replace(/\r\n/g, "\n");
+
+/** Bloques de paleta en paletas.css: app (15×2) + catálogo (5×2). */
+const BLOQUES = (PALETAS.length + PALETAS_CATALOGO.length) * 2;
 
 const globals = readFileSync(
   new URL("../src/app/globals.css", import.meta.url),
@@ -55,8 +58,8 @@ test("cada paleta emite su material en Día y Noche", () => {
   for (const nombre of ["shadow-ink", "glass-hi-color", "neu-hi", "neu-lo"]) {
     assert.equal(
       (css.match(new RegExp(`--${nombre}:`, "g")) ?? []).length,
-      30,
-      `--${nombre} debería aparecer en los 30 bloques`,
+      BLOQUES,
+      `--${nombre} debería aparecer en los ${BLOQUES} bloques`,
     );
   }
 });

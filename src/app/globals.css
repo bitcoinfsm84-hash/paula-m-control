@@ -119,7 +119,11 @@
     --receipt-body: var(--font-sans);
   }
 
-  .dark {
+  /* Tokens de Noche de la app.
+     Va anclado a `:root` a propósito: si fuera `.dark` a secas también
+     aplicaría a cualquier elemento con esa clase (el wrapper del catálogo) y
+     pisaría los tokens del tema del catálogo. */
+  :root.dark {
     color-scheme: dark;
 
     --paper: 18 17 13;
@@ -207,115 +211,13 @@
     color: rgb(var(--ink));
   }
 
-  body:has([data-catalogo-tema="libreta"]) {
-    color-scheme: light;
-    --paper: 244 241 233;
-    --surface: 252 250 245;
-    --surface-2: 240 236 225;
-    --ink: 25 23 18;
-    --ink-2: 87 83 74;
-    --ink-3: 133 127 114;
-    --line: 221 214 199;
-    --line-strong: 199 190 169;
-    --accent: 12 92 70;
-    --accent-ink: 8 64 47;
-    --accent-soft: 228 238 231;
-    --amber: 154 91 6;
-    --amber-soft: 246 233 206;
-    --danger: 156 43 32;
-    --danger-soft: 246 227 223;
-    --success: 12 92 70;
-    --success-soft: 228 238 231;
-  }
-
-  body:has([data-catalogo-tema="noir"]) {
-    color-scheme: dark;
-    --paper: 11 11 12;
-    --surface: 21 21 23;
-    --surface-2: 30 30 33;
-    --ink: 244 241 232;
-    --ink-2: 188 183 170;
-    --ink-3: 140 135 123;
-    --line: 44 44 48;
-    --line-strong: 61 61 66;
-    --accent: 212 175 55;
-    --accent-ink: 240 218 140;
-    --accent-soft: 42 36 22;
-    --amber: 224 166 75;
-    --amber-soft: 51 40 15;
-    --danger: 228 133 122;
-    --danger-soft: 51 26 23;
-    --success: 111 195 160;
-    --success-soft: 28 51 42;
-  }
-
-  body:has([data-catalogo-tema="tinta"]) {
-    color-scheme: light;
-    --paper: 232 238 242;
-    --surface: 247 250 252;
-    --surface-2: 221 231 239;
-    --ink: 20 32 46;
-    --ink-2: 63 78 94;
-    --ink-3: 107 122 137;
-    --line: 203 216 226;
-    --line-strong: 174 194 210;
-    --accent: 30 78 121;
-    --accent-ink: 22 57 89;
-    --accent-soft: 217 230 242;
-    --amber: 154 91 6;
-    --amber-soft: 246 233 206;
-    --danger: 156 43 32;
-    --danger-soft: 246 227 223;
-    --success: 12 92 70;
-    --success-soft: 228 238 231;
-  }
-
-  body:has([data-catalogo-tema="rose"]) {
-    color-scheme: light;
-    --paper: 248 239 238;
-    --surface: 255 251 250;
-    --surface-2: 243 227 229;
-    --ink: 58 36 40;
-    --ink-2: 98 70 76;
-    --ink-3: 139 110 115;
-    --line: 231 210 213;
-    --line-strong: 213 182 187;
-    --accent: 163 77 93;
-    --accent-ink: 128 54 70;
-    --accent-soft: 246 225 228;
-    --amber: 154 91 6;
-    --amber-soft: 246 233 206;
-    --danger: 156 43 32;
-    --danger-soft: 246 227 223;
-    --success: 12 92 70;
-    --success-soft: 228 238 231;
-  }
-
-  body:has([data-catalogo-tema="bosque"]) {
-    color-scheme: light;
-    --paper: 240 238 227;
-    --surface: 250 248 240;
-    --surface-2: 232 229 214;
-    --ink: 36 37 26;
-    --ink-2: 75 79 59;
-    --ink-3: 118 122 100;
-    --line: 216 211 192;
-    --line-strong: 194 188 165;
-    --accent: 91 107 47;
-    --accent-ink: 68 82 32;
-    --accent-soft: 230 231 211;
-    --amber: 154 91 6;
-    --amber-soft: 246 233 206;
-    --danger: 156 43 32;
-    --danger-soft: 246 227 223;
-    --success: 12 92 70;
-    --success-soft: 228 238 231;
-  }
+  /* Los tokens por paleta y modo del catálogo viven en paletas.css,
+     generados desde src/lib/paletas.ts (npm run paletas:css).
+     Acá quedan sólo las reglas de shell: fondo del body, color-scheme y cards. */
 
   /*
    * Modo día/noche del catálogo. El visitante puede pisar el modo por defecto
-   * del negocio sólo en su dispositivo. El modo día de la paleta Noir necesita
-   * una variante clara propia para no heredar el negro histórico de esa paleta.
+   * del negocio sólo en su dispositivo.
    */
   body:has([data-catalogo-modo="dia"]) {
     color-scheme: light;
@@ -323,21 +225,6 @@
 
   body:has([data-catalogo-modo="noche"]) {
     color-scheme: dark;
-  }
-
-  body:has([data-catalogo-tema="noir"][data-catalogo-modo="dia"]) {
-    color-scheme: light;
-    --paper: 239 237 231;
-    --surface: 250 248 243;
-    --surface-2: 230 226 216;
-    --ink: 20 19 18;
-    --ink-2: 78 73 64;
-    --ink-3: 120 113 100;
-    --line: 213 208 196;
-    --line-strong: 189 182 166;
-    --accent: 138 106 47;
-    --accent-ink: 104 78 30;
-    --accent-soft: 243 235 216;
   }
 
   /* La tarjeta del catálogo usa la superficie del tema activo.
@@ -359,115 +246,10 @@
     background-color: rgb(var(--surface));
   }
 
-  /* --------------------------------------------------------------------------
-     Modo noche del catálogo.
-     El wrapper .dark define los tokens, pero el body queda fuera de ese
-     wrapper: hay que repetir los tokens y el fondo para que no aparezcan
-     franjas claras al hacer scroll. Las tarjetas no heredan un blanco fijo.
-     ------------------------------------------------------------------------ */
-  body:has([data-catalogo-modo="noche"]) {
-    color-scheme: dark;
-  }
-
-  body:has([data-catalogo-tema="libreta"][data-catalogo-modo="noche"]) {
-    --paper: 18 17 13;
-    --surface: 25 24 18;
-    --surface-2: 32 30 23;
-    --ink: 243 239 227;
-    --ink-2: 180 173 156;
-    --ink-3: 138 132 117;
-    --line: 44 42 33;
-    --line-strong: 59 56 44;
-    --accent: 111 195 160;
-    --accent-ink: 168 224 198;
-    --accent-soft: 28 51 42;
-    --amber: 224 166 75;
-    --amber-soft: 51 40 15;
-    --danger: 228 133 122;
-    --danger-soft: 51 26 23;
-    --success: 111 195 160;
-    --success-soft: 28 51 42;
-  }
-
-  body:has([data-catalogo-tema="noir"][data-catalogo-modo="noche"]) {
-    --paper: 11 11 12;
-    --surface: 21 21 23;
-    --surface-2: 30 30 33;
-    --ink: 244 241 232;
-    --ink-2: 188 183 170;
-    --ink-3: 140 135 123;
-    --line: 44 44 48;
-    --line-strong: 61 61 66;
-    --accent: 212 175 55;
-    --accent-ink: 240 218 140;
-    --accent-soft: 42 36 22;
-    --amber: 224 166 75;
-    --amber-soft: 51 40 15;
-    --danger: 228 133 122;
-    --danger-soft: 51 26 23;
-    --success: 111 195 160;
-    --success-soft: 28 51 42;
-  }
-
-  body:has([data-catalogo-tema="tinta"][data-catalogo-modo="noche"]) {
-    --paper: 11 18 25;
-    --surface: 17 27 36;
-    --surface-2: 23 37 47;
-    --ink: 230 238 245;
-    --ink-2: 176 195 211;
-    --ink-3: 132 151 168;
-    --line: 38 58 71;
-    --line-strong: 54 80 95;
-    --accent: 127 180 217;
-    --accent-ink: 196 224 240;
-    --accent-soft: 22 48 63;
-    --amber: 224 166 75;
-    --amber-soft: 51 40 15;
-    --danger: 228 133 122;
-    --danger-soft: 51 26 23;
-    --success: 111 195 160;
-    --success-soft: 28 51 42;
-  }
-
-  body:has([data-catalogo-tema="rose"][data-catalogo-modo="noche"]) {
-    --paper: 27 17 19;
-    --surface: 36 22 25;
-    --surface-2: 46 28 32;
-    --ink: 247 233 235;
-    --ink-2: 214 176 184;
-    --ink-3: 165 126 135;
-    --line: 67 42 47;
-    --line-strong: 87 58 64;
-    --accent: 232 160 172;
-    --accent-ink: 248 205 212;
-    --accent-soft: 58 32 39;
-    --amber: 224 166 75;
-    --amber-soft: 51 40 15;
-    --danger: 228 133 122;
-    --danger-soft: 51 26 23;
-    --success: 111 195 160;
-    --success-soft: 28 51 42;
-  }
-
-  body:has([data-catalogo-tema="bosque"][data-catalogo-modo="noche"]) {
-    --paper: 18 21 15;
-    --surface: 28 32 22;
-    --surface-2: 37 43 30;
-    --ink: 237 239 226;
-    --ink-2: 185 198 166;
-    --ink-3: 140 153 121;
-    --line: 52 60 42;
-    --line-strong: 70 82 56;
-    --accent: 181 199 122;
-    --accent-ink: 217 231 170;
-    --accent-soft: 49 58 35;
-    --amber: 224 166 75;
-    --amber-soft: 51 40 15;
-    --danger: 228 133 122;
-    --danger-soft: 51 26 23;
-    --success: 111 195 160;
-    --success-soft: 28 51 42;
-  }
+  /* Modo noche del catálogo.
+     Los tokens Día/Noche de cada paleta llegan desde paletas.css; acá sólo se
+     mantiene el fondo del body (el wrapper no cubre el scroll) y el paint de
+     las tarjetas, sin blancos fijos. */
 
   body:has([data-catalogo-tema][data-catalogo-modo="noche"]) {
     background-color: rgb(var(--paper));
@@ -674,7 +456,7 @@
       --neu-b: 6px;
     }
 
-    .dark {
+    :root.dark {
       --neu-d: 2px;
       --neu-b: 5px;
       --neu-hi-a: 0.05;
