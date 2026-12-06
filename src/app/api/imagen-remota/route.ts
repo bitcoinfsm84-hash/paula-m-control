@@ -43,7 +43,7 @@ export async function GET(request: Request) {
   try {
     const respuesta = await fetch(url, {
       headers: {
-        "User-Agent": "PaulaMControl-catalogo/1.0",
+        "User-Agent": "GADUControl-catalogo/1.0",
       },
       redirect: "follow",
       next: { revalidate: 86400 },

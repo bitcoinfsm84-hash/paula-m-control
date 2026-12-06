@@ -54,7 +54,7 @@ async function leerBlue(): Promise<{
 } | null> {
   try {
     const respuesta = await fetch(FUENTE_BLUE, {
-      headers: { Accept: "application/json", "User-Agent": "PaulaMControl/1.0" },
+      headers: { Accept: "application/json", "User-Agent": "GADUControl/1.0" },
       next: { revalidate: REVALIDATE_SEGUNDOS },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -84,7 +84,7 @@ async function leerTasas(): Promise<{
   // Primaria: open.er-api (incluye MXN, CLP, COP, UYU, PEN y BRL).
   try {
     const respuesta = await fetch(FUENTE_TASAS, {
-      headers: { Accept: "application/json", "User-Agent": "PaulaMControl/1.0" },
+      headers: { Accept: "application/json", "User-Agent": "GADUControl/1.0" },
       next: { revalidate: REVALIDATE_SEGUNDOS },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -109,7 +109,7 @@ async function leerTasas(): Promise<{
   // Respaldo: CDN de jsDelivr (actualización diaria, sin key).
   try {
     const respuesta = await fetch(FUENTE_TASAS_RESPALDO, {
-      headers: { Accept: "application/json", "User-Agent": "PaulaMControl/1.0" },
+      headers: { Accept: "application/json", "User-Agent": "GADUControl/1.0" },
       next: { revalidate: REVALIDATE_SEGUNDOS },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

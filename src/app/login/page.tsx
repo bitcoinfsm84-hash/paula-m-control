@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Cloud,
   HardDrive,
-  LoaderCircle,
   LockKeyhole,
   LogOut,
   RefreshCw,
@@ -17,7 +16,7 @@ import {
   Users,
 } from "lucide-react";
 
-import { BrandMark } from "@/components/layout/brand-mark";
+import { LogoGadu } from "@/components/layout/logo-gadu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -283,10 +282,10 @@ export default function LoginPage() {
       <div aria-hidden="true" className="ambiente-vidrio" />
 
       <header className="space-y-4">
-        <div className="flex items-center gap-2 text-accent">
-          <BrandMark className="h-7 w-7" />
+        <div className="flex items-center gap-3">
+          <LogoGadu alt="GADU Control" className="h-9 w-auto" />
           <span className="font-display text-lg font-semibold text-ink">
-            Paula M control
+            GADU Control
           </span>
         </div>
 
@@ -418,13 +417,13 @@ export default function LoginPage() {
                   </span>
                 </div>
 
-                <p className="flex items-center gap-2 text-sm text-ink-3">
-                  <LoaderCircle
-                    className="h-4 w-4 animate-spin text-accent"
-                    aria-hidden="true"
-                  />
-                  Abriendo tu libreta…
-                </p>
+                <div
+                  role="status"
+                  aria-label="Abriendo tu libreta"
+                  className="flex justify-center py-1"
+                >
+                  <LogoGadu alt="" className="h-8 w-auto animate-pulse-subtle" />
+                </div>
 
                 <div className="flex flex-wrap gap-2">
                   <Button

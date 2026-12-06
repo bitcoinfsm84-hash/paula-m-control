@@ -17,7 +17,7 @@ import { SessionGuard } from "@/components/auth/SessionGuard";
 import { PerfilSync } from "@/components/perfil/PerfilSync";
 import { BannerSoporte } from "@/components/superadmin/banner-soporte";
 import { MotorNotificaciones } from "@/components/notificaciones/motor";
-import { esRutaPublica } from "@/lib/authRoutes";
+import { esRutaPublica, esSlugLandingPublico } from "@/lib/authRoutes";
 import { AppHeader } from "./app-header";
 import { BottomNav } from "./bottom-nav";
 import { RailNav } from "./rail-nav";
@@ -184,7 +184,7 @@ export function AppShell({ children }: AppShellProps) {
       pathname === "/catalogo" || pathname.startsWith("/catalogo/");
     return (
       <PublicShell
-        mostrarFooter={mostrarFooter}
+        mostrarFooter={mostrarFooter && !esSlugLandingPublico(pathname)}
         mostrarLinkCatalogo={esCatalogoPublico}
       >
         {children}

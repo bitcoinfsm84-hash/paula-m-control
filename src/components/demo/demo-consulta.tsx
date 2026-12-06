@@ -104,7 +104,7 @@ export function DemoConsulta({
   const origen =
     typeof window !== "undefined"
       ? window.location.origin
-      : "https://paula-m-control.vercel.app";
+      : "https://gaducontrol.vercel.app";
 
   const url = `${origen}${urlCatalogo(DEMO_NEGOCIO.slug)}`;
   const urlVentaDemo = primero

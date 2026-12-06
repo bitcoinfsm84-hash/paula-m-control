@@ -19,7 +19,7 @@ import {
   Wallet,
 } from "lucide-react";
 
-import { BrandMark } from "@/components/layout/brand-mark";
+import { LogoGadu } from "@/components/layout/logo-gadu";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -66,13 +66,8 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh bg-paper text-ink">
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-white/10 bg-zinc-950 text-zinc-100 lg:flex">
         <div className="flex items-center gap-3 px-5 pb-8 pt-6">
-          <span className="flex h-9 w-9 items-center justify-center rounded-md bg-white/10 text-white">
-            <BrandMark className="h-5 w-5" />
-          </span>
+          <LogoGadu alt="GADU Control" variant="noche" className="h-8 w-auto" />
           <div className="min-w-0">
-            <p className="truncate font-display text-lg leading-tight">
-              Paula M Control
-            </p>
             <p className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">
               Command Center
             </p>
@@ -135,9 +130,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
       <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur-md lg:hidden">
         <div className="flex items-center gap-2 px-4 py-3">
-          <span className="flex h-8 w-8 items-center justify-center rounded-md bg-zinc-950 text-white">
-            <BrandMark className="h-4 w-4" />
-          </span>
+          <LogoGadu alt="" variant="noche" className="h-5 w-auto" />
           <p className="min-w-0 flex-1 truncate font-display text-base">
             {actual?.label ?? "Command Center"}
           </p>

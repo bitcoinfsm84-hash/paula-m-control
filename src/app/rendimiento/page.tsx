@@ -96,7 +96,7 @@ export default function RendimientoPage() {
         />
         <MetricCard
           icon={Banknote}
-          label="Monto a transferir a Paula"
+          label="Monto a transferir a la dueña"
           value={formatMoney(rendimiento?.montoATransferir ?? 0)}
         />
         <MetricCard
@@ -125,7 +125,7 @@ export default function RendimientoPage() {
             <div className="mt-4 rounded-lg border border-dashed border-line px-4 py-8 text-center">
               <p className="font-semibold text-ink">Todavía no registraste transferencias.</p>
               <p className="mt-1 text-sm text-ink-2">
-                Cuando le transfieras el neto a Paula, va a aparecer acá.
+                Cuando le transfieras el neto a la dueña, va a aparecer acá.
               </p>
             </div>
           ) : (

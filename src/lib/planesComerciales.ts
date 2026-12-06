@@ -1,5 +1,5 @@
 /**
- * Tarifario comercial de Paula M control (landing pública).
+ * Tarifario comercial de GADU Control (landing pública).
  *
  * Este módulo es la **fuente única** de los números que se publican en
  * `/inicio`. No reemplaza a la base: lo que efectivamente se cobra vive en

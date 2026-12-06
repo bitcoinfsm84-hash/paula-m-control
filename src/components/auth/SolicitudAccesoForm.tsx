@@ -270,7 +270,7 @@ export function SolicitudAccesoForm() {
               value={datos.nombre}
               onChange={(evento) => cambiar("nombre", evento.target.value)}
               onBlur={() => marcar("nombre")}
-              placeholder="Ej. Paula Gómez"
+              placeholder="Ej. Lucía Gómez"
               autoComplete="name"
               maxLength={80}
               disabled={enviando}

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { displayFont, sansFont } from "@/lib/fonts";
+import { MARCA } from "@/lib/marca";
 import { scriptArranqueTema } from "@/lib/temaArranque";
 import { AppShell } from "@/components/layout/app-shell";
 import { ToastProvider } from "@/components/ui/toast";
@@ -22,10 +23,11 @@ import { LoadingProvider, GlobalLoadingIndicator } from "@/components/layout/Glo
 const themeScript = scriptArranqueTema();
 
 export const metadata: Metadata = {
-  title: "Paula M control — Cobros y ventas a crédito",
+  metadataBase: new URL(MARCA.siteUrl),
+  title: `${MARCA.nombre} — Catálogo, landing y control de ventas`,
   description:
-    "Libreta de cobros para vender a crédito: cuotas del día, clientes, catálogo y balance. Funciona sin conexión.",
-  applicationName: "Paula M control",
+    "GADU Control: catálogo público, landing page del comercio, ventas a crédito, cuotas, clientes y balance. Funciona sin conexión.",
+  applicationName: MARCA.nombre,
   manifest: "/manifest.json",
   icons: {
     icon: "/favicon.ico",
@@ -34,7 +36,21 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Paula M control",
+    title: MARCA.nombre,
+  },
+  openGraph: {
+    type: "website",
+    locale: "es_AR",
+    siteName: MARCA.nombre,
+    title: `${MARCA.nombre} — Catálogo, landing y control de ventas`,
+    description:
+      "Publicá tu catálogo y tu landing page, cobrá cuotas y controlá tu comercio desde el celular.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${MARCA.nombre} — Catálogo, landing y control de ventas`,
+    description:
+      "Publicá tu catálogo y tu landing page, cobrá cuotas y controlá tu comercio desde el celular.",
   },
   formatDetection: {
     telephone: false,

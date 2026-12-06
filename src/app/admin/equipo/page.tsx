@@ -19,6 +19,7 @@ import {
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { SinPermiso } from "@/components/auth/SinPermiso";
 import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
+import { PlanProModal } from "@/components/suscripcion/PlanProModal";
 import { textoUso } from "@/components/suscripcion/helpers";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -157,7 +158,7 @@ export default function EquipoPage() {
 
 function EquipoContenido() {
   const { toast } = useToast();
-  const { nombreNegocio } = useAcceso();
+  const { nombreNegocio, planPro } = useAcceso();
   const { genero } = useGeneroRol();
   const {
     uso: usoPlan,
@@ -196,6 +197,8 @@ function EquipoContenido() {
     useState<DatosInvitacionCreada | null>(null);
   const [pendientes, setPendientes] = useState<InvitacionPendiente[]>([]);
   const [cargandoPendientes, setCargandoPendientes] = useState(false);
+  /** Plan Gratis: invitar revendedoras abre la conversión al Plan Pro. */
+  const [planProAbierto, setPlanProAbierto] = useState(false);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -341,12 +344,18 @@ function EquipoContenido() {
       : `${nombreDelNegocio ? `${nombreDelNegocio} · ` : ""}${activosTexto}`;
 
   const empleadoPermitido = puedeInvitar("empleado");
-  const revendedorPermitido = puedeInvitar("revendedor");
-  const planCompleto = !empleadoPermitido && !revendedorPermitido;
+  const revendedorPermitido = planPro && puedeInvitar("revendedor");
+  const planCompleto = !puedeInvitar("empleado") && !puedeInvitar("revendedor");
   const rolPermitido = puedeInvitar(rol);
 
   const invitar = async (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
+
+    // Plan Gratis: las revendedoras son parte del Plan Pro.
+    if (rol === "revendedor" && !planPro) {
+      setPlanProAbierto(true);
+      return;
+    }
 
     if (planCompleto) {
       setAvisoInvitacion({
@@ -935,6 +944,13 @@ function EquipoContenido() {
       <InvitacionCreadaSheet
         invitacion={invitacionCreada}
         onClose={() => setInvitacionCreada(null)}
+      />
+
+      <PlanProModal
+        open={planProAbierto}
+        onClose={() => setPlanProAbierto(false)}
+        motivo="revendedoras"
+        nombreComercio={nombreNegocio}
       />
     </div>
   );

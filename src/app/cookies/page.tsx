@@ -3,9 +3,9 @@ import { LegalPage } from "@/components/legal/legal-page";
 import { LEGAL_ACTUALIZADO, TITULAR } from "@/lib/legal";
 
 export const metadata: Metadata = {
-  title: "Cookies y almacenamiento local — Paula M control",
+  title: "Cookies y almacenamiento local — GADU Control",
   description:
-    "Cookies de sesión, almacenamiento local, IndexedDB y caché de la PWA de Paula M control, y cómo gestionarlos.",
+    "Cookies de sesión, almacenamiento local, IndexedDB y caché de la PWA de GADU Control, y cómo gestionarlos.",
 };
 
 export default function CookiesPage() {
@@ -16,7 +16,7 @@ export default function CookiesPage() {
       actualizado={LEGAL_ACTUALIZADO}
       intro={
         <p>
-          Paula M control no usa cookies publicitarias, de perfilado ni
+          GADU Control no usa cookies publicitarias, de perfilado ni
           analítica de terceros. Usa cookies estrictamente necesarias para la
           sesión de Supabase y almacenamiento del navegador para funcionar sin
           conexión, recordar preferencias y evitar abusos.

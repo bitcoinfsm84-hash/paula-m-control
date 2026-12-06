@@ -8,9 +8,9 @@ import {
 } from "@/lib/legal";
 
 export const metadata: Metadata = {
-  title: "Términos y condiciones — Paula M control",
+  title: "Términos y condiciones — GADU Control",
   description:
-    "Condiciones de uso de Paula M control: cuenta de Google, roles, catálogo, suscripción, soporte, datos y baja del servicio.",
+    "Condiciones de uso de GADU Control: cuenta de Google, roles, catálogo, suscripción, soporte, datos y baja del servicio.",
 };
 
 export default function TerminosPage() {
@@ -68,8 +68,17 @@ export default function TerminosPage() {
           titulo: "Planes, prueba y saldo",
           parrafos: [
             "El período de prueba es de 15 días. Al finalizar, si no se contrata un plan, la cuenta queda en modo lectura: podés ver tus datos pero no registrar clientes, ventas ni cobros hasta regularizar la suscripción. Los planes Emprendedor, Equipo y Mayorista tienen límites de equipo y un precio mensual en pesos argentinos que se muestra en “Mi suscripción”.",
+            "El modelo freemium incluye un Plan Gratis ($0/mes) con un máximo de 30 productos activos y la landing del comercio en modo vista previa. El Plan Pro (precio publicado en la App, entre $25.000 y $30.000 ARS/mes) habilita la publicación pública de la landing en /<slug>, elimina el tope de productos y amplía el sistema de revendedoras. La activación del Plan Pro se coordina con el titular y puede activarse o desactivarse desde la administración de la plataforma.",
             "El saldo prepago se carga por transferencia y se acredita contra comprobante. No hay débito automático ni cobro con tarjeta dentro de la App. La falta de saldo o el vencimiento pueden bloquear el uso, sin perjuicio de los derechos que correspondan.",
             "Los precios, límites y condiciones pueden actualizarse. La versión vigente y el detalle aplicable se muestran en la App antes de contratar o recargar.",
+          ],
+        },
+        {
+          titulo: "Comercios, revendedoras y deslinde de responsabilidad",
+          parrafos: [
+            "GADU Control es exclusivamente un proveedor de software. No vende productos, no intermedia operaciones comerciales, no fija precios, no cobra comisiones y no participa en la relación entre el comercio y sus clientas o revendedoras.",
+            "Los enlaces de venta con referencia (?ref=) y el sistema de revendedoras son herramientas técnicas que el comercio configura y usa bajo su exclusiva responsabilidad. Cualquier vínculo comercial, laboral, de representación, de difusión, de comisión o de pago entre el comercio y sus revendedoras —y entre cualquiera de ellos y sus clientas— es ajeno a GADU Control y queda bajo la exclusiva responsabilidad de las partes intervinientes.",
+            "GADU Control no verifica la identidad, solvencia, condiciones ni el cumplimiento de las obligaciones de comercios, revendedoras o clientas, y no responde por reclamos, daños, incumplimientos, diferencias de precios, comisiones, entregas o devoluciones derivados de esas relaciones.",
           ],
         },
         {

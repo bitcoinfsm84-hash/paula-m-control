@@ -11,7 +11,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 
-import { BrandMark } from "@/components/layout/brand-mark";
+import { LogoGadu } from "@/components/layout/logo-gadu";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -50,9 +50,9 @@ function MarcoInvitacion({ children }: { children: ReactNode }) {
       <Card className="w-full max-w-md">
         <div className="space-y-4 p-5 text-center sm:p-6">
           <div className="flex items-center justify-center gap-2 text-accent">
-            <BrandMark className="h-6 w-6" />
+            <LogoGadu alt="" className="h-7 w-auto" />
             <span className="font-display text-[1.0625rem] font-semibold tracking-tight text-ink">
-              Paula M control
+              GADU Control
             </span>
           </div>
           {children}

@@ -57,7 +57,7 @@ export default function GlobalError({
                 color: "#6B655B",
               }}
             >
-              Paula M control
+              GADU Control
             </p>
             <h1
               style={{

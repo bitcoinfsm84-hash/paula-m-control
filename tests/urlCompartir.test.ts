@@ -42,7 +42,7 @@ test("la URL de compartir coincide con la canónica de la ficha", () => {
   );
 });
 
-test("el mensaje de compra conserva vender=1 en su link", () => {
+test("el mensaje de compra ya no expone el link del catálogo", () => {
   const url = `${urlCompartirProducto("paula-m-control", "aritos", REF)}&vender=1`;
   const mensaje = mensajeCompraProducto(
     "Aritos",
@@ -51,7 +51,9 @@ test("el mensaje de compra conserva vender=1 en su link", () => {
     url,
   );
 
-  assert.match(mensaje, /vender=1/);
+  assert.doesNotMatch(mensaje, /vender=1/);
+  assert.doesNotMatch(mensaje, /Link:/);
+  assert.match(mensaje, /Aritos/);
 });
 
 test("la URL de combo es limpia y conserva ref", () => {

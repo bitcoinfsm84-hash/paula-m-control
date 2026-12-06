@@ -32,7 +32,7 @@ interface RespuestaDolarApi {
 export async function GET() {
   try {
     const respuesta = await fetch(FUENTE, {
-      headers: { Accept: "application/json", "User-Agent": "PaulaMControl/1.0" },
+      headers: { Accept: "application/json", "User-Agent": "GADUControl/1.0" },
       next: { revalidate: REVALIDATE_SEGUNDOS },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

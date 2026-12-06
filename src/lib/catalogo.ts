@@ -579,8 +579,10 @@ export function mensajeCompartirProducto(
 /**
  * Mensaje de compra del catálogo público (Fase 10).
  *
- * Formato exacto pedido: nombre + SKU + precio + link; si vino `?ref=`, agrega
- * la atribución al final. Si el producto no tiene SKU, se omite el paréntesis.
+ * Formato: nombre + SKU + precio. **No incluye el link** del catálogo: la
+ * consulta que recibe el comercio queda limpia (sólo el producto y el precio).
+ * Si vino `?ref=`, agrega la atribución al final. Si el producto no tiene SKU,
+ * se omite el paréntesis.
  *
  * Fase 42: con plan en cuotas, el precio se reemplaza por
  * `Contado $X · en cuotas 3 x $5.000.` (el resumen llega ya formateado).
@@ -589,7 +591,7 @@ export function mensajeCompraProducto(
   nombreProducto: string,
   codigo: string | null | undefined,
   precio: number,
-  url: string,
+  _url: string,
   referido?: string | null,
   color?: string | null,
   vendedorNombre?: string | null,
@@ -612,8 +614,8 @@ export function mensajeCompraProducto(
     : `Precio: ${precioCatalogo(precio, moneda)}.`;
 
   const base = colorLimpio
-    ? `¡Hola! Quiero comprar ${nombre} en color ${colorLimpio}${sku ? ` (${sku})` : ""}. ${bloquePrecio} Link: ${url.trim()}`
-    : `¡Hola! Vi este producto en tu catálogo y me interesa: ${conSku}. ${bloquePrecio} Link: ${url.trim()}`;
+    ? `¡Hola! Quiero comprar ${nombre} en color ${colorLimpio}${sku ? ` (${sku})` : ""}. ${bloquePrecio}`
+    : `¡Hola! Vi este producto en tu catálogo y me interesa: ${conSku}. ${bloquePrecio}`;
   const saludo = vendedorNombre?.trim()
     ? `¡Hola ${vendedorNombre.trim()}!`
     : "¡Hola!";
@@ -624,8 +626,6 @@ export function mensajeCompraProducto(
   const interna = limpiarNombreVendedor(referenciaInterna);
   const conInterna = interna ? `${atribuido} Link de: ${interna}.` : atribuido;
 
-  // B3: link directo para que la dueña/revendedora cargue la venta.
-  const venta = String(urlVentaLink ?? "").trim();
   return conInterna;
 }
 

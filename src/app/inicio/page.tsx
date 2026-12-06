@@ -21,7 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { BrandMark } from "@/components/layout/brand-mark";
+import { LogoGadu } from "@/components/layout/logo-gadu";
 import { PlanesLanding } from "@/components/landing/planes-landing";
 import { VideoYouTubeTabs } from "@/components/contenido/video-youtube-tabs";
 import { Badge } from "@/components/ui/badge";
@@ -32,7 +32,7 @@ import { combinarPlanes, DIAS_PRUEBA } from "@/lib/planesComerciales";
 import { cn } from "@/lib/utils";
 
 /**
- * Landing pública de Paula M control.
+ * Landing pública de GADU Control.
  *
  * Tesis: no es un anotador, es el mostrador completo de la boutique en una PWA
  * que publica, comparte, cobra y cierra caja. La página recorre ese circuito en
@@ -45,21 +45,21 @@ import { cn } from "@/lib/utils";
  */
 
 export const metadata: Metadata = {
-  title: "Paula M control — PWA de ventas y cobros para boutiques",
+  title: "GADU Control — PWA de ventas y cobros para boutiques",
   description:
     "Catálogo vivo con ofertas relámpago, link de venta por WhatsApp, cuotas, comisiones, stock en consignación, devoluciones con reposición y cierre de caja con Bóveda. 15 días gratis.",
   alternates: { canonical: "/inicio" },
   openGraph: {
-    title: "Paula M control — PWA de ventas y cobros para boutiques",
+    title: "GADU Control — PWA de ventas y cobros para boutiques",
     description:
       "Publicá, compartí, cobrá y cerrá caja desde el celular. Catálogo vivo, stock en consignación, devoluciones con reposición y Bóveda. 15 días gratis.",
     type: "website",
-    siteName: "Paula M control",
+    siteName: "GADU Control",
     locale: "es_AR",
   },
   twitter: {
     card: "summary",
-    title: "Paula M control — PWA de ventas y cobros para boutiques",
+    title: "GADU Control — PWA de ventas y cobros para boutiques",
     description:
       "Catálogo vivo, link de venta por WhatsApp, cuotas, comisiones, stock en consignación y devoluciones. 15 días gratis.",
   },
@@ -342,7 +342,7 @@ function PilaDelMostrador() {
             WhatsApp · Sofía, revendedora
           </p>
           <p className="mt-2 text-sm text-ink">
-            “Hola Pau, ¿me guardás el conjunto en 3 cuotas?”
+            “Hola, ¿me guardás el conjunto en 3 cuotas?”
           </p>
           <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-accent">
             <MessageCircle
@@ -418,9 +418,9 @@ export default async function InicioPage() {
             href="/"
             className="focus-ring inline-flex min-h-[44px] items-center gap-2 rounded-md px-1"
           >
-            <BrandMark className="h-6 w-6 shrink-0 text-ink" />
+            <LogoGadu alt="" className="h-7 w-auto shrink-0" />
             <span className="font-display text-[1.0625rem] font-semibold tracking-tight text-ink">
-              Paula M control
+              GADU Control
             </span>
           </Link>
 
@@ -555,7 +555,7 @@ export default async function InicioPage() {
               </ul>
 
               <p className="mt-4 max-w-prose text-body text-ink">
-                Paula M control junta las tres cosas en una sola libreta que
+                GADU Control junta las tres cosas en una sola libreta que
                 además vende, atribuye y cierra el día.
               </p>
             </div>
@@ -1195,7 +1195,7 @@ export default async function InicioPage() {
               </div>
               <VideoYouTubeTabs
                 videos={videos}
-                titulo="Cómo funciona Paula M control"
+                titulo="Cómo funciona GADU Control"
               />
             </div>
           </section>
@@ -1241,8 +1241,8 @@ export default async function InicioPage() {
         <footer className="mt-12 border-t border-line pt-6 sm:mt-16">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2 text-ink-2">
-              <BrandMark className="h-5 w-5" />
-              <span className="text-xs font-semibold">Paula M control</span>
+              <LogoGadu alt="" className="h-6 w-auto" />
+              <span className="text-xs font-semibold">GADU Control</span>
             </div>
 
             <nav
@@ -1283,7 +1283,7 @@ export default async function InicioPage() {
           </div>
           <p className="mt-4 flex flex-wrap items-center gap-x-2 text-xs text-ink-2">
             <ReceiptText aria-hidden="true" className="h-3.5 w-3.5" />
-            © {new Date().getFullYear()} Paula M control. Hecho para boutiques
+            © {new Date().getFullYear()} GADU Control. Hecho para boutiques
             de verdad.
           </p>
         </footer>

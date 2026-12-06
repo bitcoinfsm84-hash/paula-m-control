@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { LoaderCircle, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 
-import { BrandMark } from "@/components/layout/brand-mark";
+import { LogoGadu } from "@/components/layout/logo-gadu";
 import { rutaDeIngreso } from "@/lib/authRoutes";
 import {
   getSupabaseClient,
@@ -74,43 +74,37 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (estado === "adentro") return <>{children}</>;
 
+  // Mientras se verifica la sesión, sólo el logo del tema activo (sin textos).
+  if (estado === "revisando") {
+    return (
+      <div
+        role="status"
+        aria-label="Verificando tu cuenta"
+        className="grid min-h-dvh place-items-center bg-paper px-4"
+      >
+        <LogoGadu alt="" className="h-16 w-auto px-4 sm:h-20 animate-pulse-subtle" />
+      </div>
+    );
+  }
+
   return (
     <div className="grid min-h-dvh place-items-center bg-paper px-4">
       <div className="flex max-w-sm flex-col items-center gap-4 text-center">
-        <span className="flex h-12 w-12 items-center justify-center rounded-md border border-line bg-surface text-accent shadow-card">
-          <BrandMark className="h-6 w-6" />
-        </span>
+        <LogoGadu alt="GADU Control" className="h-14 w-auto" />
 
-        {estado === "revisando" ? (
-          <>
-            <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-              <LoaderCircle
-                className="h-4 w-4 animate-spin text-accent"
-                aria-hidden="true"
-              />
-              Verificando tu cuenta…
-            </p>
-            <p className="text-sm text-ink-2">
-              Estamos abriendo tu libreta con la cuenta de Google que iniciaste.
-            </p>
-          </>
-        ) : (
-          <>
-            <p className="text-sm font-semibold text-ink">
-              Necesitás iniciar sesión
-            </p>
-            <p className="text-sm text-ink-2">
-              Para ver la libreta entrá con tu cuenta de Google.
-            </p>
-            <Link
-              href="/login"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-line-strong px-4 text-sm font-semibold text-ink hover:bg-surface-2"
-            >
-              <ShieldCheck className="h-4 w-4 text-accent" aria-hidden="true" />
-              Ir a iniciar sesión
-            </Link>
-          </>
-        )}
+        <p className="text-sm font-semibold text-ink">
+          Necesitás iniciar sesión
+        </p>
+        <p className="text-sm text-ink-2">
+          Para ver la libreta entrá con tu cuenta de Google.
+        </p>
+        <Link
+          href="/login"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-line-strong px-4 text-sm font-semibold text-ink hover:bg-surface-2"
+        >
+          <ShieldCheck className="h-4 w-4 text-accent" aria-hidden="true" />
+          Ir a iniciar sesión
+        </Link>
       </div>
     </div>
   );

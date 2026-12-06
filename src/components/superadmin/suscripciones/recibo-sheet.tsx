@@ -207,7 +207,7 @@ export function ReciboSheet({ recibo, onClose }: ReciboSheetProps) {
                     className="text-[10px] font-semibold uppercase tracking-[0.2em]"
                     style={{ color: ACENTO }}
                   >
-                    Paula M control
+                    GADU Control
                   </p>
                   <p className="mt-1 text-[11px]" style={{ color: TINTA_3 }}>
                     Suscripciones y billetera
@@ -372,7 +372,7 @@ export function ReciboSheet({ recibo, onClose }: ReciboSheetProps) {
                 >
                   Recibo interno de carga de saldo. No válido como factura.
                   <br />
-                  ¡Gracias! — Paula M control
+                  ¡Gracias! — GADU Control
                 </p>
                 <span
                   className="shrink-0 rounded px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]"

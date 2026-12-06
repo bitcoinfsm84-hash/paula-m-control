@@ -252,7 +252,7 @@ export default function ClienteDetallePage() {
     : "";
   const urlWhatsApp = telefono
     ? `https://wa.me/${telefono}?text=${encodeURIComponent(
-        `Hola ${cliente.nombre}, te escribo de Paula M control.`
+        `Hola ${cliente.nombre}, te escribo de GADU Control.`
       )}`
     : "";
 

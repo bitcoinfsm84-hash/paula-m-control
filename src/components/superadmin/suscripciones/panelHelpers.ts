@@ -393,7 +393,7 @@ export function mensajeReciboPago(datos: DatosMensajeRecibo): string {
     partes.push(`Plan: ${datos.planNombre.trim()}.`);
   }
 
-  partes.push("¡Gracias! — Paula M control");
+  partes.push("¡Gracias! — GADU Control");
   return partes.join(" ");
 }
 

@@ -38,6 +38,91 @@ const PREFIJOS_PUBLICOS: readonly string[] = [
   "/invitacion/",
 ];
 
+/**
+ * Primeros segmentos que NO son una landing de comercio.
+ *
+ * La landing pública vive en `/<slug>` (un solo segmento). Para no abrir rutas
+ * privadas por accidente, sólo se consideran públicas las rutas de un segmento
+ * que no estén en esta lista.
+ */
+const SEGMENTOS_RESERVADOS = new Set([
+  "login",
+  "registro",
+  "clientes",
+  "ventas",
+  "productos",
+  "combos",
+  "rendimiento",
+  "admin",
+  "cuenta",
+  "perfil",
+  "suscripcion",
+  "superadmin",
+  "inicio",
+  "demo",
+  "terminos",
+  "aviso-legal",
+  "privacidad",
+  "cookies",
+  "catalogo",
+  "mi-pagina",
+  "auth",
+  "invitacion",
+  "api",
+  "_next",
+  "icons",
+  "fonts",
+  "sql",
+  "offline.html",
+]);
+
+/**
+ * Prefijos que nunca pueden ser una landing: evita que `/catalogos`,
+ * `/invitaciones` o `/demos` se abran sin sesión por parecerse a una ruta
+ * conocida.
+ */
+const PREFIJOS_RESERVADOS: readonly string[] = [
+  "catalogo",
+  "invitacion",
+  "inicio",
+  "demo",
+  "admin",
+  "cuenta",
+  "perfil",
+  "suscripcion",
+  "superadmin",
+  "login",
+  "registro",
+  "mi-pagina",
+  "terminos",
+  "aviso-legal",
+  "privacidad",
+  "cookies",
+  "api",
+  "auth",
+  "icons",
+  "fonts",
+  "sql",
+];
+
+/**
+ * ¿La ruta es la landing pública de un comercio (`/<slug>`)?
+ *
+ * Es un único segmento con forma de slug y que no colisiona con una ruta
+ * conocida de la app. La página valida en el servidor si la landing está
+ * publicada; si no, muestra "no disponible".
+ */
+export function esSlugLandingPublico(pathname: string): boolean {
+  const ruta = normalizarRuta(pathname);
+  if (ruta === "/" || ruta.includes("/", 1)) return false;
+  const segmento = ruta.slice(1).toLowerCase();
+  if (!segmento || SEGMENTOS_RESERVADOS.has(segmento)) return false;
+  if (PREFIJOS_RESERVADOS.some((prefijo) => segmento.startsWith(prefijo))) {
+    return false;
+  }
+  return /^[a-z0-9][a-z0-9-]{0,79}$/.test(segmento);
+}
+
 /** Normaliza una ruta de navegación: sin query/hash, con barra inicial. */
 export function normalizarRuta(pathname: string): string {
   const cruda = (pathname ?? "").split("#")[0].split("?")[0].trim();
@@ -60,6 +145,7 @@ export function esRutaPublica(pathname: string): boolean {
 
   if (RUTAS_PUBLICAS.includes(ruta)) return true;
   if (PREFIJOS_PUBLICOS.some((prefijo) => ruta.startsWith(prefijo))) return true;
+  if (esSlugLandingPublico(ruta)) return true;
 
   // Assets: /img/logo.png, /fuentes/x.woff2, etc.
   if (/\.[a-z0-9]{2,8}$/i.test(ruta)) return true;

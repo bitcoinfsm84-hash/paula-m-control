@@ -62,6 +62,12 @@ export interface Acceso {
   monedaConfirmadaEn?: string | null;
   /** Feature flags del negocio (Fase 24). */
   modulos?: ModulosAcceso | null;
+  /**
+   * Plan Pro activo (freemium). Habilita la landing pública, quita el tope de
+   * 30 productos y amplía revendedoras. `undefined` = columna ausente (base
+   * sin la migración): se trata como Plan Gratis.
+   */
+  planPro?: boolean;
   /** La membresía está activa (una baja conserva el rol pero no da acceso). */
   activo: boolean;
   /** Origen del dato: nube, cache offline o modo legado (sin multi-tenant). */
@@ -221,7 +227,8 @@ export function setAccesoActual(siguiente: Acceso | null): void {
       anterior.telefono === siguiente.telefono &&
       anterior.logoUrl === siguiente.logoUrl &&
       anterior.temaCatalogo === siguiente.temaCatalogo &&
-      anterior.modoCatalogo === siguiente.modoCatalogo)
+      anterior.modoCatalogo === siguiente.modoCatalogo &&
+      anterior.planPro === siguiente.planPro)
   ) {
     return;
   }
@@ -297,6 +304,7 @@ export function deserializarAcceso(valor: string | null | undefined): Acceso | n
               datos.monedaConfirmadaEn
             ? datos.monedaConfirmadaEn
             : null,
+      planPro: datos.planPro === true,
       activo: datos.activo !== false,
       fuente: "cache",
       consultadoEn:

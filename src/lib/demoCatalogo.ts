@@ -199,50 +199,34 @@ export function catalogoDemo(params: {
   const categoria = params.categoria ?? null;
   const filtro = params.filtro ?? null;
   const preferencias = params.preferencias ?? [];
-  const fechaEscenario = params.escenario.fechaISO;
   const productos = params.productos ?? productosDemo();
-  
-  const ocasion = detectarOcasion(fechaEscenario);
-  const ocasionEtiqueta = ocasion?.etiqueta ?? null;
-  
+
+  // El escenario manda: la demo no depende de la fecha real del dispositivo.
+  // "Semana" es el único escenario sin ocasión comercial.
+  const ocasionEtiqueta =
+    params.escenario.id === "semana" ? null : params.escenario.etiqueta;
+
   // Detectar intención de ocasión del texto de búsqueda
   const etiquetaIntencion = detectarEtiquetaIntencion(texto, ocasionEtiqueta);
   const idOcasionIntencion = etiquetaAIdOcasion(etiquetaIntencion);
-  
+
   // Si hay intención de ocasión detectada, filtrar SOLO por esa ocasión
   // (evitamos filtrar por texto literal que no coincidiría con ningún producto)
-  const productosBase = idOcasionIntencion 
+  const productosBase = idOcasionIntencion
     ? productos.filter(p => (p.etiquetas ?? []).includes(`ocasion:${idOcasionIntencion}`))
     : productos;
-  
+
   // Cuando hay intención de ocasión, ignorar el filtro por texto
   // ya que el texto de búsqueda puede ser genérico ("un regalo para mamá")
   const textoForFilter = texto && !idOcasionIntencion ? texto : "";
-  
+
   const visibles = filtrarProductosDemo(textoForFilter, categoria, filtro, preferencias, productosBase);
   const categorias = obtenerCategoriasProductos(productos);
   const conteos = contarPorFiltro(ocasionEtiqueta);
   const destacados = obtenerDestacados(visibles, ocasionEtiqueta);
   const temporada = {
-    etiqueta: ocasion?.etiqueta ?? "Todo el catálogo",
+    etiqueta: ocasionEtiqueta ?? "Todo el catálogo",
   };
-
-  function detectarOcasion(fecha: string): OccasionInfo | null {
-    const hoy = new Date();
-    const fechaEscenario = new Date(fecha);
-    const diffDias = Math.ceil((fechaEscenario.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24));
-    
-    if (diffDias <= 40 && diffDias >= 15) {
-      return { etiqueta: "Navidad", diasRestantes: diffDias };
-    }
-    if (diffDias >= 7 && diffDias <= 30) {
-      return { etiqueta: "Día de la Madre", diasRestantes: diffDias };
-    }
-    if (diffDias >= 1 && diffDias <= 10) {
-      return { etiqueta: "Reyes Magos", diasRestantes: diffDias };
-    }
-    return null;
-  }
 
   function filtrarProductosDemo(
     textoFilter: string,
@@ -353,11 +337,13 @@ export function catalogoDemo(params: {
       return "Reyes Magos";
     }
     
-    return ocasion ?? null;
+    return ocasionEtiqueta ?? null;
   }
 
   return {
-    ocasion,
+    ocasion: ocasionEtiqueta
+      ? { etiqueta: ocasionEtiqueta, diasRestantes: 0 }
+      : null,
     destacados,
     total: productos.length,
     visibles,

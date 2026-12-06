@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { LogoGadu } from "./logo-gadu";
 
 const INTRO_DURATION = 1200; // 1.2s
 const FADE_DURATION = 300; // 300ms fade out
@@ -72,15 +73,9 @@ export function IntroSplash() {
       )}
       style={{ transitionDuration: `${FADE_DURATION}ms` }}
     >
-      <img
-        src="/icons/icon-512x512.png"
+      <LogoGadu
         alt=""
-        aria-hidden="true"
-        width={96}
-        height={96}
-        className="rounded-[20px] shadow-sheet"
-        decoding="async"
-        fetchPriority="high"
+        className="h-16 w-auto px-4 sm:h-20 animate-pulse-subtle"
       />
     </div>
   );

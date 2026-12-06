@@ -69,6 +69,8 @@ interface RelacionNegocio {
   moneda?: string | null;
   /** Fase 87: confirmación de moneda en primeros pasos. */
   moneda_confirmada_en?: string | null;
+  /** Plan Pro (freemium): landing pública, catálogo ilimitado y revendedoras. */
+  plan_pro?: boolean | null;
 }
 
 interface FilaMembresia {
@@ -204,6 +206,8 @@ async function leerMembresia(
   // Fase 87: `moneda_confirmada_en` tiene su propio nivel para no perder el
   // resto del negocio cuando la migración todavía no está aplicada.
   const completo =
+    "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modo_catalogo, modulos, instagram_url, moneda, moneda_confirmada_en, plan_pro)";
+  const sinPlanPro =
     "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modo_catalogo, modulos, instagram_url, moneda, moneda_confirmada_en)";
   const sinConfirmacion =
     "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modo_catalogo, modulos, instagram_url, moneda)";
@@ -218,6 +222,9 @@ async function leerMembresia(
   const minimo = "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio)";
 
   let resultado = await consultar(completo);
+  if (resultado.error && esColumnaInexistente(resultado.error)) {
+    resultado = await consultar(sinPlanPro);
+  }
   if (resultado.error && esColumnaInexistente(resultado.error)) {
     resultado = await consultar(sinConfirmacion);
   }
@@ -375,6 +382,7 @@ function accesoDesdeMembresia(
           : null
         : undefined,
     modulos: normalizarModulos(negocio?.modulos),
+    planPro: negocio?.plan_pro === true,
     activo: fila.activo !== false,
     fuente: "nube",
     consultadoEn: new Date().toISOString(),

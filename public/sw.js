@@ -1,11 +1,11 @@
-/* Paula M control — Service Worker propio (sin dependencias).
+/* GADU Control — Service Worker propio (sin dependencias).
    Estrategias:
    - Navegación: red primero, caché después, offline.html como último recurso.
    - Estáticos (_next/static, fuentes, imágenes): caché primero + revalidación.
    - Resto (RSC/payloads): red primero con respaldo en caché.
    Los datos viven en IndexedDB; el SW sólo se ocupa del shell de la app. */
 
-const VERSION = "cc-v11";
+const VERSION = "cc-v12";
 const SHELL_CACHE = `credi-shell-${VERSION}`;
 const RUNTIME_CACHE = `credi-runtime-${VERSION}`;
 
@@ -25,6 +25,8 @@ const SHELL_ASSETS = [
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",
   "/icons/apple-touch-icon.png",
+  "/logo%20azul%20gadu%20para%20fondo%20blanco.png",
+  "/logo%20blanco%20gadu%20para%20fondo%20oscuro.png",
 ];
 
 self.addEventListener("install", (event) => {

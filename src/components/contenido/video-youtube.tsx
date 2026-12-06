@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
  */
 export function VideoYouTube({
   videoId,
-  titulo = "Video de Paula M control",
+  titulo = "Video de GADU Control",
   className,
 }: {
   videoId: string | null | undefined;

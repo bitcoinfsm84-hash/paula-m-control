@@ -34,6 +34,8 @@ import { useAcceso } from "@/components/auth/AccesoProvider";
 import { BloqueoCard } from "@/components/suscripcion/BloqueoCard";
 import { Monograma } from "@/components/productos/Monograma";
 import { ProductoRapidoModal } from "@/components/productos/ProductoRapidoModal";
+import { PlanProModal } from "@/components/suscripcion/PlanProModal";
+import { puedeAgregarProducto } from "@/lib/planPro";
 import {
   ReciboPreviewModal,
   type ReciboConTipo,
@@ -127,7 +129,7 @@ export default function NuevaVentaPage() {
   const planPromoAplicado = useRef<string | null>(null);
   const { toast } = useToast();
   // P5 (D2): la dueña puede atribuir la venta a quien la atendió.
-  const { acceso, esAdmin, slug } = useAcceso();
+  const { acceso, esAdmin, slug, planPro, negocio } = useAcceso();
   const [atendio, setAtendio] = useState<string | null>(null);
   const [equipo, setEquipo] = useState<MiembroEquipo[]>([]);
   const [promosVigentes, setPromosVigentes] = useState<PromoPublica[]>([]);
@@ -175,7 +177,17 @@ export default function NuevaVentaPage() {
   const [saltarDomingos, setSaltarDomingos] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [productoRapidoAbierto, setProductoRapidoAbierto] = useState(false);
+  const [planProAbierto, setPlanProAbierto] = useState(false);
   const [fechaInicio] = useState(() => new Date());
+
+  // Plan Gratis: el alta rápida de producto también respeta el tope de 30.
+  const abrirProductoRapido = () => {
+    if (!puedeAgregarProducto(planPro, productos.length)) {
+      setPlanProAbierto(true);
+      return;
+    }
+    setProductoRapidoAbierto(true);
+  };
 
   // Comprobante de la venta recién creada (boleta inicial).
   const [reciboVenta, setReciboVenta] = useState<ReciboConTipo | null>(null);
@@ -699,7 +711,7 @@ export default function NuevaVentaPage() {
       const detalle = conceptos.map((c) => c.nombreProducto).join(", ");
       const datosBoleta: ReciboConTipo = {
         tipo: "venta_inicial",
-        nombreNegocio: "Paula M control",
+        nombreNegocio: "GADU Control",
         clienteNombre: cliente?.nombre ?? "Cliente",
         clienteTelefono: cliente?.telefono ?? null,
         comprobanteId: `VENTA-${Date.now().toString(36).toUpperCase()}`,
@@ -1036,7 +1048,7 @@ export default function NuevaVentaPage() {
                 <Button
                   variant="outline"
                   fullWidth
-                  onClick={() => setProductoRapidoAbierto(true)}
+                  onClick={abrirProductoRapido}
                   className="gap-2 border-dashed"
                 >
                   <PackagePlus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
@@ -1052,7 +1064,7 @@ export default function NuevaVentaPage() {
                     description="Creá el producto ahora mismo y seguí con la venta sin salir de acá."
                     action={
                       <Button
-                        onClick={() => setProductoRapidoAbierto(true)}
+                        onClick={abrirProductoRapido}
                         className="gap-2"
                       >
                         <PackagePlus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
@@ -1924,6 +1936,13 @@ export default function NuevaVentaPage() {
         open={productoRapidoAbierto}
         onClose={() => setProductoRapidoAbierto(false)}
         onCreado={alCrearProducto}
+      />
+
+      <PlanProModal
+        open={planProAbierto}
+        onClose={() => setPlanProAbierto(false)}
+        motivo="productos"
+        nombreComercio={negocio?.nombre ?? null}
       />
 
       <ReciboPreviewModal

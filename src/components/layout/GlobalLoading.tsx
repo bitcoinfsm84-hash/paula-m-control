@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { LogoGadu } from "./logo-gadu";
 
 interface LoadingContextValue {
   startLoading: (id: string) => void;
@@ -117,15 +118,9 @@ export function GlobalLoadingIndicator() {
       )}
       style={{ transitionDuration: `${FADE_MS}ms` }}
     >
-      <img
-        src="/icons/icon-512x512.png"
+      <LogoGadu
         alt=""
-        aria-hidden="true"
-        width={80}
-        height={80}
-        className="rounded-[16px] shadow-sheet animate-pulse-subtle"
-        decoding="async"
-        fetchPriority="low"
+        className="h-16 w-auto px-4 sm:h-20 animate-pulse-subtle"
       />
     </div>
   );

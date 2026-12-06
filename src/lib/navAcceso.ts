@@ -50,6 +50,7 @@ export const RUTAS_UNIVERSALES: readonly string[] = [
   "/perfil",
   "/cuenta",
   "/suscripcion",
+  "/mi-pagina",
   "/terminos",
   "/aviso-legal",
   "/privacidad",

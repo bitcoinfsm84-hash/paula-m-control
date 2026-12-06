@@ -425,7 +425,7 @@ function AccionesContacto({
         <>
           <a
             href={`https://wa.me/${telefono}?text=${encodeURIComponent(
-              `Hola ${cliente.nombre}, te escribo de Paula M control.`
+              `Hola ${cliente.nombre}, te escribo de GADU Control.`
             )}`}
             target="_blank"
             rel="noopener noreferrer"

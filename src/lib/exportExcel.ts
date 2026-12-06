@@ -309,7 +309,7 @@ export async function crearRespaldoLocal(): Promise<RespaldoLocal> {
 /** Descarga el respaldo completo como archivo JSON. Devuelve el nombre usado. */
 export async function exportarRespaldoJSON(): Promise<string> {
   const respaldo = await crearRespaldoLocal();
-  const nombre = `respaldo_paula_m_control_${todayISO()}.json`;
+  const nombre = `respaldo_gadu_control_${todayISO()}.json`;
   descargarArchivo(
     JSON.stringify(respaldo, null, 2),
     nombre,
@@ -329,7 +329,7 @@ export async function leerRespaldoJSON(archivo: File): Promise<RespaldoLocal> {
 
   const respaldo = contenido as Partial<RespaldoLocal> | null;
   if (!respaldo || respaldo.formato !== FORMATO_RESPALDO) {
-    throw new Error("El archivo no es un respaldo de Paula M control.");
+    throw new Error("El archivo no es un respaldo de GADU Control.");
   }
   if (typeof respaldo.version !== "number" || respaldo.version > VERSION_RESPALDO) {
     throw new Error("El respaldo es de una versión más nueva de la app.");

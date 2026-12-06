@@ -1,0 +1,114 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  LANDING_VACIA,
+  descripcionLanding,
+  landingCompleta,
+  linkWhatsappLanding,
+  linkWhatsappProductoLanding,
+  mensajeLanding,
+  mensajeProductoLanding,
+  normalizarDestacados,
+  normalizarLandingConfig,
+  urlFacebook,
+  urlInstagram,
+  urlSegura,
+} from "../src/lib/landing.ts";
+
+/**
+ * Contrato de la landing del comercio: saneamiento de datos del formulario,
+ * redes, productos destacados y mensajes limpios de WhatsApp (sin link).
+ */
+
+const UUID_A = "11111111-1111-4111-8111-111111111111";
+const UUID_B = "22222222-2222-4222-8222-222222222222";
+
+test("normaliza URLs sólo http(s)", () => {
+  assert.equal(urlSegura("https://cdn.test/foto.jpg"), "https://cdn.test/foto.jpg");
+  assert.equal(urlSegura("http://cdn.test/foto.jpg"), "http://cdn.test/foto.jpg");
+  assert.equal(urlSegura("javascript:alert(1)"), "");
+  assert.equal(urlSegura("data:image/png;base64,xx"), "");
+  assert.equal(urlSegura(""), "");
+});
+
+test("convierte usuarios de Instagram y Facebook en URLs", () => {
+  assert.equal(urlInstagram("@mi.comercio"), "https://www.instagram.com/mi.comercio");
+  assert.equal(
+    urlInstagram("https://instagram.com/mi.comercio"),
+    "https://instagram.com/mi.comercio",
+  );
+  assert.equal(urlFacebook("mi.comercio"), "https://www.facebook.com/mi.comercio");
+  assert.equal(urlFacebook("https://facebook.com/mi.comercio"), "https://facebook.com/mi.comercio");
+  assert.equal(urlInstagram(""), "");
+});
+
+test("normaliza destacados: UUIDs únicos y máximo 12", () => {
+  const muchos = Array.from({ length: 20 }, (_, i) =>
+    `33333333-3333-4333-8333-${String(i).padStart(12, "0")}`,
+  );
+  const resultado = normalizarDestacados([UUID_A, UUID_A, UUID_B, "no-uuid", ...muchos]);
+  assert.equal(resultado.length, 12);
+  assert.equal(resultado[0], UUID_A);
+  assert.equal(resultado[1], UUID_B);
+  assert.deepEqual(normalizarDestacados("nada"), []);
+});
+
+test("normalizarLandingConfig sanea texto, URLs y destacados", () => {
+  const config = normalizarLandingConfig({
+    descripcion: "  Hola <b>mundo</b>  ",
+    horarios: "Lun a Vie",
+    portadaUrl: "javascript:alert(1)",
+    mapaUrl: "https://maps.test/x",
+    whatsapp: "351 555-4444",
+    instagram: "@gadu",
+    destacados: [UUID_A, "x"],
+  });
+
+  assert.equal(config.descripcion, "Hola b mundo /b");
+  assert.equal(config.horarios, "Lun a Vie");
+  assert.equal(config.portadaUrl, "");
+  assert.equal(config.mapaUrl, "https://maps.test/x");
+  assert.deepEqual(config.destacados, [UUID_A]);
+  assert.equal(config.logoUrl, "");
+});
+
+test("descripción por defecto y landing completa", () => {
+  assert.match(descripcionLanding("Boutique Sol", ""), /Boutique Sol/);
+  assert.equal(descripcionLanding("Boutique Sol", "Ropa de autor"), "Ropa de autor");
+  assert.equal(
+    landingCompleta({ ...LANDING_VACIA, descripcion: "Ropa", whatsapp: "351" }),
+    true,
+  );
+  assert.equal(
+    landingCompleta({ ...LANDING_VACIA, descripcion: "", whatsapp: "351" }),
+    false,
+  );
+});
+
+test("los mensajes de la landing no incluyen link ni combos", () => {
+  const general = mensajeLanding("Boutique Sol");
+  assert.match(general, /página web de Boutique Sol/);
+  assert.doesNotMatch(general, /https?:\/\//);
+  assert.doesNotMatch(general, /combo|descuento/i);
+
+  const producto = mensajeProductoLanding("Vestido lino");
+  assert.match(producto, /Vestido lino/);
+  assert.doesNotMatch(producto, /https?:\/\//);
+  assert.doesNotMatch(producto, /combo|descuento/i);
+});
+
+test("los links de WhatsApp usan el teléfono y el mensaje limpio", () => {
+  const general = linkWhatsappLanding("11 5555-0101", "Boutique Sol");
+  assert.ok(general);
+  assert.match(general!, /^https:\/\/wa\.me\/5491155550101\?text=/);
+  const texto = decodeURIComponent(general!.split("?text=")[1]);
+  assert.match(texto, /Boutique Sol/);
+  assert.doesNotMatch(texto, /https?:\/\//);
+
+  const producto = linkWhatsappProductoLanding("11 5555-0101", "Vestido");
+  assert.ok(producto);
+  const textoProducto = decodeURIComponent(producto!.split("?text=")[1]);
+  assert.doesNotMatch(textoProducto, /https?:\/\//);
+  assert.equal(linkWhatsappLanding(null, "Boutique"), null);
+});

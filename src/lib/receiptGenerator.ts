@@ -311,9 +311,9 @@ export function crearHTML(data: ReciboData & { tipo: TipoComprobante }): string 
     data.tipo === "estado_cuenta" ? "estado_de_cuenta" : data.tipo;
 
   const nombre = escapeHtml(data.clienteNombre || "Cliente");
-  const negocio = escapeHtml(data.nombreNegocio || "Paula M control");
+  const negocio = escapeHtml(data.nombreNegocio || "GADU Control");
   // Monograma del negocio cuando no hay logo (nunca las iniciales del perfil).
-  const iniciales = escapeHtml(inicialesDe(data.nombreNegocio || "Paula M control"));
+  const iniciales = escapeHtml(inicialesDe(data.nombreNegocio || "GADU Control"));
   const comprobanteId = escapeHtml(data.comprobanteId.slice(0, 12).toUpperCase());
   const fecha = escapeHtml(formatDateTime(fechaISO(data.fechaPago)));
   const metodo = escapeHtml((data.metodoPago || "EFECTIVO").toUpperCase());
@@ -792,7 +792,7 @@ export async function generarImagenRecibo(
 export function mensajeReciboTexto(data: ReciboData & { tipo: TipoComprobante }): string {
   const nombre = data.clienteNombre || "cliente";
   const identidad = identidadDelNegocio();
-  const marca = (identidad?.nombre || data.nombreNegocio || "Paula M control").trim();
+  const marca = (identidad?.nombre || data.nombreNegocio || "GADU Control").trim();
   const tipo: TipoComprobante =
     data.tipo === "estado_cuenta" ? "estado_de_cuenta" : data.tipo;
 

@@ -69,7 +69,7 @@ export const DEMO_VENDEDORA = {
 } as const;
 
 /** Dueña de ejemplo (destino de la consulta sin `ref`). */
-export const DEMO_DUENA = { nombre: "Paula" } as const;
+export const DEMO_DUENA = { nombre: "Lucía" } as const;
 
 /** Promo relámpago de ejemplo; el vencimiento se calcula por escenario. */
 export const DEMO_PROMO = {

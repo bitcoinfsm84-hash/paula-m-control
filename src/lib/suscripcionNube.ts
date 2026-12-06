@@ -345,6 +345,10 @@ export interface NegocioAdmin {
     telefono: string | null;
   };
   plan: PlanSuscripcion | null;
+  /** Plan Pro (freemium): landing pública, catálogo sin tope y revendedoras. */
+  planPro: boolean;
+  /** La landing está publicada (sólo puede ser true con Plan Pro). */
+  landingPublicada: boolean;
   suscripcion: {
     esLifetime: boolean;
     lifetimeOtorgadoEn: string | null;
@@ -392,6 +396,8 @@ function parseNegocioAdmin(valor: unknown): NegocioAdmin | null {
       telefono: texto(dueno?.telefono),
     },
     plan,
+    planPro: booleano(fila.plan_pro),
+    landingPublicada: booleano(fila.landing_publicada),
     suscripcion: {
       esLifetime,
       lifetimeOtorgadoEn: texto(sus?.lifetime_otorgado_en),
@@ -898,6 +904,89 @@ export async function marcarFounder(
       ok: false,
       motivoError: "error",
       error: mensajeErrorFounder("error"),
+    };
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Superadmin: Plan Pro (freemium)                                            */
+/* -------------------------------------------------------------------------- */
+
+export interface ResultadoMarcarPlanPro {
+  ok: boolean;
+  planPro?: boolean;
+  motivoError?: "sin_sql" | "no_superadmin" | "no_existe" | "error";
+  error?: string;
+}
+
+/**
+ * Activa o desactiva el Plan Pro de un comercio (solo superadmin).
+ *
+ * Al activarlo se habilita la landing pública, se elimina el tope de 30
+ * productos y se liberan las revendedoras. Al desactivarlo, el SQL despublica
+ * la landing.
+ */
+export async function marcarPlanPro(
+  negocioId: string,
+  planPro: boolean,
+): Promise<ResultadoMarcarPlanPro> {
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return { ok: false, motivoError: "error", error: "Supabase no configurado." };
+  }
+  if (!UUID.test(negocioId)) {
+    return { ok: false, motivoError: "no_existe", error: "Ese negocio no existe." };
+  }
+
+  try {
+    const { data, error } = await cliente.rpc("admin_marcar_plan_pro", {
+      p_negocio_id: negocioId,
+      p_plan_pro: planPro,
+    });
+
+    if (error) {
+      const sinSql = esFuncionInexistente(error);
+      return {
+        ok: false,
+        motivoError: sinSql ? "sin_sql" : "error",
+        error: sinSql
+          ? "Falta aplicar el SQL del Plan Pro (fase97-plan-pro-landing.sql)."
+          : "No pudimos cambiar el Plan Pro. Probá de nuevo.",
+      };
+    }
+
+    const cuerpo = comoObjeto(data);
+    if (!cuerpo) {
+      return { ok: false, motivoError: "error", error: "Respuesta inesperada." };
+    }
+
+    if (cuerpo.ok === false) {
+      const motivo = texto(cuerpo.motivo);
+      const motivoError =
+        motivo === "no_superadmin" || motivo === "no_existe"
+          ? motivo
+          : "error";
+      return {
+        ok: false,
+        motivoError,
+        error:
+          motivoError === "no_superadmin"
+            ? "Solo una cuenta superadmin puede cambiar el Plan Pro."
+            : motivoError === "no_existe"
+              ? "Ese negocio no existe. Recargá la lista."
+              : "No pudimos cambiar el Plan Pro. Probá de nuevo.",
+      };
+    }
+
+    return {
+      ok: true,
+      planPro: booleano(cuerpo.plan_pro),
+    };
+  } catch {
+    return {
+      ok: false,
+      motivoError: "error",
+      error: "No pudimos cambiar el Plan Pro. Probá de nuevo.",
     };
   }
 }

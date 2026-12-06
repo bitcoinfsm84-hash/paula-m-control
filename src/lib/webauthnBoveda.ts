@@ -67,7 +67,7 @@ export async function registrarBiometria(
         challenge: desafio(),
         rp: {
           id: window.location.hostname,
-          name: "Paula M control",
+          name: "GADU Control",
         },
         user: {
           id: new TextEncoder().encode(userId).buffer as ArrayBuffer,

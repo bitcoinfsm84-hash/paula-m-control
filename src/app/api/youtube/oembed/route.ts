@@ -36,7 +36,7 @@ export async function GET(request: Request) {
     )}`;
 
     const respuesta = await fetch(destino, {
-      headers: { "User-Agent": "PaulaMControl-landing/1.0" },
+      headers: { "User-Agent": "GADUControl-landing/1.0" },
       next: { revalidate: 86400 },
     });
 

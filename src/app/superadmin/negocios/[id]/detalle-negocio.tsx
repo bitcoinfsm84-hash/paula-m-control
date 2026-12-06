@@ -7,8 +7,10 @@ import {
   Copy,
   Crown,
   ExternalLink,
+  Globe2,
   Pencil,
   RefreshCw,
+  Rocket,
   Users,
   Wallet,
 } from "lucide-react";
@@ -46,6 +48,7 @@ import {
 import {
   listarNegociosAdmin,
   marcarFounder,
+  marcarPlanPro,
   type NegocioAdmin,
   type ResultadoCargarSaldo,
 } from "@/lib/suscripcionNube";
@@ -130,6 +133,8 @@ export function DetalleNegocio({ negocioId }: DetalleNegocioProps) {
   const [modulosAbierto, setModulosAbierto] = useState(false);
   const [modulosEdit, setModulosEdit] = useState<ModulosNegocio | null>(null);
   const [guardandoModulos, setGuardandoModulos] = useState(false);
+  /** Toggle del Plan Pro (freemium). */
+  const [planProBusy, setPlanProBusy] = useState(false);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -276,6 +281,32 @@ export function DetalleNegocio({ negocioId }: DetalleNegocioProps) {
 
     setModulosAbierto(false);
     toast({ title: "Módulos actualizados", tone: "success" });
+    await cargar();
+  };
+
+  const alternarPlanPro = async () => {
+    if (!negocio || planProBusy) return;
+    const nuevo = !negocio.planPro;
+    setPlanProBusy(true);
+    const resultado = await marcarPlanPro(negocio.id, nuevo);
+    setPlanProBusy(false);
+
+    if (!resultado.ok) {
+      toast({
+        title: "No pudimos cambiar el Plan Pro",
+        description: resultado.error ?? "Intentá de nuevo.",
+        tone: "error",
+      });
+      return;
+    }
+
+    toast({
+      title: nuevo ? "Plan Pro activado" : "Plan Pro desactivado",
+      description: nuevo
+        ? "Landing habilitada, catálogo sin tope y revendedoras liberadas."
+        : "La landing quedó despublicada y vuelve el tope de 30 productos.",
+      tone: "success",
+    });
     await cargar();
   };
 
@@ -459,6 +490,76 @@ export function DetalleNegocio({ negocioId }: DetalleNegocioProps) {
                 >
                   Copiar slug
                 </Button>
+              </div>
+            </div>
+          </Card>
+
+          <Card>
+            <div className="space-y-4 p-4 md:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                    <Rocket className="h-5 w-5" aria-hidden="true" strokeWidth={1.75} />
+                  </span>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-h2 text-ink">Plan Pro</h2>
+                      <Badge tone={negocio.planPro ? "accent" : "neutral"}>
+                        {negocio.planPro ? "Activo" : "Plan Gratis"}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 max-w-2xl text-sm text-ink-2">
+                      Activa el Plan Pro de este comercio. Habilita al instante la
+                      landing pública <code>/{negocio.slug ?? "slug"}</code>,
+                      elimina el tope de 30 productos y libera las revendedoras.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={negocio.planPro}
+                  aria-label="Plan Pro"
+                  onClick={() => void alternarPlanPro()}
+                  disabled={planProBusy}
+                  className={cn(
+                    "relative h-7 w-12 shrink-0 rounded-full transition-colors focus-ring disabled:opacity-60",
+                    negocio.planPro ? "bg-accent" : "bg-line-strong",
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute top-1 h-5 w-5 rounded-full bg-white shadow-sm transition-all",
+                      negocio.planPro ? "left-6" : "left-1",
+                    )}
+                  />
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
+                {negocio.slug ? (
+                  <Link
+                    href={`/${negocio.slug}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "gap-1.5",
+                      !negocio.landingPublicada && "pointer-events-none opacity-50",
+                    )}
+                  >
+                    Ver landing
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                ) : null}
+                <span className="flex items-center gap-1.5 text-xs text-ink-3">
+                  <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {negocio.landingPublicada
+                    ? "Landing publicada"
+                    : "Landing sin publicar"}
+                </span>
               </div>
             </div>
           </Card>

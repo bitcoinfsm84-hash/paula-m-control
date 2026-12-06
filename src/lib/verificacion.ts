@@ -44,7 +44,7 @@ async function contar(
 }
 
 const DATOS_RECIBO_PRUEBA: ReciboData = {
-  nombreNegocio: "Paula M control",
+  nombreNegocio: "GADU Control",
   clienteNombre: "Cliente de prueba",
   numeroCuota: 1,
   totalCuotas: 6,

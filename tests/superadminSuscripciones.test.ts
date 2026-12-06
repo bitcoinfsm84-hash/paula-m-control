@@ -258,7 +258,7 @@ test("mensajeReciboPago arma el texto de WhatsApp con negocio, monto y saldo", (
   assert.match(texto, /Saldo disponible/);
   assert.match(texto, /Próximo vencimiento/);
   assert.match(texto, /Emprendedor/);
-  assert.match(texto, /Paula M control/);
+  assert.match(texto, /GADU Control/);
 
   const sinExtras = mensajeReciboPago({
     negocioNombre: "Kiosco",

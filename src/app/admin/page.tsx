@@ -1052,7 +1052,7 @@ function SeccionCuenta() {
     try {
       // La identidad vive en `negocios` (Fase 5): la ven cabecera y tickets.
       const resultado = await actualizarNegocio({
-        nombre: negocioNombre.trim() || "Paula M control",
+        nombre: negocioNombre.trim() || "GADU Control",
         telefono: negocioTelefono.trim(),
       });
       if (!resultado.ok) {
@@ -1223,7 +1223,7 @@ function SeccionCuenta() {
                 id="negocio-nombre"
                 value={negocioNombre}
                 onChange={(evento) => setNegocioNombre(evento.target.value)}
-                placeholder="Ej. Paula M control"
+                placeholder="Ej. GADU Control"
                 autoComplete="organization"
               />
             </Field>

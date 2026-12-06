@@ -78,7 +78,7 @@ export async function generateMetadata({
   );
   const imagen = imagenParaCompartir(
     [negocio.logo_url, ...visibles.map((producto) => producto.imagen_url)],
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://paula-m-control-app.vercel.app",
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://gaducontrol.vercel.app",
   );
 
   return {

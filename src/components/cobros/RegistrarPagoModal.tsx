@@ -151,7 +151,7 @@ function CobroSheet({
 
       const datosRecibo: ReciboData & { tipo: "pago" } = {
         tipo: "pago",
-        nombreNegocio: (negocio.nombre ?? settings.negocioNombre) || "Paula M control",
+        nombreNegocio: (negocio.nombre ?? settings.negocioNombre) || "GADU Control",
         negocioTelefono: (negocio.telefono ?? settings.negocioTelefono),
         negocioEmail: settings.perfilEmail,
         negocioDireccion: settings.perfilDireccion,

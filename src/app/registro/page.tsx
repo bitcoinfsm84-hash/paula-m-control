@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, Check, ShieldCheck } from "lucide-react";
 
 import { SolicitudAccesoForm } from "@/components/auth/SolicitudAccesoForm";
-import { BrandMark } from "@/components/layout/brand-mark";
+import { LogoGadu } from "@/components/layout/logo-gadu";
 import { Card } from "@/components/ui/card";
 import { formatMoney } from "@/lib/format";
 import { DIAS_PRUEBA, PLANES_COMERCIALES } from "@/lib/planesComerciales";
@@ -17,7 +17,7 @@ import { DIAS_PRUEBA, PLANES_COMERCIALES } from "@/lib/planesComerciales";
  */
 
 export const metadata: Metadata = {
-  title: `Empezá tu prueba de ${DIAS_PRUEBA} días — Paula M control`,
+  title: `Empezá tu prueba de ${DIAS_PRUEBA} días — GADU Control`,
   description: `Dejá tus datos, creá tu cuenta con Google y probá la libreta completa durante ${DIAS_PRUEBA} días. Sin tarjeta, sin comisión por venta.`,
   alternates: { canonical: "/registro" },
 };
@@ -40,9 +40,9 @@ export default function RegistroPage() {
           href="/inicio"
           className="focus-ring inline-flex min-h-[44px] items-center gap-2 rounded-md px-1"
         >
-          <BrandMark className="h-6 w-6 shrink-0 text-ink" />
+          <LogoGadu alt="" className="h-7 w-auto shrink-0" />
           <span className="font-display text-[1.0625rem] font-semibold tracking-tight text-ink">
-            Paula M control
+            GADU Control
           </span>
         </Link>
 

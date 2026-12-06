@@ -41,8 +41,13 @@ import { ReemplazarFotoProducto } from "@/components/productos/reemplazar-foto-p
 import { OcultarProductoModal } from "@/components/productos/ocultar-producto";
 import { RevisarCatalogo } from "@/components/productos/revisar-catalogo";
 import { PromoRelampagoEditor } from "@/components/productos/promo-relampago-editor";
+import { PlanProModal } from "@/components/suscripcion/PlanProModal";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { usePerfilCompleto } from "@/hooks/usePerfilCompleto";
+import {
+  puedeAgregarProducto,
+  textoUsoProductos,
+} from "@/lib/planPro";
 import {
   actualizarVisibilidadProducto,
   crearProductoLocal,
@@ -99,7 +104,7 @@ export default function ProductosPage() {
   const { productos, isLoading, lowStockCount, valorVentaInventario } = useProductos();
   // La revendedora consulta precios: no edita el catálogo ni ve el costo.
   // El link público y el compartir por WhatsApp son para los tres roles.
-  const { acceso, editarProductos, esAdmin, negocio, slug } = useAcceso();
+  const { acceso, editarProductos, esAdmin, negocio, slug, planPro } = useAcceso();
   const { toast } = useToast();
   // P5b: empleadas y revendedoras comparten sólo con el perfil completo.
   const router = useRouter();
@@ -134,6 +139,8 @@ export default function ProductosPage() {
   const [eliminando, setEliminando] = useState(false);
   /** Producto cuya copia se está creando (spinner en su tarjeta). */
   const [duplicandoId, setDuplicandoId] = useState<string | null>(null);
+  /** Modal de conversión al Plan Pro (tope de 30 productos). */
+  const [planProAbierto, setPlanProAbierto] = useState(false);
 
   const categorias = useMemo(() => {
     return construirCategorias(
@@ -181,6 +188,11 @@ export default function ProductosPage() {
     // Defensa en profundidad: la UI ya oculta el botón, pero un handler
     // disparado por error tampoco debe abrir el formulario de alta.
     if (!editarProductos) return;
+    // Plan Gratis: el alta número 31 se frena y se ofrece el Plan Pro.
+    if (!puedeAgregarProducto(planPro, productos.length)) {
+      setPlanProAbierto(true);
+      return;
+    }
     setEnEdicion(null);
     setAperturas((valor) => valor + 1);
     setModalAbierto(true);
@@ -243,6 +255,10 @@ export default function ProductosPage() {
    */
   const duplicarProducto = async (producto: Producto) => {
     if (!editarProductos || duplicandoId) return;
+    if (!puedeAgregarProducto(planPro, productos.length)) {
+      setPlanProAbierto(true);
+      return;
+    }
     setDuplicandoId(producto.id);
     try {
       const datos = construirCopiaProducto(producto, productos, {
@@ -296,14 +312,16 @@ export default function ProductosPage() {
   };
 
   // Fase 51 / E2: revendedoras y empleadas comparten con su propio `?ref=`
-  // (atribución de contacto). La dueña no se atribuye a sí misma.
-  const referidoPropio = referidoParaCompartir(acceso?.rol, acceso?.userId);
+  // (atribución de contacto). Plan Gratis: el ?ref= es parte del Plan Pro.
+  const referidoPropio = planPro
+    ? referidoParaCompartir(acceso?.rol, acceso?.userId)
+    : null;
 
   const urlCatalogoAbsoluta = (): string | null => {
     if (!slug) return null;
     const siteUrl =
       process.env.NEXT_PUBLIC_SITE_URL ??
-      "https://paula-m-control-app.vercel.app";
+      "https://gaducontrol.vercel.app";
     const ruta = urlCatalogo(slug);
     return urlAbsoluta(
       referidoPropio
@@ -376,7 +394,7 @@ export default function ProductosPage() {
 
     const siteUrl =
       process.env.NEXT_PUBLIC_SITE_URL ??
-      "https://paula-m-control-app.vercel.app";
+      "https://gaducontrol.vercel.app";
     window.open(
       urlAbsoluta(
         referidoPropio
@@ -538,6 +556,30 @@ export default function ProductosPage() {
                   esAdmin,
                 })}
           </p>
+          {!isLoading ? (
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-3">
+              <span
+                className={
+                  planPro
+                    ? "font-medium text-accent"
+                    : productos.length >= 30
+                      ? "font-semibold text-amber"
+                      : ""
+                }
+              >
+                {textoUsoProductos(planPro, productos.length)}
+              </span>
+              {!planPro ? (
+                <button
+                  type="button"
+                  onClick={() => setPlanProAbierto(true)}
+                  className="focus-ring rounded-sm font-semibold text-accent underline-offset-4 hover:underline"
+                >
+                  Pasar a Plan Pro
+                </button>
+              ) : null}
+            </p>
+          ) : null}
         </div>
 
         <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:items-center">
@@ -1151,6 +1193,13 @@ export default function ProductosPage() {
           onClose={cerrarModal}
         />
       ) : null}
+
+      <PlanProModal
+        open={planProAbierto}
+        onClose={() => setPlanProAbierto(false)}
+        motivo="productos"
+        nombreComercio={negocio.nombre}
+      />
 
       <OcultarProductoModal
         producto={aOcultar}

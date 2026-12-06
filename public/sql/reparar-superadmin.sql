@@ -1,7 +1,7 @@
 -- =============================================================================
 -- REPARACIÓN DEL PANEL SUPERADMIN
 --
--- Para una base existente de Paula M control (la tabla public.usuarios ya
+-- Para una base existente de GADU Control (la tabla public.usuarios ya
 -- tiene que existir). Si la base es nueva, ejecutá schema.sql completo.
 --
 -- Ejecutar TODO este archivo en Supabase -> SQL Editor -> New query -> Run.

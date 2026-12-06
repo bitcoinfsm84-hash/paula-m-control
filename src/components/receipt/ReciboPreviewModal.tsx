@@ -105,7 +105,7 @@ export function ReciboPreviewModal({
         negocio.nombre ||
         datos.nombreNegocio ||
         perfil.negocioNombre ||
-        "Paula M control",
+        "GADU Control",
       negocioTelefono: negocio.telefono || datos.negocioTelefono || perfil.negocioTelefono,
       negocioEmail: datos.negocioEmail || perfil.perfilEmail,
       negocioDireccion: datos.negocioDireccion || perfil.perfilDireccion,

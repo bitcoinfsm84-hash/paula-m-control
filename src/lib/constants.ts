@@ -56,7 +56,7 @@ export const PLANTILLA_VENCIDA_DEFAULT =
   "Hola {nombre}, la cuota {cuota} de {producto} venció el {fecha}. Saldo pendiente: {monto}. ¡Gracias! — {negocio}";
 
 export const DEFAULT_SETTINGS: Settings = {
-  negocioNombre: "Paula M control",
+  negocioNombre: "GADU Control",
   negocioTelefono: "",
   perfilNombre: "",
   perfilEmail: "",

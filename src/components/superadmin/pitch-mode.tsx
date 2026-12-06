@@ -97,7 +97,7 @@ export function PitchMode({ open, onClose }: PitchModeProps) {
             </span>
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-500">
-                Paula M Control
+                GADU Control
               </p>
               <p className="text-sm text-zinc-300">Investor snapshot</p>
             </div>

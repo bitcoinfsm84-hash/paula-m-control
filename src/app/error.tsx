@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft, RotateCcw } from "lucide-react";
 
-import { BrandMark } from "@/components/layout/brand-mark";
+import { LogoGadu } from "@/components/layout/logo-gadu";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -27,9 +27,9 @@ export default function AppError({
         className="flex w-full max-w-md flex-col items-center rounded-xl border border-line bg-surface px-6 py-8 text-center shadow-paper"
       >
         <div className="flex items-center gap-2 text-ink-3">
-          <BrandMark className="h-5 w-5 text-ink-3" />
+          <LogoGadu alt="" className="h-6 w-auto" />
           <span className="font-display text-sm font-semibold tracking-tight text-ink-2">
-            Paula M control
+            GADU Control
           </span>
         </div>
 

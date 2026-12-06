@@ -2,7 +2,7 @@
 
 import { RotateCcw } from "lucide-react";
 
-import { BrandMark } from "@/components/layout/brand-mark";
+import { LogoGadu } from "@/components/layout/logo-gadu";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -20,9 +20,9 @@ export function ErrorCatalogo() {
   return (
     <div className="flex min-h-[62vh] flex-col items-center justify-center py-10 text-center sm:py-14">
       <div className="flex items-center gap-2 text-ink-3">
-        <BrandMark className="h-5 w-5 text-ink-3" />
+        <LogoGadu alt="" className="h-6 w-auto" />
         <span className="font-display text-sm font-semibold tracking-tight text-ink-2">
-          Paula M control
+          GADU Control
         </span>
       </div>
 

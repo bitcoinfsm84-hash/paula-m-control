@@ -1,0 +1,316 @@
+import {
+  LANDING_VACIA,
+  normalizarDestacados,
+  normalizarLandingConfig,
+  type LandingConfig,
+  type LandingPublica,
+  type ProductoLanding,
+} from "@/lib/landing";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import { getSupabasePublico } from "@/lib/supabase/publico";
+
+/**
+ * Lectura/escritura de la landing del comercio contra Supabase.
+ *
+ * - Backoffice: `mi_landing_propia()` y `guardar_mi_landing(jsonb)` (RPC
+ *   SECURITY DEFINER; la segunda valida admin y Plan Pro del lado servidor).
+ * - Público: `landing_publica(slug)` con la anon key, sólo devuelve datos si el
+ *   negocio tiene Plan Pro y la landing publicada.
+ *
+ * Nunca lanza: devuelve resultados tipados para que la UI explique el motivo.
+ */
+
+export type MotivoLanding =
+  | "sin_sesion"
+  | "sin_negocio"
+  | "no_admin"
+  | "plan_pro_requerido"
+  | "no_publicada"
+  | "no_existe"
+  | "slug_invalido"
+  | "config_invalida"
+  | "sin_sql"
+  | "error";
+
+export interface ResultadoLandingPropia {
+  ok: boolean;
+  planPro?: boolean;
+  publicada?: boolean;
+  nombreNegocio?: string | null;
+  slug?: string | null;
+  telefono?: string | null;
+  logoUrl?: string | null;
+  config?: LandingConfig;
+  motivo?: MotivoLanding;
+  error?: string;
+}
+
+export interface ResultadoGuardarLanding {
+  ok: boolean;
+  planPro?: boolean;
+  publicada?: boolean;
+  motivo?: MotivoLanding;
+  error?: string;
+}
+
+export interface ResultadoLandingPublica {
+  ok: boolean;
+  landing?: LandingPublica;
+  motivo?: MotivoLanding;
+  error?: string;
+}
+
+function comoObjeto(valor: unknown): Record<string, unknown> | null {
+  if (Array.isArray(valor)) return comoObjeto(valor[0]);
+  if (typeof valor === "object" && valor !== null) {
+    return valor as Record<string, unknown>;
+  }
+  return null;
+}
+
+function texto(valor: unknown): string | null {
+  return typeof valor === "string" && valor.trim() ? valor.trim() : null;
+}
+
+function booleano(valor: unknown): boolean {
+  return valor === true || valor === "true";
+}
+
+function esFuncionInexistente(error: {
+  code?: string | null;
+  message?: string | null;
+} | null | undefined): boolean {
+  if (!error) return false;
+  const codigo = (error.code ?? "").toUpperCase();
+  const mensaje = (error.message ?? "").toLowerCase();
+  return (
+    codigo === "PGRST202" ||
+    codigo === "42883" ||
+    mensaje.includes("could not find the function") ||
+    mensaje.includes("function public.")
+  );
+}
+
+function motivoDe(valor: unknown): MotivoLanding {
+  const permitidos: MotivoLanding[] = [
+    "sin_sesion",
+    "sin_negocio",
+    "no_admin",
+    "plan_pro_requerido",
+    "no_publicada",
+    "no_existe",
+    "slug_invalido",
+    "config_invalida",
+    "sin_sql",
+    "error",
+  ];
+  const crudo = texto(valor);
+  return crudo && (permitidos as string[]).includes(crudo)
+    ? (crudo as MotivoLanding)
+    : "error";
+}
+
+function configDesdeJson(valor: unknown): LandingConfig {
+  const fila = comoObjeto(valor);
+  if (!fila) return { ...LANDING_VACIA };
+  return normalizarLandingConfig({
+    portadaUrl: texto(fila.portada_url) ?? "",
+    descripcion: texto(fila.descripcion) ?? "",
+    horarios: texto(fila.horarios) ?? "",
+    direccion: texto(fila.direccion) ?? "",
+    mapaUrl: texto(fila.mapa_url) ?? "",
+    whatsapp: texto(fila.whatsapp) ?? "",
+    instagram: texto(fila.instagram) ?? "",
+    facebook: texto(fila.facebook) ?? "",
+    logoUrl: texto(fila.logo_url) ?? "",
+    destacados: normalizarDestacados(fila.destacados),
+  });
+}
+
+function productoDe(valor: unknown): ProductoLanding | null {
+  const fila = comoObjeto(valor);
+  if (!fila) return null;
+  const id = texto(fila.id);
+  const nombre = texto(fila.nombre);
+  if (!id || !nombre) return null;
+  const numero = (crudo: unknown): number | null => {
+    const n = Number(crudo);
+    return Number.isFinite(n) ? n : null;
+  };
+  return {
+    id,
+    nombre,
+    slug: texto(fila.slug),
+    categoria: texto(fila.categoria),
+    descripcion: texto(fila.descripcion),
+    precio_venta: numero(fila.precio_venta) ?? 0,
+    precio_oferta: numero(fila.precio_oferta),
+    precio_cuotas: numero(fila.precio_cuotas),
+    cantidad_cuotas: numero(fila.cantidad_cuotas),
+    imagen_url: texto(fila.imagen_url),
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Backoffice                                                                 */
+/* -------------------------------------------------------------------------- */
+
+export async function consultarLandingPropia(): Promise<ResultadoLandingPropia> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, motivo: "sin_sql", error: "Supabase no configurado." };
+
+  try {
+    const { data, error } = await cliente.rpc("mi_landing_propia");
+    if (error) {
+      return {
+        ok: false,
+        motivo: esFuncionInexistente(error) ? "sin_sql" : "error",
+        error: error.message,
+      };
+    }
+
+    const cuerpo = comoObjeto(data);
+    if (!cuerpo) return { ok: false, motivo: "error", error: "Respuesta inesperada." };
+    if (cuerpo.ok === false) {
+      return { ok: false, motivo: motivoDe(cuerpo.motivo) };
+    }
+
+    return {
+      ok: true,
+      planPro: booleano(cuerpo.plan_pro),
+      publicada: booleano(cuerpo.landing_publicada),
+      nombreNegocio: texto(cuerpo.nombre_negocio),
+      slug: texto(cuerpo.slug),
+      telefono: texto(cuerpo.telefono),
+      logoUrl: texto(cuerpo.logo_url),
+      config: configDesdeJson(cuerpo.landing),
+    };
+  } catch (fallo) {
+    return {
+      ok: false,
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
+export async function guardarMiLanding(
+  config: LandingConfig,
+  publicar: boolean,
+): Promise<ResultadoGuardarLanding> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, motivo: "sin_sql", error: "Supabase no configurado." };
+
+  const limpia = normalizarLandingConfig(config);
+
+  try {
+    const { data, error } = await cliente.rpc("guardar_mi_landing", {
+      p_config: {
+        portada_url: limpia.portadaUrl,
+        descripcion: limpia.descripcion,
+        horarios: limpia.horarios,
+        direccion: limpia.direccion,
+        mapa_url: limpia.mapaUrl,
+        whatsapp: limpia.whatsapp,
+        instagram: limpia.instagram,
+        facebook: limpia.facebook,
+        logo_url: limpia.logoUrl,
+        destacados: limpia.destacados,
+        publicar,
+      },
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        motivo: esFuncionInexistente(error) ? "sin_sql" : "error",
+        error: error.message,
+      };
+    }
+
+    const cuerpo = comoObjeto(data);
+    if (!cuerpo) return { ok: false, motivo: "error", error: "Respuesta inesperada." };
+    if (cuerpo.ok === false) {
+      return {
+        ok: false,
+        motivo: motivoDe(cuerpo.motivo),
+        error: texto(cuerpo.detalle) ?? undefined,
+      };
+    }
+
+    return {
+      ok: true,
+      planPro: booleano(cuerpo.plan_pro),
+      publicada: booleano(cuerpo.landing_publicada),
+    };
+  } catch (fallo) {
+    return {
+      ok: false,
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Público                                                                    */
+/* -------------------------------------------------------------------------- */
+
+export async function consultarLandingPublica(
+  slug: string,
+): Promise<ResultadoLandingPublica> {
+  const cliente = getSupabasePublico();
+  if (!cliente) {
+    return { ok: false, motivo: "sin_sql", error: "Supabase no configurado." };
+  }
+
+  try {
+    const { data, error } = await cliente.rpc("landing_publica", {
+      p_slug: slug,
+    });
+    if (error) {
+      return {
+        ok: false,
+        motivo: esFuncionInexistente(error) ? "sin_sql" : "error",
+        error: error.message,
+      };
+    }
+
+    const cuerpo = comoObjeto(data);
+    if (!cuerpo) return { ok: false, motivo: "error", error: "Respuesta inesperada." };
+    if (cuerpo.ok === false) {
+      return { ok: false, motivo: motivoDe(cuerpo.motivo) };
+    }
+
+    const fila = comoObjeto(cuerpo.landing);
+    if (!fila) return { ok: false, motivo: "error", error: "Landing vacía." };
+
+    const productos = Array.isArray(fila.productos)
+      ? fila.productos
+          .map((item) => productoDe(item))
+          .filter((item): item is ProductoLanding => item !== null)
+      : [];
+
+    const config = configDesdeJson(fila);
+
+    return {
+      ok: true,
+      landing: {
+        ...config,
+        negocioId: texto(fila.negocio_id) ?? "",
+        nombreNegocio: texto(fila.nombre_negocio) ?? "Comercio",
+        slug: texto(fila.slug) ?? slug,
+        telefono: texto(fila.telefono),
+        instagramUrl: texto(fila.instagram_url),
+        catalogoUrl: texto(fila.catalogo_url) ?? `/catalogo/${slug}`,
+        productos,
+      },
+    };
+  } catch (fallo) {
+    return {
+      ok: false,
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}

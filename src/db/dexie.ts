@@ -230,7 +230,7 @@ export interface DbStatus {
 }
 
 export const MENSAJE_BASE_BLOQUEADA =
-  "Cerrá la otra pestaña de Paula M control para actualizar la libreta.";
+  "Cerrá la otra pestaña de GADU Control para actualizar la libreta.";
 
 export const MENSAJE_BASE_ACTUALIZADA =
   "La libreta se actualizó desde otra pestaña. Recargá esta pestaña para seguir.";

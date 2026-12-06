@@ -4,7 +4,7 @@ import { ManualOperativo } from "@/components/manual/ManualOperativo";
 import { PageHeader } from "@/components/ui/page-header";
 
 export const metadata: Metadata = {
-  title: "Manual operativo — Paula M Control",
+  title: "Manual operativo — GADU Control",
   description:
     "Guía didáctica de la libreta: primeros pasos, permisos por perfil, catálogo, ventas, tenencia, devoluciones y respaldo.",
 };

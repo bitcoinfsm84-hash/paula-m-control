@@ -16,7 +16,7 @@ test("los datos del responsable están completos y no quedan placeholders", () =
   assert.equal(TITULAR.domicilio, "Lima 766, Alta Gracia, Córdoba, Argentina");
   assert.equal(TITULAR.email, "jacintocards@gmail.com");
   assert.equal(TITULAR.instagram, "@jacinto.cards");
-  assert.equal(TITULAR.producto, "Paula M control");
+  assert.equal(TITULAR.producto, "GADU Control");
   assert.equal(PROVEEDORES.supabase, "Supabase");
   assert.equal(PROVEEDORES.vercel, "Vercel");
   assert.doesNotMatch(
@@ -26,8 +26,8 @@ test("los datos del responsable están completos y no quedan placeholders", () =
 });
 
 test("la versión legal y la fecha son las de esta publicación", () => {
-  assert.equal(TERMINOS_VERSION, "2026-11-22");
-  assert.equal(LEGAL_ACTUALIZADO, "22 de noviembre de 2026");
+  assert.equal(TERMINOS_VERSION, "2026-12-06");
+  assert.equal(LEGAL_ACTUALIZADO, "6 de diciembre de 2026");
   assert.match(NOTA_LEGAL, /no reemplaza asesoramiento legal profesional/i);
 });
 

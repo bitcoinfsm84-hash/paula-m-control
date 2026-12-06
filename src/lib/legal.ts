@@ -5,12 +5,12 @@
  * en Términos, Privacidad, Cookies o Aviso Legal.
  */
 
-export const TERMINOS_VERSION = "2026-11-22";
-export const LEGAL_ACTUALIZADO = "22 de noviembre de 2026";
+export const TERMINOS_VERSION = "2026-12-06";
+export const LEGAL_ACTUALIZADO = "6 de diciembre de 2026";
 
 export const TITULAR = {
   nombre: "Franco S. Maldonado (Jacinto Cards)",
-  producto: "Paula M control",
+  producto: "GADU Control",
   email: "jacintocards@gmail.com",
   instagram: "@jacinto.cards",
   instagramUrl: "https://www.instagram.com/jacinto.cards",

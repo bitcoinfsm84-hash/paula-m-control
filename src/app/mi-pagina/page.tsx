@@ -1,0 +1,671 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  Check,
+  Copy,
+  ExternalLink,
+  Globe2,
+  ImagePlus,
+  LoaderCircle,
+  Lock,
+  MapPin,
+  MessageCircle,
+  Rocket,
+  Save,
+  Sparkles,
+} from "lucide-react";
+
+import { PageHeader } from "@/components/ui/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Field, Input, Textarea } from "@/components/ui/input";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
+import { PlanProModal } from "@/components/suscripcion/PlanProModal";
+import { CodigoQr } from "@/components/landing/codigo-qr";
+import { LandingPublicaView } from "@/components/landing/landing-publica-view";
+import { useAcceso } from "@/components/auth/AccesoProvider";
+import { useProductos } from "@/hooks/useData";
+import {
+  LANDING_MAX_DESTACADOS,
+  LANDING_VACIA,
+  normalizarLandingConfig,
+  type LandingConfig,
+  type LandingPublica,
+  type ProductoLanding,
+} from "@/lib/landing";
+import {
+  consultarLandingPropia,
+  guardarMiLanding,
+} from "@/lib/landingNube";
+import { MARCA, urlLandingComercio } from "@/lib/marca";
+import { cn } from "@/lib/utils";
+
+/**
+ * Backoffice "Mi Página Web".
+ *
+ * Todos los comercios (también Plan Gratis) editan su landing y ven la vista
+ * previa en vivo. Publicar la URL pública queda bloqueado hasta activar el Plan
+ * Pro; el servidor vuelve a validarlo en `guardar_mi_landing`.
+ */
+export default function MiPaginaPage() {
+  const { esAdmin, negocio, slug, planPro, telefono } = useAcceso();
+  const { productos, isLoading: cargandoProductos } = useProductos();
+  const { toast } = useToast();
+
+  const [config, setConfig] = useState<LandingConfig>({
+    ...LANDING_VACIA,
+  });
+  const [publicada, setPublicada] = useState(false);
+  const [cargando, setCargando] = useState(true);
+  const [guardando, setGuardando] = useState(false);
+  const [publicando, setPublicando] = useState(false);
+  const [sinSql, setSinSql] = useState(false);
+  const [error, setError] = useState("");
+  const [planProAbierto, setPlanProAbierto] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+
+  const nombreComercio = negocio.nombre ?? null;
+
+  useEffect(() => {
+    let activo = true;
+    (async () => {
+      const resultado = await consultarLandingPropia();
+      if (!activo) return;
+      setCargando(false);
+
+      if (!resultado.ok) {
+        if (resultado.motivo === "sin_sql") {
+          setSinSql(true);
+          // Sin SQL igual mostramos la vista previa con lo que ya existe.
+          setConfig((actual) => ({
+            ...actual,
+            logoUrl: actual.logoUrl || negocio.logoUrl || "",
+            whatsapp: actual.whatsapp || telefono || "",
+          }));
+          return;
+        }
+        setError(resultado.error ?? "No pudimos cargar tu página web.");
+        return;
+      }
+
+      setPublicada(resultado.publicada === true);
+      setConfig({
+        ...(resultado.config ?? LANDING_VACIA),
+        logoUrl: resultado.logoUrl || resultado.config?.logoUrl || negocio.logoUrl || "",
+        whatsapp: resultado.config?.whatsapp || telefono || "",
+      });
+    })();
+
+    return () => {
+      activo = false;
+    };
+  }, [negocio.logoUrl, telefono]);
+
+  const cambiar = <K extends keyof LandingConfig>(
+    clave: K,
+    valor: LandingConfig[K],
+  ) => {
+    setConfig((actual) => ({ ...actual, [clave]: valor }));
+  };
+
+  const alternarDestacado = (id: string) => {
+    setConfig((actual) => {
+      const yaEsta = actual.destacados.includes(id);
+      if (yaEsta) {
+        return {
+          ...actual,
+          destacados: actual.destacados.filter((item) => item !== id),
+        };
+      }
+      if (actual.destacados.length >= LANDING_MAX_DESTACADOS) return actual;
+      return { ...actual, destacados: [...actual.destacados, id] };
+    });
+  };
+
+  const productosLanding = useMemo<ProductoLanding[]>(() => {
+    const porId = new Map(productos.map((producto) => [producto.id, producto]));
+    return config.destacados
+      .map((id) => porId.get(id))
+      .filter((producto): producto is (typeof productos)[number] =>
+        Boolean(producto),
+      )
+      .map((producto) => ({
+        id: producto.id,
+        nombre: producto.nombre,
+        slug: producto.slug ?? null,
+        categoria: producto.categoria ?? null,
+        descripcion: producto.descripcion ?? null,
+        precio_venta: producto.precio_venta,
+        precio_oferta: producto.precio_oferta ?? null,
+        precio_cuotas: producto.precio_cuotas ?? null,
+        cantidad_cuotas: producto.cantidad_cuotas ?? null,
+        imagen_url: producto.imagen_url ?? null,
+      }));
+  }, [config.destacados, productos]);
+
+  const vistaPrevia = useMemo<LandingPublica>(
+    () => ({
+      ...normalizarLandingConfig(config),
+      negocioId: negocio.id ?? "",
+      nombreNegocio: nombreComercio ?? "Mi comercio",
+      slug: slug ?? "mi-comercio",
+      telefono,
+      instagramUrl: negocio.instagramUrl,
+      catalogoUrl: slug ? `/catalogo/${slug}` : "/catalogo",
+      productos: productosLanding,
+    }),
+    [
+      config,
+      negocio.id,
+      negocio.instagramUrl,
+      nombreComercio,
+      productosLanding,
+      slug,
+      telefono,
+    ],
+  );
+
+  const urlPublica = slug ? urlLandingComercio(slug) : null;
+
+  const guardar = useCallback(
+    async (publicar: boolean) => {
+      if (publicar) setPublicando(true);
+      else setGuardando(true);
+
+      try {
+        const resultado = await guardarMiLanding(config, publicar);
+        if (!resultado.ok) {
+          if (resultado.motivo === "plan_pro_requerido") {
+            setPlanProAbierto(true);
+            return;
+          }
+          toast({
+            title: "No pudimos guardar la página",
+            description:
+              resultado.motivo === "sin_sql"
+                ? "Falta aplicar el SQL de la landing en Supabase."
+                : (resultado.error ?? "Probá de nuevo en unos segundos."),
+            tone: "error",
+          });
+          return;
+        }
+
+        setPublicada(resultado.publicada === true);
+        toast({
+          title: publicar ? "¡Página publicada!" : "Cambios guardados",
+          description: publicar
+            ? "Tu landing ya está online. Compartí el link o el QR."
+            : "La vista previa quedó actualizada.",
+          tone: "success",
+        });
+      } finally {
+        setGuardando(false);
+        setPublicando(false);
+      }
+    },
+    [config, toast],
+  );
+
+  const alPublicar = () => {
+    if (!planPro) {
+      setPlanProAbierto(true);
+      return;
+    }
+    if (!slug) {
+      toast({
+        title: "Todavía no hay link público",
+        description:
+          "Tu comercio necesita un slug de catálogo. Aplicá las migraciones y volvé a abrir la app.",
+        tone: "info",
+      });
+      return;
+    }
+    void guardar(true);
+  };
+
+  const copiarLink = async () => {
+    if (!urlPublica) return;
+    try {
+      await navigator.clipboard.writeText(urlPublica);
+      setCopiado(true);
+      toast({ title: "Link copiado", tone: "success" });
+      window.setTimeout(() => setCopiado(false), 2000);
+    } catch {
+      toast({
+        title: "No pudimos copiar el link",
+        description: "Copialo a mano desde el cuadro de arriba.",
+        tone: "error",
+      });
+    }
+  };
+
+  if (!esAdmin) {
+    return (
+      <div className="space-y-5">
+        <PageHeader eyebrow="Mi Página Web" title="Solo la dueña" />
+        <Card className="p-8 text-center">
+          <Lock className="mx-auto h-8 w-8 text-ink-3" aria-hidden="true" />
+          <h2 className="mt-3 font-display text-2xl text-ink">
+            Esta sección es de la dueña
+          </h2>
+          <p className="mx-auto mt-1 max-w-md text-sm text-ink-2">
+            La página web del comercio la edita la cuenta dueña del negocio.
+          </p>
+          <Link
+            href="/"
+            className={cn(buttonVariants({ variant: "outline" }), "mt-4")}
+          >
+            Volver al inicio
+          </Link>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 pb-10">
+      <PageHeader
+        backHref="/cuenta"
+        eyebrow="Mi Página Web"
+        title="Tu página web oficial"
+        subtitle="Editá portada, descripción, horarios, contacto y productos destacados. La vista previa se actualiza en vivo."
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={() => void guardar(false)}
+              loading={guardando}
+              iconLeft={<Save className="h-4 w-4" />}
+              disabled={cargando || sinSql}
+            >
+              Guardar cambios
+            </Button>
+            <Button
+              onClick={alPublicar}
+              loading={publicando}
+              iconLeft={
+                planPro ? (
+                  <Rocket className="h-4 w-4" />
+                ) : (
+                  <Lock className="h-4 w-4" />
+                )
+              }
+            >
+              {publicada ? "Actualizar publicación" : "Publicar mi Página Web"}
+            </Button>
+          </div>
+        }
+      />
+
+      {sinSql ? (
+        <p className="flex items-start gap-2 rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-amber">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            Falta aplicar <code>supabase/sql/fase97-plan-pro-landing.sql</code> en
+            Supabase. Mientras tanto podés ver la vista previa, pero no guardar.
+          </span>
+        </p>
+      ) : null}
+
+      {error ? (
+        <p className="rounded-md border border-danger/40 bg-danger-soft/50 px-3 py-2 text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+
+      {/* Estado de publicación */}
+      <Card>
+        <div className="flex flex-col gap-4 p-4 md:flex-row md:items-start md:justify-between md:p-5">
+          <div className="flex items-start gap-3">
+            <span
+              className={cn(
+                "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
+                publicada
+                  ? "bg-accent-soft text-accent"
+                  : "bg-surface-2 text-ink-3",
+              )}
+            >
+              {publicada ? (
+                <Globe2 className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Lock className="h-5 w-5" aria-hidden="true" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-h2 text-ink">
+                  {publicada ? "Página publicada" : "Publicación bloqueada"}
+                </h2>
+                <Badge tone={planPro ? "accent" : "neutral"}>
+                  {planPro ? "Plan Pro" : "Plan Gratis"}
+                </Badge>
+              </div>
+              <p className="mt-1 text-sm text-ink-2">
+                {publicada
+                  ? "Tu página está online y lista para compartir."
+                  : planPro
+                    ? "Guardá los cambios y tocá “Publicar” para dejar tu página online."
+                    : "En Plan Gratis podés editar y ver la vista previa. Para publicar tu página oficial pasá al Plan Pro."}
+              </p>
+            </div>
+          </div>
+
+          {publicada && urlPublica ? (
+            <div className="w-full space-y-2 md:max-w-md">
+              <div className="flex items-center gap-2 rounded-md border border-line bg-surface-2/60 px-3 py-2">
+                <Globe2 className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+                <code className="min-w-0 flex-1 truncate text-sm text-ink-2">
+                  {urlPublica}
+                </code>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void copiarLink()}
+                  iconLeft={
+                    copiado ? (
+                      <Check className="h-3.5 w-3.5" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )
+                  }
+                >
+                  {copiado ? "Copiado" : "Copiar"}
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={urlPublica}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "gap-1.5",
+                  )}
+                >
+                  Ver página
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setPlanProAbierto(true)}
+                >
+                  Ver Plan Pro
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </Card>
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:items-start">
+        {/* Editor */}
+        <Card className="order-1">
+          <div className="space-y-5 p-4 md:p-5">
+            <div>
+              <p className="eyebrow">Contenido</p>
+              <h2 className="mt-1 text-h2 text-ink">Datos de tu página</h2>
+            </div>
+
+            {cargando ? (
+              <ListSkeleton rows={4} />
+            ) : (
+              <>
+                <Field
+                  label="Portada (URL de imagen)"
+                  htmlFor="landing-portada"
+                  hint="Una foto ancha de tu local o tus productos. Ej. https://…"
+                >
+                  <Input
+                    id="landing-portada"
+                    value={config.portadaUrl}
+                    onChange={(e) => cambiar("portadaUrl", e.target.value)}
+                    placeholder="https://…"
+                    inputMode="url"
+                    autoComplete="off"
+                  />
+                </Field>
+
+                <Field
+                  label="Logo (URL de imagen)"
+                  htmlFor="landing-logo"
+                  hint="Si lo dejás vacío se usa el logo de tu perfil de negocio."
+                >
+                  <Input
+                    id="landing-logo"
+                    value={config.logoUrl}
+                    onChange={(e) => cambiar("logoUrl", e.target.value)}
+                    placeholder="https://…"
+                    inputMode="url"
+                    autoComplete="off"
+                  />
+                </Field>
+
+                <Field
+                  label="Descripción"
+                  htmlFor="landing-descripcion"
+                  hint="Contá qué vendés y qué te hace distinto."
+                >
+                  <Textarea
+                    id="landing-descripcion"
+                    value={config.descripcion}
+                    onChange={(e) => cambiar("descripcion", e.target.value)}
+                    maxLength={600}
+                    placeholder="Ej.: Ropa y accesorios con atención personalizada en Alta Gracia."
+                  />
+                </Field>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label="Horarios"
+                    htmlFor="landing-horarios"
+                    hint="Ej.: Lun a Vie 9–19 h."
+                  >
+                    <Input
+                      id="landing-horarios"
+                      value={config.horarios}
+                      onChange={(e) => cambiar("horarios", e.target.value)}
+                      maxLength={300}
+                      placeholder="Lun a Vie 9–19 h"
+                    />
+                  </Field>
+                  <Field
+                    label="WhatsApp"
+                    htmlFor="landing-whatsapp"
+                    hint="Con código de área."
+                  >
+                    <Input
+                      id="landing-whatsapp"
+                      value={config.whatsapp}
+                      onChange={(e) => cambiar("whatsapp", e.target.value)}
+                      maxLength={40}
+                      placeholder="351 555-4444"
+                      inputMode="tel"
+                    />
+                  </Field>
+                </div>
+
+                <Field label="Dirección" htmlFor="landing-direccion">
+                  <Input
+                    id="landing-direccion"
+                    value={config.direccion}
+                    onChange={(e) => cambiar("direccion", e.target.value)}
+                    maxLength={300}
+                    placeholder="Ej.: Lima 766, Alta Gracia"
+                  />
+                </Field>
+
+                <Field
+                  label="Link del mapa (opcional)"
+                  htmlFor="landing-mapa"
+                  hint="Pegá el link de Google Maps para “Ver en el mapa”."
+                >
+                  <Input
+                    id="landing-mapa"
+                    value={config.mapaUrl}
+                    onChange={(e) => cambiar("mapaUrl", e.target.value)}
+                    inputMode="url"
+                    placeholder="https://maps.google.com/…"
+                  />
+                </Field>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Instagram" htmlFor="landing-instagram">
+                    <Input
+                      id="landing-instagram"
+                      value={config.instagram}
+                      onChange={(e) => cambiar("instagram", e.target.value)}
+                      placeholder="@mi.comercio"
+                    />
+                  </Field>
+                  <Field label="Facebook" htmlFor="landing-facebook">
+                    <Input
+                      id="landing-facebook"
+                      value={config.facebook}
+                      onChange={(e) => cambiar("facebook", e.target.value)}
+                      placeholder="mi.comercio"
+                    />
+                  </Field>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-medium text-ink-2">
+                      Productos destacados
+                    </p>
+                    <span className="tabular text-xs text-ink-3">
+                      {config.destacados.length} / {LANDING_MAX_DESTACADOS}
+                    </span>
+                  </div>
+                  <p className="text-xs text-ink-3">
+                    Elegí hasta {LANDING_MAX_DESTACADOS} productos para mostrar
+                    en la portada. Se muestran sólo si tienen stock.
+                  </p>
+
+                  {cargandoProductos ? (
+                    <ListSkeleton rows={3} />
+                  ) : productos.length === 0 ? (
+                    <p className="rounded-md border border-line bg-surface-2/50 px-3 py-2 text-sm text-ink-2">
+                      Todavía no tenés productos en el catálogo.
+                    </p>
+                  ) : (
+                    <ul className="max-h-72 space-y-1 overflow-y-auto rounded-md border border-line p-1.5">
+                      {productos.map((producto) => {
+                        const activo = config.destacados.includes(producto.id);
+                        const lleno =
+                          config.destacados.length >= LANDING_MAX_DESTACADOS;
+                        return (
+                          <li key={producto.id}>
+                            <button
+                              type="button"
+                              onClick={() => alternarDestacado(producto.id)}
+                              disabled={!activo && lleno}
+                              aria-pressed={activo}
+                              className={cn(
+                                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors",
+                                activo
+                                  ? "bg-accent-soft/60 text-ink"
+                                  : "text-ink-2 hover:bg-surface-2",
+                                !activo && lleno && "opacity-50",
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border",
+                                  activo
+                                    ? "border-accent bg-accent text-surface"
+                                    : "border-line",
+                                )}
+                              >
+                                {activo ? (
+                                  <Check className="h-3 w-3" aria-hidden="true" />
+                                ) : null}
+                              </span>
+                              <span className="min-w-0 flex-1 truncate">
+                                {producto.nombre}
+                              </span>
+                              {producto.stock_actual <= 0 ? (
+                                <span className="shrink-0 text-[10px] uppercase tracking-wide text-danger">
+                                  Sin stock
+                                </span>
+                              ) : null}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </Card>
+
+        {/* Vista previa */}
+        <div className="order-2 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
+              <h2 className="text-h2 text-ink">Vista previa en vivo</h2>
+            </div>
+            <Badge tone="neutral">Así la ve tu clienta</Badge>
+          </div>
+
+          <LandingPublicaView landing={vistaPrevia} preview className="shadow-paper" />
+
+          {publicada && urlPublica ? (
+            <CodigoQr url={urlPublica} nombreArchivo={slug ?? "landing"} />
+          ) : (
+            <div className="rounded-lg border border-line bg-surface-2/50 p-4 text-sm text-ink-2">
+              <p className="flex items-center gap-2 font-semibold text-ink">
+                <ImagePlus className="h-4 w-4 text-accent" aria-hidden="true" />
+                Publicación y QR
+              </p>
+              <p className="mt-1">
+                Cuando publiques con Plan Pro vas a poder descargar el código QR
+                de tu página para mostrarlo en el local.
+              </p>
+              {!planPro ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-3 gap-1.5"
+                  onClick={() => setPlanProAbierto(true)}
+                >
+                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  Desbloquear con Plan Pro
+                </Button>
+              ) : null}
+            </div>
+          )}
+
+          <p className="text-xs text-ink-3">
+            Dominio público:{" "}
+            <span className="font-medium text-ink-2">{MARCA.siteUrl}</span>. El
+            catálogo completo sigue disponible en{" "}
+            <Link
+              href={slug ? `/catalogo/${slug}` : "/productos"}
+              className="font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              {slug ? `/catalogo/${slug}` : "tu catálogo"}
+            </Link>
+            .
+          </p>
+        </div>
+      </div>
+
+      <PlanProModal
+        open={planProAbierto}
+        onClose={() => setPlanProAbierto(false)}
+        motivo="landing"
+        nombreComercio={nombreComercio}
+      />
+    </div>
+  );
+}

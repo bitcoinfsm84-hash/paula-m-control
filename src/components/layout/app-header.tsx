@@ -40,7 +40,7 @@ export function AppHeader({
   const { negocio, rol } = useAcceso();
   const marca =
     negocio.nombre?.trim() ||
-    (rol === "superadmin" ? "Panel de soporte" : "Paula M control");
+    (rol === "superadmin" ? "Panel de soporte" : "GADU Control");
 
   return (
     <header

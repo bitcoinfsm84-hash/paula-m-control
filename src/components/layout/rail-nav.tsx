@@ -9,7 +9,6 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { CampanaNotificaciones } from "@/components/notificaciones/campana";
 import { rutaInicioPara } from "@/lib/navAcceso";
 import { cn } from "@/lib/utils";
-import { BrandMark } from "./brand-mark";
 import { BotonSincronizar } from "./boton-sincronizar";
 import { NegocioAvatar } from "./negocio-avatar";
 import { isNavActive, navItemsVisibles } from "./nav-items";
@@ -49,13 +48,13 @@ export function RailNav({ overdueCount }: RailNavProps) {
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col overflow-y-auto border-r border-line bg-paper px-4 py-6 lg:flex">
       <Link
         href={inicio}
-        aria-label={`${nombreNegocio?.trim() || "Paula M control"}, ir al inicio`}
+        aria-label={`${nombreNegocio?.trim() || "GADU Control"}, ir al inicio`}
         className="focus-ring flex items-center gap-2.5 rounded-md px-2"
       >
         <NegocioAvatar size={28} />
         <span className="min-w-0">
           <span className="block truncate font-display text-[1.0625rem] font-semibold leading-none tracking-tight text-ink">
-            {nombreNegocio?.trim() || (rol === "superadmin" ? "Panel de soporte" : "Paula M control")}
+            {nombreNegocio?.trim() || (rol === "superadmin" ? "Panel de soporte" : "GADU Control")}
           </span>
           <span className="eyebrow mt-1.5 block truncate text-ink-2">
             {subtitulo}

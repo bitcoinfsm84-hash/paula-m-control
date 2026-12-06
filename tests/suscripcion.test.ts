@@ -173,7 +173,12 @@ test("formatea precios en pesos argentinos", () => {
 });
 
 test("el cache offline se reconstruye y recalcula el vencimiento", () => {
-  const original = suscripcion({ estado: "activo", saldoDisponible: 30 });
+  const original = suscripcion({
+    estado: "activo",
+    saldoDisponible: 30,
+    // Fecha futura relativa a hoy: el test no depende del calendario real.
+    fechaVencimiento: new Date(Date.now() + 10 * 86_400_000).toISOString(),
+  });
   const reconstruido = deserializarSuscripcion(serializarSuscripcion(original));
   assert.ok(reconstruido);
   assert.equal(reconstruido?.negocioId, original.negocioId);

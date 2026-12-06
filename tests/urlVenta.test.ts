@@ -84,5 +84,6 @@ test("el mensaje de compra agrega la segunda línea de venta", () => {
   // Validar que el mensaje NO contiene la ruta /ventas/nueva expuesta al cliente
   assert.doesNotMatch(mensaje, /\/ventas\/nueva/);
   assert.match(mensaje, /Contado/);
-  assert.match(mensaje, /Link: \/catalogo/);
+  // La consulta va limpia: sin link del catálogo.
+  assert.doesNotMatch(mensaje, /Link:/);
 });

@@ -75,6 +75,8 @@ export interface AccesoContextValue {
   slug: string | null;
   /** Teléfono del negocio para los links de WhatsApp. */
   telefono: string | null;
+  /** Plan Pro activo (freemium). */
+  planPro: boolean;
   /** Tema forzado del catálogo público (Fase 18). */
   temaCatalogo: TemaCatalogo;
   /** Modo por defecto del catálogo (Fase 70). */
@@ -113,6 +115,8 @@ export interface NegocioAcceso {
    * `null` = pendiente; `undefined` = la base todavía no tiene la columna.
    */
   monedaConfirmadaEn?: string | null;
+  /** Plan Pro activo (landing pública, catálogo ilimitado, revendedoras). */
+  planPro: boolean;
   modulos: ModulosNegocio;
 }
 
@@ -129,6 +133,7 @@ function negocioDe(acceso: Acceso | null): NegocioAcceso {
     enviosTexto: acceso?.enviosTexto ?? null,
     moneda: normalizarMoneda(acceso?.moneda),
     monedaConfirmadaEn: acceso?.monedaConfirmadaEn,
+    planPro: acceso?.planPro === true,
     modulos: normalizarModulos(acceso?.modulos),
   };
 }
@@ -160,6 +165,7 @@ function calcularValor(
     nombreNegocio: acceso?.nombreNegocio ?? null,
     slug: acceso?.slug ?? null,
     telefono: acceso?.telefono ?? null,
+    planPro: acceso?.planPro === true,
     temaCatalogo: normalizarTemaCatalogo(acceso?.temaCatalogo),
     modoCatalogo: normalizarModoCatalogo(acceso?.modoCatalogo),
     userId: acceso?.userId ?? null,

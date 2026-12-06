@@ -455,7 +455,7 @@ test("normaliza variantes y descarta colores vacíos o imágenes peligrosas", ()
 
     assert.ok(mensaje.includes("Quiero comprar Blusa de seda en color Negro"));
     assert.ok(mensaje.includes("VES-001"));
-    assert.ok(mensaje.includes(url));
+    assert.equal(mensaje.includes(url), false);
   });
 
   test("el mensaje de compra incluye nombre, SKU, precio y link exactos", () => {
@@ -464,7 +464,7 @@ test("normaliza variantes y descarta colores vacíos o imágenes peligrosas", ()
 
   assert.equal(
     mensajeCompraProducto(" Blusa de seda ", " VES-001 ", 15900, ` ${url} `),
-    `¡Hola! Vi este producto en tu catálogo y me interesa: Blusa de seda (VES-001). Precio: ${precio}. Link: ${url}`,
+    `¡Hola! Vi este producto en tu catálogo y me interesa: Blusa de seda (VES-001). Precio: ${precio}.`,
   );
 });
 
@@ -706,8 +706,9 @@ test("el mensaje de compra muestra el plan N x $M sólo si existe", () => {
   assert.match(conCuotas, /en cuotas 3 x /);
   assert.match(conCuotas, /5\.000/);
   assert.match(conCuotas, /VES-1/);
-  // El link y el SKU no se pierden.
-  assert.match(conCuotas, /https:\/\/paula\.test/);
+  // La consulta va limpia: sin link del catálogo.
+  assert.doesNotMatch(conCuotas, /https:\/\/paula\.test/);
+  assert.doesNotMatch(conCuotas, /Link:/);
 
   // El link de WhatsApp también lo incluye (encodeado).
   const link = linkWhatsappCompraProducto(

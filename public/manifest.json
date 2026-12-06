@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Paula M control — Cobros y ventas a crédito",
-  "short_name": "Paula M control",
-  "description": "Libreta digital para vender a crédito, cobrar cuotas y controlar cartera, stock y clientas.",
+  "name": "GADU Control — Catálogo, landing y ventas",
+  "short_name": "GADU Control",
+  "description": "Catálogo público, landing page del comercio, ventas a crédito, cuotas, clientes y balance. Funciona sin conexión.",
   "lang": "es-AR",
   "dir": "ltr",
   "start_url": "/",
@@ -14,6 +14,12 @@
   "theme_color": "#0C5C46",
   "categories": ["finance", "business", "productivity"],
   "icons": [
+    {
+      "src": "/icons/gadu-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "/icons/icon-192x192.png",
       "sizes": "192x192",
@@ -49,10 +55,10 @@
       "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Clientas",
-      "short_name": "Clientas",
-      "description": "Directorio de clientas y saldos",
-      "url": "/clientes",
+      "name": "Catálogo",
+      "short_name": "Catálogo",
+      "description": "Productos, stock y precios",
+      "url": "/productos",
       "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
     }
   ]

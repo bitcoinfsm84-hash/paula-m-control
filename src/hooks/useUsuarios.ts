@@ -37,7 +37,7 @@ export const USUARIO_SUPERADMIN_DEMO: Usuario = {
   user_id: "demo-superadmin",
   email: "superadmin@demo.local",
   nombre: "Superadmin Demo",
-  negocio_nombre: "Paula M control",
+  negocio_nombre: "GADU Control",
   telefono: "5491100000000",
   rol: "superadmin",
   creado_en: "2026-01-01T00:00:00.000Z",

@@ -213,7 +213,7 @@ export default function PerfilPage() {
       let negocioOk = !esAdmin;
       if (esAdmin) {
         const resultado = await actualizarNegocio({
-          nombre: form.negocioNombre.trim() || "Paula M control",
+          nombre: form.negocioNombre.trim() || "GADU Control",
           telefono: form.negocioTelefono.trim(),
           logoUrl: form.logoNegocio.trim(),
           temaCatalogo: form.temaCatalogo,
@@ -260,7 +260,7 @@ export default function PerfilPage() {
         // la cabecera nunca muestra un nombre que no quedó guardado.
         ...(esAdmin && negocioOk
           ? {
-              negocioNombre: form.negocioNombre.trim() || "Paula M control",
+              negocioNombre: form.negocioNombre.trim() || "GADU Control",
               negocioTelefono: form.negocioTelefono.trim(),
             }
           : {}),
@@ -294,7 +294,7 @@ export default function PerfilPage() {
     setAplicandoCatalogo(true);
     try {
       const resultado = await actualizarNegocio({
-        nombre: form.negocioNombre.trim() || "Paula M control",
+        nombre: form.negocioNombre.trim() || "GADU Control",
         temaCatalogo: puente.tema,
       });
 
@@ -411,7 +411,7 @@ export default function PerfilPage() {
                   autoComplete="name"
                   value={form.perfilNombre}
                   onChange={(e) => cambiar("perfilNombre", e.target.value)}
-                  placeholder="Ej. Paula Gómez"
+                  placeholder="Ej. Lucía Gómez"
                 />
               </div>
             </Field>
@@ -447,7 +447,7 @@ export default function PerfilPage() {
                   className="pl-9"
                   value={form.perfilEmail}
                   onChange={(e) => cambiar("perfilEmail", e.target.value)}
-                  placeholder="Ej. paula@negocio.com"
+                  placeholder="Ej. lucia@negocio.com"
                 />
               </div>
             </Field>
@@ -570,7 +570,7 @@ export default function PerfilPage() {
                   className="pl-9"
                   value={form.negocioNombre}
                   onChange={(e) => cambiar("negocioNombre", e.target.value)}
-                  placeholder="Ej. Paula M control"
+                  placeholder="Ej. GADU Control"
                   disabled={!esAdmin}
                   readOnly={!esAdmin}
                 />

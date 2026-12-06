@@ -3,9 +3,9 @@ import { LegalPage } from "@/components/legal/legal-page";
 import { LEGAL_ACTUALIZADO, PROVEEDORES, TITULAR } from "@/lib/legal";
 
 export const metadata: Metadata = {
-  title: "Aviso de privacidad — Paula M control",
+  title: "Aviso de privacidad — GADU Control",
   description:
-    "Qué datos trata Paula M control, para qué, quién accede, cómo se almacenan y cómo ejercer tus derechos.",
+    "Qué datos trata GADU Control, para qué, quién accede, cómo se almacenan y cómo ejercer tus derechos.",
 };
 
 export default function PrivacidadPage() {
@@ -26,7 +26,7 @@ export default function PrivacidadPage() {
           titulo: "Responsable y alcance",
           parrafos: [
             `Responsable: ${TITULAR.nombre}. CUIL: ${TITULAR.cuil}. Domicilio: ${TITULAR.domicilio}. Contacto: ${TITULAR.email}. Instagram: ${TITULAR.instagram}.`,
-            "Este aviso aplica al sitio, a la aplicación web progresiva (PWA) y al catálogo público de Paula M control, incluida su versión instalable y su funcionamiento sin conexión.",
+            "Este aviso aplica al sitio, a la aplicación web progresiva (PWA) y al catálogo público de GADU Control, incluida su versión instalable y su funcionamiento sin conexión.",
           ],
         },
         {

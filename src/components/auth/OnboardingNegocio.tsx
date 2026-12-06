@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AlertTriangle, Building2, LogOut } from "lucide-react";
 
-import { BrandMark } from "@/components/layout/brand-mark";
+import { LogoGadu } from "@/components/layout/logo-gadu";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
@@ -186,9 +186,9 @@ export function OnboardingNegocio() {
       className="mx-auto w-full max-w-md py-4 sm:py-8"
     >
       <div className="mb-5 flex items-center justify-center gap-2 text-accent">
-        <BrandMark className="h-6 w-6" />
+        <LogoGadu alt="" className="h-7 w-auto" />
         <span className="font-display text-[1.0625rem] font-semibold tracking-tight text-ink">
-          Paula M control
+          GADU Control
         </span>
       </div>
 

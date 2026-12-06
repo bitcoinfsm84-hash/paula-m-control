@@ -18,7 +18,7 @@ interface NegocioAvatarProps {
  */
 export function NegocioAvatar({ size = 32, className }: NegocioAvatarProps) {
   const { negocio } = useAcceso();
-  const nombre = negocio.nombre?.trim() || "Paula M control";
+  const nombre = negocio.nombre?.trim() || "GADU Control";
 
   return (
     <span

@@ -4,9 +4,9 @@ import { LegalPage } from "@/components/legal/legal-page";
 import { LEGAL_ACTUALIZADO, PROVEEDORES, TITULAR } from "@/lib/legal";
 
 export const metadata: Metadata = {
-  title: "Aviso legal — Paula M control",
+  title: "Aviso legal — GADU Control",
   description:
-    "Identificación del responsable, condiciones generales, propiedad intelectual y contacto de Paula M control.",
+    "Identificación del responsable, condiciones generales, propiedad intelectual y contacto de GADU Control.",
 };
 
 export default function AvisoLegalPage() {
@@ -61,7 +61,7 @@ export default function AvisoLegalPage() {
         {
           titulo: "Objeto y acceso",
           parrafos: [
-            "Este aviso aplica al sitio y a la aplicación web progresiva (PWA) de Paula M control, incluida su versión instalable, su funcionamiento sin conexión y su catálogo público.",
+            "Este aviso aplica al sitio y a la aplicación web progresiva (PWA) de GADU Control, incluida su versión instalable, su funcionamiento sin conexión y su catálogo público.",
             "El catálogo puede consultarse sin cuenta. Las funciones de libreta, gestión, suscripción y equipo requieren una cuenta de Google autorizada. El acceso a datos de un negocio se rige por los roles y por los Términos y Condiciones.",
           ],
         },
