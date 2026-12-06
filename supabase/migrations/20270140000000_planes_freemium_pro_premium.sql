@@ -836,7 +836,7 @@ begin
     update public.negocios n
        set landing_tema = v_tema,
            landing_diseno = v_diseno,
-           landing_portada_url = nullif(left(btrim(coalesce(p_config->>'portada_url', '')), 2000), ''),
+           landing_portada_url = nullif(left(btrim(coalesce(p_config->>'portada_url', '')), 1200000), ''),
            landing_descripcion = nullif(left(btrim(coalesce(p_config->>'descripcion', '')), 600), ''),
            landing_horarios = nullif(left(btrim(coalesce(p_config->>'horarios', '')), 300), ''),
            landing_direccion = nullif(left(btrim(coalesce(p_config->>'direccion', '')), 300), ''),
@@ -846,7 +846,7 @@ begin
            landing_facebook = nullif(left(btrim(coalesce(p_config->>'facebook', '')), 200), ''),
            landing_destacados = v_destacados,
            logo_url = coalesce(
-               nullif(left(btrim(coalesce(p_config->>'logo_url', '')), 2000), ''),
+               nullif(left(btrim(coalesce(p_config->>'logo_url', '')), 1200000), ''),
                n.logo_url
            ),
            landing_publicada = case
@@ -953,6 +953,7 @@ begin
             'facebook', v_fila.landing_facebook,
             'portada_url', v_fila.landing_portada_url,
             'catalogo_url', '/catalogo/' || v_fila.slug,
+            'modo', coalesce(v_fila.modo_catalogo, 'dia'),
             'productos', v_productos
         )
     );

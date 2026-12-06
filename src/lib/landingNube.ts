@@ -91,6 +91,18 @@ function esFuncionInexistente(error: {
   );
 }
 
+/** Ruido típico de red móvil/Supabase intermitente. */
+export function esErrorDeRed(fallo: unknown): boolean {
+  const texto = fallo instanceof Error ? fallo.message : String(fallo ?? "");
+  return /failed to fetch|networkerror|load failed|fetch failed|network request failed/i.test(
+    texto,
+  );
+}
+
+function esperar(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function motivoDe(valor: unknown): MotivoLanding {
   const permitidos: MotivoLanding[] = [
     "sin_sesion",
@@ -204,56 +216,75 @@ export async function guardarMiLanding(
   if (!cliente) return { ok: false, motivo: "sin_sql", error: "Supabase no configurado." };
 
   const limpia = normalizarLandingConfig(config);
+  const pConfig = {
+    tema: limpia.tema,
+    diseno: limpia.diseno,
+    portada_url: limpia.portadaUrl,
+    descripcion: limpia.descripcion,
+    horarios: limpia.horarios,
+    direccion: limpia.direccion,
+    mapa_url: limpia.mapaUrl,
+    whatsapp: limpia.whatsapp,
+    instagram: limpia.instagram,
+    facebook: limpia.facebook,
+    logo_url: limpia.logoUrl,
+    destacados: limpia.destacados,
+    publicar,
+  };
 
-  try {
-    const { data, error } = await cliente.rpc("guardar_mi_landing", {
-      p_config: {
-        tema: limpia.tema,
-        diseno: limpia.diseno,
-        portada_url: limpia.portadaUrl,
-        descripcion: limpia.descripcion,
-        horarios: limpia.horarios,
-        direccion: limpia.direccion,
-        mapa_url: limpia.mapaUrl,
-        whatsapp: limpia.whatsapp,
-        instagram: limpia.instagram,
-        facebook: limpia.facebook,
-        logo_url: limpia.logoUrl,
-        destacados: limpia.destacados,
-        publicar,
-      },
-    });
+  for (let intento = 0; intento < 2; intento += 1) {
+    try {
+      const { data, error } = await cliente.rpc("guardar_mi_landing", {
+        p_config: pConfig,
+      });
 
-    if (error) {
+      if (error) {
+        return {
+          ok: false,
+          motivo: esFuncionInexistente(error) ? "sin_sql" : "error",
+          error: error.message,
+        };
+      }
+
+      const cuerpo = comoObjeto(data);
+      if (!cuerpo) {
+        return { ok: false, motivo: "error", error: "Respuesta inesperada." };
+      }
+      if (cuerpo.ok === false) {
+        return {
+          ok: false,
+          motivo: motivoDe(cuerpo.motivo),
+          error: texto(cuerpo.detalle) ?? undefined,
+        };
+      }
+
+      return {
+        ok: true,
+        planPro: booleano(cuerpo.plan_pro),
+        publicada: booleano(cuerpo.landing_publicada),
+      };
+    } catch (fallo) {
+      if (intento === 0 && esErrorDeRed(fallo)) {
+        await esperar(600);
+        continue;
+      }
       return {
         ok: false,
-        motivo: esFuncionInexistente(error) ? "sin_sql" : "error",
-        error: error.message,
+        motivo: "error",
+        error: esErrorDeRed(fallo)
+          ? "No pudimos conectar con el servidor. Revisá tu conexión y probá de nuevo; tus cambios siguen en el formulario."
+          : fallo instanceof Error
+            ? fallo.message
+            : "Error inesperado.",
       };
     }
-
-    const cuerpo = comoObjeto(data);
-    if (!cuerpo) return { ok: false, motivo: "error", error: "Respuesta inesperada." };
-    if (cuerpo.ok === false) {
-      return {
-        ok: false,
-        motivo: motivoDe(cuerpo.motivo),
-        error: texto(cuerpo.detalle) ?? undefined,
-      };
-    }
-
-    return {
-      ok: true,
-      planPro: booleano(cuerpo.plan_pro),
-      publicada: booleano(cuerpo.landing_publicada),
-    };
-  } catch (fallo) {
-    return {
-      ok: false,
-      motivo: "error",
-      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
-    };
   }
+
+  return {
+    ok: false,
+    motivo: "error",
+    error: "No pudimos guardar la página. Probá de nuevo.",
+  };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -307,6 +338,7 @@ export async function consultarLandingPublica(
         telefono: texto(fila.telefono),
         instagramUrl: texto(fila.instagram_url),
         catalogoUrl: texto(fila.catalogo_url) ?? `/catalogo/${slug}`,
+        modo: texto(fila.modo) === "noche" ? "noche" : "dia",
         productos,
       },
     };

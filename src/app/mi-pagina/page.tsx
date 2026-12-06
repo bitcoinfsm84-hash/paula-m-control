@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -25,6 +25,7 @@ import { Card } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { useTheme } from "@/components/ui/theme-toggle";
 import { PlanUpgradeModal } from "@/components/suscripcion/PlanProModal";
 import { CodigoQr } from "@/components/landing/codigo-qr";
 import { LandingPublicaView } from "@/components/landing/landing-publica-view";
@@ -32,13 +33,19 @@ import { useAcceso } from "@/components/auth/AccesoProvider";
 import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
 import { useProductos } from "@/hooks/useData";
 import {
+  ATAJOS_HORARIO,
   LANDING_MAX_DESTACADOS,
   LANDING_VACIA,
+  aplicarAtajoHorario,
   normalizarLandingConfig,
   type LandingConfig,
   type LandingPublica,
   type ProductoLanding,
 } from "@/lib/landing";
+import {
+  comprimirImagenPortada,
+  tamanoImagenKb,
+} from "@/lib/imagenLanding";
 import {
   consultarLandingPropia,
   guardarMiLanding,
@@ -64,6 +71,8 @@ export default function MiPaginaPage() {
   const { suscripcion } = useSuscripcion();
   const { productos, isLoading: cargandoProductos } = useProductos();
   const { toast } = useToast();
+  const { resolvedTheme } = useTheme();
+  const modoLanding = resolvedTheme === "dark" ? "noche" : "dia";
 
   const plan = suscripcion?.plan ?? null;
   const esFounder =
@@ -107,6 +116,8 @@ export default function MiPaginaPage() {
   const [error, setError] = useState("");
   const [planProAbierto, setPlanProAbierto] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  const [subiendoPortada, setSubiendoPortada] = useState(false);
+  const [errorPortada, setErrorPortada] = useState("");
 
   const nombreComercio = negocio.nombre ?? null;
 
@@ -150,6 +161,37 @@ export default function MiPaginaPage() {
     valor: LandingConfig[K],
   ) => {
     setConfig((actual) => ({ ...actual, [clave]: valor }));
+  };
+
+  const subirPortada = async (event: ChangeEvent<HTMLInputElement>) => {
+    const archivo = event.target.files?.[0];
+    event.target.value = "";
+    if (!archivo) return;
+
+    setSubiendoPortada(true);
+    setErrorPortada("");
+    try {
+      const dataUrl = await comprimirImagenPortada(archivo);
+      cambiar("portadaUrl", dataUrl);
+      toast({
+        title: "Portada lista",
+        description: `Imagen optimizada (~${tamanoImagenKb(dataUrl)} KB). Guardá los cambios para publicarla.`,
+        tone: "success",
+      });
+    } catch (fallo) {
+      const mensaje =
+        fallo instanceof Error
+          ? fallo.message
+          : "No pudimos procesar la imagen. Probá con otra.";
+      setErrorPortada(mensaje);
+      toast({
+        title: "No pudimos subir la portada",
+        description: mensaje,
+        tone: "error",
+      });
+    } finally {
+      setSubiendoPortada(false);
+    }
   };
 
   const alternarDestacado = (id: string) => {
@@ -209,10 +251,12 @@ export default function MiPaginaPage() {
       telefono,
       instagramUrl: negocio.instagramUrl,
       catalogoUrl: slug ? `/catalogo/${slug}` : "/catalogo",
+      modo: modoLanding,
       productos: productosLanding,
     }),
     [
       configEfectiva,
+      modoLanding,
       negocio.id,
       negocio.instagramUrl,
       nombreComercio,
@@ -470,18 +514,70 @@ export default function MiPaginaPage() {
             ) : (
               <>
                 <Field
-                  label="Portada (URL de imagen)"
+                  label="Portada"
                   htmlFor="landing-portada"
-                  hint="Una foto ancha de tu local o tus productos. Ej. https://…"
+                  hint="Subí una foto ancha de tu local o tus productos, o pegá una URL."
                 >
-                  <Input
-                    id="landing-portada"
-                    value={config.portadaUrl}
-                    onChange={(e) => cambiar("portadaUrl", e.target.value)}
-                    placeholder="https://…"
-                    inputMode="url"
-                    autoComplete="off"
-                  />
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        id="landing-portada-file"
+                        type="file"
+                        accept="image/*"
+                        onChange={subirPortada}
+                        className="sr-only"
+                      />
+                      <label
+                        htmlFor="landing-portada-file"
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "cursor-pointer gap-1.5",
+                          subiendoPortada && "pointer-events-none opacity-60",
+                        )}
+                      >
+                        <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                        {subiendoPortada
+                          ? "Optimizando…"
+                          : "Subir desde el dispositivo"}
+                      </label>
+                      {config.portadaUrl ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => cambiar("portadaUrl", "")}
+                        >
+                          Quitar
+                        </Button>
+                      ) : null}
+                    </div>
+
+                    <Input
+                      id="landing-portada"
+                      value={config.portadaUrl}
+                      onChange={(e) => cambiar("portadaUrl", e.target.value)}
+                      placeholder="O pegá una URL: https://…"
+                      inputMode="url"
+                      autoComplete="off"
+                    />
+
+                    {errorPortada ? (
+                      <p role="alert" className="text-sm font-medium text-danger">
+                        {errorPortada}
+                      </p>
+                    ) : null}
+
+                    {config.portadaUrl ? (
+                      <div className="overflow-hidden rounded-md border border-line">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={config.portadaUrl}
+                          alt="Vista previa de la portada"
+                          className="h-28 w-full object-cover sm:h-36"
+                        />
+                      </div>
+                    ) : null}
+                  </div>
                 </Field>
 
                 <Field
@@ -602,13 +698,32 @@ export default function MiPaginaPage() {
                     htmlFor="landing-horarios"
                     hint="Ej.: Lun a Vie 9–19 h."
                   >
-                    <Input
-                      id="landing-horarios"
-                      value={config.horarios}
-                      onChange={(e) => cambiar("horarios", e.target.value)}
-                      maxLength={300}
-                      placeholder="Lun a Vie 9–19 h"
-                    />
+                    <div className="space-y-2">
+                      <Input
+                        id="landing-horarios"
+                        value={config.horarios}
+                        onChange={(e) => cambiar("horarios", e.target.value)}
+                        maxLength={300}
+                        placeholder="Lun a Vie 9–19 h"
+                      />
+                      <div className="flex flex-wrap gap-1.5">
+                        {ATAJOS_HORARIO.map((atajo) => (
+                          <button
+                            key={atajo.id}
+                            type="button"
+                            onClick={() =>
+                              cambiar(
+                                "horarios",
+                                aplicarAtajoHorario(config.horarios, atajo.id),
+                              )
+                            }
+                            className="focus-ring min-h-8 rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
+                          >
+                            {atajo.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </Field>
                   <Field
                     label="WhatsApp"
@@ -739,6 +854,39 @@ export default function MiPaginaPage() {
                 </div>
               </>
             )}
+
+            {!cargando ? (
+              <div className="space-y-2 border-t border-line pt-4">
+                <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+                  <Button
+                    variant="outline"
+                    onClick={() => void guardar(false)}
+                    loading={guardando}
+                    disabled={sinSql}
+                    iconLeft={<Save className="h-4 w-4" />}
+                  >
+                    Guardar cambios
+                  </Button>
+                  <Button
+                    onClick={alPublicar}
+                    loading={publicando}
+                    disabled={sinSql}
+                    iconLeft={
+                      liberaLanding ? (
+                        <Rocket className="h-4 w-4" />
+                      ) : (
+                        <Lock className="h-4 w-4" />
+                      )
+                    }
+                  >
+                    {publicada ? "Actualizar publicación" : "Publicar mi Página Web"}
+                  </Button>
+                </div>
+                <p className="text-right text-xs text-ink-3">
+                  Los cambios se guardan primero; publicar los deja online.
+                </p>
+              </div>
+            ) : null}
           </div>
         </Card>
 

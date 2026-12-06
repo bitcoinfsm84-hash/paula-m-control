@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   LANDING_VACIA,
+  aplicarAtajoHorario,
   descripcionLanding,
   landingCompleta,
   linkWhatsappLanding,
@@ -37,6 +38,25 @@ test("normaliza URLs sólo http(s)", () => {
   assert.equal(urlSegura("javascript:alert(1)"), "");
   assert.equal(urlSegura("data:image/png;base64,xx"), "");
   assert.equal(urlSegura(""), "");
+});
+
+test("la portada puede ser una imagen data URL comprimida", () => {
+  const data = "data:image/jpeg;base64,AAAA";
+  assert.equal(urlSegura(data, 100, true), data);
+  assert.equal(urlSegura(data, 100, false), "");
+  assert.equal(urlSegura("data:text/html;base64,AAAA", 100, true), "");
+});
+
+test("los atajos de horarios respetan la edición manual", () => {
+  assert.equal(
+    aplicarAtajoHorario("Lun a Vie · 9 a 19 hs", "lun-sab"),
+    "Lun a Sáb · 9 a 19 hs",
+  );
+  assert.equal(
+    aplicarAtajoHorario("Lun a Vie · 9 a 19 hs", "16-20"),
+    "Lun a Vie · 16 a 20 hs",
+  );
+  assert.equal(aplicarAtajoHorario("", "corrido"), "Lun a Vie · Corrido");
 });
 
 test("convierte usuarios de Instagram y Facebook en URLs", () => {
@@ -168,4 +188,7 @@ test("normaliza tema y diseño y genera variables RGB para la landing", () => {
   assert.match(vars["--paper"], /^\d+ \d+ \d+$/);
   assert.match(vars["--accent"], /^\d+ \d+ \d+$/);
   assert.equal(Object.keys(vars).length > 5, true);
+
+  const noche = cssVarsTemaLanding("noir", "noche");
+  assert.notEqual(noche["--paper"], vars["--paper"]);
 });

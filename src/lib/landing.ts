@@ -64,6 +64,8 @@ export interface LandingPublica extends LandingConfig {
   instagramUrl: string | null;
   catalogoUrl: string;
   productos: ProductoLanding[];
+  /** Modo visual con el que se pinta la landing. */
+  modo?: "dia" | "noche";
 }
 
 export const LANDING_MAX_DESTACADOS = 12;
@@ -108,10 +110,20 @@ export function textoSeguro(
     .slice(0, maximo);
 }
 
-/** Normaliza una URL http(s); devuelve "" si no es válida. */
-export function urlSegura(valor: unknown, maximo = 2000): string {
+/**
+ * Normaliza una URL http(s) o, si se permite, una imagen en data URL.
+ * Devuelve "" si no es válida.
+ */
+export function urlSegura(
+  valor: unknown,
+  maximo = 2000,
+  permitirDataImagen = false,
+): string {
   const texto = String(valor ?? "").trim().slice(0, maximo);
   if (!texto) return "";
+  if (permitirDataImagen && /^data:image\/(png|jpe?g|webp);base64,/i.test(texto)) {
+    return texto;
+  }
   if (!/^https?:\/\//i.test(texto)) return "";
   try {
     const url = new URL(texto);
@@ -165,7 +177,7 @@ export function normalizarLandingConfig(
   return {
     tema: normalizarTemaLanding(valor?.tema),
     diseno: normalizarDisenoLanding(valor?.diseno),
-    portadaUrl: urlSegura(valor?.portadaUrl),
+    portadaUrl: urlSegura(valor?.portadaUrl, 1_200_000, true),
     descripcion: textoSeguro(valor?.descripcion, 600),
     horarios: textoSeguro(valor?.horarios, 300),
     direccion: textoSeguro(valor?.direccion, 300),
@@ -173,7 +185,7 @@ export function normalizarLandingConfig(
     whatsapp: textoSeguro(valor?.whatsapp, 40),
     instagram: textoSeguro(valor?.instagram, 200),
     facebook: textoSeguro(valor?.facebook, 200),
-    logoUrl: urlSegura(valor?.logoUrl),
+    logoUrl: urlSegura(valor?.logoUrl, 1_200_000, true),
     destacados: normalizarDestacados(valor?.destacados),
   };
 }
@@ -213,4 +225,52 @@ export function landingCompleta(config: LandingConfig): boolean {
     config.descripcion.trim() &&
       (config.whatsapp.trim() || config.horarios.trim()),
   );
+}
+
+export type AtajoHorario = "lun-vie" | "lun-sab" | "9-13" | "16-20" | "corrido";
+
+export const ATAJOS_HORARIO: readonly { id: AtajoHorario; label: string }[] = [
+  { id: "lun-vie", label: "Lun a Vie" },
+  { id: "lun-sab", label: "Lun a Sáb" },
+  { id: "9-13", label: "9 a 13 hs" },
+  { id: "16-20", label: "16 a 20 hs" },
+  { id: "corrido", label: "Corrido" },
+];
+
+/**
+ * Aplica un atajo de días/horarios sobre el texto libre sin borrar la otra
+ * mitad: `Lun a Sáb · 9 a 13 hs`. El usuario puede seguir editando a mano.
+ */
+export function aplicarAtajoHorario(
+  actual: string | null | undefined,
+  atajo: AtajoHorario,
+): string {
+  const partes = String(actual ?? "")
+    .split("·")
+    .map((parte) => parte.trim())
+    .filter(Boolean);
+  let dias = partes[0] ?? "";
+  let horas = partes.slice(1).join(" · ") || "";
+
+  switch (atajo) {
+    case "lun-vie":
+      dias = "Lun a Vie";
+      break;
+    case "lun-sab":
+      dias = "Lun a Sáb";
+      break;
+    case "9-13":
+      horas = "9 a 13 hs";
+      break;
+    case "16-20":
+      horas = "16 a 20 hs";
+      break;
+    case "corrido":
+      horas = "Corrido";
+      break;
+  }
+
+  if (!dias) dias = "Lun a Vie";
+  if (!horas) horas = "9 a 19 hs";
+  return `${dias} · ${horas}`;
 }

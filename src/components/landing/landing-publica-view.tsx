@@ -1,13 +1,16 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import {
+  ArrowRight,
   Clock,
   Instagram,
   MapPin,
   MessageCircle,
+  QrCode,
   Store,
 } from "lucide-react";
 
+import { CodigoQr } from "@/components/landing/codigo-qr";
 import { Badge } from "@/components/ui/badge";
 import {
   descripcionLanding,
@@ -22,40 +25,347 @@ import { inicialesNegocio, preciosProducto, precioCatalogo } from "@/lib/catalog
 import {
   cssVarsTemaLanding,
   normalizarDisenoLanding,
+  type DisenoLanding,
 } from "@/lib/landingTemas";
+import { urlLandingComercio } from "@/lib/marca";
 import { cn } from "@/lib/utils";
 
 export interface LandingPublicaViewProps {
   landing: LandingPublica;
   /** En el backoffice desactiva enlaces que salen de la vista previa. */
   preview?: boolean;
+  /** Fuerza día/noche (la vista previa sigue el tema activo de la app). */
+  modo?: "dia" | "noche";
+  /** Muestra el QR descargable en la landing pública. */
+  mostrarQr?: boolean;
   className?: string;
+}
+
+interface ContextoLanding {
+  whatsapp: string | null;
+  instagram: string | null;
+  facebook: string | null;
+  portada: string;
+  descripcion: string;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Piezas compartidas                                                         */
+/* -------------------------------------------------------------------------- */
+
+function LogoMarca({
+  landing,
+  tamano = "md",
+  claro = false,
+}: {
+  landing: LandingPublica;
+  tamano?: "sm" | "md" | "lg";
+  claro?: boolean;
+}) {
+  const clases =
+    tamano === "lg"
+      ? "h-20 w-20 text-2xl"
+      : tamano === "sm"
+        ? "h-10 w-10 text-sm"
+        : "h-14 w-14 text-lg";
+  const borde = claro
+    ? "border-white/40 bg-white/90 text-ink"
+    : "border-line bg-surface text-ink";
+
+  if (landing.logoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={landing.logoUrl}
+        alt={`Logo de ${landing.nombreNegocio}`}
+        className={cn("shrink-0 rounded-lg border object-cover", clases, borde)}
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "grid shrink-0 place-items-center rounded-lg border font-display font-semibold",
+        clases,
+        borde,
+      )}
+    >
+      {inicialesNegocio(landing.nombreNegocio)}
+    </span>
+  );
+}
+
+function BotonWhatsApp({
+  href,
+  preview,
+  compacto = false,
+}: {
+  href: string | null;
+  preview: boolean;
+  compacto?: boolean;
+}) {
+  if (!href) return null;
+  return (
+    <a
+      href={preview ? undefined : href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cn(
+        "focus-ring inline-flex items-center gap-2 rounded-md bg-accent font-semibold text-surface transition-colors hover:bg-accent-ink",
+        compacto ? "min-h-9 px-3 text-xs" : "min-h-10 px-4 text-sm",
+      )}
+    >
+      <MessageCircle className={compacto ? "h-3.5 w-3.5" : "h-4 w-4"} aria-hidden="true" />
+      Consultar por WhatsApp
+    </a>
+  );
+}
+
+function BotonCatalogo({
+  href,
+  preview,
+  compacto = false,
+  claro = false,
+}: {
+  href: string;
+  preview: boolean;
+  compacto?: boolean;
+  claro?: boolean;
+}) {
+  if (preview) {
+    return (
+      <span
+        className={cn(
+          "inline-flex items-center gap-2 rounded-md border font-semibold opacity-60",
+          compacto ? "min-h-9 px-3 text-xs" : "min-h-10 px-4 text-sm",
+          claro
+            ? "border-white/40 bg-white/10 text-white"
+            : "border-line bg-surface text-ink-2",
+        )}
+      >
+        <Store className="h-4 w-4" aria-hidden="true" />
+        Ver catálogo completo
+      </span>
+    );
+  }
+
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "focus-ring inline-flex items-center gap-2 rounded-md border font-semibold transition-colors",
+        compacto ? "min-h-9 px-3 text-xs" : "min-h-10 px-4 text-sm",
+        claro
+          ? "border-white/40 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20"
+          : "border-line bg-surface text-ink-2 hover:bg-surface-2",
+      )}
+    >
+      <Store className="h-4 w-4" aria-hidden="true" />
+      Ver catálogo completo
+    </Link>
+  );
+}
+
+function InfoNegocio({
+  landing,
+  ctx,
+  preview,
+  variante = "tarjetas",
+}: {
+  landing: LandingPublica;
+  ctx: ContextoLanding;
+  preview: boolean;
+  variante?: "tarjetas" | "lineas";
+}) {
+  const items = [
+    {
+      icon: Clock,
+      label: "Horarios",
+      valor: landing.horarios || "Consultanos por WhatsApp.",
+      extra: null,
+    },
+    {
+      icon: MapPin,
+      label: "Dirección",
+      valor: landing.direccion || "Consultanos por WhatsApp.",
+      extra:
+        landing.mapaUrl && !preview ? (
+          <a
+            href={landing.mapaUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="focus-ring mt-1 inline-block text-sm font-semibold text-accent underline-offset-4 hover:underline"
+          >
+            Ver en el mapa
+          </a>
+        ) : null,
+    },
+    {
+      icon: Instagram,
+      label: "Redes",
+      valor: null,
+      extra:
+        ctx.instagram || ctx.facebook ? (
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {ctx.instagram ? (
+              <a
+                href={preview ? undefined : ctx.instagram}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-accent underline-offset-4 hover:underline"
+              >
+                Instagram
+              </a>
+            ) : null}
+            {ctx.facebook ? (
+              <a
+                href={preview ? undefined : ctx.facebook}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-accent underline-offset-4 hover:underline"
+              >
+                Facebook
+              </a>
+            ) : null}
+          </div>
+        ) : null,
+    },
+  ].filter((item) => item.valor || item.extra);
+
+  if (variante === "lineas") {
+    return (
+      <section className="grid border-y border-line sm:grid-cols-3">
+        {items.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div
+              key={item.label}
+              className="border-b border-line px-5 py-5 last:border-b-0 sm:border-b-0 sm:border-r sm:last:border-r-0"
+            >
+              <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">
+                <Icon className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                {item.label}
+              </p>
+              {item.valor ? (
+                <p className="mt-2 text-sm text-ink-2">{item.valor}</p>
+              ) : null}
+              {item.extra}
+            </div>
+          );
+        })}
+      </section>
+    );
+  }
+
+  return (
+    <section className="grid gap-4 border-b border-line p-5 sm:grid-cols-3 sm:p-6">
+      {items.map((item) => {
+        const Icon = item.icon;
+        return (
+          <div key={item.label} className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 text-accent">
+              <Icon className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+                {item.label}
+              </p>
+              {item.valor ? (
+                <p className="text-sm text-ink-2">{item.valor}</p>
+              ) : null}
+              {item.extra}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
 }
 
 function ProductoDestacado({
   producto,
   telefono,
   nombreComercio,
-  preview = false,
+  preview,
+  variante,
 }: {
   producto: ProductoLanding;
   telefono: string | null;
   nombreComercio: string;
-  preview?: boolean;
+  preview: boolean;
+  variante: "tarjeta" | "editorial" | "compacto" | "vidriera";
 }) {
   const precios = preciosProducto(producto);
   const whatsapp = linkWhatsappProductoLanding(telefono, producto.nombre);
 
+  if (variante === "compacto") {
+    return (
+      <article className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
+        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-md bg-surface-2">
+          {producto.imagen_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={producto.imagen_url}
+              alt={producto.nombre}
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="grid h-full w-full place-items-center text-lg font-display text-ink-3">
+              {inicialesNegocio(producto.nombre)}
+            </div>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-sm font-semibold text-ink">
+            {producto.nombre}
+          </h3>
+          <p className="mt-0.5 text-sm font-semibold text-ink">
+            {precioCatalogo(precios.contadoVigente)}
+          </p>
+        </div>
+        {whatsapp ? (
+          <a
+            href={preview ? undefined : whatsapp}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="focus-ring shrink-0 text-xs font-semibold text-accent underline-offset-4 hover:underline"
+            aria-label={`Consultar por ${producto.nombre}`}
+          >
+            Consultar
+          </a>
+        ) : null}
+      </article>
+    );
+  }
+
+  const editorial = variante === "editorial";
+  const vidriera = variante === "vidriera";
+
   return (
-    <article className="surface overflow-hidden">
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-2">
+    <article
+      className={cn(
+        "overflow-hidden",
+        editorial || vidriera
+          ? "bg-transparent"
+          : "rounded-lg border border-line bg-surface",
+      )}
+    >
+      <div
+        className={cn(
+          "relative w-full overflow-hidden bg-surface-2",
+          editorial ? "aspect-[4/5]" : vidriera ? "aspect-[3/4]" : "aspect-[4/3]",
+        )}
+      >
         {producto.imagen_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={producto.imagen_url}
             alt={producto.nombre}
             loading="lazy"
-            className="h-full w-full object-cover"
+            className="h-full w-full object-cover transition-transform duration-500 hover:scale-[1.03]"
           />
         ) : (
           <div className="grid h-full w-full place-items-center text-2xl font-display text-ink-3">
@@ -68,12 +378,12 @@ function ProductoDestacado({
           </Badge>
         ) : null}
       </div>
-      <div className="space-y-2 p-3">
+      <div className={cn("space-y-1.5", editorial || vidriera ? "pt-3" : "p-3")}>
         <div className="flex items-start justify-between gap-2">
           <h3 className="min-w-0 text-sm font-semibold text-ink">
             {producto.nombre}
           </h3>
-          {producto.categoria ? (
+          {producto.categoria && !vidriera ? (
             <span className="shrink-0 text-[10px] uppercase tracking-[0.12em] text-ink-3">
               {producto.categoria}
             </span>
@@ -102,16 +412,431 @@ function ProductoDestacado({
   );
 }
 
+function SinDestacados({
+  preview,
+  catalogoUrl,
+  whatsapp,
+}: {
+  preview: boolean;
+  catalogoUrl: string;
+  whatsapp: string | null;
+}) {
+  return (
+    <div className="rounded-lg border border-dashed border-line bg-surface-2/40 px-5 py-9 text-center">
+      <Store className="mx-auto h-7 w-7 text-accent" aria-hidden="true" />
+      <p className="mt-3 font-semibold text-ink">
+        {preview
+          ? "Todavía no elegiste productos destacados"
+          : "El catálogo completo está a un toque"}
+      </p>
+      <p className="mx-auto mt-1 max-w-md text-sm text-ink-2">
+        {preview
+          ? "Desde Mi Página Web podés elegir hasta 12 productos para mostrarlos acá."
+          : whatsapp
+            ? "Consultanos por WhatsApp o entrá al catálogo para ver todo lo disponible."
+            : "Entrá al catálogo para ver todo lo disponible."}
+      </p>
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        {preview ? (
+          <Link
+            href="/mi-pagina"
+            className="focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-md border border-line px-3 text-sm font-semibold text-accent hover:bg-surface"
+          >
+            Elegir destacados
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        ) : (
+          <>
+            <BotonCatalogo href={catalogoUrl} preview={false} compacto />
+            <BotonWhatsApp href={whatsapp} preview={false} compacto />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ProductosSeccion({
+  landing,
+  preview,
+  variante,
+  gridClass,
+  eyebrow,
+  titulo,
+}: {
+  landing: LandingPublica;
+  preview: boolean;
+  variante: "tarjeta" | "editorial" | "compacto" | "vidriera";
+  gridClass: string;
+  eyebrow: string;
+  titulo: string;
+}) {
+  const whatsapp = linkWhatsappLanding(
+    landing.whatsapp || landing.telefono,
+    landing.nombreNegocio,
+  );
+  const compacto = variante === "compacto";
+
+  return (
+    <section className="px-5 py-8 sm:px-6 sm:py-10">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <p className="eyebrow">{eyebrow}</p>
+          <h2 className="mt-1 font-display text-xl text-ink sm:text-2xl">
+            {titulo}
+          </h2>
+        </div>
+        {!preview && landing.productos.length > 0 ? (
+          <Link
+            href={landing.catalogoUrl}
+            className="focus-ring shrink-0 text-sm font-semibold text-accent underline-offset-4 hover:underline"
+          >
+            Ver todo
+          </Link>
+        ) : null}
+      </div>
+
+      {landing.productos.length === 0 ? (
+        <div className="mt-4">
+          <SinDestacados
+            preview={preview}
+            catalogoUrl={landing.catalogoUrl}
+            whatsapp={whatsapp}
+          />
+        </div>
+      ) : compacto ? (
+        <div className={cn("mt-2", gridClass)}>
+          {landing.productos.map((producto) => (
+            <ProductoDestacado
+              key={producto.id}
+              producto={producto}
+              telefono={landing.whatsapp || landing.telefono}
+              nombreComercio={landing.nombreNegocio}
+              preview={preview}
+              variante="compacto"
+            />
+          ))}
+        </div>
+      ) : (
+        <div className={cn("mt-5", gridClass)}>
+          {landing.productos.map((producto) => (
+            <ProductoDestacado
+              key={producto.id}
+              producto={producto}
+              telefono={landing.whatsapp || landing.telefono}
+              nombreComercio={landing.nombreNegocio}
+              preview={preview}
+              variante={variante}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Diseños                                                                    */
+/* -------------------------------------------------------------------------- */
+
+function Clasico({
+  landing,
+  ctx,
+  preview,
+}: {
+  landing: LandingPublica;
+  ctx: ContextoLanding;
+  preview: boolean;
+}) {
+  return (
+    <>
+      <section className="relative min-h-[320px] overflow-hidden bg-surface-2 sm:min-h-[420px]">
+        {ctx.portada ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={ctx.portada}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgb(var(--accent-soft)),transparent_55%),radial-gradient(circle_at_88%_8%,rgb(var(--amber-soft)),transparent_45%)]"
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+        <div className="relative flex min-h-[320px] flex-col justify-end gap-4 p-6 sm:min-h-[420px] sm:p-10">
+          <LogoMarca landing={landing} tamano="lg" claro />
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/75">
+              Bienvenido
+            </p>
+            <h1 className="mt-1 max-w-3xl font-display text-4xl font-semibold leading-[0.95] text-white sm:text-5xl">
+              {landing.nombreNegocio}
+            </h1>
+          </div>
+          <p className="max-w-2xl text-sm leading-relaxed text-white/90 sm:text-base">
+            {ctx.descripcion}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <BotonWhatsApp href={ctx.whatsapp} preview={preview} />
+            <BotonCatalogo href={landing.catalogoUrl} preview={preview} claro />
+          </div>
+        </div>
+      </section>
+      <InfoNegocio landing={landing} ctx={ctx} preview={preview} />
+      <ProductosSeccion
+        landing={landing}
+        preview={preview}
+        variante="tarjeta"
+        gridClass="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4"
+        eyebrow="Destacados"
+        titulo="Productos de la tienda"
+      />
+    </>
+  );
+}
+
+function Editorial({
+  landing,
+  ctx,
+  preview,
+}: {
+  landing: LandingPublica;
+  ctx: ContextoLanding;
+  preview: boolean;
+}) {
+  return (
+    <>
+      <section className="grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+        <div className="flex flex-col justify-center gap-5 px-6 py-10 sm:px-10 lg:px-14 lg:py-16">
+          <LogoMarca landing={landing} tamano="md" />
+          <div>
+            <p className="eyebrow">Boutique</p>
+            <h1 className="mt-2 max-w-xl font-display text-4xl font-semibold leading-[0.92] text-ink sm:text-5xl lg:text-6xl">
+              {landing.nombreNegocio}
+            </h1>
+          </div>
+          <p className="max-w-prose text-base leading-relaxed text-ink-2">
+            {ctx.descripcion}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <BotonWhatsApp href={ctx.whatsapp} preview={preview} />
+            <BotonCatalogo href={landing.catalogoUrl} preview={preview} />
+          </div>
+        </div>
+        <div className="relative min-h-[300px] overflow-hidden bg-surface-2 lg:min-h-[540px]">
+          {ctx.portada ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={ctx.portada}
+              alt=""
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-[linear-gradient(145deg,rgb(var(--accent-soft)),rgb(var(--surface-2))_55%,rgb(var(--accent)))] opacity-80"
+            />
+          )}
+          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/35 to-transparent" />
+        </div>
+      </section>
+      <InfoNegocio landing={landing} ctx={ctx} preview={preview} variante="lineas" />
+      <ProductosSeccion
+        landing={landing}
+        preview={preview}
+        variante="editorial"
+        gridClass="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-8"
+        eyebrow="Selección"
+        titulo="Una selección de la tienda"
+      />
+    </>
+  );
+}
+
+function Minimal({
+  landing,
+  ctx,
+  preview,
+}: {
+  landing: LandingPublica;
+  ctx: ContextoLanding;
+  preview: boolean;
+}) {
+  return (
+    <>
+      <header className="px-6 py-12 text-center sm:py-16">
+        <div className="flex justify-center">
+          <LogoMarca landing={landing} tamano="sm" />
+        </div>
+        <p className="eyebrow mt-5">Bienvenido</p>
+        <h1 className="mx-auto mt-2 max-w-2xl font-display text-3xl font-semibold text-ink sm:text-4xl">
+          {landing.nombreNegocio}
+        </h1>
+        <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-ink-2">
+          {ctx.descripcion}
+        </p>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <BotonWhatsApp href={ctx.whatsapp} preview={preview} compacto />
+          <BotonCatalogo
+            href={landing.catalogoUrl}
+            preview={preview}
+            compacto
+          />
+        </div>
+      </header>
+
+      {ctx.portada ? (
+        <div className="mx-5 h-40 overflow-hidden sm:mx-8 sm:h-56">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={ctx.portada}
+            alt=""
+            className="h-full w-full object-cover"
+          />
+        </div>
+      ) : (
+        <div className="mx-6 border-t border-line" />
+      )}
+
+      <InfoNegocio landing={landing} ctx={ctx} preview={preview} variante="lineas" />
+      <ProductosSeccion
+        landing={landing}
+        preview={preview}
+        variante="compacto"
+        gridClass="grid grid-cols-1 gap-x-8 sm:grid-cols-2"
+        eyebrow="Selección"
+        titulo="Algunos productos"
+      />
+    </>
+  );
+}
+
+function Vidriera({
+  landing,
+  ctx,
+  preview,
+}: {
+  landing: LandingPublica;
+  ctx: ContextoLanding;
+  preview: boolean;
+}) {
+  return (
+    <>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <LogoMarca landing={landing} tamano="sm" />
+          <div className="min-w-0">
+            <p className="truncate font-display text-lg font-semibold text-ink">
+              {landing.nombreNegocio}
+            </p>
+            <p className="text-xs text-ink-3">Tienda oficial</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <BotonWhatsApp href={ctx.whatsapp} preview={preview} compacto />
+          <BotonCatalogo
+            href={landing.catalogoUrl}
+            preview={preview}
+            compacto
+          />
+        </div>
+      </header>
+
+      {ctx.portada ? (
+        <div className="relative h-44 overflow-hidden sm:h-56">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={ctx.portada}
+            alt=""
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+          <p className="absolute bottom-4 left-5 right-5 max-w-2xl text-sm text-white/95 sm:left-6">
+            {ctx.descripcion}
+          </p>
+        </div>
+      ) : (
+        <div className="border-b border-line bg-surface-2/50 px-5 py-5 sm:px-6">
+          <p className="max-w-2xl text-sm text-ink-2">{ctx.descripcion}</p>
+        </div>
+      )}
+
+      <ProductosSeccion
+        landing={landing}
+        preview={preview}
+        variante="vidriera"
+        gridClass="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4"
+        eyebrow="Vidriera"
+        titulo="Lo que hay en la tienda"
+      />
+      <InfoNegocio landing={landing} ctx={ctx} preview={preview} />
+    </>
+  );
+}
+
+function QrBloque({ slug }: { slug: string }) {
+  const url = urlLandingComercio(slug);
+  if (!url) return null;
+  return (
+    <section className="border-t border-line px-5 py-6 sm:px-6">
+      <div className="flex flex-col items-center gap-4 rounded-lg border border-line bg-surface-2/40 p-4 sm:flex-row sm:justify-between">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+            <QrCode className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="font-semibold text-ink">Llevá esta página al local</p>
+            <p className="mt-0.5 text-sm text-ink-2">
+              Escaneá o descargá el QR para compartir la landing.
+            </p>
+          </div>
+        </div>
+        <CodigoQr url={url} nombreArchivo={slug} size={132} />
+      </div>
+    </section>
+  );
+}
+
+function FooterLanding({
+  landing,
+  preview,
+}: {
+  landing: LandingPublica;
+  preview: boolean;
+}) {
+  return (
+    <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-4 text-xs text-ink-3 sm:px-6">
+      <span>
+        © {new Date().getFullYear()} {landing.nombreNegocio}
+      </span>
+      <Link
+        href="/inicio"
+        className="focus-ring font-semibold text-accent underline-offset-4 hover:underline"
+      >
+        {preview ? "Vista previa · GADU Control" : "Hecho con GADU Control"}
+      </Link>
+    </footer>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Vista principal                                                            */
+/* -------------------------------------------------------------------------- */
+
 /**
  * Vista pública de la landing del comercio.
  *
- * La comparten la ruta `/[slug]` (datos reales del servidor) y la vista previa
- * del backoffice (mismos datos, dentro de un panel). Es un componente puro: sin
- * estado ni APIs del navegador.
+ * La comparten la ruta `/[slug]` y la vista previa del backoffice. Cada diseño
+ * cambia la composición (no solo el color) y el tema pinta los tokens día/noche
+ * de la paleta elegida.
  */
 export function LandingPublicaView({
   landing,
   preview = false,
+  modo,
+  mostrarQr = false,
   className,
 }: LandingPublicaViewProps) {
   const whatsapp = linkWhatsappLanding(
@@ -120,232 +845,48 @@ export function LandingPublicaView({
   );
   const instagram = urlInstagram(landing.instagram || landing.instagramUrl);
   const facebook = urlFacebook(landing.facebook);
-  const portada = landing.portadaUrl;
   const descripcion = descripcionLanding(
     landing.nombreNegocio,
     landing.descripcion,
   );
   const diseno = normalizarDisenoLanding(landing.diseno);
-  const estiloTema = cssVarsTemaLanding(landing.tema) as CSSProperties;
+  const modoFinal = modo ?? landing.modo ?? "dia";
+  const estiloTema = cssVarsTemaLanding(landing.tema, modoFinal) as CSSProperties;
+
+  const ctx: ContextoLanding = {
+    whatsapp,
+    instagram,
+    facebook,
+    portada: landing.portadaUrl,
+    descripcion,
+  };
+
+  const props = { landing, ctx, preview };
+  const layout =
+    diseno === "editorial" ? (
+      <Editorial {...props} />
+    ) : diseno === "minimal" ? (
+      <Minimal {...props} />
+    ) : diseno === "vidriera" ? (
+      <Vidriera {...props} />
+    ) : (
+      <Clasico {...props} />
+    );
 
   return (
     <div
       style={estiloTema}
-      data-diseno={diseno}
-      className={cn("surface overflow-hidden", className)}
+      data-diseno={diseno as DisenoLanding}
+      data-modo={modoFinal}
+      className={cn(
+        "overflow-hidden bg-paper text-ink shadow-paper",
+        className,
+      )}
     >
-      {/* Portada */}
-      <div
-        className={cn(
-          "relative w-full overflow-hidden bg-surface-2",
-          diseno === "editorial"
-            ? "min-h-[280px] sm:min-h-[380px]"
-            : diseno === "minimal"
-              ? "min-h-[190px] sm:min-h-[230px]"
-              : "min-h-[220px] sm:min-h-[280px]",
-        )}
-      >
-        {portada ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={portada}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        ) : (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgb(var(--accent-soft)),transparent_55%),radial-gradient(circle_at_85%_10%,rgb(var(--amber-soft)),transparent_45%)]"
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent" />
-
-        <div className="relative flex min-h-[220px] flex-col justify-end gap-3 p-5 sm:min-h-[280px] sm:p-7">
-          <div className="flex items-center gap-3">
-            {landing.logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={landing.logoUrl}
-                alt={`Logo de ${landing.nombreNegocio}`}
-                className="h-14 w-14 rounded-lg border border-white/30 bg-white object-cover"
-              />
-            ) : (
-              <span className="grid h-14 w-14 place-items-center rounded-lg border border-white/30 bg-white/15 font-display text-lg font-semibold text-white backdrop-blur-sm">
-                {inicialesNegocio(landing.nombreNegocio)}
-              </span>
-            )}
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/75">
-                Bienvenido
-              </p>
-              <h1
-                className={cn(
-                  "truncate font-display font-semibold text-white",
-                  diseno === "editorial"
-                    ? "text-3xl sm:text-4xl"
-                    : "text-2xl sm:text-3xl",
-                )}
-              >
-                {landing.nombreNegocio}
-              </h1>
-            </div>
-          </div>
-
-          <p className="max-w-prose text-sm leading-relaxed text-white/90">
-            {descripcion}
-          </p>
-
-          <div className="flex flex-wrap gap-2 pt-1">
-            {whatsapp ? (
-              <a
-                href={preview ? undefined : whatsapp}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-surface transition-colors hover:bg-accent-ink"
-              >
-                <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                Consultar por WhatsApp
-              </a>
-            ) : null}
-            {!preview ? (
-              <Link
-                href={landing.catalogoUrl}
-                className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-md border border-white/40 bg-white/10 px-4 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-              >
-                <Store className="h-4 w-4" aria-hidden="true" />
-                Ver catálogo completo
-              </Link>
-            ) : null}
-          </div>
-        </div>
-      </div>
-
-      {/* Información */}
-      <div className="grid gap-3 border-b border-line p-4 sm:grid-cols-2 sm:p-5">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 text-accent">
-            <Clock className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">
-              Horarios
-            </p>
-            <p className="text-sm text-ink-2">
-              {landing.horarios || "Consultanos por WhatsApp."}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 text-accent">
-            <MapPin className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">
-              Dirección
-            </p>
-            <p className="text-sm text-ink-2">
-              {landing.direccion || "Consultanos por WhatsApp."}
-            </p>
-            {landing.mapaUrl && !preview ? (
-              <a
-                href={landing.mapaUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="focus-ring mt-1 inline-block text-sm font-semibold text-accent underline-offset-4 hover:underline"
-              >
-                Ver en el mapa
-              </a>
-            ) : null}
-          </div>
-        </div>
-
-        {instagram || facebook ? (
-          <div className="flex items-start gap-3 sm:col-span-2">
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 text-accent">
-              <Instagram className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">
-                Redes
-              </p>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                {instagram ? (
-                  <a
-                    href={preview ? undefined : instagram}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-semibold text-accent underline-offset-4 hover:underline"
-                  >
-                    Instagram
-                  </a>
-                ) : null}
-                {facebook ? (
-                  <a
-                    href={preview ? undefined : facebook}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-semibold text-accent underline-offset-4 hover:underline"
-                  >
-                    Facebook
-                  </a>
-                ) : null}
-              </div>
-            </div>
-          </div>
-        ) : null}
-      </div>
-
-      {/* Productos destacados */}
-      <div className="space-y-3 p-4 sm:p-5">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <p className="eyebrow">Destacados</p>
-            <h2 className="mt-1 font-display text-xl text-ink">
-              Productos de la tienda
-            </h2>
-          </div>
-          {!preview ? (
-            <Link
-              href={landing.catalogoUrl}
-              className="focus-ring text-sm font-semibold text-accent underline-offset-4 hover:underline"
-            >
-              Ver todo
-            </Link>
-          ) : null}
-        </div>
-
-        {landing.productos.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-sm text-ink-2">
-            Todavía no elegiste productos destacados. Podés hacerlo desde Mi
-            Página Web.
-          </p>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {landing.productos.map((producto) => (
-              <ProductoDestacado
-                key={producto.id}
-                producto={producto}
-                telefono={landing.whatsapp || landing.telefono}
-                nombreComercio={landing.nombreNegocio}
-                preview={preview}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-xs text-ink-3 sm:px-5">
-        <span>
-          © {new Date().getFullYear()} {landing.nombreNegocio}
-        </span>
-        <Link
-          href="/inicio"
-          className="focus-ring font-semibold text-accent underline-offset-4 hover:underline"
-        >
-          Hecho con GADU Control
-        </Link>
-      </footer>
+      <div className="h-1 w-full bg-accent" />
+      {layout}
+      {mostrarQr && !preview ? <QrBloque slug={landing.slug} /> : null}
+      <FooterLanding landing={landing} preview={preview} />
     </div>
   );
 }

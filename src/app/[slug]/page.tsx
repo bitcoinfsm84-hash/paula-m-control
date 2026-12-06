@@ -119,7 +119,12 @@ export default async function LandingPage({ params }: LandingPageProps) {
 
   return (
     <div className="py-4 sm:py-6">
-      <LandingPublicaView landing={landing} className="shadow-paper" />
+      <LandingPublicaView
+        landing={landing}
+        mostrarQr
+        modo={landing.modo}
+        className="shadow-paper"
+      />
 
       <Card tone="flat" className="mt-4">
         <div className="flex flex-col items-center gap-2 px-4 py-3 text-center text-xs text-ink-3 sm:flex-row sm:justify-between sm:text-left">

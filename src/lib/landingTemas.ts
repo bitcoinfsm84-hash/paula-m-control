@@ -151,11 +151,12 @@ function hexATriple(hex: string): string {
  */
 export function cssVarsTemaLanding(
   tema: unknown,
+  modo: "dia" | "noche" = "dia",
 ): Record<string, string> {
   const id = normalizarTemaLanding(tema);
   const paleta = PALETAS_POR_ID.get(id);
   if (!paleta) return {};
-  const t = tokensDesdePaleta(paleta, "dia");
+  const t = tokensDesdePaleta(paleta, modo);
   return {
     "--paper": hexATriple(t.paper),
     "--surface": hexATriple(t.surface),
