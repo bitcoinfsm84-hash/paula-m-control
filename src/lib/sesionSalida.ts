@@ -10,7 +10,6 @@ import { limpiarCacheMiSuscripcion } from "@/lib/suscripcionNube";
 import {
   cerrarSesion,
   getSupabaseClient,
-  getSupabaseSessionConTiempo,
 } from "@/lib/supabase/client";
 
 /**
@@ -68,14 +67,9 @@ async function asegurarSinSesionLocal(): Promise<void> {
   if (!cliente) return;
 
   try {
-    const sesion = await getSupabaseSessionConTiempo(1_500);
-    if (!sesion) return;
-  } catch {
-    /* sin timeout de sesión: igual intentamos limpiar */
-  }
-
-  try {
-    await cliente.auth.signOut({ scope: "local" });
+    // `signOut({ scope: "local" })` no llama a la red, pero el cliente de Auth
+    // puede quedar esperando un lock interno. No permitimos que bloquee la salida.
+    await conTope(cliente.auth.signOut({ scope: "local" }), 2_000);
   } catch {
     /* si tampoco se puede, el middleware decide con la cookie que quede */
   }
@@ -85,39 +79,63 @@ async function asegurarSinSesionLocal(): Promise<void> {
 export async function cerrarSesionCompleta(
   opciones: { saltarCacheAcceso?: boolean } = {},
 ): Promise<void> {
-  // 1. signOut remoto, sin poder colgar la UI.
   try {
-    await conTope(cerrarSesion(), TOPE_SIGNOUT_MS);
-  } catch {
-    /* `cerrarSesion` ya es best-effort */
-  }
-
-  // 2. Si quedó sesión local, la borramos sin red.
-  await asegurarSinSesionLocal();
-
-  // 3. Estado local y caches de acceso.
-  limpiarAccesoActual();
-  limpiarSesionBoveda();
-  if (!opciones.saltarCacheAcceso) {
+    // 1. signOut remoto, sin poder colgar la UI.
     try {
-      await limpiarAccesoCache();
+      await conTope(cerrarSesion(), TOPE_SIGNOUT_MS);
     } catch {
-      /* IndexedDB bloqueada: el cache es solo una ayuda */
+      /* `cerrarSesion` ya es best-effort */
     }
-  }
-  try {
-    clearActiveUser();
-  } catch {
-    /* localStorage bloqueado */
-  }
-  limpiarClavesDeSincronizacion();
 
-  // 3b. Cache de suscripción (evita datos viejos al volver)
-  limpiarCacheMiSuscripcion();
+    // 2. Si quedó sesión local, la borramos sin red. También con tope: un
+    // lock interno de Supabase no puede impedir llegar al login.
+    await conTope(asegurarSinSesionLocal(), 2_500);
 
-  // 4. Recarga completa: la PWA/middleware no pueden reusar la sesión vieja.
-  if (typeof window !== "undefined") {
-    window.location.href = RUTA_SALIDA;
+    // 3. Estado local y caches de acceso.
+    try {
+      limpiarAccesoActual();
+    } catch {
+      /* estado en memoria bloqueado */
+    }
+    try {
+      limpiarSesionBoveda();
+    } catch {
+      /* bóveda bloqueada */
+    }
+    if (!opciones.saltarCacheAcceso) {
+      try {
+        await limpiarAccesoCache();
+      } catch {
+        /* IndexedDB bloqueada: el cache es solo una ayuda */
+      }
+    }
+    try {
+      clearActiveUser();
+    } catch {
+      /* localStorage bloqueado */
+    }
+    limpiarClavesDeSincronizacion();
+
+    // 3b. Cache de suscripción (evita datos viejos al volver)
+    try {
+      limpiarCacheMiSuscripcion();
+    } catch {
+      /* cache bloqueado */
+    }
+  } finally {
+    // 4. Recarga completa SIEMPRE, incluso si falló una limpieza. La PWA y el
+    // middleware no pueden reusar la sesión vieja.
+    if (typeof window !== "undefined") {
+      try {
+        window.location.href = RUTA_SALIDA;
+      } catch {
+        try {
+          window.location.replace(RUTA_SALIDA);
+        } catch {
+          /* último recurso: no hay más API de navegación disponible */
+        }
+      }
+    }
   }
 }
 

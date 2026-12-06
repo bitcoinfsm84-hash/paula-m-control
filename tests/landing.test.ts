@@ -19,6 +19,7 @@ import {
 import {
   cssVarsTemaLanding,
   disenosPermitidos,
+  muestraTemaLanding,
   normalizarDisenoLanding,
   normalizarTemaLanding,
   temasPermitidos,
@@ -217,4 +218,15 @@ test("normaliza tema y diseño y genera variables RGB para la landing", () => {
 
   const noche = cssVarsTemaLanding("noir", "noche");
   assert.notEqual(noche["--paper"], vars["--paper"]);
+});
+
+test("la muestra de tema cambia con el modo y trae los cuatro colores", () => {
+  const dia = muestraTemaLanding("noir", "dia");
+  const noche = muestraTemaLanding("noir", "noche");
+
+  for (const valor of [dia.paper, dia.surface, dia.accent, dia.ink]) {
+    assert.match(valor, /^\d+ \d+ \d+$/);
+  }
+  assert.notEqual(dia.paper, noche.paper);
+  assert.equal(muestraTemaLanding("inventado").paper.length > 0, true);
 });

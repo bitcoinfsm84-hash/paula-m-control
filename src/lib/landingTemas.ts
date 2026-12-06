@@ -176,3 +176,31 @@ export function cssVarsTemaLanding(
     "--secondary-ink": hexATriple(t.secondaryInk),
   };
 }
+
+export interface MuestraTemaLanding {
+  /** Fondo principal del tema, en formato `R G B`. */
+  paper: string;
+  /** Superficie secundaria, para separar bloques. */
+  surface: string;
+  /** Color de acento de la marca. */
+  accent: string;
+  /** Tinta principal, para texto. */
+  ink: string;
+}
+
+/**
+ * Muestra cromática estable de un tema para los botones del editor.
+ * Usa los mismos tokens día/noche que la landing real.
+ */
+export function muestraTemaLanding(
+  tema: unknown,
+  modo: "dia" | "noche" = "dia",
+): MuestraTemaLanding {
+  const vars = cssVarsTemaLanding(tema, modo);
+  return {
+    paper: vars["--paper"] ?? "255 255 255",
+    surface: vars["--surface"] ?? "240 240 240",
+    accent: vars["--accent"] ?? "40 40 40",
+    ink: vars["--ink"] ?? "20 20 20",
+  };
+}

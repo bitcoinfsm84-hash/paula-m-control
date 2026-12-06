@@ -136,8 +136,17 @@ export default function CuentaPage() {
   const salir = useCallback(async () => {
     setSaliendo(true);
     // signOut con tope + limpieza de cache del rol/negocio + recarga completa.
-    await cerrarSesionCompleta();
-  }, []);
+    try {
+      await cerrarSesionCompleta();
+    } catch {
+      setSaliendo(false);
+      toast({
+        title: "No pudimos cerrar sesión",
+        description: "Probá de nuevo. Si sigue igual, recargá la página.",
+        tone: "error",
+      });
+    }
+  }, [toast]);
 
   const borrarDatosYSalir = useCallback(async () => {
     setBorrando(true);

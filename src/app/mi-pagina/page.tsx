@@ -59,6 +59,7 @@ import {
   OPCIONES_TEMA_LANDING,
   TEMAS_LANDING,
   disenosPermitidos,
+  muestraTemaLanding,
   temasPermitidos,
 } from "@/lib/landingTemas";
 import {
@@ -754,6 +755,10 @@ export default function MiPaginaPage() {
                       temasDisponibles.includes(opcion.id),
                     ).map((opcion) => {
                       const activo = opcion.id === configEfectiva.tema;
+                      const muestra = muestraTemaLanding(
+                        opcion.id,
+                        modoLanding,
+                      );
                       return (
                         <button
                           key={opcion.id}
@@ -761,14 +766,44 @@ export default function MiPaginaPage() {
                           role="radio"
                           aria-checked={activo}
                           onClick={() => cambiar("tema", opcion.id)}
+                          title={`${opcion.label} · ${modoLanding}`}
                           className={cn(
-                            "focus-ring rounded-md border px-2 py-2 text-xs font-medium transition-colors",
+                            "focus-ring flex flex-col gap-1.5 rounded-md border px-2 py-2 text-left text-xs font-medium transition-colors",
                             activo
                               ? "border-accent bg-accent-soft/60 text-accent"
                               : "border-line bg-surface text-ink-2 hover:bg-surface-2",
                           )}
                         >
-                          {opcion.label}
+                          <span
+                            aria-hidden="true"
+                            className="flex h-5 w-full overflow-hidden rounded-sm border border-black/10"
+                          >
+                            <span
+                              className="flex-1"
+                              style={{
+                                backgroundColor: `rgb(${muestra.paper})`,
+                              }}
+                            />
+                            <span
+                              className="w-1/3"
+                              style={{
+                                backgroundColor: `rgb(${muestra.surface})`,
+                              }}
+                            />
+                            <span
+                              className="w-1/4"
+                              style={{
+                                backgroundColor: `rgb(${muestra.accent})`,
+                              }}
+                            />
+                            <span
+                              className="w-1/5"
+                              style={{
+                                backgroundColor: `rgb(${muestra.ink})`,
+                              }}
+                            />
+                          </span>
+                          <span className="truncate">{opcion.label}</span>
                         </button>
                       );
                     })}

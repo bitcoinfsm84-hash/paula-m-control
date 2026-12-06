@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { BotonSincronizar } from "./boton-sincronizar";
 import { NegocioAvatar } from "./negocio-avatar";
 import { isNavActive, navItemsVisibles } from "./nav-items";
-import { RailProfileLink } from "./profile-link";
+import { RailLogoutButton, RailProfileLink } from "./profile-link";
 import { RolBadge } from "./rol-badge";
 import { SyncBadge } from "./sync-badge";
 import { useOverdueCount } from "./use-overdue-count";
@@ -133,6 +133,7 @@ export function RailNav({ overdueCount }: RailNavProps) {
 
       <div className="mt-auto space-y-3 border-t border-line pt-4">
         <RailProfileLink />
+        <RailLogoutButton />
 
         <div className="flex items-center justify-between gap-2 px-1">
           <SyncBadge />

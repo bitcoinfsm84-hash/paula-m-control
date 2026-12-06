@@ -39,7 +39,11 @@ export function ProfileButton() {
   const salir = async () => {
     if (saliendo) return;
     setSaliendo(true);
-    await cerrarSesionCompleta();
+    try {
+      await cerrarSesionCompleta();
+    } catch {
+      setSaliendo(false);
+    }
   };
 
   return (
@@ -97,6 +101,33 @@ export function ProfileButton() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** Botón de cierre de sesión visible en el riel de escritorio. */
+export function RailLogoutButton() {
+  const [saliendo, setSaliendo] = useState(false);
+
+  const salir = async () => {
+    if (saliendo) return;
+    setSaliendo(true);
+    try {
+      await cerrarSesionCompleta();
+    } catch {
+      setSaliendo(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={() => void salir()}
+      disabled={saliendo}
+      className="focus-ring flex min-h-[40px] w-full items-center gap-2 rounded-md px-1.5 text-left text-sm font-medium text-danger transition-colors hover:bg-danger-soft/50 disabled:opacity-60"
+    >
+      <LogOut aria-hidden="true" className="h-4 w-4 shrink-0" />
+      {saliendo ? "Cerrando sesión…" : "Cerrar sesión"}
+    </button>
   );
 }
 
