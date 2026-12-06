@@ -27,14 +27,16 @@ update public.planes p
          '180', round(p.precio_usd * 6 * 0.91),
          '365', round(p.precio_usd * 12 * 0.85)
        )
- where p.precios_periodos = '{}'::jsonb
-    or p.precios_periodos is null;
+ where (p.precios_periodos = '{}'::jsonb
+        or p.precios_periodos is null)
+   and p.precio_usd > 0;
 
 -- Incorpora 120 días a los planes que ya venían de la Fase 78.
 update public.planes p
    set precios_periodos = p.precios_periodos
      || jsonb_build_object('120', round(p.precio_usd * 4 * 0.92))
- where not (p.precios_periodos ? '120');
+ where not (p.precios_periodos ? '120')
+   and p.precio_usd > 0;
 
 -- Deriva el porcentaje que corresponde a los totales actuales.
 update public.planes p
