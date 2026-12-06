@@ -13,9 +13,13 @@ import {
   Lock,
   MapPin,
   MessageCircle,
+  Moon,
+  Plus,
   Rocket,
   Save,
   Sparkles,
+  Sun,
+  Trash2,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
@@ -25,7 +29,6 @@ import { Card } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { useTheme } from "@/components/ui/theme-toggle";
 import { PlanUpgradeModal } from "@/components/suscripcion/PlanProModal";
 import { CodigoQr } from "@/components/landing/codigo-qr";
 import { LandingPublicaView } from "@/components/landing/landing-publica-view";
@@ -36,10 +39,13 @@ import {
   ATAJOS_HORARIO,
   LANDING_MAX_COMENTARIOS,
   LANDING_MAX_DESTACADOS,
+  LANDING_MAX_GALERIA,
+  LANDING_MAX_TIPOS_CONSULTA,
   LANDING_VACIA,
   aplicarAtajoHorario,
   normalizarLandingConfig,
   type ComentarioLanding,
+  type GaleriaLandingItem,
   type LandingConfig,
   type LandingPublica,
   type ProductoLanding,
@@ -81,8 +87,14 @@ export default function MiPaginaPage() {
   const { suscripcion } = useSuscripcion();
   const { productos, isLoading: cargandoProductos } = useProductos();
   const { toast } = useToast();
-  const { resolvedTheme } = useTheme();
-  const modoLanding = resolvedTheme === "dark" ? "noche" : "dia";
+  const [modoPrevia, setModoPrevia] = useState<"dia" | "noche">(
+    negocio.modoCatalogo ?? "dia",
+  );
+  const modoLanding = modoPrevia;
+
+  useEffect(() => {
+    setModoPrevia(negocio.modoCatalogo ?? "dia");
+  }, [negocio.modoCatalogo]);
 
   const plan = suscripcion?.plan ?? null;
   const esFounder =
@@ -139,8 +151,14 @@ export default function MiPaginaPage() {
   const [copiado, setCopiado] = useState(false);
   const [subiendoPortada, setSubiendoPortada] = useState(false);
   const [errorPortada, setErrorPortada] = useState("");
+  const [subiendoGaleria, setSubiendoGaleria] = useState<number | null>(null);
   const [busquedaDestacados, setBusquedaDestacados] = useState("");
   const [visiblesDestacados, setVisiblesDestacados] = useState(40);
+  const [tiposTexto, setTiposTexto] = useState("");
+  const [sugerenciasDireccion, setSugerenciasDireccion] = useState<string[]>([]);
+  const [buscandoDireccion, setBuscandoDireccion] = useState(false);
+  const [mensajeDireccion, setMensajeDireccion] = useState("");
+  const [direccionFocus, setDireccionFocus] = useState(false);
 
   const nombreComercio = negocio.nombre ?? null;
 
@@ -172,12 +190,70 @@ export default function MiPaginaPage() {
         logoUrl: resultado.logoUrl || resultado.config?.logoUrl || negocio.logoUrl || "",
         whatsapp: resultado.config?.whatsapp || telefono || "",
       });
+      setTiposTexto((resultado.config?.tiposConsulta ?? []).join(", "));
     })();
 
     return () => {
       activo = false;
     };
   }, [negocio.logoUrl, telefono]);
+
+  useEffect(() => {
+    const termino = config.direccion.trim();
+    if (termino.length < 4) {
+      setSugerenciasDireccion([]);
+      setMensajeDireccion("");
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setBuscandoDireccion(true);
+      setMensajeDireccion("");
+      try {
+        const respuesta = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=ar&accept-language=es&q=${encodeURIComponent(
+            termino,
+          )}`,
+          {
+            signal: controller.signal,
+            headers: { Accept: "application/json" },
+          },
+        );
+        if (!respuesta.ok) throw new Error("geocoder");
+        const data: unknown = await respuesta.json();
+        const filas = Array.isArray(data) ? data : [];
+        const items = filas
+          .map((fila) => {
+            if (!fila || typeof fila !== "object") return "";
+            const display = (fila as { display_name?: unknown }).display_name;
+            return typeof display === "string" ? display.trim() : "";
+          })
+          .filter(Boolean)
+          .slice(0, 5);
+        setSugerenciasDireccion(items);
+        if (items.length === 0) {
+          setMensajeDireccion(
+            "Sin sugerencias. Podés escribir la dirección completa igual.",
+          );
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setSugerenciasDireccion([]);
+          setMensajeDireccion(
+            "No pudimos buscar sugerencias. Escribí la dirección completa.",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) setBuscandoDireccion(false);
+      }
+    }, 500);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [config.direccion]);
 
   const cambiar = <K extends keyof LandingConfig>(
     clave: K,
@@ -217,6 +293,85 @@ export default function MiPaginaPage() {
       ...actual,
       comentarios: actual.comentarios.filter((_, i) => i !== indice),
     }));
+  };
+
+  const cambiarGaleria = (
+    indice: number,
+    parcial: Partial<GaleriaLandingItem>,
+  ) => {
+    setConfig((actual) => ({
+      ...actual,
+      galeria: actual.galeria.map((item, i) =>
+        i === indice ? { ...item, ...parcial } : item,
+      ),
+    }));
+  };
+
+  const agregarGaleria = () => {
+    setConfig((actual) =>
+      actual.galeria.length >= LANDING_MAX_GALERIA
+        ? actual
+        : {
+            ...actual,
+            galeria: [
+              ...actual.galeria,
+              {
+                id:
+                  typeof crypto !== "undefined" && "randomUUID" in crypto
+                    ? crypto.randomUUID()
+                    : `galeria-${Date.now()}`,
+                titulo: "",
+                descripcion: "",
+                imagenUrl: "",
+              },
+            ],
+          },
+    );
+  };
+
+  const quitarGaleria = (indice: number) => {
+    const anterior = config.galeria[indice]?.imagenUrl;
+    setConfig((actual) => ({
+      ...actual,
+      galeria: actual.galeria.filter((_, i) => i !== indice),
+    }));
+    if (anterior) void eliminarImagenLandingAnterior(anterior, negocio.id);
+  };
+
+  const subirGaleria = async (
+    indice: number,
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const archivo = event.target.files?.[0];
+    event.target.value = "";
+    if (!archivo) return;
+
+    setSubiendoGaleria(indice);
+    try {
+      const anterior = config.galeria[indice]?.imagenUrl;
+      const subida = await subirImagenLanding(archivo, negocio.id);
+      if (!subida.ok || !subida.url) {
+        throw new Error(subida.error ?? "No pudimos subir la foto.");
+      }
+      cambiarGaleria(indice, { imagenUrl: subida.url });
+      if (!subida.local && anterior && anterior !== subida.url) {
+        void eliminarImagenLandingAnterior(anterior, negocio.id);
+      }
+      toast({
+        title: "Foto agregada",
+        description: "Guardá los cambios para publicarla.",
+        tone: "success",
+      });
+    } catch (fallo) {
+      toast({
+        title: "No pudimos subir la foto",
+        description:
+          fallo instanceof Error ? fallo.message : "Probá con otra imagen.",
+        tone: "error",
+      });
+    } finally {
+      setSubiendoGaleria(null);
+    }
   };
 
   const subirPortada = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -611,7 +766,7 @@ export default function MiPaginaPage() {
                 <Field
                   label="Portada"
                   htmlFor="landing-portada-file"
-                  hint="Subí una foto ancha de tu local o tus productos, o pegá una URL."
+                  hint="Subí una foto ancha de tu local o tus productos, o pegá una URL. Formato horizontal recomendado: 1200×600 px."
                 >
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -743,7 +898,43 @@ export default function MiPaginaPage() {
                           : "diseños"}.
                       </p>
                     </div>
-                    <Badge tone="neutral">{nombrePlan}</Badge>
+                    <div className="flex items-center gap-2">
+                      <div
+                        role="group"
+                        aria-label="Previsualizar landing en día o noche"
+                        className="flex items-center gap-0.5 rounded-full border border-line bg-surface p-0.5"
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={modoLanding === "dia"}
+                          onClick={() => setModoPrevia("dia")}
+                          className={cn(
+                            "focus-ring inline-flex min-h-7 items-center gap-1 rounded-full px-2 text-[11px] font-semibold transition-colors",
+                            modoLanding === "dia"
+                              ? "bg-accent text-surface"
+                              : "text-ink-2 hover:bg-surface-2",
+                          )}
+                        >
+                          <Sun className="h-3 w-3" aria-hidden="true" />
+                          Día
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={modoLanding === "noche"}
+                          onClick={() => setModoPrevia("noche")}
+                          className={cn(
+                            "focus-ring inline-flex min-h-7 items-center gap-1 rounded-full px-2 text-[11px] font-semibold transition-colors",
+                            modoLanding === "noche"
+                              ? "bg-accent text-surface"
+                              : "text-ink-2 hover:bg-surface-2",
+                          )}
+                        >
+                          <Moon className="h-3 w-3" aria-hidden="true" />
+                          Noche
+                        </button>
+                      </div>
+                      <Badge tone="neutral">{nombrePlan}</Badge>
+                    </div>
                   </div>
 
                   <div
@@ -894,13 +1085,93 @@ export default function MiPaginaPage() {
                   </Field>
                 </div>
 
-                <Field label="Dirección" htmlFor="landing-direccion">
+                <Field
+                  label="Dirección"
+                  htmlFor="landing-direccion"
+                  hint="Ej: Av. Siempreviva 742. Escribí y elegí una sugerencia o completala a mano."
+                >
+                  <div className="relative">
+                    <Input
+                      id="landing-direccion"
+                      value={config.direccion}
+                      onChange={(e) => cambiar("direccion", e.target.value)}
+                      maxLength={300}
+                      placeholder="Ej: Av. Siempreviva 742"
+                      autoComplete="street-address"
+                      aria-autocomplete="list"
+                      aria-expanded={
+                        direccionFocus && sugerenciasDireccion.length > 0
+                      }
+                      aria-controls="sugerencias-direccion"
+                      onFocus={() => setDireccionFocus(true)}
+                      onBlur={() => {
+                        window.setTimeout(
+                          () => setDireccionFocus(false),
+                          150,
+                        );
+                      }}
+                    />
+                    {direccionFocus && buscandoDireccion ? (
+                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-3">
+                        <LoaderCircle
+                          className="h-4 w-4 animate-spin"
+                          aria-label="Buscando direcciones"
+                        />
+                      </span>
+                    ) : null}
+
+                    {direccionFocus && sugerenciasDireccion.length > 0 ? (
+                      <ul
+                        id="sugerencias-direccion"
+                        role="listbox"
+                        aria-label="Sugerencias de dirección"
+                        className="absolute left-0 right-0 top-[calc(100%+4px)] z-30 max-h-56 overflow-y-auto rounded-md border border-line bg-surface p-1 shadow-sheet"
+                      >
+                        {sugerenciasDireccion.map((sugerencia) => (
+                          <li key={sugerencia}>
+                            <button
+                              type="button"
+                              role="option"
+                              aria-selected={false}
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => {
+                                cambiar("direccion", sugerencia);
+                                setSugerenciasDireccion([]);
+                                setMensajeDireccion("");
+                                setDireccionFocus(false);
+                              }}
+                              className="flex w-full items-start gap-2 rounded px-2.5 py-2 text-left text-sm text-ink-2 hover:bg-surface-2"
+                            >
+                              <MapPin
+                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent"
+                                aria-hidden="true"
+                              />
+                              {sugerencia}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+
+                    {direccionFocus && mensajeDireccion ? (
+                      <p className="mt-1 text-xs text-ink-3">
+                        {mensajeDireccion}
+                      </p>
+                    ) : null}
+                  </div>
+                </Field>
+
+                <Field
+                  label="Formas de pago"
+                  htmlFor="landing-formas-pago"
+                  hint="Ej: Efectivo, transferencia y tarjetas. Opcional."
+                >
                   <Input
-                    id="landing-direccion"
-                    value={config.direccion}
-                    onChange={(e) => cambiar("direccion", e.target.value)}
-                    maxLength={300}
-                    placeholder="Ej.: Lima 766, Alta Gracia"
+                    id="landing-formas-pago"
+                    value={config.formasPago}
+                    onChange={(e) => cambiar("formasPago", e.target.value)}
+                    maxLength={200}
+                    placeholder="Efectivo, transferencia, tarjetas"
                   />
                 </Field>
 
@@ -1058,6 +1329,177 @@ export default function MiPaginaPage() {
                       El bloque de reseñas no se muestra en la página pública.
                     </p>
                   )}
+                </div>
+
+                <div className="space-y-3 rounded-md border border-line bg-surface-2/30 p-3">
+                  <label className="flex items-start gap-2 text-sm text-ink-2">
+                    <input
+                      type="checkbox"
+                      checked={config.mostrarGaleria}
+                      onChange={(e) =>
+                        cambiar("mostrarGaleria", e.target.checked)
+                      }
+                      className="mt-0.5 h-4 w-4 accent-accent"
+                    />
+                    <span>
+                      <strong className="block text-ink">
+                        Mostrar carrusel de fotos
+                      </strong>
+                      Ideal para equipo, servicios, trabajos realizados,
+                      sucursales o novedades.
+                    </span>
+                  </label>
+
+                  {config.mostrarGaleria ? (
+                    <>
+                      <div className="space-y-3">
+                        {config.galeria.map((item, indice) => (
+                          <div
+                            key={item.id}
+                            className="space-y-2 rounded-md border border-line bg-surface p-3"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">
+                                Foto {indice + 1}
+                              </p>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => quitarGaleria(indice)}
+                                iconLeft={<Trash2 className="h-3.5 w-3.5" />}
+                              >
+                                Quitar
+                              </Button>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              <input
+                                id={`landing-galeria-file-${indice}`}
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => void subirGaleria(indice, e)}
+                                className="sr-only"
+                              />
+                              <label
+                                htmlFor={`landing-galeria-file-${indice}`}
+                                className={cn(
+                                  buttonVariants({
+                                    variant: "outline",
+                                    size: "sm",
+                                  }),
+                                  "cursor-pointer gap-1.5",
+                                  subiendoGaleria === indice &&
+                                    "pointer-events-none opacity-60",
+                                )}
+                              >
+                                <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                                {subiendoGaleria === indice
+                                  ? "Subiendo…"
+                                  : item.imagenUrl
+                                    ? "Cambiar foto"
+                                    : "Subir foto"}
+                              </label>
+                              {item.imagenUrl ? (
+                                <div className="h-12 w-16 overflow-hidden rounded border border-line">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={item.imagenUrl}
+                                    alt=""
+                                    className="h-full w-full object-cover"
+                                  />
+                                </div>
+                              ) : null}
+                            </div>
+
+                            <Input
+                              value={item.titulo}
+                              onChange={(e) =>
+                                cambiarGaleria(indice, {
+                                  titulo: e.target.value,
+                                })
+                              }
+                              placeholder="Título (ej.: Nuestro equipo)"
+                              maxLength={80}
+                              aria-label={`Título de la foto ${indice + 1}`}
+                            />
+                            <Textarea
+                              value={item.descripcion}
+                              onChange={(e) =>
+                                cambiarGaleria(indice, {
+                                  descripcion: e.target.value,
+                                })
+                              }
+                              placeholder="Descripción breve"
+                              maxLength={400}
+                              aria-label={`Descripción de la foto ${indice + 1}`}
+                            />
+                          </div>
+                        ))}
+                      </div>
+
+                      {config.galeria.length < LANDING_MAX_GALERIA ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={agregarGaleria}
+                          iconLeft={<Plus className="h-4 w-4" />}
+                        >
+                          Agregar foto
+                        </Button>
+                      ) : null}
+                    </>
+                  ) : (
+                    <p className="text-xs text-ink-3">
+                      El carrusel de fotos no se muestra en la página pública.
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-3 rounded-md border border-line bg-surface-2/30 p-3">
+                  <label className="flex items-start gap-2 text-sm text-ink-2">
+                    <input
+                      type="checkbox"
+                      checked={config.mostrarConsulta}
+                      onChange={(e) =>
+                        cambiar("mostrarConsulta", e.target.checked)
+                      }
+                      className="mt-0.5 h-4 w-4 accent-accent"
+                    />
+                    <span>
+                      <strong className="block text-ink">
+                        Mostrar formulario de consulta
+                      </strong>
+                      La visitante completa nombre, zona y detalle; se envía por
+                      WhatsApp sin guardar datos en la página.
+                    </span>
+                  </label>
+
+                  {config.mostrarConsulta ? (
+                    <Field
+                      label="Tipos de consulta"
+                      htmlFor="landing-tipos-consulta"
+                      hint={`Opcional, separados por coma. Máximo ${LANDING_MAX_TIPOS_CONSULTA}.`}
+                    >
+                      <Input
+                        id="landing-tipos-consulta"
+                        value={tiposTexto}
+                        onChange={(e) => {
+                          setTiposTexto(e.target.value);
+                          cambiar(
+                            "tiposConsulta",
+                            e.target.value
+                              .split(",")
+                              .map((tipo) => tipo.trim())
+                              .filter(Boolean),
+                          );
+                        }}
+                        placeholder="Ej.: Presupuesto, Producto, Servicio"
+                        maxLength={400}
+                      />
+                    </Field>
+                  ) : null}
                 </div>
 
                 <div className="space-y-2">

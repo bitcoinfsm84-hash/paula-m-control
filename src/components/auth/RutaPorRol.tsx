@@ -11,6 +11,7 @@ import { SinPermiso } from "./SinPermiso";
 import { Button } from "@/components/ui/button";
 import {
   esRutaSuperadmin,
+  rutaBloqueadaParaRol,
   rutaInicioPara,
   rutaPermitida,
 } from "@/lib/navAcceso";
@@ -130,7 +131,7 @@ export function RutaPorRol({ children }: { children: React.ReactNode }) {
 
   // F12: los roles de negocio no deben montar una pantalla que no les
   // corresponde (por ejemplo /mi-pagina o /admin desde un link directo).
-  if (rol && rol !== "superadmin" && !rutaPermitida(rol, pathname)) {
+  if (rutaBloqueadaParaRol(rol, pathname)) {
     return (
       <SinPermiso
         titulo="Esta sección no es para tu rol"

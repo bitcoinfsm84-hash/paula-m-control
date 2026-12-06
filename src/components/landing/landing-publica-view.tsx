@@ -3,16 +3,17 @@ import type { CSSProperties } from "react";
 import {
   ArrowRight,
   Clock,
+  CreditCard,
   ExternalLink,
   Instagram,
   MapPin,
   MessageCircle,
-  QrCode,
   Star,
   Store,
 } from "lucide-react";
 
-import { CodigoQr } from "@/components/landing/codigo-qr";
+import { CarruselLanding } from "@/components/landing/carrusel-landing";
+import { ConsultaWhatsApp } from "@/components/landing/consulta-whatsapp";
 import { Badge } from "@/components/ui/badge";
 import {
   descripcionLanding,
@@ -29,7 +30,6 @@ import {
   normalizarDisenoLanding,
   type DisenoLanding,
 } from "@/lib/landingTemas";
-import { urlLandingComercio } from "@/lib/marca";
 import { cn } from "@/lib/utils";
 
 export interface LandingPublicaViewProps {
@@ -38,8 +38,6 @@ export interface LandingPublicaViewProps {
   preview?: boolean;
   /** Fuerza día/noche (la vista previa sigue el tema activo de la app). */
   modo?: "dia" | "noche";
-  /** Muestra el QR descargable en la landing pública. */
-  mostrarQr?: boolean;
   className?: string;
 }
 
@@ -205,6 +203,12 @@ function InfoNegocio({
         ) : null,
     },
     {
+      icon: CreditCard,
+      label: "Formas de pago",
+      valor: landing.formasPago || "Consultanos por WhatsApp.",
+      extra: null,
+    },
+    {
       icon: Instagram,
       label: "Redes",
       valor: null,
@@ -238,7 +242,7 @@ function InfoNegocio({
 
   if (variante === "lineas") {
     return (
-      <section className="grid border-y border-line sm:grid-cols-3">
+      <section className="grid border-y border-line sm:grid-cols-2 lg:grid-cols-4">
         {items.map((item) => {
           const Icon = item.icon;
           return (
@@ -262,7 +266,7 @@ function InfoNegocio({
   }
 
   return (
-    <section className="grid gap-4 border-b border-line p-5 sm:grid-cols-3 sm:p-6">
+    <section className="grid gap-4 border-b border-line p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-4">
       {items.map((item) => {
         const Icon = item.icon;
         return (
@@ -462,14 +466,14 @@ function ProductosSeccion({
   landing,
   preview,
   variante,
-  gridClass,
+  cardClass,
   eyebrow,
   titulo,
 }: {
   landing: LandingPublica;
   preview: boolean;
   variante: "tarjeta" | "editorial" | "compacto" | "vidriera";
-  gridClass: string;
+  cardClass: string;
   eyebrow: string;
   titulo: string;
 }) {
@@ -477,7 +481,6 @@ function ProductosSeccion({
     landing.whatsapp || landing.telefono,
     landing.nombreNegocio,
   );
-  const compacto = variante === "compacto";
   const productos = landing.productos.slice(0, 6);
 
   return (
@@ -507,32 +510,23 @@ function ProductosSeccion({
             whatsapp={whatsapp}
           />
         </div>
-      ) : compacto ? (
-        <div className={cn("mt-2", gridClass)}>
-          {productos.map((producto) => (
-            <ProductoDestacado
-              key={producto.id}
-              producto={producto}
-              telefono={landing.whatsapp || landing.telefono}
-              nombreComercio={landing.nombreNegocio}
-              preview={preview}
-              variante="compacto"
-            />
-          ))}
-        </div>
       ) : (
-        <div className={cn("mt-5", gridClass)}>
+        <CarruselLanding label={titulo} className="mt-5">
           {productos.map((producto) => (
-            <ProductoDestacado
+            <div
               key={producto.id}
-              producto={producto}
-              telefono={landing.whatsapp || landing.telefono}
-              nombreComercio={landing.nombreNegocio}
-              preview={preview}
-              variante={variante}
-            />
+              className={cn("shrink-0 snap-start", cardClass)}
+            >
+              <ProductoDestacado
+                producto={producto}
+                telefono={landing.whatsapp || landing.telefono}
+                nombreComercio={landing.nombreNegocio}
+                preview={preview}
+                variante={variante}
+              />
+            </div>
           ))}
-        </div>
+        </CarruselLanding>
       )}
     </section>
   );
@@ -622,6 +616,113 @@ function ResenasLanding({
 }
 
 /* -------------------------------------------------------------------------- */
+/* Cómo comprar                                                               */
+/* -------------------------------------------------------------------------- */
+
+function ComoComprar({ landing }: { landing: LandingPublica }) {
+  const pasos = [
+    {
+      titulo: "Mirá el catálogo",
+      texto: "Encontrá lo que buscás o inspirate con la selección.",
+    },
+    {
+      titulo: "Consultanos",
+      texto: "Escribinos por WhatsApp con tu zona y lo que necesitás.",
+    },
+    {
+      titulo: "Coordinamos",
+      texto: "Confirmamos disponibilidad, pago y entrega o retiro.",
+    },
+  ];
+
+  return (
+    <section className="border-t border-line px-5 py-8 sm:px-6 sm:py-10">
+      <div className="grid gap-5 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
+        <div>
+          <p className="eyebrow">Así de simple</p>
+          <h2 className="mt-1 font-display text-xl text-ink sm:text-2xl">
+            Cómo comprar o encargar
+          </h2>
+          {landing.formasPago ? (
+            <p className="mt-2 text-sm leading-relaxed text-ink-2">
+              Formas de pago: {landing.formasPago}.
+            </p>
+          ) : null}
+        </div>
+        <ol className="grid gap-3 sm:grid-cols-3">
+          {pasos.map((paso, indice) => (
+            <li
+              key={paso.titulo}
+              className="rounded-lg border border-line bg-surface p-3"
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-accent">
+                {indice + 1}
+              </span>
+              <p className="mt-2 text-sm font-semibold text-ink">
+                {paso.titulo}
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-2">
+                {paso.texto}
+              </p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Galería libre                                                              */
+/* -------------------------------------------------------------------------- */
+
+function GaleriaLanding({ landing }: { landing: LandingPublica }) {
+  if (!landing.mostrarGaleria || landing.galeria.length === 0) return null;
+
+  return (
+    <section className="border-t border-line px-5 py-8 sm:px-6 sm:py-10">
+      <div>
+        <p className="eyebrow">Conocé más</p>
+        <h2 className="mt-1 font-display text-xl text-ink sm:text-2xl">
+          Nuestro trabajo, equipo y espacios
+        </h2>
+      </div>
+
+      <CarruselLanding label="Galería del comercio" className="mt-5">
+        {landing.galeria.map((item) => (
+          <article
+            key={item.id}
+            className="w-[80%] shrink-0 snap-start overflow-hidden rounded-lg border border-line bg-surface sm:w-[46%] lg:w-[32%]"
+          >
+            <div className="aspect-[4/3] overflow-hidden bg-surface-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={item.imagenUrl}
+                alt={item.titulo || "Foto del comercio"}
+                loading="lazy"
+                className="h-full w-full object-cover"
+              />
+            </div>
+            {item.titulo || item.descripcion ? (
+              <div className="space-y-1 p-3">
+                {item.titulo ? (
+                  <h3 className="font-semibold text-ink">{item.titulo}</h3>
+                ) : null}
+                {item.descripcion ? (
+                  <p className="text-sm leading-relaxed text-ink-2">
+                    {item.descripcion}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </article>
+        ))}
+      </CarruselLanding>
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /* Diseños                                                                    */
 /* -------------------------------------------------------------------------- */
 
@@ -676,7 +777,7 @@ function Clasico({
         landing={landing}
         preview={preview}
         variante="tarjeta"
-        gridClass="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4"
+        cardClass="w-[78%] shrink-0 snap-start sm:w-[45%] lg:w-[31%]"
         eyebrow="Destacados"
         titulo="Productos de la tienda"
       />
@@ -735,7 +836,7 @@ function Editorial({
         landing={landing}
         preview={preview}
         variante="editorial"
-        gridClass="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-8"
+        cardClass="w-[82%] shrink-0 snap-start sm:w-[48%] lg:w-[38%]"
         eyebrow="Selección"
         titulo="Una selección de la tienda"
       />
@@ -794,7 +895,7 @@ function Minimal({
         landing={landing}
         preview={preview}
         variante="compacto"
-        gridClass="grid grid-cols-1 gap-x-8 sm:grid-cols-2"
+        cardClass="w-[88%] shrink-0 snap-start sm:w-[48%]"
         eyebrow="Selección"
         titulo="Algunos productos"
       />
@@ -856,36 +957,13 @@ function Vidriera({
         landing={landing}
         preview={preview}
         variante="vidriera"
-        gridClass="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4"
+        cardClass="w-[74%] shrink-0 snap-start sm:w-[42%] lg:w-[31%]"
         eyebrow="Vidriera"
         titulo="Lo que hay en la tienda"
       />
       <InfoNegocio landing={landing} ctx={ctx} preview={preview} />
       <ResenasLanding landing={landing} preview={preview} />
     </>
-  );
-}
-
-function QrBloque({ slug }: { slug: string }) {
-  const url = urlLandingComercio(slug);
-  if (!url) return null;
-  return (
-    <section className="border-t border-line px-5 py-6 sm:px-6">
-      <div className="flex flex-col items-center gap-4 rounded-lg border border-line bg-surface-2/40 p-4 sm:flex-row sm:justify-between">
-        <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
-            <QrCode className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div>
-            <p className="font-semibold text-ink">Llevá esta página al local</p>
-            <p className="mt-0.5 text-sm text-ink-2">
-              Escaneá o descargá el QR para compartir la landing.
-            </p>
-          </div>
-        </div>
-        <CodigoQr url={url} nombreArchivo={slug} size={132} />
-      </div>
-    </section>
   );
 }
 
@@ -926,7 +1004,6 @@ export function LandingPublicaView({
   landing,
   preview = false,
   modo,
-  mostrarQr = false,
   className,
 }: LandingPublicaViewProps) {
   const whatsapp = linkWhatsappLanding(
@@ -975,7 +1052,16 @@ export function LandingPublicaView({
     >
       <div className="h-1 w-full bg-accent" />
       {layout}
-      {mostrarQr && !preview ? <QrBloque slug={landing.slug} /> : null}
+      <ComoComprar landing={landing} />
+      <GaleriaLanding landing={landing} />
+      {landing.mostrarConsulta ? (
+        <ConsultaWhatsApp
+          telefono={landing.whatsapp || landing.telefono}
+          nombreNegocio={landing.nombreNegocio}
+          tiposConsulta={landing.tiposConsulta ?? []}
+          preview={preview}
+        />
+      ) : null}
       <FooterLanding landing={landing} preview={preview} />
     </div>
   );

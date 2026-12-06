@@ -139,6 +139,7 @@ function configDesdeJson(valor: unknown): LandingConfig {
     horarios: texto(fila.horarios) ?? "",
     direccion: texto(fila.direccion) ?? "",
     mapaUrl: texto(fila.mapa_url) ?? "",
+    formasPago: texto(fila.formas_pago) ?? "",
     whatsapp: texto(fila.whatsapp) ?? "",
     instagram: texto(fila.instagram) ?? "",
     facebook: texto(fila.facebook) ?? "",
@@ -147,6 +148,12 @@ function configDesdeJson(valor: unknown): LandingConfig {
     mostrarResenas: booleano(fila.mostrar_resenas),
     googleResenasUrl: texto(fila.google_resenas_url) ?? "",
     comentarios: Array.isArray(fila.comentarios) ? fila.comentarios : [],
+    mostrarGaleria: booleano(fila.mostrar_galeria),
+    galeria: Array.isArray(fila.galeria) ? fila.galeria : [],
+    mostrarConsulta: booleano(fila.mostrar_consulta),
+    tiposConsulta: Array.isArray(fila.tipos_consulta)
+      ? fila.tipos_consulta
+      : [],
   });
 }
 
@@ -233,6 +240,7 @@ export async function guardarMiLanding(
     horarios: limpia.horarios,
     direccion: limpia.direccion,
     mapa_url: limpia.mapaUrl,
+    formas_pago: limpia.formasPago,
     whatsapp: limpia.whatsapp,
     instagram: limpia.instagram,
     facebook: limpia.facebook,
@@ -240,6 +248,10 @@ export async function guardarMiLanding(
     mostrar_resenas: limpia.mostrarResenas,
     google_resenas_url: limpia.googleResenasUrl,
     comentarios: limpia.comentarios,
+    mostrar_galeria: limpia.mostrarGaleria,
+    galeria: limpia.galeria,
+    mostrar_consulta: limpia.mostrarConsulta,
+    tipos_consulta: limpia.tiposConsulta,
     publicar,
   };
 

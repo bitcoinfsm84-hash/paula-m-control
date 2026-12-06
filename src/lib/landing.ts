@@ -23,6 +23,14 @@ export interface ComentarioLanding {
   estrellas: number | null;
 }
 
+/** Foto del carrusel libre: equipo, servicios, trabajos, sucursales, etc. */
+export interface GaleriaLandingItem {
+  id: string;
+  titulo: string;
+  descripcion: string;
+  imagenUrl: string;
+}
+
 export interface LandingConfig {
   /** Tema visual de la landing (id de paleta). */
   tema: string;
@@ -38,6 +46,8 @@ export interface LandingConfig {
   direccion: string;
   /** URL de Google Maps (u otro mapa) para "Cómo llegar". */
   mapaUrl: string;
+  /** Formas de pago aceptadas (texto breve). */
+  formasPago: string;
   /** WhatsApp de contacto del comercio (sólo este canal público). */
   whatsapp: string;
   /** Instagram (usuario o URL). */
@@ -54,6 +64,14 @@ export interface LandingConfig {
   googleResenasUrl: string;
   /** Comentarios manuales curados por la dueña. */
   comentarios: ComentarioLanding[];
+  /** Mostrar el segundo carrusel libre. */
+  mostrarGaleria: boolean;
+  /** Fotos libres con título y descripción. */
+  galeria: GaleriaLandingItem[];
+  /** Mostrar el formulario de consulta por WhatsApp. */
+  mostrarConsulta: boolean;
+  /** Tipos de consulta opcionales del formulario. */
+  tiposConsulta: string[];
 }
 
 export interface ProductoLanding {
@@ -83,6 +101,8 @@ export interface LandingPublica extends LandingConfig {
 
 export const LANDING_MAX_DESTACADOS = 6;
 export const LANDING_MAX_COMENTARIOS = 3;
+export const LANDING_MAX_GALERIA = 6;
+export const LANDING_MAX_TIPOS_CONSULTA = 8;
 
 export const LANDING_VACIA: LandingConfig = {
   tema: "libreta",
@@ -92,6 +112,7 @@ export const LANDING_VACIA: LandingConfig = {
   horarios: "",
   direccion: "",
   mapaUrl: "",
+  formasPago: "",
   whatsapp: "",
   instagram: "",
   facebook: "",
@@ -100,6 +121,10 @@ export const LANDING_VACIA: LandingConfig = {
   mostrarResenas: false,
   googleResenasUrl: "",
   comentarios: [],
+  mostrarGaleria: false,
+  galeria: [],
+  mostrarConsulta: false,
+  tiposConsulta: [],
 };
 
 /** Texto de presentación por defecto cuando el comercio no cargó uno. */
@@ -211,6 +236,44 @@ export function normalizarComentarios(valor: unknown): ComentarioLanding[] {
   return salida;
 }
 
+/** Normaliza el carrusel libre (fotos con título y descripción). */
+export function normalizarGaleria(valor: unknown): GaleriaLandingItem[] {
+  if (!Array.isArray(valor)) return [];
+  const salida: GaleriaLandingItem[] = [];
+  for (const item of valor) {
+    if (!item || typeof item !== "object") continue;
+    const fila = item as Record<string, unknown>;
+    const imagenUrl = urlSegura(fila.imagenUrl, 1_200_000, true);
+    if (!imagenUrl) continue;
+    const id = textoSeguro(fila.id, 80) || `galeria-${salida.length + 1}`;
+    salida.push({
+      id,
+      titulo: textoSeguro(fila.titulo, 80),
+      descripcion: textoSeguro(fila.descripcion, 400),
+      imagenUrl,
+    });
+    if (salida.length >= LANDING_MAX_GALERIA) break;
+  }
+  return salida;
+}
+
+/** Tipos de consulta editables; sin duplicados y con tope. */
+export function normalizarTiposConsulta(valor: unknown): string[] {
+  if (!Array.isArray(valor)) return [];
+  const vistos = new Set<string>();
+  const salida: string[] = [];
+  for (const item of valor) {
+    const tipo = textoSeguro(item, 60);
+    if (!tipo) continue;
+    const clave = tipo.toLowerCase();
+    if (vistos.has(clave)) continue;
+    vistos.add(clave);
+    salida.push(tipo);
+    if (salida.length >= LANDING_MAX_TIPOS_CONSULTA) break;
+  }
+  return salida;
+}
+
 /** Sanitiza la configuración que llega de un formulario antes de guardarla. */
 export function normalizarLandingConfig(
   valor: Partial<LandingConfig> | null | undefined,
@@ -223,6 +286,7 @@ export function normalizarLandingConfig(
     horarios: textoSeguro(valor?.horarios, 300),
     direccion: textoSeguro(valor?.direccion, 300),
     mapaUrl: urlSegura(valor?.mapaUrl),
+    formasPago: textoSeguro(valor?.formasPago, 200),
     whatsapp: textoSeguro(valor?.whatsapp, 40),
     instagram: textoSeguro(valor?.instagram, 200),
     facebook: textoSeguro(valor?.facebook, 200),
@@ -231,6 +295,10 @@ export function normalizarLandingConfig(
     mostrarResenas: valor?.mostrarResenas === true,
     googleResenasUrl: urlSegura(valor?.googleResenasUrl),
     comentarios: normalizarComentarios(valor?.comentarios),
+    mostrarGaleria: valor?.mostrarGaleria === true,
+    galeria: normalizarGaleria(valor?.galeria),
+    mostrarConsulta: valor?.mostrarConsulta === true,
+    tiposConsulta: normalizarTiposConsulta(valor?.tiposConsulta),
   };
 }
 
@@ -245,6 +313,42 @@ export function mensajeLanding(nombreComercio?: string | null): string {
 /** Mensaje limpio de consulta por un producto (sin link ni descuentos). */
 export function mensajeProductoLanding(nombreProducto: string): string {
   return `¡Hola! Vi el producto ${String(nombreProducto ?? "").trim()} en tu página y me interesa.`;
+}
+
+export interface ConsultaWhatsAppDatos {
+  nombre: string;
+  zona: string;
+  tipo?: string;
+  detalle?: string;
+}
+
+/** Mensaje de consulta versátil para la landing (sin datos sensibles). */
+export function mensajeConsultaLanding(
+  nombreComercio: string | null | undefined,
+  datos: ConsultaWhatsAppDatos,
+): string {
+  const comercio = String(nombreComercio ?? "").trim();
+  const nombre = textoSeguro(datos.nombre, 80);
+  const zona = textoSeguro(datos.zona, 100);
+  const tipo = textoSeguro(datos.tipo, 60);
+  const detalle = textoSeguro(datos.detalle, 500);
+  const lineas = [
+    comercio ? `¡Hola ${comercio}!` : "¡Hola!",
+    `Soy ${nombre}.`,
+    `Zona: ${zona}.`,
+  ];
+  if (tipo) lineas.push(`Consulta: ${tipo}.`);
+  if (detalle) lineas.push(`Detalle: ${detalle}`);
+  return lineas.join(" ");
+}
+
+/** Link `wa.me` de la consulta; `null` si el comercio no cargó teléfono. */
+export function linkConsultaWhatsApp(
+  telefono: string | null | undefined,
+  nombreComercio: string | null | undefined,
+  datos: ConsultaWhatsAppDatos,
+): string | null {
+  return linkWhatsapp(telefono, mensajeConsultaLanding(nombreComercio, datos));
 }
 
 /** Link de WhatsApp del comercio para la landing. */

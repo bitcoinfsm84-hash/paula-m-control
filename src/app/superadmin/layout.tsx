@@ -4,11 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ArrowLeft,
   Inbox,
   LayoutDashboard,
   LifeBuoy,
   LoaderCircle,
+  LogOut,
   Presentation,
   RotateCw,
   ScrollText,
@@ -32,6 +32,7 @@ import {
 import { DemoEditor } from "@/components/superadmin/demo-editor";
 import { SuperadminThemeProvider, SuperadminThemeToggle } from "@/components/superadmin/theme";
 import { useNovedadesSuperadmin } from "@/hooks/useNovedadesSuperadmin";
+import { cerrarSesionCompleta } from "@/lib/sesionSalida";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -49,6 +50,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/superadmin/overview";
   const { acceso } = useAcceso();
   const [pitch, setPitch] = useState(false);
+  const [saliendo, setSaliendo] = useState(false);
   const actual = NAV.find(
     (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
   );
@@ -59,6 +61,16 @@ function Shell({ children }: { children: React.ReactNode }) {
     setPitch(true);
     if (typeof document !== "undefined" && document.documentElement.requestFullscreen) {
       void document.documentElement.requestFullscreen().catch(() => undefined);
+    }
+  };
+
+  const salir = async () => {
+    if (saliendo) return;
+    setSaliendo(true);
+    try {
+      await cerrarSesionCompleta();
+    } catch {
+      setSaliendo(false);
     }
   };
 
@@ -118,13 +130,15 @@ function Shell({ children }: { children: React.ReactNode }) {
               {acceso?.email ?? "Superadmin"}
             </p>
           </div>
-          <Link
-            href="/"
-            className="flex min-h-[40px] items-center gap-2 rounded-md px-2 text-xs text-zinc-500 transition hover:bg-white/[0.06] hover:text-zinc-200"
+          <button
+            type="button"
+            onClick={() => void salir()}
+            disabled={saliendo}
+            className="flex min-h-[40px] w-full items-center gap-2 rounded-md px-2 text-xs font-medium text-red-300 transition hover:bg-red-500/10 hover:text-red-200 disabled:opacity-60"
           >
-            <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
-            Volver a la app
-          </Link>
+            <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
+            {saliendo ? "Cerrando sesión…" : "Cerrar sesión"}
+          </button>
         </div>
       </aside>
 
@@ -155,6 +169,16 @@ function Shell({ children }: { children: React.ReactNode }) {
           </button>
           <SuperadminDemoToggle className="hidden sm:inline-flex" />
           <SuperadminThemeToggle className="ml-1" />
+          <button
+            type="button"
+            onClick={() => void salir()}
+            disabled={saliendo}
+            aria-label="Cerrar sesión"
+            title="Cerrar sesión"
+            className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-danger disabled:opacity-60"
+          >
+            <LogOut aria-hidden="true" className="h-4 w-4" />
+          </button>
         </div>
         <nav
           aria-label="Panel de superadmin"

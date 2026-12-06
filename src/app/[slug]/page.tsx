@@ -124,7 +124,6 @@ export default async function LandingPage({ params }: LandingPageProps) {
     <div className="py-4 sm:py-6">
       <LandingPublicaView
         landing={landing}
-        mostrarQr
         modo={landing.modo}
         className="shadow-paper"
       />

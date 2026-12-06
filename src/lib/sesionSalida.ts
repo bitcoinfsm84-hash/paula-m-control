@@ -104,7 +104,9 @@ export async function cerrarSesionCompleta(
     }
     if (!opciones.saltarCacheAcceso) {
       try {
-        await limpiarAccesoCache();
+        // IndexedDB puede quedar bloqueada por otra pestaña/upgrade. La salida
+        // no puede esperar indefinidamente a que Dexie termine.
+        await conTope(limpiarAccesoCache(), 1_200);
       } catch {
         /* IndexedDB bloqueada: el cache es solo una ayuda */
       }
@@ -145,7 +147,18 @@ export async function cerrarSesionCompleta(
  * sincronizar no cierra sesión: devuelve el bloqueo para que la UI avise.
  */
 export async function cerrarSesionYBorrarDatosLocales(): Promise<ResultadoBorradoLocal> {
-  const borrado = await prepararBorradoLocal();
+  const borrado = await conTope(prepararBorradoLocal(), 1_500);
+  if (!borrado) {
+    // No pudimos verificar/borrar por una base bloqueada. Cerramos igual para
+    // no dejar la sesión colgada; el aviso queda en el resultado.
+    await cerrarSesionCompleta({ saltarCacheAcceso: true });
+    return {
+      ok: false,
+      motivo: "error",
+      error:
+        "La base local no respondió a tiempo. Cerramos la sesión igual; revisá los datos del dispositivo antes de volver a entrar.",
+    };
+  }
   if (!borrado.ok) return borrado;
 
   await cerrarSesionCompleta({ saltarCacheAcceso: true });

@@ -129,6 +129,18 @@ export function rutaPermitida(
   return navPermitida(rol).some((href) => coincideConDestino(ruta, href));
 }
 
+/**
+ * ¿`RutaPorRol` debe mostrar `SinPermiso` antes de montar la pantalla?
+ * El superadmin tiene su propio redirect, no este bloqueo.
+ */
+export function rutaBloqueadaParaRol(
+  rol: RolEfectivo | null,
+  pathname: string,
+): boolean {
+  if (!rol || rol === "superadmin") return false;
+  return !rutaPermitida(rol, pathname);
+}
+
 /** Inicio natural de cada rol. Se usa en `SinPermiso` y en los redirects. */
 export function rutaInicioPara(rol: RolEfectivo | null): string {
   return rol === "superadmin" ? RUTA_SUPERADMIN : "/";

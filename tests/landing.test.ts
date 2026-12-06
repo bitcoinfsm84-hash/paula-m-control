@@ -8,10 +8,14 @@ import {
   landingCompleta,
   linkWhatsappLanding,
   linkWhatsappProductoLanding,
+  linkConsultaWhatsApp,
+  mensajeConsultaLanding,
   mensajeLanding,
   mensajeProductoLanding,
   normalizarDestacados,
+  normalizarGaleria,
   normalizarLandingConfig,
+  normalizarTiposConsulta,
   urlFacebook,
   urlInstagram,
   urlSegura,
@@ -80,6 +84,55 @@ test("normaliza destacados: UUIDs únicos y máximo 6", () => {
   assert.equal(resultado[0], UUID_A);
   assert.equal(resultado[1], UUID_B);
   assert.deepEqual(normalizarDestacados("nada"), []);
+});
+
+test("normaliza el carrusel libre y los tipos de consulta", () => {
+  const galeria = normalizarGaleria([
+    {
+      id: "g1",
+      titulo: "Nuestro equipo",
+      descripcion: "Somos tres personas.",
+      imagenUrl: "https://cdn.test/equipo.jpg",
+    },
+    { titulo: "Sin imagen", imagenUrl: "javascript:alert(1)" },
+    {
+      id: "g2",
+      titulo: "Trabajo",
+      imagenUrl: "https://cdn.test/trabajo.jpg",
+    },
+  ]);
+  assert.equal(galeria.length, 2);
+  assert.equal(galeria[0]?.titulo, "Nuestro equipo");
+  assert.equal(galeria[1]?.id, "g2");
+
+  const tipos = normalizarTiposConsulta([
+    "Presupuesto",
+    " presupuesto ",
+    "",
+    "Servicio",
+  ]);
+  assert.deepEqual(tipos, ["Presupuesto", "Servicio"]);
+});
+
+test("arma el mensaje y el link wa.me de la consulta", () => {
+  const datos = {
+    nombre: "Ana",
+    zona: "Centro",
+    tipo: "Presupuesto",
+    detalle: "Necesito un sillón",
+  };
+  const mensaje = mensajeConsultaLanding("Boutique Sol", datos);
+  assert.match(mensaje, /Boutique Sol/);
+  assert.match(mensaje, /Ana/);
+  assert.match(mensaje, /Centro/);
+  assert.match(mensaje, /Presupuesto/);
+
+  const link = linkConsultaWhatsApp("351 555-4444", "Boutique Sol", datos);
+  assert.ok(link);
+  assert.match(link!, /^https:\/\/wa\.me\/\d+\?text=/);
+  const texto = decodeURIComponent(link!.split("?text=")[1]);
+  assert.match(texto, /Boutique Sol/);
+  assert.equal(linkConsultaWhatsApp(null, "Boutique", datos), null);
 });
 
 test("normaliza reseñas y comentarios sin permitir bloques vacíos", () => {

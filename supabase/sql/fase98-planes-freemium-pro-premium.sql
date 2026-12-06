@@ -59,6 +59,21 @@ alter table public.negocios
 alter table public.negocios
     add column if not exists landing_comentarios jsonb not null default '[]'::jsonb;
 
+alter table public.negocios
+    add column if not exists landing_mostrar_galeria boolean not null default false;
+
+alter table public.negocios
+    add column if not exists landing_galeria jsonb not null default '[]'::jsonb;
+
+alter table public.negocios
+    add column if not exists landing_mostrar_consulta boolean not null default false;
+
+alter table public.negocios
+    add column if not exists landing_tipos_consulta jsonb not null default '[]'::jsonb;
+
+alter table public.negocios
+    add column if not exists landing_formas_pago text;
+
 comment on column public.planes.limite_productos is
     'Tope de productos activos del plan (30/100/1000).';
 comment on column public.planes.libera_landing is
@@ -767,13 +782,27 @@ begin
             'horarios', v_fila.landing_horarios,
             'direccion', v_fila.landing_direccion,
             'mapa_url', v_fila.landing_mapa_url,
+            'formas_pago', v_fila.landing_formas_pago,
             'whatsapp', v_fila.landing_whatsapp,
             'instagram', v_fila.landing_instagram,
             'facebook', v_fila.landing_facebook,
-            'destacados', coalesce(v_fila.landing_destacados, '[]'::jsonb),
+            'destacados', (
+                select coalesce(jsonb_agg(value), '[]'::jsonb)
+                  from (
+                      select value
+                        from jsonb_array_elements(
+                            coalesce(v_fila.landing_destacados, '[]'::jsonb)
+                        )
+                       limit 6
+                  ) destacados
+            ),
             'mostrar_resenas', coalesce(v_fila.landing_mostrar_resenas, false),
             'google_resenas_url', v_fila.landing_google_resenas_url,
-            'comentarios', coalesce(v_fila.landing_comentarios, '[]'::jsonb)
+            'comentarios', coalesce(v_fila.landing_comentarios, '[]'::jsonb),
+            'mostrar_galeria', coalesce(v_fila.landing_mostrar_galeria, false),
+            'galeria', coalesce(v_fila.landing_galeria, '[]'::jsonb),
+            'mostrar_consulta', coalesce(v_fila.landing_mostrar_consulta, false),
+            'tipos_consulta', coalesce(v_fila.landing_tipos_consulta, '[]'::jsonb)
         )
     );
 end;
@@ -797,6 +826,8 @@ declare
     v_diseno text;
     v_destacados jsonb;
     v_comentarios jsonb;
+    v_galeria jsonb;
+    v_tipos jsonb;
     v_publicada boolean;
     v_es_lifetime boolean;
 begin
@@ -879,6 +910,30 @@ begin
         else '[]'::jsonb
     end;
 
+    v_galeria := case
+        when jsonb_typeof(p_config->'galeria') = 'array' then (
+            select coalesce(jsonb_agg(value), '[]'::jsonb)
+              from (
+                  select value
+                    from jsonb_array_elements(p_config->'galeria')
+                   limit 6
+              ) galeria
+        )
+        else '[]'::jsonb
+    end;
+
+    v_tipos := case
+        when jsonb_typeof(p_config->'tipos_consulta') = 'array' then (
+            select coalesce(jsonb_agg(value), '[]'::jsonb)
+              from (
+                  select value
+                    from jsonb_array_elements(p_config->'tipos_consulta')
+                   limit 8
+              ) tipos
+        )
+        else '[]'::jsonb
+    end;
+
     update public.negocios n
        set landing_tema = v_tema,
            landing_diseno = v_diseno,
@@ -887,6 +942,7 @@ begin
            landing_horarios = nullif(left(btrim(coalesce(p_config->>'horarios', '')), 300), ''),
            landing_direccion = nullif(left(btrim(coalesce(p_config->>'direccion', '')), 300), ''),
            landing_mapa_url = nullif(left(btrim(coalesce(p_config->>'mapa_url', '')), 1000), ''),
+           landing_formas_pago = nullif(left(btrim(coalesce(p_config->>'formas_pago', '')), 200), ''),
            landing_whatsapp = nullif(left(btrim(coalesce(p_config->>'whatsapp', '')), 40), ''),
            landing_instagram = nullif(left(btrim(coalesce(p_config->>'instagram', '')), 200), ''),
            landing_facebook = nullif(left(btrim(coalesce(p_config->>'facebook', '')), 200), ''),
@@ -894,6 +950,10 @@ begin
            landing_mostrar_resenas = coalesce((p_config->>'mostrar_resenas')::boolean, false),
            landing_google_resenas_url = nullif(left(btrim(coalesce(p_config->>'google_resenas_url', '')), 1000), ''),
            landing_comentarios = v_comentarios,
+           landing_mostrar_galeria = coalesce((p_config->>'mostrar_galeria')::boolean, false),
+           landing_galeria = v_galeria,
+           landing_mostrar_consulta = coalesce((p_config->>'mostrar_consulta')::boolean, false),
+           landing_tipos_consulta = v_tipos,
            landing_publicada = case
                                    when v_es_lifetime and v_publicar then true
                                    when v_publicar and coalesce(v_plan.libera_landing, false) then true
@@ -995,6 +1055,7 @@ begin
             'horarios', v_fila.landing_horarios,
             'direccion', v_fila.landing_direccion,
             'mapa_url', v_fila.landing_mapa_url,
+            'formas_pago', v_fila.landing_formas_pago,
             'whatsapp', v_fila.landing_whatsapp,
             'instagram', v_fila.landing_instagram,
             'facebook', v_fila.landing_facebook,
@@ -1004,6 +1065,10 @@ begin
             'mostrar_resenas', coalesce(v_fila.landing_mostrar_resenas, false),
             'google_resenas_url', v_fila.landing_google_resenas_url,
             'comentarios', coalesce(v_fila.landing_comentarios, '[]'::jsonb),
+            'mostrar_galeria', coalesce(v_fila.landing_mostrar_galeria, false),
+            'galeria', coalesce(v_fila.landing_galeria, '[]'::jsonb),
+            'mostrar_consulta', coalesce(v_fila.landing_mostrar_consulta, false),
+            'tipos_consulta', coalesce(v_fila.landing_tipos_consulta, '[]'::jsonb),
             'productos', v_productos
         )
     );

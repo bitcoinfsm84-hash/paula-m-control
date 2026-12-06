@@ -12,6 +12,7 @@ import {
   navPermitida,
   rutaInicioPara,
   rutaPermitida,
+  rutaBloqueadaParaRol,
 } from "../src/lib/navAcceso.ts";
 
 /**
@@ -149,8 +150,17 @@ test("perfil y legales están siempre permitidos", () => {
   assert.equal(esRutaUniversal("/clientes"), false);
 });
 
-test("rutaPermitida normaliza query, hash y barra final", () => {
-  assert.equal(rutaPermitida("empleado", "/clientes/?filtro=deuda"), true);
+test("rutaBloqueadaParaRol deja pasar al dueño y bloquea roles ajenos", () => {
+  assert.equal(rutaBloqueadaParaRol("admin", "/mi-pagina"), false);
+  assert.equal(rutaBloqueadaParaRol("empleado", "/mi-pagina"), true);
+  assert.equal(rutaBloqueadaParaRol("revendedor", "/admin"), true);
+  assert.equal(rutaBloqueadaParaRol("empleado", "/clientes/abc"), false);
+  // El superadmin tiene su propio redirect, no el SinPermiso de negocio.
+  assert.equal(rutaBloqueadaParaRol("superadmin", "/clientes"), false);
+  assert.equal(rutaBloqueadaParaRol(null, "/admin"), false);
+});
+
+test("rutaPermitida normaliza query, hash y barra final", () => {  assert.equal(rutaPermitida("empleado", "/clientes/?filtro=deuda"), true);
   assert.equal(rutaPermitida("empleado", "/clientes#lista"), true);
   assert.equal(rutaPermitida("empleado", "/clientes/"), true);
   assert.equal(rutaPermitida("admin", "/admin/?seccion=caja"), true);
