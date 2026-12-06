@@ -15,6 +15,13 @@ test("la landing se divide en las cuatro secciones con anclas", () => {
   assert.match(view, /<QuienesSomos/);
   assert.match(view, /<Servicios/);
   assert.match(view, /<Contacto/);
+  assert.match(view, /landing-glass/);
+  assert.match(view, /pointer-events-none/);
+
+  const css = leer("src/app/globals.css");
+  assert.match(css, /\.landing-glass/);
+  assert.match(css, /prefers-reduced-transparency/);
+  assert.match(css, /backdrop-filter/);
 });
 
 test("la navegación tiene modo escritorio y menú hamburguesa accesible", () => {

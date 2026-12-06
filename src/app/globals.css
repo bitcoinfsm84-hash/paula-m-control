@@ -962,3 +962,56 @@ html[data-soporte="lectura"] [data-soporte-accion]:not([data-soporte-permitido])
 [data-neu="on"] .plan-card-forward.neu-raised {
   box-shadow: var(--neu-raised);
 }
+
+/* Landing pública: fondo de papel cuadriculado + tarjetas glass separadas. */
+.landing-glass {
+  --landing-glass-fill: var(--surface);
+  background: rgb(var(--landing-glass-fill) / 0.74);
+  border: 1px solid rgb(var(--line) / 0.9);
+  box-shadow:
+    0 18px 40px -28px rgb(var(--ink) / 0.4),
+    inset 0 1px 0 rgb(255 255 255 / 0.16);
+  -webkit-backdrop-filter: blur(14px) saturate(115%);
+  backdrop-filter: blur(14px) saturate(115%);
+  background-clip: padding-box;
+  isolation: isolate;
+}
+
+.landing-glass--paper {
+  --landing-glass-fill: var(--paper);
+}
+
+.landing-glass--surface {
+  --landing-glass-fill: var(--surface);
+}
+
+.landing-glass--surface-2 {
+  --landing-glass-fill: var(--surface-2);
+}
+
+.landing-glass--accent {
+  --landing-glass-fill: var(--accent-soft);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .landing-glass {
+    background: rgb(var(--landing-glass-fill));
+    box-shadow: 0 12px 28px -26px rgb(var(--ink) / 0.35);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .landing-glass {
+    background: rgb(var(--landing-glass-fill));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 12px 28px -26px rgb(var(--ink) / 0.35);
+  }
+}
+
+@media (max-width: 640px) {
+  .landing-glass {
+    -webkit-backdrop-filter: blur(9px) saturate(110%);
+    backdrop-filter: blur(9px) saturate(110%);
+  }
+}
