@@ -10,6 +10,7 @@ import {
   mensajeConsultaLanding,
   type ConsultaWhatsAppDatos,
 } from "@/lib/landing";
+import { telefonoValido } from "@/lib/perfil";
 
 export interface ConsultaWhatsAppProps {
   telefono: string | null;
@@ -32,6 +33,7 @@ export function ConsultaWhatsApp({
   preview = false,
 }: ConsultaWhatsAppProps) {
   const [nombre, setNombre] = useState("");
+  const [telefonoCliente, setTelefonoCliente] = useState("");
   const [zona, setZona] = useState("");
   const [tipo, setTipo] = useState("");
   const [detalle, setDetalle] = useState("");
@@ -39,8 +41,14 @@ export function ConsultaWhatsApp({
   const [copiado, setCopiado] = useState(false);
 
   const datos = useMemo<ConsultaWhatsAppDatos>(
-    () => ({ nombre, zona, tipo, detalle }),
-    [detalle, nombre, tipo, zona],
+    () => ({
+      nombre,
+      telefono: telefonoCliente,
+      zona,
+      tipo,
+      detalle,
+    }),
+    [detalle, nombre, telefonoCliente, tipo, zona],
   );
 
   const mensaje = useMemo(
@@ -57,8 +65,12 @@ export function ConsultaWhatsApp({
     setError("");
     setCopiado(false);
 
-    if (!nombre.trim() || !zona.trim()) {
-      setError("Completá tu nombre y la zona o localidad.");
+    if (!nombre.trim() || !zona.trim() || !telefonoCliente.trim()) {
+      setError("Completá tu nombre, tu teléfono y la zona o localidad.");
+      return;
+    }
+    if (!telefonoValido(telefonoCliente)) {
+      setError("Revisá el teléfono: tiene que tener entre 8 y 15 dígitos.");
       return;
     }
     if (preview) {
@@ -106,9 +118,26 @@ export function ConsultaWhatsApp({
               />
             </Field>
             <Field
+              label="Tu teléfono o WhatsApp"
+              htmlFor="consulta-telefono"
+              required
+            >
+              <Input
+                id="consulta-telefono"
+                value={telefonoCliente}
+                onChange={(e) => setTelefonoCliente(e.target.value)}
+                placeholder="Ej.: +54 9 351 555-4444"
+                autoComplete="tel"
+                inputMode="tel"
+                maxLength={40}
+                required
+              />
+            </Field>
+            <Field
               label="Zona o localidad"
               htmlFor="consulta-zona"
               required
+              className="sm:col-span-2"
             >
               <Input
                 id="consulta-zona"

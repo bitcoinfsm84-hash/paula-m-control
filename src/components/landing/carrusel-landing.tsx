@@ -61,7 +61,7 @@ export function CarruselLanding({
   };
 
   return (
-    <div className={cn("relative", className)}>
+    <div className={cn("relative min-w-0", className)}>
       <div className="mb-2 flex justify-end gap-1.5">
         <button
           type="button"
