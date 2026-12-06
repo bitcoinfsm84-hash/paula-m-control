@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   ChartNoAxesCombined,
+  Globe2,
   Package,
   ReceiptText,
   Scale,
@@ -15,6 +16,8 @@ import { DESTINOS_NAV, navPermitida } from "@/lib/navAcceso";
 
 export interface NavItem {
   label: string;
+  /** Etiqueta compacta para la barra inferior móvil. */
+  shortLabel?: string;
   href: string;
   icon: LucideIcon;
   /** Roles efectivos que ven este destino. */
@@ -27,6 +30,7 @@ const ICONOS: Record<string, LucideIcon> = {
   "/clientes": Users,
   "/ventas": ReceiptText,
   "/productos": Package,
+  "/mi-pagina": Globe2,
   "/rendimiento": ChartNoAxesCombined,
   "/admin": Scale,
   "/superadmin": ShieldCheck,
@@ -42,6 +46,7 @@ const ICONOS: Record<string, LucideIcon> = {
  */
 export const NAV_ITEMS: NavItem[] = DESTINOS_NAV.map((destino) => ({
   label: destino.etiqueta,
+  shortLabel: destino.etiquetaCorta,
   href: destino.href,
   icon: ICONOS[destino.href] ?? ShieldCheck,
   roles: [...destino.roles],

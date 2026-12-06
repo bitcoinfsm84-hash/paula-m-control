@@ -24,6 +24,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Segmented } from "@/components/ui/segmented";
+import { useAcceso } from "@/components/auth/AccesoProvider";
 import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
 import { tonoEstadoSuscripcion } from "@/components/suscripcion/helpers";
 import { CatalogoPublicoCard } from "@/components/cuenta/CatalogoPublicoCard";
@@ -70,6 +71,7 @@ const MODOS_APARIENCIA: Array<{ value: string; label: string }> = [
 export default function CuentaPage() {
   const { toast } = useToast();
   const { theme, setTheme } = useTheme();
+  const { esAdmin } = useAcceso();
   const sync = useSyncStatus();
   const {
     suscripcion,
@@ -233,33 +235,35 @@ export default function CuentaPage() {
 
       <CatalogoPublicoCard />
 
-      <Card>
-        <div className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between md:p-5">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
-              <Globe2 className="h-5 w-5" aria-hidden="true" strokeWidth={1.75} />
-            </span>
-            <div className="min-w-0">
-              <h2 className="text-h2 text-ink">Mi Página Web</h2>
-              <p className="mt-1 text-sm text-ink-2">
-                Editá la portada, los horarios, el contacto y los productos
-                destacados de tu landing. La vista previa es gratis; publicarla
-                requiere Plan Pro.
-              </p>
+      {esAdmin ? (
+        <Card>
+          <div className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between md:p-5">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                <Globe2 className="h-5 w-5" aria-hidden="true" strokeWidth={1.75} />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-h2 text-ink">Mi Página Web</h2>
+                <p className="mt-1 text-sm text-ink-2">
+                  Editá la portada, los horarios, el contacto y los productos
+                  destacados de tu landing. La vista previa es gratis;
+                  publicarla requiere Pro, Premium o Founder.
+                </p>
+              </div>
             </div>
+            <Link
+              href="/mi-pagina"
+              className={cn(
+                buttonVariants({ variant: "primary", size: "sm" }),
+                "shrink-0 gap-1.5",
+              )}
+            >
+              Editar mi página
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
-          <Link
-            href="/mi-pagina"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "shrink-0 gap-1.5",
-            )}
-          >
-            Editar mi página
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
-      </Card>
+        </Card>
+      ) : null}
 
       <Card>
         <div className="space-y-3 p-4 md:p-5">

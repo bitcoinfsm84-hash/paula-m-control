@@ -16,6 +16,8 @@ import type { RolEfectivo } from "@/types/models";
 export interface DestinoNav {
   href: string;
   etiqueta: string;
+  /** Etiqueta corta para la barra inferior móvil (opcional). */
+  etiquetaCorta?: string;
   roles: readonly RolEfectivo[];
 }
 
@@ -40,6 +42,7 @@ export const DESTINOS_NAV: readonly DestinoNav[] = [
   { href: "/clientes", etiqueta: "Clientes", roles: ROLES_LIBRETA },
   { href: "/ventas", etiqueta: "Ventas", roles: ROLES_LIBRETA },
   { href: "/productos", etiqueta: "Catálogo", roles: ROLES_LIBRETA },
+  { href: "/mi-pagina", etiqueta: "Mi Página Web", etiquetaCorta: "Mi Web", roles: ["admin"] },
   { href: "/rendimiento", etiqueta: "Mi rendimiento", roles: ["revendedor"] },
   { href: "/admin", etiqueta: "Balance", roles: ["admin"] },
   { href: RUTA_SUPERADMIN, etiqueta: "Superadmin", roles: ["superadmin"] },
@@ -50,7 +53,6 @@ export const RUTAS_UNIVERSALES: readonly string[] = [
   "/perfil",
   "/cuenta",
   "/suscripcion",
-  "/mi-pagina",
   "/terminos",
   "/aviso-legal",
   "/privacidad",

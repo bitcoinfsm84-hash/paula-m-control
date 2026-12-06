@@ -49,6 +49,7 @@ export function BottomNav({ overdueCount }: BottomNavProps) {
             <Link
               key={item.href}
               href={item.href}
+              aria-label={item.label}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "relative flex min-h-[60px] flex-col items-center justify-center gap-1 px-0.5 pb-2 pt-2.5 text-[10px] font-medium tracking-[0.01em] transition-colors duration-[var(--dur)] ease-paper focus-ring",
@@ -65,7 +66,7 @@ export function BottomNav({ overdueCount }: BottomNavProps) {
               <span className="relative flex flex-col items-center gap-0.5">
                 <Icon
                   aria-hidden="true"
-                  className="h-6 w-6"
+                  className={items.length >= 6 ? "h-[22px] w-[22px]" : "h-6 w-6"}
                   strokeWidth={active ? 2.25 : 2}
                 />
                 {showBadge ? (
@@ -84,8 +85,13 @@ export function BottomNav({ overdueCount }: BottomNavProps) {
                   </>
                 ) : null}
               </span>
-              <span className="truncate text-[10px] leading-tight">
-                {item.label}
+              <span
+                className={cn(
+                  "truncate leading-tight",
+                  items.length >= 6 ? "text-[9px]" : "text-[10px]",
+                )}
+              >
+                {item.shortLabel ?? item.label}
               </span>
             </Link>
           );

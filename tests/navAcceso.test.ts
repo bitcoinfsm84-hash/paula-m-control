@@ -30,12 +30,13 @@ test("ROLES_LIBRETA son los tres roles del negocio, sin superadmin", () => {
   );
 });
 
-test("la dueña ve los cinco destinos, incluido Balance", () => {
+test("la dueña ve los seis destinos, incluidos Mi Página Web y Balance", () => {
   assert.deepEqual(navPermitida("admin"), [
     "/",
     "/clientes",
     "/ventas",
     "/productos",
+    "/mi-pagina",
     "/admin",
   ]);
 });
@@ -50,6 +51,11 @@ test("empleada y revendedora ven la libreta pero nunca Balance", () => {
         : ["/", "/clientes", "/ventas", "/productos"];
     assert.deepEqual(hrefs, esperado, `navegación de ${rol}`);
     assert.equal(hrefs.includes("/admin"), false, `${rol} no ve Balance`);
+    assert.equal(
+      hrefs.includes("/mi-pagina"),
+      false,
+      `${rol} no ve Mi Página Web`,
+    );
     assert.equal(
       hrefs.includes(RUTA_SUPERADMIN),
       false,
@@ -133,6 +139,12 @@ test("perfil y legales están siempre permitidos", () => {
     assert.equal(rutaPermitida(null, ruta), true, `sin rol en ${ruta}`);
   }
 
+  assert.equal(rutaPermitida("admin", "/admin"), true);
+  assert.equal(rutaPermitida("admin", "/mi-pagina"), true);
+  assert.equal(rutaPermitida("empleado", "/mi-pagina"), false);
+  assert.equal(rutaPermitida("revendedor", "/mi-pagina"), false);
+  assert.equal(rutaPermitida(null, "/mi-pagina"), false);
+  assert.equal(esRutaUniversal("/mi-pagina"), false);
   assert.equal(esRutaUniversal("/perfil"), true);  assert.equal(esRutaUniversal("/perfil/editar"), true);
   assert.equal(esRutaUniversal("/clientes"), false);
 });
