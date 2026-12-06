@@ -3,18 +3,17 @@ import type { CSSProperties } from "react";
 import {
   ArrowRight,
   Clock,
-  CreditCard,
   ExternalLink,
   Instagram,
   MapPin,
   MessageCircle,
   Star,
   Store,
-  Truck,
 } from "lucide-react";
 
 import { CarruselLanding } from "@/components/landing/carrusel-landing";
 import { ConsultaWhatsApp } from "@/components/landing/consulta-whatsapp";
+import { LandingNav } from "@/components/landing/landing-nav";
 import { Badge } from "@/components/ui/badge";
 import {
   descripcionLanding,
@@ -208,18 +207,6 @@ function InfoNegocio({
         ) : null,
     },
     {
-      icon: CreditCard,
-      label: "Formas de pago",
-      valor: landing.formasPago || "Consultanos por WhatsApp.",
-      extra: null,
-    },
-    {
-      icon: Truck,
-      label: "Envíos",
-      valor: landing.envios || "Consultanos por WhatsApp.",
-      extra: null,
-    },
-    {
       icon: Instagram,
       label: "Redes",
       valor: null,
@@ -253,7 +240,7 @@ function InfoNegocio({
 
   if (variante === "lineas") {
     return (
-      <section className="grid border-y border-line sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid border-y border-line sm:grid-cols-3">
         {items.map((item) => {
           const Icon = item.icon;
           return (
@@ -279,7 +266,7 @@ function InfoNegocio({
   }
 
   return (
-    <section className="grid gap-4 border-b border-line p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-4">
+    <section className="grid gap-4 border-b border-line p-5 sm:grid-cols-3 sm:p-6">
       {items.map((item) => {
         const Icon = item.icon;
         return (
@@ -564,7 +551,7 @@ function ResenasLanding({
   if (!google && comentarios.length === 0) return null;
 
   return (
-    <section className="border-y border-line bg-surface-2/30 px-5 py-8 sm:px-6 sm:py-10">
+    <div className="mt-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="eyebrow">Opiniones</p>
@@ -626,7 +613,7 @@ function ResenasLanding({
           Las opiniones de nuestras clientas están disponibles en Google.
         </p>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -663,6 +650,11 @@ function ComoComprar({ landing }: { landing: LandingPublica }) {
               Formas de pago: {landing.formasPago}.
             </p>
           ) : null}
+          {landing.envios ? (
+            <p className="mt-1 break-words text-sm leading-relaxed text-ink-2">
+              Envíos: {landing.envios}.
+            </p>
+          ) : null}
         </div>
         <ol className="grid gap-3 sm:grid-cols-3">
           {pasos.map((paso, indice) => (
@@ -695,7 +687,7 @@ function GaleriaLanding({ landing }: { landing: LandingPublica }) {
   if (!landing.mostrarGaleria || landing.galeria.length === 0) return null;
 
   return (
-    <section className="border-t border-line px-5 py-8 sm:px-6 sm:py-10">
+    <div className="mt-8">
       <div>
         <p className="eyebrow">Conocé más</p>
         <h2 className="mt-1 font-display text-xl text-ink sm:text-2xl">
@@ -735,7 +727,7 @@ function GaleriaLanding({ landing }: { landing: LandingPublica }) {
           </article>
         ))}
       </CarruselLanding>
-    </section>
+    </div>
   );
 }
 
@@ -788,16 +780,6 @@ function Clasico({
           </div>
         </div>
       </section>
-      <InfoNegocio landing={landing} ctx={ctx} preview={preview} />
-      <ResenasLanding landing={landing} preview={preview} />
-      <ProductosSeccion
-        landing={landing}
-        preview={preview}
-        variante="tarjeta"
-        cardClass="w-[78%] shrink-0 snap-start sm:w-[45%] lg:w-[31%]"
-        eyebrow="Destacados"
-        titulo="Productos de la tienda"
-      />
     </>
   );
 }
@@ -847,16 +829,6 @@ function Editorial({
           <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/35 to-transparent" />
         </div>
       </section>
-      <InfoNegocio landing={landing} ctx={ctx} preview={preview} variante="lineas" />
-      <ResenasLanding landing={landing} preview={preview} />
-      <ProductosSeccion
-        landing={landing}
-        preview={preview}
-        variante="editorial"
-        cardClass="w-[82%] shrink-0 snap-start sm:w-[48%] lg:w-[38%]"
-        eyebrow="Selección"
-        titulo="Una selección de la tienda"
-      />
     </>
   );
 }
@@ -905,17 +877,6 @@ function Minimal({
       ) : (
         <div className="mx-6 border-t border-line" />
       )}
-
-      <InfoNegocio landing={landing} ctx={ctx} preview={preview} variante="lineas" />
-      <ResenasLanding landing={landing} preview={preview} />
-      <ProductosSeccion
-        landing={landing}
-        preview={preview}
-        variante="compacto"
-        cardClass="w-[88%] shrink-0 snap-start sm:w-[48%]"
-        eyebrow="Selección"
-        titulo="Algunos productos"
-      />
     </>
   );
 }
@@ -969,18 +930,150 @@ function Vidriera({
           <p className="max-w-2xl text-sm text-ink-2">{ctx.descripcion}</p>
         </div>
       )}
-
-      <ProductosSeccion
-        landing={landing}
-        preview={preview}
-        variante="vidriera"
-        cardClass="w-[74%] shrink-0 snap-start sm:w-[42%] lg:w-[31%]"
-        eyebrow="Vidriera"
-        titulo="Lo que hay en la tienda"
-      />
-      <InfoNegocio landing={landing} ctx={ctx} preview={preview} />
-      <ResenasLanding landing={landing} preview={preview} />
     </>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Secciones compartidas                                                      */
+/* -------------------------------------------------------------------------- */
+
+function QuienesSomos({
+  landing,
+  ctx,
+  preview,
+}: {
+  landing: LandingPublica;
+  ctx: ContextoLanding;
+  preview: boolean;
+}) {
+  return (
+    <section
+      id="quienes-somos"
+      aria-labelledby="quienes-somos-titulo"
+      className="scroll-mt-20 border-y border-line bg-surface px-5 py-10 sm:px-6 sm:py-12"
+    >
+      <div className="mx-auto w-full max-w-content">
+        <p className="eyebrow">Quiénes somos</p>
+        <h2
+          id="quienes-somos-titulo"
+          className="mt-1 font-display text-2xl text-ink sm:text-3xl"
+        >
+          La historia detrás de {landing.nombreNegocio}
+        </h2>
+        <p className="mt-3 max-w-3xl whitespace-pre-line break-words text-base leading-relaxed text-ink-2">
+          {ctx.descripcion}
+        </p>
+        <GaleriaLanding landing={landing} />
+        <ResenasLanding landing={landing} preview={preview} />
+      </div>
+    </section>
+  );
+}
+
+function Servicios({
+  landing,
+  preview,
+}: {
+  landing: LandingPublica;
+  preview: boolean;
+}) {
+  const diseno = normalizarDisenoLanding(landing.diseno);
+  const variante:
+    | "tarjeta"
+    | "editorial"
+    | "compacto"
+    | "vidriera" =
+    diseno === "minimal"
+      ? "compacto"
+      : diseno === "editorial"
+        ? "editorial"
+        : diseno === "vidriera"
+          ? "vidriera"
+          : "tarjeta";
+  const cardClass =
+    diseno === "minimal"
+      ? "w-[88%] shrink-0 snap-start sm:w-[48%]"
+      : diseno === "editorial"
+        ? "w-[82%] shrink-0 snap-start sm:w-[48%] lg:w-[38%]"
+        : diseno === "vidriera"
+          ? "w-[74%] shrink-0 snap-start sm:w-[42%] lg:w-[31%]"
+          : "w-[78%] shrink-0 snap-start sm:w-[45%] lg:w-[31%]";
+
+  return (
+    <section
+      id="servicios"
+      aria-labelledby="servicios-titulo"
+      className="scroll-mt-20 border-y border-line bg-surface-2 px-5 py-10 sm:px-6 sm:py-12"
+    >
+      <div className="mx-auto w-full max-w-content">
+        <p className="eyebrow">Servicios y catálogo</p>
+        <h2
+          id="servicios-titulo"
+          className="mt-1 font-display text-2xl text-ink sm:text-3xl"
+        >
+          Lo que podemos ofrecerte
+        </h2>
+        <ProductosSeccion
+          landing={landing}
+          preview={preview}
+          variante={variante}
+          cardClass={cardClass}
+          eyebrow="Destacados"
+          titulo="Una muestra de la tienda"
+        />
+        <ComoComprar landing={landing} />
+      </div>
+    </section>
+  );
+}
+
+function Contacto({
+  landing,
+  ctx,
+  preview,
+}: {
+  landing: LandingPublica;
+  ctx: ContextoLanding;
+  preview: boolean;
+}) {
+  return (
+    <section
+      id="contacto"
+      aria-labelledby="contacto-titulo"
+      className="scroll-mt-20 bg-accent-soft/30 px-5 py-10 sm:px-6 sm:py-12"
+    >
+      <div className="mx-auto w-full max-w-content">
+        <p className="eyebrow">Contacto</p>
+        <h2
+          id="contacto-titulo"
+          className="mt-1 font-display text-2xl text-ink sm:text-3xl"
+        >
+          Hablemos
+        </h2>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">
+          Escribinos, visitanos o consultanos por redes. Te respondemos por
+          WhatsApp.
+        </p>
+        <InfoNegocio landing={landing} ctx={ctx} preview={preview} />
+        {landing.mostrarConsulta ? (
+          <ConsultaWhatsApp
+            telefono={landing.whatsapp || landing.telefono}
+            nombreNegocio={landing.nombreNegocio}
+            tiposConsulta={landing.tiposConsulta ?? []}
+            preview={preview}
+          />
+        ) : null}
+        <div className="mt-6 flex justify-center">
+          <a
+            href="#inicio"
+            className="focus-ring inline-flex min-h-9 items-center rounded-full border border-line bg-surface px-4 text-xs font-semibold text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+          >
+            Volver arriba
+          </a>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -1068,7 +1161,7 @@ export function LandingPublicaView({
   };
 
   const props = { landing, ctx, preview };
-  const layout =
+  const hero =
     diseno === "editorial" ? (
       <Editorial {...props} />
     ) : diseno === "minimal" ? (
@@ -1085,22 +1178,20 @@ export function LandingPublicaView({
       data-diseno={diseno as DisenoLanding}
       data-modo={modoFinal}
       className={cn(
-        "overflow-hidden [overflow-x:clip] bg-paper text-ink shadow-paper",
+        "scroll-smooth [overflow-x:clip] bg-paper text-ink shadow-paper",
         className,
       )}
     >
+      <LandingNav landing={landing} />
       <div className="h-1 w-full bg-accent" />
-      {layout}
-      <ComoComprar landing={landing} />
-      <GaleriaLanding landing={landing} />
-      {landing.mostrarConsulta ? (
-        <ConsultaWhatsApp
-          telefono={landing.whatsapp || landing.telefono}
-          nombreNegocio={landing.nombreNegocio}
-          tiposConsulta={landing.tiposConsulta ?? []}
-          preview={preview}
-        />
-      ) : null}
+      <main>
+        <section id="inicio" className="scroll-mt-20 bg-paper">
+          {hero}
+        </section>
+        <QuienesSomos landing={landing} ctx={ctx} preview={preview} />
+        <Servicios landing={landing} preview={preview} />
+        <Contacto landing={landing} ctx={ctx} preview={preview} />
+      </main>
       <FooterLanding landing={landing} preview={preview} />
     </div>
   );
