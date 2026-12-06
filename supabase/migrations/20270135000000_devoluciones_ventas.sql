@@ -140,10 +140,16 @@ begin
         select * into v_venta_item
           from public.venta_items
          where id = nullif(v_item ->> 'venta_item_id', '')::uuid
-           and venta_id = p_venta_id;
+           and venta_id = p_venta_id
+           for share;
 
         if not found then
             return jsonb_build_object('ok', false, 'motivo', 'item_no_existe');
+        end if;
+
+        -- Coherencia de tenant del ítem: no confiar solo en el trigger histórico.
+        if v_venta_item.negocio_id is distinct from v_venta.negocio_id then
+            return jsonb_build_object('ok', false, 'motivo', 'item_ajeno');
         end if;
 
         -- Aislamiento multitenant: el producto del item tiene que ser del
@@ -192,10 +198,11 @@ begin
         select * into v_venta_item
           from public.venta_items
          where id = nullif(v_item ->> 'venta_item_id', '')::uuid
-           and venta_id = p_venta_id;
+           and venta_id = p_venta_id
+           for share;
 
         if not found then
-            continue;
+            return jsonb_build_object('ok', false, 'motivo', 'item_no_existe');
         end if;
 
         v_producto := v_venta_item.producto_id;
@@ -207,11 +214,13 @@ begin
                and p.negocio_id = v_venta.negocio_id
              returning p.stock_actual into v_stock_actual;
 
-            if found then
-                v_stock := v_stock || jsonb_build_array(
-                    jsonb_build_object('id', v_producto, 'stock_actual', v_stock_actual)
-                );
+            if not found then
+                return jsonb_build_object('ok', false, 'motivo', 'producto_ajeno');
             end if;
+
+            v_stock := v_stock || jsonb_build_array(
+                jsonb_build_object('id', v_producto, 'stock_actual', v_stock_actual)
+            );
         end if;
     end loop;
 
@@ -288,9 +297,19 @@ set search_path = public, pg_temp
 as $fn$
 declare
     v_producto_negocio uuid;
+    v_venta_negocio    uuid;
 begin
     if new.producto_id is null or new.negocio_id is null then
         return new;
+    end if;
+
+    -- La venta y el ítem deben pertenecer al mismo negocio.
+    select v.negocio_id into v_venta_negocio
+      from public.ventas v
+     where v.id = new.venta_id;
+
+    if found and v_venta_negocio is distinct from new.negocio_id then
+        raise exception 'item_ajeno' using errcode = '23514';
     end if;
 
     select p.negocio_id into v_producto_negocio
@@ -298,9 +317,8 @@ begin
      where p.id = new.producto_id;
 
     -- Producto inexistente: lo rechaza la FK. Producto legacy sin tenant:
-    -- se tolera para no romper filas históricas.
-    if found and v_producto_negocio is not null
-       and v_producto_negocio is distinct from new.negocio_id then
+    -- se rechaza para no crear ítems sin aislamiento.
+    if found and v_producto_negocio is distinct from new.negocio_id then
         raise exception 'producto_ajeno' using errcode = '23514';
     end if;
 

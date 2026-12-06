@@ -89,6 +89,11 @@ begin
         return new;
     end if;
 
+    -- El ítem debe pertenecer al mismo negocio que la venta.
+    if new.negocio_id is distinct from v_negocio then
+        raise exception 'item_ajeno' using errcode = '23514';
+    end if;
+
     -- Misma atribución que comisiones: primero quien cargó la venta, luego
     -- el link (`origen_ref`). Sólo si es revendedora activa del negocio.
     if v_creado is not null and exists (
@@ -121,7 +126,7 @@ begin
          where p.id = new.producto_id
            and p.negocio_id = v_negocio
     ) then
-        return new;
+        raise exception 'producto_ajeno' using errcode = '23514';
     end if;
 
     insert into public.tenencia_movimientos (
@@ -154,6 +159,63 @@ drop trigger if exists trg_tenencia_venta_item on public.venta_items;
 create trigger trg_tenencia_venta_item
     after insert on public.venta_items
     for each row execute function public.fn_tenencia_venta_item();
+
+-- Defensa transversal: ningún movimiento de tenencia puede mezclar negocio,
+-- producto, venta o ítem de otro tenant, incluso si se inserta por una vía
+-- que no sea los triggers normales.
+create or replace function public.fn_tenencia_movimiento_coherente()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+    v_producto_negocio uuid;
+    v_venta_negocio    uuid;
+    v_item_venta       uuid;
+    v_item_negocio     uuid;
+    v_item_producto    uuid;
+begin
+    select p.negocio_id into v_producto_negocio
+      from public.productos p
+     where p.id = new.producto_id;
+
+    if not found or v_producto_negocio is distinct from new.negocio_id then
+        raise exception 'producto_ajeno' using errcode = '23514';
+    end if;
+
+    if new.venta_id is not null then
+        select v.negocio_id into v_venta_negocio
+          from public.ventas v
+         where v.id = new.venta_id;
+
+        if not found or v_venta_negocio is distinct from new.negocio_id then
+            raise exception 'venta_ajena' using errcode = '23514';
+        end if;
+    end if;
+
+    if new.venta_item_id is not null then
+        select vi.venta_id, vi.negocio_id, vi.producto_id
+          into v_item_venta, v_item_negocio, v_item_producto
+          from public.venta_items vi
+         where vi.id = new.venta_item_id;
+
+        if not found
+           or v_item_venta is distinct from new.venta_id
+           or v_item_negocio is distinct from new.negocio_id
+           or v_item_producto is distinct from new.producto_id then
+            raise exception 'item_ajeno' using errcode = '23514';
+        end if;
+    end if;
+
+    return new;
+end;
+$fn$;
+
+drop trigger if exists trg_tenencia_movimiento_coherente on public.tenencia_movimientos;
+create trigger trg_tenencia_movimiento_coherente
+    before insert on public.tenencia_movimientos
+    for each row execute function public.fn_tenencia_movimiento_coherente();
 
 -- ----------------------------------------------------------------------------
 -- 2. Entrega de mercadería a una revendedora (no cambia el stock total).

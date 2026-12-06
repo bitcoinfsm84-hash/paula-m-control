@@ -584,8 +584,10 @@ do $t$
 declare
     v_venta uuid := 'e0000000-0000-4000-8000-000000000009';
     v_item_malo uuid := 'f0000000-0000-4000-8000-000000000012';
+    v_item_ajeno uuid := 'f0000000-0000-4000-8000-000000000014';
     v_json jsonb;
     v_stock integer;
+    v_stock_antes integer;
 begin
     -- Segundo tenant y producto ajeno (todo dentro de esta transacción).
     insert into public.negocios (id, nombre_negocio, dueno_id) values (
@@ -664,6 +666,59 @@ begin
     select stock_actual into v_stock from public.productos
      where id = 'd0000000-0000-4000-8000-000000000099';
     perform pg_temp.ok(v_stock = 7, 'el stock del producto ajeno no cambió');
+
+    -- C1: ítem con negocio distinto al de la venta, pero producto del negocio
+    -- correcto. Se saltea el trigger para simular una fila legacy.
+    select stock_actual into v_stock_antes
+      from public.productos
+     where id = 'd0000000-0000-4000-8000-000000000001';
+
+    perform set_config('session_replication_role', 'replica', true);
+    insert into public.venta_items (
+        id, user_id, negocio_id, venta_id, producto_id, nombre_producto,
+        cantidad, precio_unitario, subtotal
+    ) values (
+        v_item_ajeno,
+        'a0000000-0000-4000-8000-000000000001',
+        'b0000000-0000-4000-8000-0000000000e3',
+        v_venta,
+        'd0000000-0000-4000-8000-000000000001',
+        'QA-E2E-92 Item negocio ajeno', 1, 10000, 10000
+    );
+    perform set_config('session_replication_role', 'origin', true);
+
+    v_json := public.registrar_devolucion(
+        v_venta,
+        jsonb_build_array(jsonb_build_object('venta_item_id', v_item_ajeno, 'cantidad', 1)),
+        'Intento de devolución con ítem de otro negocio', 'qa-c1-item');
+    perform pg_temp.ok(
+        (v_json->>'ok')::boolean is false
+        and v_json->>'motivo' = 'item_ajeno',
+        'la RPC rechaza un ítem con negocio distinto al de la venta'
+    );
+
+    select stock_actual into v_stock
+      from public.productos
+     where id = 'd0000000-0000-4000-8000-000000000001';
+    perform pg_temp.ok(v_stock = v_stock_antes, 'no repone stock de un ítem ajeno');
+
+    -- Trigger de coherencia de tenencia: mismo producto, pero movimiento
+    -- declarado en otro negocio.
+    begin
+        insert into public.tenencia_movimientos (
+            negocio_id, producto_id, revendedor_id, tipo, cantidad,
+            venta_id, venta_item_id
+        ) values (
+            'b0000000-0000-4000-8000-0000000000e3',
+            'd0000000-0000-4000-8000-000000000001',
+            'a0000000-0000-4000-8000-000000000003',
+            'venta', 1, v_venta, v_item_ajeno
+        );
+        raise exception 'El trigger de tenencia no bloqueó el movimiento ajeno';
+    exception
+        when sqlstate '23514' then
+            perform pg_temp.ok(true, 'trigger de tenencia rechaza movimiento incoherente');
+    end;
 end;
 $t$;
 

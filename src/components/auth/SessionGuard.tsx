@@ -17,6 +17,7 @@ import {
 } from "@/lib/session";
 import { migrarDatosInvitadoAUsuario } from "@/lib/migracionLocal";
 import { finalizarSalida } from "@/lib/ingreso";
+import { limpiarSesionBoveda } from "@/lib/bovedaSesion";
 import {
   getSupabaseClient,
   getSupabaseSessionConTiempo,
@@ -97,8 +98,9 @@ export function SessionGuard() {
       inicializado = true;
 
       if (!uid) {
-        // No hay sesión verificable: no dejamos pasar por una cookie cuyo
-        // nombre "parece" de Supabase.
+        // Una cookie vencida o una sesión no verificable no debe conservar
+        // desbloqueos, hasPin ni credenciales WebAuthn de la cuenta anterior.
+        limpiarSesionBoveda();
         if (getActiveUserId() !== GUEST_USER_ID) clearActiveUser();
         irAlLogin();
         return;
