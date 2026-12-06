@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { sincronizarAhora } from "@/db/syncEngine";
+import { sincronizarUnaVez } from "@/lib/syncCoordinar";
 import {
   ACTIVE_USER_STORAGE_KEY,
   clearActiveUser,
@@ -18,12 +18,14 @@ import {
 import { migrarDatosInvitadoAUsuario } from "@/lib/migracionLocal";
 import { finalizarSalida } from "@/lib/ingreso";
 import { limpiarSesionBoveda } from "@/lib/bovedaSesion";
+import { recargarUnaVez, redirigirUnaVez } from "@/lib/redireccion";
 import {
   getSupabaseClient,
   getSupabaseSessionConTiempo,
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
 import { asegurarUsuarioNube } from "@/lib/usuariosNube";
+import { marcarAsegurado, yaAsegurado } from "@/lib/guardasSesion";
 
 function irAlLogin(): void {
   if (typeof window === "undefined") return;
@@ -31,7 +33,7 @@ function irAlLogin(): void {
   const actual = `${window.location.pathname}${window.location.search}`;
   if (actual.startsWith("/login")) return;
 
-  window.location.replace(`/login?next=${encodeURIComponent(actual)}`);
+  redirigirUnaVez(`/login?next=${encodeURIComponent(actual)}`);
 }
 
 function avisarMigracion(migrados: number): void {
@@ -86,7 +88,7 @@ export function SessionGuard() {
         sesion?.user?.id &&
         sesion.user.id !== getActiveUserId()
       ) {
-        window.location.reload();
+        recargarUnaVez();
       }
     });
 
@@ -128,19 +130,27 @@ export function SessionGuard() {
         }
 
         setActiveUserId(uid);
-        window.location.reload();
+        recargarUnaVez();
         return;
       }
 
+      // Sync inicial coordinado; AccesoProvider fuerza uno nuevo cuando ya
+      // resolvió el negocio para corregir el caso de equipo/tenant.
       try {
         const clave = `pm.sync.hecho.${uid}`;
         if (!window.sessionStorage.getItem(clave)) {
           window.sessionStorage.setItem(clave, "1");
-          void sincronizarAhora().catch(() => undefined);
-          void asegurarUsuarioNube().catch(() => undefined);
+          void sincronizarUnaVez().catch(() => undefined);
         }
       } catch {
         /* sessionStorage bloqueado */
+      }
+
+      // Alta best-effort de la cuenta (`usuarios`): guarda por dispositivo con
+      // TTL largo. Si RLS la rechaza, no se reintenta en cada apertura (F2).
+      if (!yaAsegurado(uid)) {
+        marcarAsegurado(uid);
+        void asegurarUsuarioNube().catch(() => undefined);
       }
     })();
 

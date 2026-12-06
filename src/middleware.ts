@@ -12,9 +12,13 @@ import { crearLimitador } from "@/lib/rateLimit";
  *
  * Sin una cookie de sesión de Supabase no se sirve ninguna pantalla de la
  * libreta: todo va a `/login`. La comprobación es local (solo lee la cookie),
- * así que funciona sin red y no ralentiza cada navegación. La validación real
- * de la sesión la hace el cliente (AuthGate) y, sobre todo, las políticas RLS
- * de Supabase.
+ * así que funciona sin red y no ralentiza cada navegación.
+ *
+ * F1 (anti-ráfagas): `auth.getUser()` cuesta una llamada remota en **cada**
+ * request —incluidos los prefetch de Next—. Por eso sólo se valida contra Auth
+ * cuando la cookie no se puede leer o está por vencer (< 5 min). En prefetch y
+ * navegaciones RSC se deja pasar: AuthGate valida la firma en el cliente y RLS
+ * sigue siendo la autoridad sobre los datos. Las APIs nunca usan el atajo.
  *
  * Si el proyecto no tiene Supabase configurado, en producción se cierra la app
  * igual (login muestra el error de configuración). En desarrollo se deja pasar
@@ -116,13 +120,114 @@ function leerConfiguracion(): ConfigSupabase | null {
 }
 
 /** ¿Hay una cookie de sesión de Supabase? (incluye cookies trozadas `.0`, `.1`).
- *  Es solo una pista para evitar ir a la red cuando NO hay ninguna cookie:
- *  la autenticación real siempre se valida con `auth.getUser()`. */
+ *  Es una pista barata: con JWT vigente alcanza para no ir a la red; cuando
+ *  está por vencer (o no se puede leer) se valida con `auth.getUser()`. */
 function hayCookieDeSesion(request: NextRequest): boolean {
   return request.cookies.getAll().some(({ name }) => {
     if (!name.startsWith("sb-")) return false;
     return name.endsWith("-auth-token") || name.includes("-auth-token.");
   });
+}
+
+/* -------------------------------------------------------------------------- */
+/* F1: no llamar a Auth en cada navegación                                    */
+/* -------------------------------------------------------------------------- */
+
+/** Margen con el que confiamos en la cookie sin validarla contra Auth. */
+const MARGEN_SESION_MS = 5 * 60 * 1000;
+
+/** Valor de la cookie de sesión, uniendo los trozos si está partida. */
+function valorCookieSesion(request: NextRequest): string | null {
+  const cookies = request.cookies
+    .getAll()
+    .filter(
+      ({ name }) =>
+        name.endsWith("-auth-token") || name.includes("-auth-token."),
+    );
+  if (cookies.length === 0) return null;
+
+  const entera = cookies.find(({ name }) => name.endsWith("-auth-token"));
+  if (entera) return entera.value;
+
+  const trozos = cookies
+    .map(({ name, value }) => ({
+      indice: Number(name.split(".").pop()),
+      value,
+    }))
+    .filter(({ indice }) => Number.isFinite(indice))
+    .sort((a, b) => a.indice - b.indice);
+
+  if (trozos.length === 0) return null;
+  return trozos.map(({ value }) => value).join("");
+}
+
+function decodificarBase64Url(texto: string): string | null {
+  try {
+    const limpio = texto.replace(/-/g, "+").replace(/_/g, "/");
+    const relleno = limpio + "=".repeat((4 - (limpio.length % 4)) % 4);
+    const binario = atob(relleno);
+    const bytes = Uint8Array.from(binario, (caracter) => caracter.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/** Instante de vencimiento de la sesión (ms) leído de la cookie, o `null`. */
+function expiracionSesion(request: NextRequest): number | null {
+  const crudo = valorCookieSesion(request);
+  if (!crudo) return null;
+
+  let texto = crudo;
+  try {
+    texto = decodeURIComponent(crudo);
+  } catch {
+    /* se usa tal cual */
+  }
+
+  if (texto.startsWith("base64-")) {
+    texto = decodificarBase64Url(texto.slice("base64-".length)) ?? "";
+  }
+
+  try {
+    const datos = JSON.parse(texto) as {
+      expires_at?: unknown;
+      access_token?: unknown;
+    };
+
+    if (typeof datos.expires_at === "number") return datos.expires_at * 1000;
+
+    if (typeof datos.access_token === "string") {
+      const partes = datos.access_token.split(".");
+      if (partes.length >= 2) {
+        const payload = JSON.parse(
+          decodificarBase64Url(partes[1]) ?? "{}",
+        ) as { exp?: unknown };
+        if (typeof payload.exp === "number") return payload.exp * 1000;
+      }
+    }
+  } catch {
+    /* formato desconocido: se valida contra Auth */
+  }
+
+  return null;
+}
+
+/** ¿La cookie trae una sesión con más de `margenMs` de vida? */
+function sesionConMargen(
+  request: NextRequest,
+  margenMs: number = MARGEN_SESION_MS,
+): boolean {
+  const expira = expiracionSesion(request);
+  if (!expira) return false;
+  return expira - Date.now() > margenMs;
+}
+
+/** ¿La cookie trae una sesión todavía no vencida (aunque esté por vencer)? */
+function sesionVigente(request: NextRequest): boolean {
+  const expira = expiracionSesion(request);
+  if (!expira) return false;
+  return expira > Date.now();
 }
 
 /**
@@ -235,7 +340,25 @@ export async function middleware(request: NextRequest) {
     );
   }
 
-  // La cookie puede ser falsa: se valida el JWT contra Supabase.
+  // F1: no pagamos Auth en cada navegación.
+  //  - JWT con más de 5 min de vida: alcanza con la cookie; la autoridad sobre
+  //    los datos sigue siendo RLS y AuthGate valida la firma en el cliente.
+  //  - Prefetch / RSC: sólo se saltean si la sesión todavía no venció. Un token
+  //    vencido se valida igual (y redirige) para no servir un cascarón vacío.
+  // Las APIs conservan siempre la validación remota.
+  if (!pathname.startsWith("/api/")) {
+    const esPrefetch = request.headers.get("next-router-prefetch") === "1";
+    const esDocumento =
+      (request.headers.get("sec-fetch-dest") ?? "document") !== "empty";
+    const margen = sesionConMargen(request);
+    const vigente = sesionVigente(request);
+
+    if (margen || (vigente && (esPrefetch || !esDocumento))) {
+      return NextResponse.next();
+    }
+  }
+
+  // La cookie puede ser falsa o estar por vencer: se valida contra Supabase.
   const { autenticado, respuesta, demoro } = await validarSesion(request);
 
   // Supabase Auth quedó lento: no habilitamos una sesión no verificada.

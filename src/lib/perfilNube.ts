@@ -1,6 +1,11 @@
 import type { Settings } from "@/lib/constants";
 import { escribirSettings, leerSettings } from "@/lib/settingsLocal";
 import { getSupabaseClient, getSupabaseSession } from "@/lib/supabase/client";
+import {
+  huellaPerfil,
+  marcarPerfilSubido,
+  perfilYaSubido,
+} from "./perfilHuella.ts";
 
 /**
  * Sincronización del perfil (foto y datos personales) con Supabase.
@@ -47,6 +52,19 @@ export async function subirPerfilNube(settings?: Settings): Promise<void> {
   const actualizadoEn =
     local.perfilActualizadoEn || new Date().toISOString();
 
+  // F2: si este dispositivo ya subió exactamente este contenido, no repetimos
+  // el POST en cada apertura de la app.
+  const huella = huellaPerfil({
+    nombre: local.perfilNombre || null,
+    negocioNombre: local.negocioNombre || null,
+    email: local.perfilEmail || null,
+    direccion: local.perfilDireccion || null,
+    foto: local.perfilFoto || null,
+    telefonoNegocio: local.negocioTelefono || null,
+    telefonoPersonal: local.perfilTelefono || null,
+  });
+  if (perfilYaSubido(uid, huella)) return;
+
   const { error } = await cliente.from("profiles").upsert(
     {
       id: uid,
@@ -63,9 +81,17 @@ export async function subirPerfilNube(settings?: Settings): Promise<void> {
   );
 
   if (error) {
+    // Si el esquema no tiene las columnas extendidas, marcar igual: el error
+    // es permanente y reintentarlo en cada carga sólo suma POST y logs.
+    if (/column|does not exist|PGRST204|42703/i.test(error.message)) {
+      marcarPerfilSubido(uid, huella);
+    }
     // Si el SQL del perfil extendido no se corrió, no rompemos la app local.
     console.warn("[perfil] no se pudo sincronizar:", error.message);
+    return;
   }
+
+  marcarPerfilSubido(uid, huella);
 }
 
 export async function descargarPerfilNube(): Promise<PerfilNubeRow | null> {

@@ -6,11 +6,16 @@ import { ShieldCheck } from "lucide-react";
 
 import { LogoGadu } from "@/components/layout/logo-gadu";
 import { rutaDeIngreso } from "@/lib/authRoutes";
+import { redirigirUnaVez } from "@/lib/redireccion";
 import {
   getSupabaseClient,
   getSupabaseUserConTiempo,
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
+import {
+  olvidarUsuarioSesion,
+  usuarioSesionDedupe,
+} from "@/lib/usuarioSesion";
 
 type Estado = "revisando" | "adentro" | "afuera";
 
@@ -37,13 +42,17 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     const mandarAlLogin = () => {
       if (typeof window === "undefined") return;
       if (window.location.pathname.startsWith("/login")) return;
-      window.location.replace(
+      redirigirUnaVez(
         rutaDeIngreso(window.location.pathname, window.location.search),
       );
     };
 
     (async () => {
-      const usuario = await getSupabaseUserConTiempo(15000);
+      // Dedupe: un solo `getUser()` por ventana corta, aunque el componente
+      // se vuelva a montar (StrictMode, navegación rápida).
+      const usuario = await usuarioSesionDedupe(getSupabaseUserConTiempo, {
+        timeoutMs: 15000,
+      });
       if (cancelado) return;
 
       if (usuario) {
@@ -59,6 +68,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     const suscripcion = cliente?.auth.onAuthStateChange((evento, sesion) => {
       if (cancelado) return;
       if (evento === "SIGNED_OUT") {
+        olvidarUsuarioSesion();
         setEstado("afuera");
         mandarAlLogin();
         return;
