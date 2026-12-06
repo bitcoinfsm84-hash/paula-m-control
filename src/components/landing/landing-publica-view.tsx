@@ -12,8 +12,8 @@ import {
 } from "lucide-react";
 
 import { CarruselLanding } from "@/components/landing/carrusel-landing";
-import { ConsultaWhatsApp } from "@/components/landing/consulta-whatsapp";
 import { LandingNav } from "@/components/landing/landing-nav";
+import { WhatsappFlotante } from "@/components/landing/whatsapp-flotante";
 import { Badge } from "@/components/ui/badge";
 import {
   descripcionLanding,
@@ -22,6 +22,7 @@ import {
   resumenHorarios,
   urlFacebook,
   urlInstagram,
+  urlMapaEmbedLanding,
   urlMapaLanding,
   type LandingPublica,
   type ProductoLanding,
@@ -707,7 +708,7 @@ function GaleriaLanding({ landing }: { landing: LandingPublica }) {
                 src={item.imagenUrl}
                 alt={item.titulo || "Foto del comercio"}
                 loading="lazy"
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover object-top"
               />
             </div>
             {item.titulo || item.descripcion ? (
@@ -938,6 +939,103 @@ function Vidriera({
 /* Secciones compartidas                                                      */
 /* -------------------------------------------------------------------------- */
 
+function BienvenidaLanding({ landing }: { landing: LandingPublica }) {
+  return (
+    <div className="border-b border-line bg-accent-soft/25 px-5 py-5 sm:px-6">
+      <div className="mx-auto w-full max-w-content">
+        <p className="eyebrow">Bienvenido</p>
+        <p className="mt-1 break-words font-display text-xl font-semibold text-ink sm:text-2xl">
+          ¡Hola! Bienvenido a {landing.nombreNegocio}.
+        </p>
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-2">
+          Recorré la propuesta, conocé los servicios y el catálogo, y escribinos
+          cuando quieras.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function MapaNegocio({ landing }: { landing: LandingPublica }) {
+  const embed = urlMapaEmbedLanding(landing.direccion, landing.mapaUrl);
+  const href = urlMapaLanding(landing.direccion, landing.mapaUrl);
+
+  if (!embed || !href) {
+    return (
+      <p className="mt-4 rounded-lg border border-line bg-surface px-4 py-3 text-sm text-ink-2">
+        Todavía no cargamos una ubicación. Consultanos por WhatsApp y te
+        indicamos cómo llegar.
+      </p>
+    );
+  }
+
+  return (
+    <div className="mt-5 overflow-hidden rounded-lg border border-line bg-surface">
+      <div className="relative h-48 w-full sm:h-60">
+        <iframe
+          title={`Ubicación de ${landing.nombreNegocio} en Google Maps`}
+          src={embed}
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          allowFullScreen
+          className="absolute inset-0 h-full w-full border-0"
+        />
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Abrir la ubicación de ${landing.nombreNegocio} en Google Maps`}
+          className="focus-ring absolute inset-0 z-10 block"
+        >
+          <span className="sr-only">Abrir en Google Maps</span>
+        </a>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface px-3 py-2">
+        <span className="text-xs font-medium text-ink-3">
+          Tocá el mapa para abrirlo en Google Maps
+        </span>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="focus-ring text-xs font-semibold text-accent underline-offset-4 hover:underline"
+        >
+          Ver en Google Maps
+        </a>
+      </div>
+    </div>
+  );
+}
+
+function PreguntasFrecuentes({ landing }: { landing: LandingPublica }) {
+  const preguntas = landing.preguntasFrecuentes ?? [];
+  if (preguntas.length === 0) return null;
+
+  return (
+    <div className="mt-8">
+      <p className="eyebrow">Antes de escribir</p>
+      <h2 className="mt-1 font-display text-xl text-ink sm:text-2xl">
+        Preguntas frecuentes
+      </h2>
+      <div className="mt-4 space-y-2">
+        {preguntas.map((item, indice) => (
+          <details
+            key={`${item.pregunta}-${indice}`}
+            className="rounded-lg border border-line bg-surface px-4 py-3"
+          >
+            <summary className="cursor-pointer break-words text-sm font-semibold text-ink marker:text-accent">
+              {item.pregunta}
+            </summary>
+            <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-ink-2">
+              {item.respuesta}
+            </p>
+          </details>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function QuienesSomos({
   landing,
   ctx,
@@ -951,7 +1049,7 @@ function QuienesSomos({
     <section
       id="quienes-somos"
       aria-labelledby="quienes-somos-titulo"
-      className="scroll-mt-20 border-y border-line bg-surface px-5 py-10 sm:px-6 sm:py-12"
+      className="landing-glass landing-glass--surface scroll-mt-20 overflow-hidden rounded-2xl px-5 py-10 sm:px-6 sm:py-12"
     >
       <div className="mx-auto w-full max-w-content">
         <p className="eyebrow">Quiénes somos</p>
@@ -1004,7 +1102,7 @@ function Servicios({
     <section
       id="servicios"
       aria-labelledby="servicios-titulo"
-      className="scroll-mt-20 border-y border-line bg-surface-2 px-5 py-10 sm:px-6 sm:py-12"
+      className="landing-glass landing-glass--surface-2 scroll-mt-20 overflow-hidden rounded-2xl px-5 py-10 sm:px-6 sm:py-12"
     >
       <div className="mx-auto w-full max-w-content">
         <p className="eyebrow">Servicios y catálogo</p>
@@ -1023,6 +1121,7 @@ function Servicios({
           titulo="Una muestra de la tienda"
         />
         <ComoComprar landing={landing} />
+        <PreguntasFrecuentes landing={landing} />
       </div>
     </section>
   );
@@ -1041,7 +1140,7 @@ function Contacto({
     <section
       id="contacto"
       aria-labelledby="contacto-titulo"
-      className="scroll-mt-20 bg-accent-soft/30 px-5 py-10 sm:px-6 sm:py-12"
+      className="landing-glass landing-glass--accent scroll-mt-20 overflow-hidden rounded-2xl px-5 py-10 sm:px-6 sm:py-12"
     >
       <div className="mx-auto w-full max-w-content">
         <p className="eyebrow">Contacto</p>
@@ -1056,14 +1155,7 @@ function Contacto({
           WhatsApp.
         </p>
         <InfoNegocio landing={landing} ctx={ctx} preview={preview} />
-        {landing.mostrarConsulta ? (
-          <ConsultaWhatsApp
-            telefono={landing.whatsapp || landing.telefono}
-            nombreNegocio={landing.nombreNegocio}
-            tiposConsulta={landing.tiposConsulta ?? []}
-            preview={preview}
-          />
-        ) : null}
+        <MapaNegocio landing={landing} />
         <div className="mt-6 flex justify-center">
           <a
             href="#inicio"
@@ -1085,7 +1177,7 @@ function FooterLanding({
   preview: boolean;
 }) {
   return (
-    <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-4 text-xs text-ink-3 sm:px-6">
+    <footer className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-4 text-xs text-ink-3 sm:px-6">
       <span className="min-w-0 break-words">
         © {new Date().getFullYear()} {landing.nombreNegocio}
       </span>
@@ -1178,20 +1270,63 @@ export function LandingPublicaView({
       data-diseno={diseno as DisenoLanding}
       data-modo={modoFinal}
       className={cn(
-        "scroll-smooth [overflow-x:clip] bg-paper text-ink shadow-paper",
+        "relative isolate scroll-smooth [overflow-x:clip] bg-paper pb-16 text-ink shadow-paper",
         className,
       )}
     >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+      >
+        <div
+          className="absolute inset-0 opacity-[0.055]"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, rgb(var(--line)) 1px, transparent 1px), linear-gradient(to bottom, rgb(var(--line)) 1px, transparent 1px)",
+            backgroundSize: "28px 28px",
+          }}
+        />
+        <svg
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full text-ink opacity-[0.035] mix-blend-multiply"
+        >
+          <filter id="landing-paper-grain">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.8"
+              numOctaves="2"
+              stitchTiles="stitch"
+            />
+          </filter>
+          <rect
+            width="100%"
+            height="100%"
+            fill="currentColor"
+            filter="url(#landing-paper-grain)"
+          />
+        </svg>
+      </div>
+
       <LandingNav landing={landing} />
-      <div className="h-1 w-full bg-accent" />
-      <main>
-        <section id="inicio" className="scroll-mt-20 bg-paper">
+      <div className="relative z-10 h-1 w-full bg-accent" />
+      <main className="relative z-10 mx-auto w-full max-w-content space-y-4 px-3 py-4 sm:space-y-5 sm:px-5 sm:py-6">
+        <section
+          id="inicio"
+          className="landing-glass landing-glass--paper scroll-mt-20 overflow-hidden rounded-2xl"
+        >
+          <BienvenidaLanding landing={landing} />
           {hero}
         </section>
         <QuienesSomos landing={landing} ctx={ctx} preview={preview} />
         <Servicios landing={landing} preview={preview} />
         <Contacto landing={landing} ctx={ctx} preview={preview} />
       </main>
+      {!preview ? (
+        <WhatsappFlotante
+          telefono={landing.whatsapp || landing.telefono}
+          nombreNegocio={landing.nombreNegocio}
+        />
+      ) : null}
       <FooterLanding landing={landing} preview={preview} />
     </div>
   );

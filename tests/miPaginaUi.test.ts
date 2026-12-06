@@ -32,8 +32,11 @@ test("/mi-pagina permite reseñas opcionales y protege el logo heredado", () => 
   assert.match(fuente, /config\.comentarios\.map/);
   assert.match(fuente, /Mostrar carrusel de fotos/);
   assert.match(fuente, /LANDING_MAX_GALERIA/);
-  assert.match(fuente, /Mostrar formulario de consulta/);
-  assert.match(fuente, /tiposConsulta/);
+  assert.match(fuente, /Botón flotante de WhatsApp/);
+  assert.match(fuente, /Preguntas frecuentes/);
+  assert.match(fuente, /LANDING_MAX_FAQ/);
+  assert.match(fuente, /La portada está cargada desde el dispositivo/);
+  assert.match(fuente, /object-top/);
   assert.match(fuente, /sugerencias-direccion/);
   assert.match(fuente, /Av\. Siempreviva 742/);
   assert.match(fuente, /Logo del negocio/);
@@ -43,15 +46,18 @@ test("/mi-pagina permite reseñas opcionales y protege el logo heredado", () => 
   assert.doesNotMatch(fuente, /cambiar\("logoUrl"/);
 });
 
-test("el formulario de consulta pide teléfono validado y tipos de ayuda", () => {
+test("el botón flotante reemplaza al formulario inferior y usa saludo", () => {
   const fuente = leer("src/components/landing/consulta-whatsapp.tsx");
+  const flotante = leer("src/components/landing/whatsapp-flotante.tsx");
   const editor = leer("src/app/mi-pagina/page.tsx");
   const horarios = leer("src/lib/landing.ts");
 
   assert.match(fuente, /telefonoValido/);
   assert.match(fuente, /consulta-telefono/);
   assert.match(fuente, /telefonoCliente/);
-  assert.match(editor, /Presupuesto, Turno, Envío a domicilio/);
+  assert.match(flotante, /¡Hola, \$\{comercio\}!/);
+  assert.match(flotante, /seccion/);
+  assert.match(flotante, /Copiar consulta/);
   assert.match(editor, /EXTRAS_HORARIO/);
   assert.match(horarios, /Mañana y tarde/);
   assert.match(editor, /HORAS_HORARIO/);
@@ -65,9 +71,22 @@ test("la landing pública corta a 6, tiene carruseles y no muestra QR", () => {
   assert.match(fuente, /landing\.productos\.slice\(0, 6\)/);
   assert.match(fuente, /<CarruselLanding/);
   assert.match(fuente, /<GaleriaLanding/);
-  assert.match(fuente, /<ConsultaWhatsApp/);
+  assert.match(fuente, /<WhatsappFlotante/);
+  assert.match(fuente, /<BienvenidaLanding/);
+  assert.match(fuente, /<MapaNegocio/);
+  assert.match(fuente, /<PreguntasFrecuentes/);
+  assert.doesNotMatch(fuente, /<ConsultaWhatsApp/);
   assert.match(fuente, /if \(!landing\.mostrarResenas\) return null/);
   assert.match(fuente, /if \(!google && comentarios\.length === 0\) return null/);
   assert.match(fuente, /<ResenasLanding/);
   assert.doesNotMatch(fuente, /QrBloque|mostrarQr/);
+
+  const qr = leer("src/components/landing/codigo-qr.tsx");
+  assert.match(qr, /AbortSignal\.timeout/);
+  assert.doesNotMatch(qr, /window\.open/);
+  assert.doesNotMatch(qr, /Abrir imagen del QR/);
+
+  const config = leer("next.config.mjs");
+  assert.match(config, /frame-src[^;]*google\.com/);
+  assert.match(config, /api\.qrserver\.com/);
 });

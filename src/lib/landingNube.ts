@@ -2,6 +2,7 @@ import {
   LANDING_VACIA,
   normalizarDestacados,
   normalizarLandingConfig,
+  normalizarPreguntasFrecuentes,
   type LandingConfig,
   type LandingPublica,
   type ProductoLanding,
@@ -155,6 +156,9 @@ function configDesdeJson(valor: unknown): LandingConfig {
     tiposConsulta: Array.isArray(fila.tipos_consulta)
       ? fila.tipos_consulta
       : [],
+    preguntasFrecuentes: normalizarPreguntasFrecuentes(
+      fila.preguntas_frecuentes,
+    ),
   });
 }
 
@@ -254,6 +258,7 @@ export async function guardarMiLanding(
     galeria: limpia.galeria,
     mostrar_consulta: limpia.mostrarConsulta,
     tipos_consulta: limpia.tiposConsulta,
+    preguntas_frecuentes: limpia.preguntasFrecuentes,
     publicar,
   };
 

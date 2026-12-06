@@ -42,8 +42,8 @@ import {
   HORAS_HORARIO,
   LANDING_MAX_COMENTARIOS,
   LANDING_MAX_DESTACADOS,
+  LANDING_MAX_FAQ,
   LANDING_MAX_GALERIA,
-  LANDING_MAX_TIPOS_CONSULTA,
   LANDING_VACIA,
   agregarHorario,
   agregarEstadoHorario,
@@ -55,6 +55,7 @@ import {
   type GaleriaLandingItem,
   type LandingConfig,
   type LandingPublica,
+  type PreguntaFrecuenteLanding,
   type ProductoLanding,
 } from "@/lib/landing";
 import {
@@ -161,7 +162,6 @@ export default function MiPaginaPage() {
   const [subiendoGaleria, setSubiendoGaleria] = useState<number | null>(null);
   const [busquedaDestacados, setBusquedaDestacados] = useState("");
   const [visiblesDestacados, setVisiblesDestacados] = useState(40);
-  const [tiposTexto, setTiposTexto] = useState("");
   const [sugerenciasDireccion, setSugerenciasDireccion] = useState<string[]>([]);
   const [buscandoDireccion, setBuscandoDireccion] = useState(false);
   const [mensajeDireccion, setMensajeDireccion] = useState("");
@@ -201,7 +201,6 @@ export default function MiPaginaPage() {
         logoUrl: resultado.logoUrl || resultado.config?.logoUrl || negocio.logoUrl || "",
         whatsapp: resultado.config?.whatsapp || telefono || "",
       });
-      setTiposTexto((resultado.config?.tiposConsulta ?? []).join(", "));
     })();
 
     return () => {
@@ -348,6 +347,41 @@ export default function MiPaginaPage() {
       galeria: actual.galeria.filter((_, i) => i !== indice),
     }));
     if (anterior) void eliminarImagenLandingAnterior(anterior, negocio.id);
+  };
+
+  const cambiarFaq = (
+    indice: number,
+    parcial: Partial<PreguntaFrecuenteLanding>,
+  ) => {
+    setConfig((actual) => ({
+      ...actual,
+      preguntasFrecuentes: actual.preguntasFrecuentes.map((item, i) =>
+        i === indice ? { ...item, ...parcial } : item,
+      ),
+    }));
+  };
+
+  const agregarFaq = () => {
+    setConfig((actual) =>
+      actual.preguntasFrecuentes.length >= LANDING_MAX_FAQ
+        ? actual
+        : {
+            ...actual,
+            preguntasFrecuentes: [
+              ...actual.preguntasFrecuentes,
+              { pregunta: "", respuesta: "" },
+            ],
+          },
+    );
+  };
+
+  const quitarFaq = (indice: number) => {
+    setConfig((actual) => ({
+      ...actual,
+      preguntasFrecuentes: actual.preguntasFrecuentes.filter(
+        (_, i) => i !== indice,
+      ),
+    }));
   };
 
   const subirGaleria = async (
@@ -818,12 +852,27 @@ export default function MiPaginaPage() {
                     <Input
                       id="landing-portada"
                       aria-label="URL de la portada"
-                      value={config.portadaUrl}
+                      value={
+                        config.portadaUrl.startsWith("data:image/")
+                          ? ""
+                          : config.portadaUrl
+                      }
                       onChange={(e) => cambiar("portadaUrl", e.target.value)}
-                      placeholder="O pegá una URL: https://…"
+                      placeholder={
+                        config.portadaUrl.startsWith("data:image/")
+                          ? "Imagen cargada desde el dispositivo"
+                          : "O pegá una URL: https://…"
+                      }
                       inputMode="url"
                       autoComplete="off"
                     />
+
+                    {config.portadaUrl.startsWith("data:image/") ? (
+                      <p className="text-xs text-ink-3">
+                        La portada está cargada desde el dispositivo. Se ve en
+                        la vista previa y se guarda al publicar.
+                      </p>
+                    ) : null}
 
                     {errorPortada ? (
                       <p role="alert" className="text-sm font-medium text-danger">
@@ -1243,7 +1292,7 @@ export default function MiPaginaPage() {
                 <Field
                   label="Dirección"
                   htmlFor="landing-direccion"
-                  hint="Ej: Av. Siempreviva 742. Escribí y elegí una sugerencia o completala a mano."
+                  hint="Ej: Av. Siempreviva 742. Escribí y elegí una sugerencia o completala a mano. Con la dirección o el link de Maps mostramos un mapa integrado en tu página; al tocarlo se abre Google Maps."
                 >
                   <div className="relative">
                     <Input
@@ -1349,7 +1398,7 @@ export default function MiPaginaPage() {
                 <Field
                   label="Link del mapa (opcional)"
                   htmlFor="landing-mapa"
-                  hint="Link directo de Google Maps para la ubicación. No es el enlace de reseñas de Google; si lo dejás vacío, usamos la dirección."
+                  hint="Pegá el link directo de Google Maps. Si lo dejás vacío, usamos la dirección para el mapa integrado y para abrir Google Maps. No es el enlace de reseñas."
                 >
                   <Input
                     id="landing-mapa"
@@ -1584,7 +1633,7 @@ export default function MiPaginaPage() {
                                   <img
                                     src={item.imagenUrl}
                                     alt=""
-                                    className="h-full w-full object-cover"
+                                    className="h-full w-full object-cover object-top"
                                   />
                                 </div>
                               ) : null}
@@ -1636,48 +1685,88 @@ export default function MiPaginaPage() {
                 </div>
 
                 <div className="space-y-3 rounded-md border border-line bg-surface-2/30 p-3">
-                  <label className="flex items-start gap-2 text-sm text-ink-2">
-                    <input
-                      type="checkbox"
-                      checked={config.mostrarConsulta}
-                      onChange={(e) =>
-                        cambiar("mostrarConsulta", e.target.checked)
-                      }
-                      className="mt-0.5 h-4 w-4 accent-accent"
-                    />
-                    <span>
-                      <strong className="block text-ink">
-                        Mostrar formulario de consulta
-                      </strong>
-                      La visitante completa nombre, zona y detalle; se envía por
-                      WhatsApp sin guardar datos en la página.
-                    </span>
-                  </label>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-ink">
+                        Preguntas frecuentes
+                      </p>
+                      <p className="mt-0.5 text-xs text-ink-2">
+                        Opcional. Se muestran en Servicios y catálogo.
+                      </p>
+                    </div>
+                    <Badge tone="neutral">{config.preguntasFrecuentes.length}/{LANDING_MAX_FAQ}</Badge>
+                  </div>
 
-                  {config.mostrarConsulta ? (
-                    <Field
-                      label="Tipos de consulta"
-                      htmlFor="landing-tipos-consulta"
-                      hint={`Opcional, separados por coma. Máximo ${LANDING_MAX_TIPOS_CONSULTA}. Ej.: Presupuesto, Turno, Envío a domicilio, Consulta general.`}
-                    >
-                      <Input
-                        id="landing-tipos-consulta"
-                        value={tiposTexto}
-                        onChange={(e) => {
-                          setTiposTexto(e.target.value);
-                          cambiar(
-                            "tiposConsulta",
-                            e.target.value
-                              .split(",")
-                              .map((tipo) => tipo.trim())
-                              .filter(Boolean),
-                          );
-                        }}
-                        placeholder="Ej.: Presupuesto, Producto, Servicio"
-                        maxLength={400}
-                      />
-                    </Field>
+                  {config.preguntasFrecuentes.length === 0 ? (
+                    <p className="text-xs text-ink-3">
+                      Todavía no cargaste preguntas. Si no agregás ninguna, el
+                      bloque no aparece en la página.
+                    </p>
                   ) : null}
+
+                  {config.preguntasFrecuentes.map((item, indice) => (
+                    <div
+                      key={`faq-${indice}`}
+                      className="space-y-2 rounded-md border border-line bg-surface p-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">
+                          Pregunta {indice + 1}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => quitarFaq(indice)}
+                          iconLeft={<Trash2 className="h-3.5 w-3.5" />}
+                        >
+                          Quitar
+                        </Button>
+                      </div>
+                      <Input
+                        value={item.pregunta}
+                        onChange={(e) =>
+                          cambiarFaq(indice, { pregunta: e.target.value })
+                        }
+                        placeholder="Ej.: ¿Hacen envíos a domicilio?"
+                        maxLength={160}
+                        aria-label={`Pregunta frecuente ${indice + 1}`}
+                      />
+                      <Textarea
+                        value={item.respuesta}
+                        onChange={(e) =>
+                          cambiarFaq(indice, { respuesta: e.target.value })
+                        }
+                        placeholder="Respondé de forma breve y clara."
+                        maxLength={600}
+                        aria-label={`Respuesta de la pregunta ${indice + 1}`}
+                      />
+                    </div>
+                  ))}
+
+                  {config.preguntasFrecuentes.length < LANDING_MAX_FAQ ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={agregarFaq}
+                      iconLeft={<Plus className="h-4 w-4" />}
+                    >
+                      Agregar pregunta
+                    </Button>
+                  ) : null}
+                </div>
+
+                <div className="space-y-2 rounded-md border border-line bg-surface-2/30 p-3">
+                  <p className="text-sm font-semibold text-ink">
+                    Botón flotante de WhatsApp
+                  </p>
+                  <p className="text-xs leading-relaxed text-ink-2">
+                    Tu página muestra un botón fijo de WhatsApp con un saludo
+                    para el negocio. Si todavía no cargaste un número, el botón
+                    ofrece copiar la consulta sin romper la página. No hay
+                    formulario inferior.
+                  </p>
                 </div>
 
                 <div className="space-y-2">

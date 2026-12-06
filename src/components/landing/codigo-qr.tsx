@@ -25,16 +25,25 @@ export function CodigoQr({ url, nombreArchivo = "qr-landing", size = 168 }: Codi
   const [descargando, setDescargando] = useState(false);
   const [error, setError] = useState("");
   const [imagenError, setImagenError] = useState(false);
+  const [intentos, setIntentos] = useState(0);
 
-  const fuente = `https://api.qrserver.com/v1/create-qr-code/?size=1024x1024&margin=16&data=${encodeURIComponent(
+  const fuente = `https://api.qrserver.com/v1/create-qr-code/?size=1024x1024&margin=16&v=${intentos}&data=${encodeURIComponent(
     url,
   )}`;
+
+  const reintentar = () => {
+    setImagenError(false);
+    setError("");
+    setIntentos((actual) => actual + 1);
+  };
 
   const descargar = async () => {
     setDescargando(true);
     setError("");
     try {
-      const respuesta = await fetch(fuente);
+      const respuesta = await fetch(fuente, {
+        signal: AbortSignal.timeout(8_000),
+      });
       if (!respuesta.ok) throw new Error("No pudimos generar el QR.");
       const blob = await respuesta.blob();
       const objectUrl = URL.createObjectURL(blob);
@@ -46,9 +55,9 @@ export function CodigoQr({ url, nombreArchivo = "qr-landing", size = 168 }: Codi
       document.body.removeChild(enlace);
       URL.revokeObjectURL(objectUrl);
     } catch {
-      // Fallback: abrir la imagen para guardarla a mano.
-      window.open(fuente, "_blank", "noopener,noreferrer");
-      setError("Si no se descargó, guardá la imagen que se abrió en otra pestaña.");
+      setError(
+        "No pudimos descargar el QR. Revisá tu conexión y volvé a intentar.",
+      );
     } finally {
       setDescargando(false);
     }
@@ -71,14 +80,14 @@ export function CodigoQr({ url, nombreArchivo = "qr-landing", size = 168 }: Codi
           <p className="text-xs text-ink-2">
             No pudimos cargar el QR.
           </p>
-          <a
-            href={fuente}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs font-semibold text-accent underline-offset-4 hover:underline"
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={reintentar}
           >
-            Abrir imagen del QR
-          </a>
+            Reintentar
+          </Button>
         </div>
       ) : (
         <img
@@ -93,14 +102,10 @@ export function CodigoQr({ url, nombreArchivo = "qr-landing", size = 168 }: Codi
       )}
 
       {imagenError ? (
-        <a
-          href={fuente}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-xs font-medium text-ink-3 underline-offset-4 hover:underline"
-        >
-          También podés abrirlo en otra pestaña
-        </a>
+        <p className="text-xs text-ink-3">
+          El QR se genera con un servicio externo. Si no carga, podés reintentar
+          sin salir de esta pantalla.
+        </p>
       ) : null}
 
       <Button

@@ -31,6 +31,12 @@ export interface GaleriaLandingItem {
   imagenUrl: string;
 }
 
+/** Pregunta frecuente opcional de la landing. */
+export interface PreguntaFrecuenteLanding {
+  pregunta: string;
+  respuesta: string;
+}
+
 export interface LandingConfig {
   /** Tema visual de la landing (id de paleta). */
   tema: string;
@@ -74,6 +80,8 @@ export interface LandingConfig {
   mostrarConsulta: boolean;
   /** Tipos de consulta opcionales del formulario. */
   tiposConsulta: string[];
+  /** Preguntas frecuentes opcionales (máximo 6). */
+  preguntasFrecuentes: PreguntaFrecuenteLanding[];
 }
 
 export interface ProductoLanding {
@@ -105,6 +113,7 @@ export const LANDING_MAX_DESTACADOS = 6;
 export const LANDING_MAX_COMENTARIOS = 3;
 export const LANDING_MAX_GALERIA = 6;
 export const LANDING_MAX_TIPOS_CONSULTA = 8;
+export const LANDING_MAX_FAQ = 6;
 
 export const LANDING_VACIA: LandingConfig = {
   tema: "libreta",
@@ -128,6 +137,7 @@ export const LANDING_VACIA: LandingConfig = {
   galeria: [],
   mostrarConsulta: false,
   tiposConsulta: [],
+  preguntasFrecuentes: [],
 };
 
 /** Texto de presentación por defecto cuando el comercio no cargó uno. */
@@ -277,6 +287,28 @@ export function normalizarTiposConsulta(valor: unknown): string[] {
   return salida;
 }
 
+/** Preguntas frecuentes editables; sin duplicados y con tope. */
+export function normalizarPreguntasFrecuentes(
+  valor: unknown,
+): PreguntaFrecuenteLanding[] {
+  if (!Array.isArray(valor)) return [];
+  const salida: PreguntaFrecuenteLanding[] = [];
+  const vistos = new Set<string>();
+  for (const item of valor) {
+    if (!item || typeof item !== "object") continue;
+    const fila = item as Record<string, unknown>;
+    const pregunta = textoSeguro(fila.pregunta, 160);
+    const respuesta = textoSeguro(fila.respuesta, 600);
+    if (!pregunta || !respuesta) continue;
+    const clave = pregunta.toLowerCase();
+    if (vistos.has(clave)) continue;
+    vistos.add(clave);
+    salida.push({ pregunta, respuesta });
+    if (salida.length >= LANDING_MAX_FAQ) break;
+  }
+  return salida;
+}
+
 /** Sanitiza la configuración que llega de un formulario antes de guardarla. */
 export function normalizarLandingConfig(
   valor: Partial<LandingConfig> | null | undefined,
@@ -303,6 +335,9 @@ export function normalizarLandingConfig(
     galeria: normalizarGaleria(valor?.galeria),
     mostrarConsulta: valor?.mostrarConsulta === true,
     tiposConsulta: normalizarTiposConsulta(valor?.tiposConsulta),
+    preguntasFrecuentes: normalizarPreguntasFrecuentes(
+      valor?.preguntasFrecuentes,
+    ),
   };
 }
 
@@ -372,6 +407,20 @@ export function urlMapaLanding(
   return texto
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(texto)}`
     : null;
+}
+
+/**
+ * URL de embed de Google Maps para el iframe de la landing.
+ * Usa la dirección si existe; si no, la búsqueda guardada en `mapaUrl`.
+ */
+export function urlMapaEmbedLanding(
+  direccion: string | null | undefined,
+  mapaUrl?: string | null,
+): string | null {
+  const texto = textoSeguro(direccion, 300);
+  const consulta = texto || urlSegura(mapaUrl);
+  if (!consulta) return null;
+  return `https://www.google.com/maps?q=${encodeURIComponent(consulta)}&output=embed`;
 }
 
 /** Link de WhatsApp del comercio para la landing. */

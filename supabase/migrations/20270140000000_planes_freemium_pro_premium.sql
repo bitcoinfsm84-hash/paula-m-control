@@ -72,7 +72,13 @@ alter table public.negocios
     add column if not exists landing_tipos_consulta jsonb not null default '[]'::jsonb;
 
 alter table public.negocios
+    add column if not exists landing_preguntas_frecuentes jsonb not null default '[]'::jsonb;
+
+alter table public.negocios
     add column if not exists landing_formas_pago text;
+
+alter table public.negocios
+    add column if not exists landing_envios text;
 
 comment on column public.planes.limite_productos is
     'Tope de productos activos del plan (30/100/1000).';
@@ -783,6 +789,7 @@ begin
             'direccion', v_fila.landing_direccion,
             'mapa_url', v_fila.landing_mapa_url,
             'formas_pago', v_fila.landing_formas_pago,
+            'envios', v_fila.landing_envios,
             'whatsapp', v_fila.landing_whatsapp,
             'instagram', v_fila.landing_instagram,
             'facebook', v_fila.landing_facebook,
@@ -802,7 +809,8 @@ begin
             'mostrar_galeria', coalesce(v_fila.landing_mostrar_galeria, false),
             'galeria', coalesce(v_fila.landing_galeria, '[]'::jsonb),
             'mostrar_consulta', coalesce(v_fila.landing_mostrar_consulta, false),
-            'tipos_consulta', coalesce(v_fila.landing_tipos_consulta, '[]'::jsonb)
+            'tipos_consulta', coalesce(v_fila.landing_tipos_consulta, '[]'::jsonb),
+            'preguntas_frecuentes', coalesce(v_fila.landing_preguntas_frecuentes, '[]'::jsonb)
         )
     );
 end;
@@ -828,6 +836,7 @@ declare
     v_comentarios jsonb;
     v_galeria jsonb;
     v_tipos jsonb;
+    v_faqs jsonb;
     v_publicada boolean;
     v_es_lifetime boolean;
 begin
@@ -934,6 +943,28 @@ begin
         else '[]'::jsonb
     end;
 
+    v_faqs := case
+        when jsonb_typeof(p_config->'preguntas_frecuentes') = 'array' then (
+            select coalesce(
+                       jsonb_agg(
+                           jsonb_build_object(
+                               'pregunta', left(btrim(coalesce(value->>'pregunta', '')), 160),
+                               'respuesta', left(btrim(coalesce(value->>'respuesta', '')), 600)
+                           )
+                       ),
+                       '[]'::jsonb
+                   )
+              from (
+                  select value
+                    from jsonb_array_elements(p_config->'preguntas_frecuentes')
+                   where btrim(coalesce(value->>'pregunta', '')) <> ''
+                     and btrim(coalesce(value->>'respuesta', '')) <> ''
+                   limit 6
+              ) preguntas
+        )
+        else '[]'::jsonb
+    end;
+
     update public.negocios n
        set landing_tema = v_tema,
            landing_diseno = v_diseno,
@@ -943,6 +974,7 @@ begin
            landing_direccion = nullif(left(btrim(coalesce(p_config->>'direccion', '')), 300), ''),
            landing_mapa_url = nullif(left(btrim(coalesce(p_config->>'mapa_url', '')), 1000), ''),
            landing_formas_pago = nullif(left(btrim(coalesce(p_config->>'formas_pago', '')), 200), ''),
+           landing_envios = nullif(left(btrim(coalesce(p_config->>'envios', '')), 200), ''),
            landing_whatsapp = nullif(left(btrim(coalesce(p_config->>'whatsapp', '')), 40), ''),
            landing_instagram = nullif(left(btrim(coalesce(p_config->>'instagram', '')), 200), ''),
            landing_facebook = nullif(left(btrim(coalesce(p_config->>'facebook', '')), 200), ''),
@@ -954,6 +986,7 @@ begin
            landing_galeria = v_galeria,
            landing_mostrar_consulta = coalesce((p_config->>'mostrar_consulta')::boolean, false),
            landing_tipos_consulta = v_tipos,
+           landing_preguntas_frecuentes = v_faqs,
            landing_publicada = case
                                    when v_es_lifetime and v_publicar then true
                                    when v_publicar and coalesce(v_plan.libera_landing, false) then true
@@ -1056,6 +1089,7 @@ begin
             'direccion', v_fila.landing_direccion,
             'mapa_url', v_fila.landing_mapa_url,
             'formas_pago', v_fila.landing_formas_pago,
+            'envios', v_fila.landing_envios,
             'whatsapp', v_fila.landing_whatsapp,
             'instagram', v_fila.landing_instagram,
             'facebook', v_fila.landing_facebook,
@@ -1069,6 +1103,7 @@ begin
             'galeria', coalesce(v_fila.landing_galeria, '[]'::jsonb),
             'mostrar_consulta', coalesce(v_fila.landing_mostrar_consulta, false),
             'tipos_consulta', coalesce(v_fila.landing_tipos_consulta, '[]'::jsonb),
+            'preguntas_frecuentes', coalesce(v_fila.landing_preguntas_frecuentes, '[]'::jsonb),
             'productos', v_productos
         )
     );

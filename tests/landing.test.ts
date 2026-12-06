@@ -18,10 +18,12 @@ import {
   normalizarDestacados,
   normalizarGaleria,
   normalizarLandingConfig,
+  normalizarPreguntasFrecuentes,
   normalizarTiposConsulta,
   resumenHorarios,
   urlFacebook,
   urlInstagram,
+  urlMapaEmbedLanding,
   urlMapaLanding,
   urlSegura,
 } from "../src/lib/landing.ts";
@@ -135,6 +137,25 @@ test("la ubicación cae a Google Maps con la dirección si no hay link", () => {
     "https://maps.google.com/x",
   );
   assert.equal(urlMapaLanding(""), null);
+  assert.match(
+    urlMapaEmbedLanding("Av. Siempreviva 742") ?? "",
+    /google\.com\/maps\?q=Av\.%20Siempreviva%20742&output=embed/,
+  );
+});
+
+test("las preguntas frecuentes se recortan, deduplican y limitan", () => {
+  const faqs = normalizarPreguntasFrecuentes([
+    { pregunta: "¿Hacen envíos?", respuesta: "Sí, a toda la ciudad." },
+    { pregunta: "¿Hacen envíos?", respuesta: "Duplicada." },
+    { pregunta: "  ", respuesta: "Sin pregunta." },
+    ...Array.from({ length: 8 }, (_, i) => ({
+      pregunta: `Pregunta ${i}`,
+      respuesta: `Respuesta ${i}`,
+    })),
+  ]);
+  assert.equal(faqs.length, 6);
+  assert.equal(faqs[0]?.pregunta, "¿Hacen envíos?");
+  assert.equal(faqs[1]?.pregunta, "Pregunta 0");
 });
 
 test("convierte usuarios de Instagram y Facebook en URLs", () => {
