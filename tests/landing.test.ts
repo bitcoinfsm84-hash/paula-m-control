@@ -15,6 +15,13 @@ import {
   urlInstagram,
   urlSegura,
 } from "../src/lib/landing.ts";
+import {
+  cssVarsTemaLanding,
+  disenosPermitidos,
+  normalizarDisenoLanding,
+  normalizarTemaLanding,
+  temasPermitidos,
+} from "../src/lib/landingTemas.ts";
 
 /**
  * Contrato de la landing del comercio: saneamiento de datos del formulario,
@@ -111,4 +118,54 @@ test("los links de WhatsApp usan el teléfono y el mensaje limpio", () => {
   const textoProducto = decodeURIComponent(producto!.split("?text=")[1]);
   assert.doesNotMatch(textoProducto, /https?:\/\//);
   assert.equal(linkWhatsappLanding(null, "Boutique"), null);
+});
+
+test("cada plan limita sus temas y diseños de landing", () => {
+  assert.deepEqual(temasPermitidos(null), ["libreta"]);
+  assert.deepEqual(disenosPermitidos(null), ["clasico"]);
+
+  const pro = temasPermitidos({
+    temasLanding: ["libreta", "noir", "rose"],
+  });
+  assert.equal(pro.length, 3);
+  assert.deepEqual(
+    disenosPermitidos({ disenosLanding: ["clasico", "editorial"] }),
+    ["clasico", "editorial"],
+  );
+
+  const premium = temasPermitidos({
+    temasLanding: [
+      "libreta",
+      "noir",
+      "tinta",
+      "rose",
+      "bosque",
+      "pizarra",
+      "cobalto",
+      "lavanda",
+      "violeta",
+      "durazno",
+      "fucsia",
+      "turquesa",
+    ],
+  });
+  assert.equal(premium.length, 12);
+  assert.equal(
+    disenosPermitidos({
+      disenosLanding: ["clasico", "editorial", "minimal", "vidriera"],
+    }).length,
+    4,
+  );
+});
+
+test("normaliza tema y diseño y genera variables RGB para la landing", () => {
+  assert.equal(normalizarTemaLanding("noir"), "noir");
+  assert.equal(normalizarTemaLanding("inventado"), "libreta");
+  assert.equal(normalizarDisenoLanding("minimal"), "minimal");
+  assert.equal(normalizarDisenoLanding("inventado"), "clasico");
+
+  const vars = cssVarsTemaLanding("noir");
+  assert.match(vars["--paper"], /^\d+ \d+ \d+$/);
+  assert.match(vars["--accent"], /^\d+ \d+ \d+$/);
+  assert.equal(Object.keys(vars).length > 5, true);
 });

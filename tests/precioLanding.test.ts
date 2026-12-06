@@ -14,14 +14,18 @@ import {
 
 function plan(overrides: Partial<PlanComercial> = {}): PlanComercial {
   return {
-    id: "emprendedor",
-    nombre: "Emprendedor",
-    para: "Para arrancar sola",
+    id: "pro",
+    nombre: "Pro",
+    para: "Para crecer",
     precioArs: 25_650,
     precioUsdRef: 26,
     precioBaseUsd: 15,
     limiteEmpleados: 1,
     limiteRevendedores: 2,
+    limiteProductos: 100,
+    liberaLanding: true,
+    temasLanding: ["libreta", "noir", "rose"],
+    disenosLanding: ["clasico", "editorial"],
     periodos: [{ dias: 30, precioArs: 25_650 }],
     descuentos: { 30: 0 },
     ...overrides,
@@ -142,11 +146,13 @@ test("moneda inválida cae a ARS", () => {
 test("combinarPlanes propaga precioBaseUsd y no lo inventa si falta", () => {
   const conBase = combinarPlanes([
     {
-      nombre: "Emprendedor",
+      nombre: "Pro",
       precioArs: 25_650,
       precioBaseUsd: 15,
-      limiteEmpleados: 1,
+      limiteEmpleados: 2,
       limiteRevendedores: 2,
+      limiteProductos: 100,
+      liberaLanding: true,
       diasDuracion: 30,
     },
   ]);
@@ -154,10 +160,12 @@ test("combinarPlanes propaga precioBaseUsd y no lo inventa si falta", () => {
 
   const sinBase = combinarPlanes([
     {
-      nombre: "Emprendedor",
+      nombre: "Pro",
       precioArs: 25_650,
-      limiteEmpleados: 1,
+      limiteEmpleados: 2,
       limiteRevendedores: 2,
+      limiteProductos: 100,
+      liberaLanding: true,
       diasDuracion: 30,
     },
   ]);

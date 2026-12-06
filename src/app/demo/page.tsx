@@ -5,11 +5,11 @@ import { ArrowLeft, ArrowRight, ShieldCheck, Store } from "lucide-react";
 import { DemoPanel } from "@/components/demo/demo-panel";
 import { buttonVariants } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
-import { DIAS_PRUEBA, PLANES_COMERCIALES } from "@/lib/planesComerciales";
+import { PLANES_COMERCIALES } from "@/lib/planesComerciales";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
-  title: "Demo interactiva · Paula M Control",
+  title: "Demo interactiva · GADU Control",
   description:
     "Probá el catálogo vivo de Couture Boutique: buscá por ocasión, armá tu consulta y mirá el mensaje que recibe la boutique por WhatsApp. Demo de solo lectura, sin crear cuenta.",
   robots: { index: false, follow: false },
@@ -32,18 +32,19 @@ async function obtenerDemoPublicado() {
 }
 
 export default async function DemoPage() {
-  const planBase = PLANES_COMERCIALES[0];
+  const planFreemium = PLANES_COMERCIALES[0];
+  const planPro = PLANES_COMERCIALES[1];
   const demoPublicado = await obtenerDemoPublicado();
 
   return (
-    <div className="min-h-dvh bg-paper text-ink">
+    <div className="min-h-dvh bg-paper text-ink" data-neu="on">
       <header className="border-b border-line/70 bg-paper/90 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link href="/inicio" className="focus-ring inline-flex items-center gap-2 rounded-md">
             <span className="flex h-8 w-8 items-center justify-center rounded-md bg-ink font-display text-sm text-paper">
               P
             </span>
-            <span className="font-display text-lg">Paula M Control</span>
+            <span className="font-display text-lg">GADU Control</span>
           </Link>
           <div className="flex items-center gap-2">
             <Link
@@ -56,7 +57,7 @@ export default async function DemoPage() {
               href="/registro"
               className={cn(buttonVariants({ variant: "primary", size: "sm" }), "gap-2")}
             >
-              Probar {DIAS_PRUEBA} días
+              Empezar gratis
               <ArrowRight aria-hidden="true" className="h-4 w-4" />
             </Link>
           </div>
@@ -92,9 +93,11 @@ export default async function DemoPage() {
           <div className="max-w-2xl">
             <p className="font-display text-xl">¿Querés tu propia boutique?</p>
             <p className="mt-1 text-sm text-ink-2">
-              {DIAS_PRUEBA} días gratis, sin tarjeta y sin comisión por venta. Si
-              no activás un plan al vencer, la cuenta queda en modo lectura.
-              Después, desde {formatMoney(planBase.precioArs)}/mes.
+              Plan Freemium gratis: {planFreemium.limiteProductos} productos,{" "}
+              {planFreemium.limiteEmpleados} empleado y{" "}
+              {planFreemium.limiteRevendedores} revendedor. Sin tarjeta ni
+              comisión por venta. Después, Pro desde{" "}
+              {formatMoney(planPro.precioArs)}/mes.
             </p>
             <p className="mt-1 text-xs text-ink-2">
               <Link href="/inicio#precios" className="font-semibold text-accent underline underline-offset-4">
@@ -114,7 +117,7 @@ export default async function DemoPage() {
               href="/registro"
               className={cn(buttonVariants({ variant: "primary", size: "md" }), "gap-2")}
             >
-              Probar {DIAS_PRUEBA} días
+              Empezar gratis
               <ArrowRight aria-hidden="true" className="h-4 w-4" />
             </Link>
           </div>
@@ -122,7 +125,7 @@ export default async function DemoPage() {
       </div>
 
       <footer className="border-t border-line/70 py-6 text-center text-xs text-ink-3">
-        <p>Paula M Control · demo de solo lectura · datos ficticios</p>
+        <p>GADU Control · demo de solo lectura · datos ficticios</p>
       </footer>
     </div>
   );

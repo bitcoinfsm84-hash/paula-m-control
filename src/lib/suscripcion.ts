@@ -17,6 +17,8 @@ export type RolLimitado = "empleado" | "revendedor";
 
 export interface PlanSuscripcion {
   id: string;
+  /** `freemium` | `pro` | `premium` (si la base lo informa). */
+  codigo?: string;
   nombre: string;
   /** Importe en ARS (la RPC conserva el nombre histórico `precio_usd`). */
   precioUsd: number;
@@ -24,9 +26,18 @@ export interface PlanSuscripcion {
   precioBaseUsd?: number | null;
   limiteEmpleados: number;
   limiteRevendedores: number;
+  /** Tope de productos activos del plan. */
+  limiteProductos?: number;
+  /** Pro y Premium publican la landing. */
+  liberaLanding?: boolean;
+  /** Temas/diseños de landing permitidos por el plan. */
+  temasLanding?: string[];
+  disenosLanding?: string[];
   diasDuracion: number;
   /** `false` = plan pausado (no se ofrece). `undefined` = se asume activo. */
   activo?: boolean;
+  /** `true` = plan Freemium (sin costo, sin vencimiento). */
+  esGratis?: boolean;
 }
 
 export interface UsoSuscripcion {
@@ -50,6 +61,8 @@ export interface Suscripcion {
   limitesIlimitados?: boolean;
   /** Estado guardado en la base. */
   estado: EstadoSuscripcion;
+  /** `true` = plan Freemium: no vence ni se bloquea por saldo. */
+  esGratis?: boolean;
   /** Estado real (si la fecha ya pasó, `vencido`). */
   estadoEfectivo: EstadoSuscripcion;
   fechaInicio: string | null;
@@ -60,7 +73,7 @@ export interface Suscripcion {
   bloqueada: boolean;
   motivo: MotivoBloqueo;
   uso: UsoSuscripcion;
-  limites: { empleados: number; revendedores: number };
+  limites: { empleados: number; revendedores: number; productos?: number };
   /** ISO de cuándo se leyó de la nube (o del cache). */
   consultadoEn: string;
 }
@@ -148,8 +161,8 @@ export function estaVencida(
  * Calcula el estado real y el bloqueo a partir de los datos de la suscripción.
  *
  * Regla (igual que el SQL): una suscripción vencida bloquea; una `activa` con
- * saldo 0 también (hay que recargar). El **trial** no se bloquea por saldo:
- * los 15 días son gratuitos.
+ * saldo 0 también (hay que recargar). El **Plan Freemium** no se bloquea: no
+ * tiene vencimiento ni saldo; solo aplican sus topes.
  */
 export function evaluarSuscripcion(
   datos: {
@@ -157,6 +170,7 @@ export function evaluarSuscripcion(
     fechaVencimiento: string | null | undefined;
     saldoDisponible: number;
     esLifetime?: boolean;
+    esGratis?: boolean;
   },
   ahora: Date = new Date(),
 ): {
@@ -167,14 +181,20 @@ export function evaluarSuscripcion(
   motivo: MotivoBloqueo;
 } {
   const esLifetime = datos.esLifetime === true;
-  const vencida = esLifetime ? false : estaVencida(datos.fechaVencimiento, ahora);
-  const estadoEfectivo: EstadoSuscripcion = esLifetime
-    ? "activo"
-    : vencida
-      ? "vencido"
-      : datos.estado;
+  const esGratis = datos.esGratis === true;
+  const vencida =
+    esLifetime || esGratis
+      ? false
+      : estaVencida(datos.fechaVencimiento, ahora);
+  const estadoEfectivo: EstadoSuscripcion =
+    esLifetime || esGratis
+      ? "activo"
+      : vencida
+        ? "vencido"
+        : datos.estado;
   const sinSaldo =
     !esLifetime &&
+    !esGratis &&
     estadoEfectivo === "activo" &&
     Number(datos.saldoDisponible) <= TOLERANCIA_SALDO;
 
@@ -184,7 +204,9 @@ export function evaluarSuscripcion(
 
   return {
     estadoEfectivo,
-    diasRestantes: diasRestantesHasta(datos.fechaVencimiento, ahora),
+    diasRestantes: esGratis
+      ? 0
+      : diasRestantesHasta(datos.fechaVencimiento, ahora),
     vencida,
     bloqueada: motivo !== "ok",
     motivo,

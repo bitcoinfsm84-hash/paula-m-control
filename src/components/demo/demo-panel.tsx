@@ -90,7 +90,7 @@ export function DemoPanel({ demoPublicado }: DemoPanelProps) {
           href="/registro"
           className={cn(buttonVariants({ variant: "primary", size: "sm" }), "gap-2")}
         >
-          Probar 15 días
+          Empezar gratis
           <ArrowRight aria-hidden="true" className="h-4 w-4" />
         </a>
       </div>

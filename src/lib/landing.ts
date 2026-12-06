@@ -11,8 +11,16 @@
  */
 
 import { linkWhatsapp } from "./catalogo.ts";
+import {
+  normalizarDisenoLanding,
+  normalizarTemaLanding,
+} from "./landingTemas.ts";
 
 export interface LandingConfig {
+  /** Tema visual de la landing (id de paleta). */
+  tema: string;
+  /** Diseño/composición de la landing. */
+  diseno: string;
   /** URL de la imagen de portada. */
   portadaUrl: string;
   /** Texto de presentación del comercio. */
@@ -61,6 +69,8 @@ export interface LandingPublica extends LandingConfig {
 export const LANDING_MAX_DESTACADOS = 12;
 
 export const LANDING_VACIA: LandingConfig = {
+  tema: "libreta",
+  diseno: "clasico",
   portadaUrl: "",
   descripcion: "",
   horarios: "",
@@ -153,6 +163,8 @@ export function normalizarLandingConfig(
   valor: Partial<LandingConfig> | null | undefined,
 ): LandingConfig {
   return {
+    tema: normalizarTemaLanding(valor?.tema),
+    diseno: normalizarDisenoLanding(valor?.diseno),
     portadaUrl: urlSegura(valor?.portadaUrl),
     descripcion: textoSeguro(valor?.descripcion, 600),
     horarios: textoSeguro(valor?.horarios, 300),

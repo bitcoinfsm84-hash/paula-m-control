@@ -28,7 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
 import { cargarPlanesLanding, cargarVideosLanding } from "@/lib/landingCache";
-import { combinarPlanes, DIAS_PRUEBA } from "@/lib/planesComerciales";
+import { combinarPlanes } from "@/lib/planesComerciales";
 import { cn } from "@/lib/utils";
 
 /**
@@ -47,12 +47,12 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "GADU Control — PWA de ventas y cobros para boutiques",
   description:
-    "Catálogo vivo con ofertas relámpago, link de venta por WhatsApp, cuotas, comisiones, stock en consignación, devoluciones con reposición y cierre de caja con Bóveda. 15 días gratis.",
+    "Catálogo vivo con ofertas relámpago, link de venta por WhatsApp, cuotas, comisiones, stock en consignación, devoluciones con reposición y cierre de caja con Bóveda. Empezá gratis con el Plan Freemium.",
   alternates: { canonical: "/inicio" },
   openGraph: {
     title: "GADU Control — PWA de ventas y cobros para boutiques",
     description:
-      "Publicá, compartí, cobrá y cerrá caja desde el celular. Catálogo vivo, stock en consignación, devoluciones con reposición y Bóveda. 15 días gratis.",
+      "Publicá, compartí, cobrá y cerrá caja desde el celular. Catálogo vivo, stock en consignación, devoluciones con reposición y Bóveda. Empezá gratis con el Plan Freemium.",
     type: "website",
     siteName: "GADU Control",
     locale: "es_AR",
@@ -61,7 +61,7 @@ export const metadata: Metadata = {
     card: "summary",
     title: "GADU Control — PWA de ventas y cobros para boutiques",
     description:
-      "Catálogo vivo, link de venta por WhatsApp, cuotas, comisiones, stock en consignación y devoluciones. 15 días gratis.",
+      "Catálogo vivo, link de venta por WhatsApp, cuotas, comisiones, stock en consignación y devoluciones. Empezá gratis con el Plan Freemium.",
   },
 };
 
@@ -128,9 +128,6 @@ const CAPACIDADES_INCLUIDAS = [
   "Stock en consignación",
   "Devoluciones con reposición",
 ] as const;
-
-/** Duración de cada período de facturación del plan. */
-const DIAS_PERIODO = 30;
 
 interface FilaRol {
   capacidad: string;
@@ -241,12 +238,17 @@ const FAQ: ReadonlyArray<{ pregunta: string; respuesta: string }> = [
   {
     pregunta: "¿Cómo se paga?",
     respuesta:
-      "Por transferencia, con saldo prepago. No pedimos tarjeta ni débito automático. La prueba es de 15 días y después pagás mes a mes, sin permanencia.",
+      "El Plan Freemium es gratis y no pide tarjeta. Si pasás a Pro o Premium, pagás por transferencia con saldo prepago: no hay débito automático ni cobro con tarjeta dentro de la App.",
   },
   {
-    pregunta: "¿Qué pasa cuando terminan los 15 días?",
+    pregunta: "¿Qué incluye el Plan Freemium?",
     respuesta:
-      "La cuenta queda en modo lectura: podés ver tus clientes, ventas y catálogo, pero no registrar movimientos hasta activar un plan. No se borra nada.",
+      "30 productos, 1 empleado y 1 revendedor, sin vencimiento ni tarjeta. Es el plan para empezar; cuando necesites más productos, equipo o publicar tu landing, pasás a Pro o Premium.",
+  },
+  {
+    pregunta: "¿Cómo paso a Pro o Premium?",
+    respuesta:
+      "Desde Mi suscripción pedís el cambio por WhatsApp. Pro suma 100 productos, 2 empleados, 2 revendedores y la landing publicada con QR. Premium lleva el catálogo a 1.000 productos, 10 empleados y 10 revendedores, con todos los temas y diseños de landing.",
   },
   {
     pregunta: "¿Qué pasa si crece mi equipo?",
@@ -456,7 +458,7 @@ export default async function InicioPage() {
               href="/registro"
               className="focus-ring hidden min-h-[44px] items-center rounded-md bg-accent px-3 text-sm font-semibold text-surface hover:bg-accent-ink sm:inline-flex"
             >
-              Probar {DIAS_PRUEBA} días
+              Empezar gratis
             </Link>
           </nav>
         </header>
@@ -481,7 +483,7 @@ export default async function InicioPage() {
 
             <div className="mt-7 flex flex-col gap-2 sm:flex-row">
               <BotonPrincipal href="/registro">
-                Empezar {DIAS_PRUEBA} días gratis
+                Empezar gratis
               </BotonPrincipal>
               <Link
                 href="/demo"
@@ -993,10 +995,10 @@ export default async function InicioPage() {
           </ul>
         </section>
 
-        {/* PRUEBA -------------------------------------------------------- */}
+        {/* FREEMIUM ------------------------------------------------------ */}
         <section
-          id="prueba"
-          aria-labelledby="prueba-titulo"
+          id="freemium"
+          aria-labelledby="freemium-titulo"
           className="mt-12 border-t border-line pt-8 sm:mt-16 lg:mt-24 lg:pt-14"
         >
           <div className="overflow-hidden rounded-lg border border-accent/30 bg-accent-soft/40 shadow-paper">
@@ -1008,30 +1010,28 @@ export default async function InicioPage() {
                     className="h-4 w-4"
                     strokeWidth={1.9}
                   />
-                  Prueba
+                  Plan Freemium
                 </p>
                 <h2
-                  id="prueba-titulo"
+                  id="freemium-titulo"
                   className="mt-2 max-w-2xl font-display text-title text-ink sm:text-[2.1rem]"
                 >
-                  {DIAS_PRUEBA} días para probarlo todo.
+                  Empezá gratis, para siempre.
                 </h2>
                 <p className="mt-2 max-w-prose text-sm text-ink-2">
-                  Acceso completo al sistema, sin tarjeta y sin comisión por
-                  venta. Si te sirve, seguís con facturación mensual y sin
-                  permanencia.
+                  Sin tarjeta, sin vencimiento y sin comisión por venta. El Plan
+                  Freemium incluye 30 productos, 1 empleado y 1 revendedor.
                 </p>
                 <p className="mt-2 max-w-prose text-sm text-ink-2">
-                  Si no activás un plan al día {DIAS_PRUEBA}, tu cuenta queda en
-                  modo lectura: ves tus datos, pero no cargás ventas ni clientes
-                  hasta regularizar la suscripción.
+                  Cuando necesites más, pasá a Pro o Premium y desbloqueá la
+                  landing publicada con QR, más productos y más equipo.
                 </p>
                 <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-2">
                   {[
                     "Sin tarjeta",
-                    "Sin comisión por venta",
-                    `Facturación mensual (${DIAS_PERIODO} días)`,
-                    "Sin permanencia",
+                    "Sin vencimiento",
+                    "30 productos",
+                    "1 empleado · 1 revendedor",
                   ].map((item) => (
                     <li key={item} className="inline-flex items-center gap-2">
                       <Check
@@ -1053,7 +1053,7 @@ export default async function InicioPage() {
                     "w-full gap-2 sm:w-auto lg:w-full",
                   )}
                 >
-                  Empezar la prueba
+                  Empezar gratis
                   <ArrowRight
                     aria-hidden="true"
                     className="h-4 w-4"
@@ -1061,8 +1061,8 @@ export default async function InicioPage() {
                   />
                 </Link>
                 <p className="text-center text-xs text-ink-2">
-                  Después, desde{" "}
-                  {formatMoney(planes[0].precioArs)}/mes
+                  Pro {formatMoney(planes[1]?.precioArs ?? 35_000)}/mes ·
+                  Premium {formatMoney(planes[2]?.precioArs ?? 70_000)}/mes
                 </p>
               </div>
             </div>
@@ -1084,8 +1084,9 @@ export default async function InicioPage() {
               Precio por negocio, no por persona.
             </h2>
             <p className="max-w-sm text-sm text-ink-2">
-              {DIAS_PRUEBA} días gratis. Después, facturación mensual sin
-              permanencia. Todos los planes incluyen el sistema completo.
+              Plan Freemium gratis para siempre. Pro y Premium se facturan
+              mensualmente, sin permanencia. Todos los planes incluyen el
+              sistema completo.
             </p>
           </div>
 
@@ -1185,7 +1186,7 @@ export default async function InicioPage() {
                     "mt-5 gap-2",
                   )}
                 >
-                  Empezar la prueba
+                  Empezar gratis
                   <ArrowRight
                     aria-hidden="true"
                     className="h-4 w-4"

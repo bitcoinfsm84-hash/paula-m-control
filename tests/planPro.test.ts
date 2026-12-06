@@ -2,71 +2,78 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  BENEFICIOS_PLAN_PRO,
-  LIMITE_PRODUCTOS_GRATIS,
-  bajadaPlanPro,
-  linkPlanProWhatsApp,
-  mensajePlanProWhatsApp,
+  BENEFICIOS_PREMIUM,
+  BENEFICIOS_PRO,
+  LIMITE_PRODUCTOS_FREEMIUM,
+  PRECIOS_PLAN,
+  bajadaUpgrade,
+  limiteProductosDe,
+  linkUpgradeWhatsApp,
+  mensajeUpgradeWhatsApp,
   puedeAgregarProducto,
   textoUsoProductos,
-  tituloPlanPro,
+  tituloUpgrade,
 } from "../src/lib/planPro.ts";
 
 /**
- * Contrato del modelo freemium: tope de 30 productos en Plan Gratis, textos de
- * conversión y mensaje prearmado de WhatsApp para activar el Plan Pro.
+ * Contrato de los topes y del upgrade Freemium -> Pro/Premium.
  */
 
-test("el Plan Gratis permite hasta 30 productos y el Pro no tiene tope", () => {
-  assert.equal(LIMITE_PRODUCTOS_GRATIS, 30);
-  assert.equal(puedeAgregarProducto(false, 0), true);
-  assert.equal(puedeAgregarProducto(false, 29), true);
-  assert.equal(puedeAgregarProducto(false, 30), false);
-  assert.equal(puedeAgregarProducto(false, 31), false);
-  assert.equal(puedeAgregarProducto(true, 30), true);
-  assert.equal(puedeAgregarProducto(true, 500), true);
-  // Valores inválidos se sanean, nunca habilitan de más.
-  assert.equal(puedeAgregarProducto(false, Number.NaN), true);
-  assert.equal(puedeAgregarProducto(false, -4), true);
+test("el Freemium tiene 30 productos y los planes pagos sus topes", () => {
+  assert.equal(LIMITE_PRODUCTOS_FREEMIUM, 30);
+  assert.equal(limiteProductosDe(null), 30);
+  assert.equal(limiteProductosDe({ limiteProductos: 100 }), 100);
+  assert.equal(limiteProductosDe({ limiteProductos: 1000 }), 1000);
+  assert.equal(limiteProductosDe({ limiteProductos: -5 }), 30);
 });
 
-test("el indicador de uso muestra el tope sólo en Plan Gratis", () => {
-  assert.equal(textoUsoProductos(false, 12), "12 / 30 productos usados");
-  assert.equal(textoUsoProductos(false, 30), "30 / 30 productos usados");
-  assert.equal(textoUsoProductos(true, 31), "31 productos · Plan Pro");
-  assert.equal(textoUsoProductos(true, 1), "1 producto · Plan Pro");
+test("puedeAgregarProducto respeta cada tope", () => {
+  assert.equal(puedeAgregarProducto(30, 0), true);
+  assert.equal(puedeAgregarProducto(30, 29), true);
+  assert.equal(puedeAgregarProducto(30, 30), false);
+  assert.equal(puedeAgregarProducto(100, 99), true);
+  assert.equal(puedeAgregarProducto(100, 100), false);
+  assert.equal(puedeAgregarProducto(1000, 999), true);
+  assert.equal(puedeAgregarProducto(1000, 1000), false);
 });
 
-test("los textos de conversión existen para cada motivo", () => {
+test("el indicador muestra el tope o el nombre del plan pago", () => {
+  assert.equal(textoUsoProductos(30, 12), "12 / 30 productos usados");
+  assert.equal(textoUsoProductos(30, 12, "Freemium"), "12 / 30 productos usados");
+  assert.equal(textoUsoProductos(100, 12, "Pro"), "12 productos · Pro");
+  assert.equal(textoUsoProductos(1000, 1, "Premium"), "1 producto · Premium");
+});
+
+test("los precios y beneficios de Pro/Premium están definidos", () => {
+  assert.equal(PRECIOS_PLAN.pro, 35_000);
+  assert.equal(PRECIOS_PLAN.premium, 70_000);
+  assert.equal(BENEFICIOS_PRO.length, 3);
+  assert.equal(BENEFICIOS_PREMIUM.length, 3);
   for (const motivo of ["productos", "landing", "revendedoras", "general"] as const) {
-    assert.ok(tituloPlanPro(motivo).length > 0);
-    assert.ok(bajadaPlanPro(motivo).length > 0);
+    assert.ok(tituloUpgrade(motivo).length > 0);
+    assert.ok(bajadaUpgrade(motivo).length > 0);
   }
-  assert.match(tituloPlanPro("productos"), /30 productos/);
-  assert.match(tituloPlanPro("landing"), /Landing Page/);
-  assert.equal(BENEFICIOS_PLAN_PRO.length, 3);
 });
 
-test("el mensaje de WhatsApp pide el Plan Pro e incluye el comercio", () => {
-  const base = mensajePlanProWhatsApp(null);
-  assert.match(base, /^Hola Franco, quiero activar el Plan Pro de GADU Control/);
-  assert.match(base, /publicar mi Landing Page/);
-  assert.match(base, /liberar revendedoras/);
-  assert.match(base, /cargar más productos/);
-  assert.equal(base.includes("Mi comercio es"), false);
+test("el mensaje de WhatsApp pide el plan correcto e incluye el comercio", () => {
+  const pro = mensajeUpgradeWhatsApp("pro", "Boutique Sol");
+  assert.match(pro, /^Hola Franco, quiero activar el Plan Pro de GADU Control/);
+  assert.match(pro, /publicar mi Landing Page con QR/);
+  assert.match(pro, /Mi comercio es Boutique Sol\.$/);
 
-  const conComercio = mensajePlanProWhatsApp("  Boutique Sol  ");
-  assert.match(conComercio, /Mi comercio es Boutique Sol\.$/);
+  const premium = mensajeUpgradeWhatsApp("premium");
+  assert.match(premium, /^Hola Franco, quiero activar el Plan Premium/);
+  assert.equal(premium.includes("Mi comercio es"), false);
 });
 
 test("el link usa el WhatsApp comercial configurado o abre sin destinatario", () => {
-  const sinNumero = linkPlanProWhatsApp("Boutique Sol", {});
+  const sinNumero = linkUpgradeWhatsApp("pro", "Boutique Sol", {});
   assert.match(sinNumero, /^https:\/\/wa\.me\/\?text=/);
   assert.match(decodeURIComponent(sinNumero), /Boutique Sol/);
 
-  const conNumero = linkPlanProWhatsApp("Boutique Sol", {
+  const conNumero = linkUpgradeWhatsApp("premium", "Boutique Sol", {
     NEXT_PUBLIC_WHATSAPP_COBRO: "+54 9 351 555-4444",
   });
   assert.match(conNumero, /^https:\/\/wa\.me\/5493515554444\?text=/);
-  assert.match(decodeURIComponent(conNumero), /Hola Franco/);
+  assert.match(decodeURIComponent(conNumero), /Plan Premium/);
 });

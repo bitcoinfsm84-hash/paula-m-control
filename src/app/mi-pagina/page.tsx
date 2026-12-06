@@ -25,10 +25,11 @@ import { Card } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { PlanProModal } from "@/components/suscripcion/PlanProModal";
+import { PlanUpgradeModal } from "@/components/suscripcion/PlanProModal";
 import { CodigoQr } from "@/components/landing/codigo-qr";
 import { LandingPublicaView } from "@/components/landing/landing-publica-view";
 import { useAcceso } from "@/components/auth/AccesoProvider";
+import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
 import { useProductos } from "@/hooks/useData";
 import {
   LANDING_MAX_DESTACADOS,
@@ -43,6 +44,12 @@ import {
   guardarMiLanding,
 } from "@/lib/landingNube";
 import { MARCA, urlLandingComercio } from "@/lib/marca";
+import {
+  OPCIONES_DISENO_LANDING,
+  OPCIONES_TEMA_LANDING,
+  disenosPermitidos,
+  temasPermitidos,
+} from "@/lib/landingTemas";
 import { cn } from "@/lib/utils";
 
 /**
@@ -54,8 +61,40 @@ import { cn } from "@/lib/utils";
  */
 export default function MiPaginaPage() {
   const { esAdmin, negocio, slug, planPro, telefono } = useAcceso();
+  const { suscripcion } = useSuscripcion();
   const { productos, isLoading: cargandoProductos } = useProductos();
   const { toast } = useToast();
+
+  const plan = suscripcion?.plan ?? null;
+  const esFounder =
+    suscripcion?.esLifetime === true || suscripcion?.limitesIlimitados === true;
+  const planCodigo =
+    plan?.codigo === "premium"
+      ? "premium"
+      : plan?.codigo === "pro"
+        ? "pro"
+        : planPro
+          ? "pro"
+          : "freemium";
+  const nombrePlan = esFounder ? "Founder" : plan?.nombre ?? (planPro ? "Pro" : "Freemium");
+  const liberaLanding = esFounder || (plan ? plan.liberaLanding === true : planPro);
+  const temasDisponibles = useMemo(
+    () =>
+      temasPermitidos(
+        plan ?? (planPro ? { temasLanding: ["libreta", "noir", "rose"] } : null),
+        esFounder,
+      ),
+    [esFounder, plan, planPro],
+  );
+  const disenosDisponibles = useMemo(
+    () =>
+      disenosPermitidos(
+        plan ??
+          (planPro ? { disenosLanding: ["clasico", "editorial"] } : null),
+        esFounder,
+      ),
+    [esFounder, plan, planPro],
+  );
 
   const [config, setConfig] = useState<LandingConfig>({
     ...LANDING_VACIA,
@@ -127,6 +166,19 @@ export default function MiPaginaPage() {
     });
   };
 
+  /** Tema/diseño válidos para el plan actual (cae al primero permitido). */
+  const configEfectiva = useMemo<LandingConfig>(() => {
+    const tema = (temasDisponibles as readonly string[]).includes(config.tema)
+      ? config.tema
+      : temasDisponibles[0];
+    const diseno = (disenosDisponibles as readonly string[]).includes(
+      config.diseno,
+    )
+      ? config.diseno
+      : disenosDisponibles[0];
+    return { ...config, tema, diseno };
+  }, [config, temasDisponibles, disenosDisponibles]);
+
   const productosLanding = useMemo<ProductoLanding[]>(() => {
     const porId = new Map(productos.map((producto) => [producto.id, producto]));
     return config.destacados
@@ -150,7 +202,7 @@ export default function MiPaginaPage() {
 
   const vistaPrevia = useMemo<LandingPublica>(
     () => ({
-      ...normalizarLandingConfig(config),
+      ...normalizarLandingConfig(configEfectiva),
       negocioId: negocio.id ?? "",
       nombreNegocio: nombreComercio ?? "Mi comercio",
       slug: slug ?? "mi-comercio",
@@ -160,7 +212,7 @@ export default function MiPaginaPage() {
       productos: productosLanding,
     }),
     [
-      config,
+      configEfectiva,
       negocio.id,
       negocio.instagramUrl,
       nombreComercio,
@@ -178,7 +230,7 @@ export default function MiPaginaPage() {
       else setGuardando(true);
 
       try {
-        const resultado = await guardarMiLanding(config, publicar);
+        const resultado = await guardarMiLanding(configEfectiva, publicar);
         if (!resultado.ok) {
           if (resultado.motivo === "plan_pro_requerido") {
             setPlanProAbierto(true);
@@ -208,11 +260,11 @@ export default function MiPaginaPage() {
         setPublicando(false);
       }
     },
-    [config, toast],
+    [configEfectiva, toast],
   );
 
   const alPublicar = () => {
-    if (!planPro) {
+    if (!liberaLanding) {
       setPlanProAbierto(true);
       return;
     }
@@ -341,16 +393,16 @@ export default function MiPaginaPage() {
                 <h2 className="text-h2 text-ink">
                   {publicada ? "Página publicada" : "Publicación bloqueada"}
                 </h2>
-                <Badge tone={planPro ? "accent" : "neutral"}>
-                  {planPro ? "Plan Pro" : "Plan Gratis"}
+                <Badge tone={liberaLanding ? "accent" : "neutral"}>
+                  Plan {nombrePlan}
                 </Badge>
               </div>
               <p className="mt-1 text-sm text-ink-2">
                 {publicada
                   ? "Tu página está online y lista para compartir."
-                  : planPro
+                  : liberaLanding
                     ? "Guardá los cambios y tocá “Publicar” para dejar tu página online."
-                    : "En Plan Gratis podés editar y ver la vista previa. Para publicar tu página oficial pasá al Plan Pro."}
+                    : "En Freemium podés editar y ver la vista previa. Para publicar tu página oficial pasá a Pro o Premium."}
               </p>
             </div>
           </div>
@@ -396,7 +448,7 @@ export default function MiPaginaPage() {
                   size="sm"
                   onClick={() => setPlanProAbierto(true)}
                 >
-                  Ver Plan Pro
+                  Ver planes
                 </Button>
               </div>
             </div>
@@ -460,6 +512,89 @@ export default function MiPaginaPage() {
                     placeholder="Ej.: Ropa y accesorios con atención personalizada en Alta Gracia."
                   />
                 </Field>
+
+                <div className="space-y-4 rounded-md border border-line bg-surface-2/30 p-3">
+                  <div className="flex flex-wrap items-end justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-medium text-ink-2">
+                        Tema de la página
+                      </p>
+                      <p className="text-xs text-ink-3">
+                        Tu plan {nombrePlan} permite {temasDisponibles.length}{" "}
+                        {temasDisponibles.length === 1 ? "tema" : "temas"} y{" "}
+                        {disenosDisponibles.length}{" "}
+                        {disenosDisponibles.length === 1
+                          ? "diseño"
+                          : "diseños"}.
+                      </p>
+                    </div>
+                    <Badge tone="neutral">{nombrePlan}</Badge>
+                  </div>
+
+                  <div
+                    role="radiogroup"
+                    aria-label="Tema de la landing"
+                    className="grid grid-cols-3 gap-2 sm:grid-cols-4"
+                  >
+                    {OPCIONES_TEMA_LANDING.filter((opcion) =>
+                      temasDisponibles.includes(opcion.id),
+                    ).map((opcion) => {
+                      const activo = opcion.id === configEfectiva.tema;
+                      return (
+                        <button
+                          key={opcion.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={activo}
+                          onClick={() => cambiar("tema", opcion.id)}
+                          className={cn(
+                            "focus-ring rounded-md border px-2 py-2 text-xs font-medium transition-colors",
+                            activo
+                              ? "border-accent bg-accent-soft/60 text-accent"
+                              : "border-line bg-surface text-ink-2 hover:bg-surface-2",
+                          )}
+                        >
+                          {opcion.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div
+                    role="radiogroup"
+                    aria-label="Diseño de la landing"
+                    className="grid grid-cols-2 gap-2"
+                  >
+                    {OPCIONES_DISENO_LANDING.filter((opcion) =>
+                      disenosDisponibles.includes(opcion.id),
+                    ).map((opcion) => {
+                      const activo = opcion.id === configEfectiva.diseno;
+                      return (
+                        <button
+                          key={opcion.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={activo}
+                          onClick={() => cambiar("diseno", opcion.id)}
+                          title={opcion.description}
+                          className={cn(
+                            "focus-ring rounded-md border px-2 py-2 text-left text-xs transition-colors",
+                            activo
+                              ? "border-accent bg-accent-soft/60 text-accent"
+                              : "border-line bg-surface text-ink-2 hover:bg-surface-2",
+                          )}
+                        >
+                          <span className="block font-semibold">
+                            {opcion.label}
+                          </span>
+                          <span className="block text-[11px] text-ink-3">
+                            {opcion.description}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field
@@ -628,10 +763,10 @@ export default function MiPaginaPage() {
                 Publicación y QR
               </p>
               <p className="mt-1">
-                Cuando publiques con Plan Pro vas a poder descargar el código QR
-                de tu página para mostrarlo en el local.
+                Cuando publiques con Pro o Premium vas a poder descargar el
+                código QR de tu página para mostrarlo en el local.
               </p>
-              {!planPro ? (
+              {!liberaLanding ? (
                 <Button
                   variant="outline"
                   size="sm"
@@ -639,7 +774,7 @@ export default function MiPaginaPage() {
                   onClick={() => setPlanProAbierto(true)}
                 >
                   <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                  Desbloquear con Plan Pro
+                  Desbloquear con Pro o Premium
                 </Button>
               ) : null}
             </div>
@@ -660,11 +795,12 @@ export default function MiPaginaPage() {
         </div>
       </div>
 
-      <PlanProModal
+      <PlanUpgradeModal
         open={planProAbierto}
         onClose={() => setPlanProAbierto(false)}
         motivo="landing"
         nombreComercio={nombreComercio}
+        planActual={planCodigo}
       />
     </div>
   );

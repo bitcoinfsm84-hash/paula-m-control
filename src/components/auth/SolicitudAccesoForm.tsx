@@ -7,7 +7,7 @@ import { ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/input";
-import { DIAS_PRUEBA } from "@/lib/planesComerciales";
+import { PLAN_FREEMIUM } from "@/lib/planesComerciales";
 import {
   EQUIPOS,
   RUBROS,
@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils";
  *
  * - Pide lo mínimo para filtrar y preparar la cuenta; el botón de continuar
  *   queda deshabilitado hasta que la solicitud sea válida y la persona acepte
- *   la prueba de 15 días.
+ *   el Plan Freemium y sus topes.
  * - Guarda un borrador en `localStorage` (sin el consentimiento) y lo intenta
  *   registrar en Supabase por RPC. Si la Fase 75 no está aplicada, el flujo
  *   sigue igual y el onboarding prellena nombre y teléfono.
@@ -477,13 +477,13 @@ export function SolicitudAccesoForm() {
               className="mt-0.5 h-4 w-4 shrink-0 rounded-xs [accent-color:rgb(var(--accent))]"
             />
             <span>
-              Quiero mis{" "}
-              <strong className="font-semibold text-ink">
-                {DIAS_PRUEBA} días de prueba
-              </strong>
-              . Entiendo que al vencer, si no activo un plan, la cuenta queda en{" "}
-              <strong className="font-semibold text-ink">modo lectura</strong>{" "}
-              hasta regularizar la suscripción. Acepto los{" "}
+              Quiero empezar con el{" "}
+              <strong className="font-semibold text-ink">Plan Freemium</strong>{" "}
+              ({PLAN_FREEMIUM.limiteProductos} productos,{" "}
+              {PLAN_FREEMIUM.limiteEmpleados} empleado y{" "}
+              {PLAN_FREEMIUM.limiteRevendedores} revendedor). Entiendo que no tiene
+              vencimiento ni modo lectura por falta de pago: solo aplican sus
+              topes, y puedo pasar a Pro o Premium cuando quiera. Acepto los{" "}
               <Link
                 href="/terminos"
                 className="font-semibold text-accent underline underline-offset-4"
@@ -543,7 +543,7 @@ export function SolicitudAccesoForm() {
           <p className="text-center text-xs text-ink-2">
             {validacion.ok
               ? "Te vamos a pedir tu cuenta de Google para guardar todo en la nube."
-              : "Completá tus datos y aceptá la prueba para continuar."}
+              : "Completá tus datos y aceptá el Plan Freemium para continuar."}
           </p>
         </div>
 

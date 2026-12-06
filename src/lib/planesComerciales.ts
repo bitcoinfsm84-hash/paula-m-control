@@ -26,12 +26,63 @@ export const ARS_POR_USD_REFERENCIA = 1_000;
 export const PRECIO_MINIMO_USD = 25;
 
 /**
- * Días de prueba gratis que se comunican en la landing y en el registro.
- * La Fase 74 los hace efectivos en la base (antes eran 45).
+ * Modelo comercial de GADU Control: Freemium, Pro y Premium.
+ *
+ * - Freemium ($0): 30 productos, 1 empleado, 1 revendedor. Sin landing pública.
+ * - Pro ($35.000 ARS): 100 productos, 2 empleados, 2 revendedores. Landing
+ *   pública con QR y variedad limitada de temas/diseños.
+ * - Premium ($70.000 ARS): 1.000 productos, 10 empleados, 10 revendedores.
+ *   Landing pública con QR y catálogo completo de temas/diseños.
+ *
+ * Ya no hay prueba de 15 días: el Freemium es permanente y los topes son los
+ * que limitan el uso. El upgrade a Pro/Premium se coordina desde la app.
  */
-export const DIAS_PRUEBA = 15;
 
-export type PlanComercialId = "emprendedor" | "equipo" | "mayorista";
+/** Plan gratuito permanente (fuente única de sus topes). */
+export const PLAN_FREEMIUM = {
+  id: "freemium",
+  nombre: "Freemium",
+  precioArs: 0,
+  limiteProductos: 30,
+  limiteEmpleados: 1,
+  limiteRevendedores: 1,
+} as const;
+
+export type PlanComercialId = "freemium" | "pro" | "premium";
+
+/** Temas limitados de Pro (3 × 2 con los diseños de abajo). */
+export const TEMAS_LANDING_PRO: readonly string[] = [
+  "libreta",
+  "noir",
+  "rose",
+];
+
+/** Temas completos de Premium (12 del catálogo). */
+export const TEMAS_LANDING_PREMIUM: readonly string[] = [
+  "libreta",
+  "noir",
+  "tinta",
+  "rose",
+  "bosque",
+  "pizarra",
+  "cobalto",
+  "lavanda",
+  "violeta",
+  "durazno",
+  "fucsia",
+  "turquesa",
+];
+
+/** Diseños limitados de Pro. */
+export const DISENOS_LANDING_PRO: readonly string[] = ["clasico", "editorial"];
+
+/** Diseños completos de Premium. */
+export const DISENOS_LANDING_PREMIUM: readonly string[] = [
+  "clasico",
+  "editorial",
+  "minimal",
+  "vidriera",
+];
 
 /** Plazos publicados por defecto (fallback si la base no informa). */
 export const DURACIONES_PLAN: readonly number[] = [30, 90, 180, 365];
@@ -102,6 +153,14 @@ export interface PlanComercial {
   limiteEmpleados: number;
   /** Debe coincidir con `planes.limite_revendedores`. */
   limiteRevendedores: number;
+  /** Tope de productos activos del plan. */
+  limiteProductos: number;
+  /** Pro y Premium publican la landing; Freemium solo la previsualiza. */
+  liberaLanding: boolean;
+  /** Temas de landing permitidos para el plan. */
+  temasLanding: readonly string[];
+  /** Diseños de landing permitidos para el plan. */
+  disenosLanding: readonly string[];
   /** Días de duración del período (si la base lo informa). */
   diasDuracion?: number;
   /** Precios por plazo (los activos del catálogo), con descuento por mayor plazo. */
@@ -115,11 +174,17 @@ export interface PlanComercial {
 /** Fila mínima y pública que devuelve `planes_publicos()` (sin ids ni datos internos). */
 export interface PlanPublico {
   nombre: string;
+  /** `freemium` | `pro` | `premium` (fase98). */
+  codigo?: string;
   precioArs: number;
   /** Fase 91: USD comercial guardado en la base; `null`/ausente si falta. */
   precioBaseUsd?: number | null;
   limiteEmpleados: number;
   limiteRevendedores: number;
+  limiteProductos?: number;
+  liberaLanding?: boolean;
+  temasLanding?: string[];
+  disenosLanding?: string[];
   diasDuracion: number;
   /** Mapa `{ "30": 50000, "90": 142500, ... }` si la base lo informa. */
   preciosPeriodos?: Record<string, number>;
@@ -193,32 +258,44 @@ const PLANES_BASE: ReadonlyArray<
   Omit<PlanComercial, "periodos" | "descuentos">
 > = [
   {
-    id: "emprendedor",
-    nombre: "Emprendedor",
-    para: "Para arrancar sola",
-    precioArs: 50_000,
-    precioUsdRef: 50,
-    limiteEmpleados: 1,
-    limiteRevendedores: 2,
+    id: "freemium",
+    nombre: "Freemium",
+    para: "Para empezar sin costo",
+    precioArs: 0,
+    precioUsdRef: 0,
+    limiteProductos: PLAN_FREEMIUM.limiteProductos,
+    limiteEmpleados: PLAN_FREEMIUM.limiteEmpleados,
+    limiteRevendedores: PLAN_FREEMIUM.limiteRevendedores,
+    liberaLanding: false,
+    temasLanding: ["libreta"],
+    disenosLanding: ["clasico"],
   },
   {
-    id: "equipo",
-    nombre: "Equipo",
-    para: "Para el local con equipo",
-    precioArs: 100_000,
-    precioUsdRef: 100,
-    limiteEmpleados: 3,
-    limiteRevendedores: 8,
+    id: "pro",
+    nombre: "Pro",
+    para: "Para crecer y publicar tu web",
+    precioArs: 35_000,
+    precioUsdRef: 35,
+    limiteProductos: 100,
+    limiteEmpleados: 2,
+    limiteRevendedores: 2,
+    liberaLanding: true,
+    temasLanding: [...TEMAS_LANDING_PRO],
+    disenosLanding: [...DISENOS_LANDING_PRO],
     destacado: true,
   },
   {
-    id: "mayorista",
-    nombre: "Mayorista",
-    para: "Para vender al por mayor",
-    precioArs: 150_000,
-    precioUsdRef: 150,
+    id: "premium",
+    nombre: "Premium",
+    para: "Para escalar el equipo",
+    precioArs: 70_000,
+    precioUsdRef: 70,
+    limiteProductos: 1_000,
     limiteEmpleados: 10,
-    limiteRevendedores: 25,
+    limiteRevendedores: 10,
+    liberaLanding: true,
+    temasLanding: [...TEMAS_LANDING_PREMIUM],
+    disenosLanding: [...DISENOS_LANDING_PREMIUM],
   },
 ];
 
@@ -253,6 +330,8 @@ export function planCumplePiso(plan: PlanComercial): boolean {
   if (!Number.isFinite(plan.precioArs) || !Number.isFinite(plan.precioUsdRef)) {
     return false;
   }
+  // El plan Freemium es $0 por definición: no aplica el piso comercial.
+  if (plan.precioArs === 0) return plan.precioUsdRef === 0;
   if (plan.precioUsdRef < PRECIO_MINIMO_USD) return false;
   if (plan.precioArs < pisoArs()) return false;
 
@@ -261,12 +340,13 @@ export function planCumplePiso(plan: PlanComercial): boolean {
   return plan.precioArs >= arsMinimo;
 }
 
-/** Etiqueta de límites para una tarjeta: "1 empleada · 2 revendedoras". */
+/** Etiqueta de límites para una tarjeta: "30 productos · 1 empleada · 1 revendedora". */
 export function etiquetaLimites(plan: PlanComercial): string {
+  const producto = plan.limiteProductos === 1 ? "producto" : "productos";
   const empleada = plan.limiteEmpleados === 1 ? "empleada" : "empleadas";
   const revendedora =
     plan.limiteRevendedores === 1 ? "revendedora" : "revendedoras";
-  return `${plan.limiteEmpleados} ${empleada} · ${plan.limiteRevendedores} ${revendedora}`;
+  return `${plan.limiteProductos} ${producto} · ${plan.limiteEmpleados} ${empleada} · ${plan.limiteRevendedores} ${revendedora}`;
 }
 
 function normalizarNombre(valor: string): string {
@@ -283,11 +363,13 @@ function filaPublicaValida(fila: PlanPublico): boolean {
   return (
     Boolean(fila.nombre.trim()) &&
     Number.isFinite(fila.precioArs) &&
-    fila.precioArs > 0 &&
+    fila.precioArs >= 0 &&
     Number.isFinite(fila.limiteEmpleados) &&
     fila.limiteEmpleados >= 0 &&
     Number.isFinite(fila.limiteRevendedores) &&
     fila.limiteRevendedores >= 0 &&
+    (fila.limiteProductos === undefined ||
+      (Number.isFinite(fila.limiteProductos) && fila.limiteProductos >= 0)) &&
     Number.isFinite(fila.diasDuracion) &&
     fila.diasDuracion >= 1
   );
@@ -339,7 +421,7 @@ function normalizarPreciosPeriodos(
   for (const { dias, precioArs } of calculados) {
     const crudo = Number(precios?.[String(dias)]);
     salida[dias] =
-      Number.isFinite(crudo) && crudo > 0 ? Math.round(crudo) : precioArs;
+      Number.isFinite(crudo) && crudo >= 0 ? Math.round(crudo) : precioArs;
   }
 
   return salida;
@@ -365,16 +447,15 @@ export function combinarPlanes(
 
   const combinados: PlanComercial[] = [];
   for (const plan of base) {
+    const porCodigo = filas.find(
+      (fila) => fila.codigo && fila.codigo === plan.id,
+    );
     const porNombre = filas.find(
       (fila) => normalizarNombre(fila.nombre) === normalizarNombre(plan.nombre),
     );
-    const fila =
-      porNombre ??
-      filas.find(
-        (item) =>
-          item.limiteEmpleados === plan.limiteEmpleados &&
-          item.limiteRevendedores === plan.limiteRevendedores,
-      );
+    // Sin código ni nombre que coincida, la fila es de otro esquema (planes
+    // viejos): se ignora para no mostrar precios/topes desalineados.
+    const fila = porCodigo ?? porNombre;
     if (!fila) continue;
 
     const plazos = normalizarPlazos(fila.plazos);
@@ -399,12 +480,25 @@ export function combinarPlanes(
         Number(fila.precioBaseUsd) > 0
           ? Number(fila.precioBaseUsd)
           : null,
-      precioUsdRef: Math.max(
-        1,
-        Math.round((precios[30] ?? fila.precioArs) / ARS_POR_USD_REFERENCIA),
-      ),
+      precioUsdRef:
+        precios[30] === 0
+          ? 0
+          : Math.max(
+              1,
+              Math.round((precios[30] ?? fila.precioArs) / ARS_POR_USD_REFERENCIA),
+            ),
       limiteEmpleados: fila.limiteEmpleados,
       limiteRevendedores: fila.limiteRevendedores,
+      limiteProductos: fila.limiteProductos ?? plan.limiteProductos,
+      liberaLanding: fila.liberaLanding ?? plan.liberaLanding,
+      temasLanding:
+        Array.isArray(fila.temasLanding) && fila.temasLanding.length > 0
+          ? fila.temasLanding
+          : plan.temasLanding,
+      disenosLanding:
+        Array.isArray(fila.disenosLanding) && fila.disenosLanding.length > 0
+          ? fila.disenosLanding
+          : plan.disenosLanding,
       diasDuracion: fila.diasDuracion,
       periodos,
       descuentos,

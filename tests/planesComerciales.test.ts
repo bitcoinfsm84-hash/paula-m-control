@@ -4,10 +4,8 @@ import { readFileSync } from "node:fs";
 
 import {
   ARS_POR_USD_REFERENCIA,
-  DIAS_PRUEBA,
   PLANES_COMERCIALES,
   PRECIO_MINIMO_USD,
-  calcularPeriodos,
   combinarPlanes,
   descuentoPeriodo,
   etiquetaDuracion,
@@ -18,10 +16,7 @@ import {
 } from "../src/lib/planesComerciales.ts";
 
 /**
- * Contrato del tarifario público (landing `/inicio`) contra el SQL de planes.
- *
- * No toca ninguna base: protege que la landing no vuelva a publicar precios
- * hardcodeados ni límites que no coincidan con lo que la app aplica de verdad.
+ * Contrato del tarifario Freemium / Pro / Premium y del SQL fase98.
  */
 
 const raiz = new URL("../", import.meta.url);
@@ -30,171 +25,76 @@ function leer(ruta: string): string {
   return readFileSync(new URL(ruta, raiz), "utf8");
 }
 
-/** Filas del seed de planes: nombre, precio, empleados, revendedores, días. */
-function seedPlanes(): Array<{
-  nombre: string;
-  precio: number;
-  empleados: number;
-  revendedores: number;
-  dias: number;
-}> {
-  const sql = leer("supabase/sql/fase4-suscripciones.sql");
-  const bloque = /values\s*([\s\S]*?)\s*on conflict/i.exec(sql);
-  assert.ok(bloque, "no encontramos el bloque values del seed de planes");
-
-  const filas: Array<{
-    nombre: string;
-    precio: number;
-    empleados: number;
-    revendedores: number;
-    dias: number;
-  }> = [];
-
-  const patron =
-    /\(\s*'([^']+)'\s*,\s*([\d.]+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/g;
-  let coincidencia: RegExpExecArray | null;
-  while ((coincidencia = patron.exec(bloque[1])) !== null) {
-    filas.push({
-      nombre: coincidencia[1],
-      precio: Number(coincidencia[2]),
-      empleados: Number(coincidencia[3]),
-      revendedores: Number(coincidencia[4]),
-      dias: Number(coincidencia[5]),
-    });
-  }
-
-  return filas;
-}
-
-test("hay tres planes con nombres únicos y precio ascendente", () => {
-  assert.equal(PLANES_COMERCIALES.length, 3);
-
-  const nombres = new Set(PLANES_COMERCIALES.map((plan) => plan.nombre));
-  assert.equal(nombres.size, PLANES_COMERCIALES.length);
-
-  const precios = PLANES_COMERCIALES.map((plan) => plan.precioArs);
-  const ordenados = [...precios].sort((a, b) => a - b);
-  assert.deepEqual(precios, ordenados);
-});
-
-test("todos los planes superan el piso de USD 25 por negocio", () => {
-  assert.equal(PRECIO_MINIMO_USD, 25);
-  assert.equal(pisoArs(), 25_000);
-
-  for (const plan of PLANES_COMERCIALES) {
-    assert.ok(
-      plan.precioUsdRef >= PRECIO_MINIMO_USD,
-      `${plan.nombre}: USD ${plan.precioUsdRef} no supera el piso`,
-    );
-    assert.ok(
-      plan.precioArs >= pisoArs(),
-      `${plan.nombre}: $ ${plan.precioArs} no supera el piso en ARS`,
-    );
-    assert.ok(
-      planCumplePiso(plan),
-      `${plan.nombre}: precio ARS incoherente con la referencia USD`,
-    );
-  }
-});
-
-test("el piso acepta el ARS calculado con el blue real", () => {
-  // Fase 89: la base es USD y el ARS se guarda al blue, así que el importe
-  // deja de ser un múltiplo fijo de $1.000.
-  const alBlue = { ...PLANES_COMERCIALES[0], precioArs: 75_000 }; // USD 50 × 1.500
-  assert.ok(planCumplePiso(alBlue), "un plan al blue tiene que pasar el piso");
-
-  // Cualquier valor por encima del nominal también es válido.
-  const masCaro = { ...PLANES_COMERCIALES[0], precioArs: 90_000 };
-  assert.ok(planCumplePiso(masCaro));
-
-  // Por debajo del piso comercial (USD 25 → $25.000) se rechaza.
-  const bajo = { ...PLANES_COMERCIALES[0], precioArs: 20_000 };
-  assert.equal(planCumplePiso(bajo), false);
-
-  // Importes basura o USD por debajo del mínimo, también.
-  assert.equal(planCumplePiso({ ...PLANES_COMERCIALES[0], precioArs: 0 }), false);
-  assert.equal(
-    planCumplePiso({ ...PLANES_COMERCIALES[0], precioUsdRef: 10, precioArs: 50_000 }),
-    false,
+test("hay tres planes: Freemium, Pro y Premium", () => {
+  assert.deepEqual(
+    PLANES_COMERCIALES.map((plan) => plan.nombre),
+    ["Freemium", "Pro", "Premium"],
   );
-});
-
-test("el tarifario vigente es $ 50.000 / $ 100.000 / $ 150.000", () => {
   assert.deepEqual(
     PLANES_COMERCIALES.map((plan) => plan.precioArs),
-    [50_000, 100_000, 150_000],
+    [0, 35_000, 70_000],
   );
   assert.deepEqual(
     PLANES_COMERCIALES.map((plan) => plan.precioUsdRef),
-    [50, 100, 150],
+    [0, 35, 70],
   );
 });
 
-test("la prueba comunicada es de 15 días", () => {
-  assert.equal(DIAS_PRUEBA, 15);
-});
-
-test("los precios por plazo son proporcionales y con descuento", () => {
+test("cada plan tiene sus topes de productos y equipo", () => {
+  const [freemium, pro, premium] = PLANES_COMERCIALES;
   assert.deepEqual(
-    calcularPeriodos(50_000).map((periodo) => periodo.precioArs),
-    [50_000, 142_500, 273_000, 510_000],
-  );
-  assert.deepEqual(
-    PLANES_COMERCIALES[1].periodos.map((periodo) => periodo.precioArs),
-    [100_000, 285_000, 546_000, 1_020_000],
+    [
+      freemium.limiteProductos,
+      freemium.limiteEmpleados,
+      freemium.limiteRevendedores,
+      freemium.liberaLanding,
+    ],
+    [30, 1, 1, false],
   );
   assert.deepEqual(
-    PLANES_COMERCIALES[2].periodos.map((periodo) => periodo.precioArs),
-    [150_000, 427_500, 819_000, 1_530_000],
+    [
+      pro.limiteProductos,
+      pro.limiteEmpleados,
+      pro.limiteRevendedores,
+      pro.liberaLanding,
+    ],
+    [100, 2, 2, true],
   );
-
-  assert.equal(etiquetaDuracion(30), "1 mes (30 días)");
-  assert.equal(etiquetaDuracion(90), "3 meses (90 días)");
-  assert.equal(etiquetaDuracion(365), "12 meses (365 días)");
-  // Fase 89: 4 meses (120 días) ya no se publica.
-  assert.equal(etiquetaDuracion(120), "4 meses (120 días)");
-  assert.equal(
-    PLANES_COMERCIALES[0].periodos.some((periodo) => periodo.dias === 120),
-    false,
-  );
-});
-
-test("precioPeriodo usa el plazo pedido o cae al proporcional", () => {
-  const plan = PLANES_COMERCIALES[0];
-  assert.equal(precioPeriodo(plan, 90), 142_500);
-
-  const sinPeriodos = { ...plan, periodos: [] };
-  assert.equal(precioPeriodo(sinPeriodos, 180), 273_000);
-});
-
-test("combinarPlanes respeta los precios por plazo de la base", () => {
-  const planes = combinarPlanes([
-    {
-      nombre: "Emprendedor",
-      precioArs: 50_000,
-      limiteEmpleados: 1,
-      limiteRevendedores: 2,
-      diasDuracion: 30,
-      preciosPeriodos: {
-        "30": 52_000,
-        "90": 150_000,
-        "180": 300_000,
-        "365": 520_000,
-      },
-    },
-  ]);
-
-  assert.equal(planes.length, 1);
-  assert.equal(planes[0].precioArs, 52_000);
-  assert.equal(planes[0].precioUsdRef, 52);
   assert.deepEqual(
-    planes[0].periodos.map((periodo) => periodo.precioArs),
-    [52_000, 150_000, 300_000, 520_000],
+    [
+      premium.limiteProductos,
+      premium.limiteEmpleados,
+      premium.limiteRevendedores,
+      premium.liberaLanding,
+    ],
+    [1_000, 10, 10, true],
   );
 });
 
-test("el precio en ARS es coherente con el ancla en USD", () => {
-  for (const plan of PLANES_COMERCIALES) {
+test("Pro limita temas/diseños y Premium los tiene completos", () => {
+  const [, pro, premium] = PLANES_COMERCIALES;
+  assert.equal(pro.temasLanding.length, 3);
+  assert.equal(pro.disenosLanding.length, 2);
+  assert.equal(premium.temasLanding.length, 12);
+  assert.equal(premium.disenosLanding.length, 4);
+});
+
+test("el Plan Freemium no paga el piso comercial; los pagos sí", () => {
+  const [freemium, pro, premium] = PLANES_COMERCIALES;
+  assert.equal(PRECIO_MINIMO_USD, 25);
+  assert.equal(pisoArs(), 25_000);
+
+  assert.equal(planCumplePiso(freemium), true);
+  assert.ok(pro.precioUsdRef >= PRECIO_MINIMO_USD);
+  assert.ok(premium.precioUsdRef >= PRECIO_MINIMO_USD);
+  assert.ok(pro.precioArs >= pisoArs());
+  assert.ok(premium.precioArs >= pisoArs());
+  assert.equal(planCumplePiso({ ...pro, precioArs: 0 }), false);
+  assert.equal(planCumplePiso({ ...pro, precioArs: 20_000 }), false);
+});
+
+test("el precio en ARS es coherente con el ancla USD de los planes pagos", () => {
+  for (const plan of PLANES_COMERCIALES.filter((item) => item.precioArs > 0)) {
     assert.equal(
       plan.precioArs,
       plan.precioUsdRef * ARS_POR_USD_REFERENCIA,
@@ -203,229 +103,107 @@ test("el precio en ARS es coherente con el ancla en USD", () => {
   }
 });
 
-test("nombres y límites coinciden con el seed de la base", () => {
-  const seed = seedPlanes();
-  assert.equal(seed.length, 3, "el seed de fase4 debería tener 3 planes");
-
-  for (const plan of PLANES_COMERCIALES) {
-    const fila = seed.find((item) => item.nombre === plan.nombre);
-    assert.ok(fila, `el plan "${plan.nombre}" no existe en el seed de la base`);
-    assert.equal(
-      plan.limiteEmpleados,
-      fila!.empleados,
-      `${plan.nombre}: empleadas de la landing ≠ base`,
-    );
-    assert.equal(
-      plan.limiteRevendedores,
-      fila!.revendedores,
-      `${plan.nombre}: revendedoras de la landing ≠ base`,
-    );
-  }
-});
-
-test("la etiqueta de límites usa singular y plural correctos", () => {
-  const emprendedor = PLANES_COMERCIALES[0];
-  assert.equal(etiquetaLimites(emprendedor), "1 empleada · 2 revendedoras");
-
-  const mayorista = PLANES_COMERCIALES[2];
-  assert.equal(etiquetaLimites(mayorista), "10 empleadas · 25 revendedoras");
-});
-
-test("sin datos de la nube, la landing usa el tarifario de respaldo", () => {
-  assert.deepEqual(combinarPlanes(null), PLANES_COMERCIALES.map((p) => ({ ...p })));
-  assert.deepEqual(combinarPlanes([]), PLANES_COMERCIALES.map((p) => ({ ...p })));
-});
-
-test("toma precio, límites y días vigentes de public.planes", () => {
-  const planes = combinarPlanes([
-    {
-      nombre: "Emprendedor",
-      precioArs: 60_000,
-      limiteEmpleados: 4,
-      limiteRevendedores: 9,
-      diasDuracion: 30,
-    },
-    {
-      nombre: "Equipo",
-      precioArs: 120_000,
-      limiteEmpleados: 3,
-      limiteRevendedores: 8,
-      diasDuracion: 28,
-    },
-  ]);
-
-  assert.equal(planes.length, 2);
-  assert.equal(planes[0].nombre, "Emprendedor");
-  assert.equal(planes[0].precioArs, 60_000);
-  assert.equal(planes[0].precioUsdRef, 60);
-  assert.equal(planes[0].limiteEmpleados, 4);
-  assert.equal(planes[0].limiteRevendedores, 9);
-  assert.equal(planes[0].diasDuracion, 30);
-
-  assert.equal(planes[1].precioArs, 120_000);
-  assert.equal(planes[1].precioUsdRef, 120);
-  assert.equal(planes[1].diasDuracion, 28);
-});
-
-test("oculta los planes que la base no devuelve (inactivos o dados de baja)", () => {
-  const planes = combinarPlanes([
-    {
-      nombre: "Emprendedor",
-      precioArs: 50_000,
-      limiteEmpleados: 1,
-      limiteRevendedores: 2,
-      diasDuracion: 30,
-    },
-    {
-      nombre: "Mayorista",
-      precioArs: 150_000,
-      limiteEmpleados: 10,
-      limiteRevendedores: 25,
-      diasDuracion: 30,
-    },
-  ]);
-
-  assert.equal(planes.length, 2);
+test("los períodos del Freemium son gratis y los pagos mantienen descuentos", () => {
+  const [freemium, pro, premium] = PLANES_COMERCIALES;
   assert.deepEqual(
-    planes.map((plan) => plan.nombre),
-    ["Emprendedor", "Mayorista"],
+    freemium.periodos.map((periodo) => periodo.precioArs),
+    [0, 0, 0, 0],
+  );
+  assert.deepEqual(
+    pro.periodos.map((periodo) => periodo.precioArs),
+    [35_000, 99_750, 191_100, 357_000],
+  );
+  assert.deepEqual(
+    premium.periodos.map((periodo) => periodo.precioArs),
+    [70_000, 199_500, 382_200, 714_000],
+  );
+  assert.equal(precioPeriodo(pro, 90), 99_750);
+  assert.equal(precioPeriodo(pro, 180), 191_100);
+  assert.equal(descuentoPeriodo(pro, 180), 0.09);
+  assert.equal(etiquetaDuracion(30), "1 mes (30 días)");
+});
+
+test("las etiquetas usan singular y plural correctos", () => {
+  assert.equal(
+    etiquetaLimites(PLANES_COMERCIALES[0]),
+    "30 productos · 1 empleada · 1 revendedora",
+  );
+  assert.equal(
+    etiquetaLimites(PLANES_COMERCIALES[2]),
+    "1000 productos · 10 empleadas · 10 revendedoras",
   );
 });
 
-test("si renombran un plan, lo cruza por límites de equipo", () => {
+test("sin datos de la nube, la landing usa el tarifario de respaldo", () => {
+  assert.deepEqual(
+    combinarPlanes(null),
+    PLANES_COMERCIALES.map((plan) => ({ ...plan })),
+  );
+  assert.deepEqual(
+    combinarPlanes([]),
+    PLANES_COMERCIALES.map((plan) => ({ ...plan })),
+  );
+});
+
+test("combinarPlanes cruza Pro de la base y conserva sus topes", () => {
   const planes = combinarPlanes([
     {
-      nombre: "Equipo Pro",
-      precioArs: 110_000,
-      limiteEmpleados: 3,
-      limiteRevendedores: 8,
+      nombre: "Pro",
+      precioArs: 35_000,
+      limiteEmpleados: 2,
+      limiteRevendedores: 2,
+      limiteProductos: 100,
+      liberaLanding: true,
+      temasLanding: ["libreta", "noir", "rose"],
+      disenosLanding: ["clasico", "editorial"],
       diasDuracion: 30,
     },
   ]);
 
   assert.equal(planes.length, 1);
-  assert.equal(planes[0].nombre, "Equipo Pro");
-  assert.equal(planes[0].precioArs, 110_000);
-  assert.equal(planes[0].precioUsdRef, 110);
+  assert.equal(planes[0].nombre, "Pro");
+  assert.equal(planes[0].precioArs, 35_000);
+  assert.equal(planes[0].limiteProductos, 100);
+  assert.equal(planes[0].liberaLanding, true);
 });
 
-test("ignora filas inválidas o con precios en cero", () => {  const planes = combinarPlanes([
-    {
-      nombre: "Emprendedor",
-      precioArs: 0,
-      limiteEmpleados: 1,
-      limiteRevendedores: 2,
-      diasDuracion: 30,
-    },
-    {
-      nombre: "",
-      precioArs: 80_000,
-      limiteEmpleados: 1,
-      limiteRevendedores: 2,
-      diasDuracion: 30,
-    },
-    {
-      nombre: "Plan inventado",
-      precioArs: 999_000,
-      limiteEmpleados: 99,
-      limiteRevendedores: 99,
-      diasDuracion: 30,
-    },
-  ]);
-
-  assert.deepEqual(planes, PLANES_COMERCIALES.map((p) => ({ ...p })));
-});
-
-test("los plazos publicados son 30/90/180/365 (sin 120)", () => {
-  assert.deepEqual(
-    PLANES_COMERCIALES[0].periodos.map((periodo) => periodo.dias),
-    [30, 90, 180, 365],
-  );
-  assert.equal(descuentoPeriodo(PLANES_COMERCIALES[0], 180), 0.09);
-  assert.equal(descuentoPeriodo(PLANES_COMERCIALES[0], 365), 0.15);
-  assert.equal(descuentoPeriodo(PLANES_COMERCIALES[0], 120), 0.08);
-});
-
-test("si los precios de la base no son ascendentes, usa los precios de la nube (no el respaldo)", () => {
-  const planes = combinarPlanes([
-    {
-      nombre: "Emprendedor",
-      precioArs: 30_000,
-      limiteEmpleados: 1,
-      limiteRevendedores: 2,
-      diasDuracion: 30,
-    },
-    {
-      nombre: "Equipo",
-      precioArs: 600_000,
-      limiteEmpleados: 3,
-      limiteRevendedores: 8,
-      diasDuracion: 30,
-    },
-    {
-      nombre: "Mayorista",
-      precioArs: 100_000,
-      limiteEmpleados: 10,
-      limiteRevendedores: 25,
-      diasDuracion: 30,
-    },
-  ]);
-
-  // Con el nuevo comportamiento, usa los precios de la nube aunque no sean ascendentes
-  assert.equal(planes.length, 3);
-  assert.equal(planes[0].precioArs, 30_000);
-  assert.equal(planes[1].precioArs, 600_000);
-  assert.equal(planes[2].precioArs, 100_000);
-});
-
-test("la landing no vuelve a hardcodear los precios viejos", () => {
+test("la landing ya no hardcodea precios viejos ni 15 días", () => {
   const pagina = leer("src/app/inicio/page.tsx");
-
-  assert.match(
-    pagina,
-    /combinarPlanes/,
-    "la landing debería cruzar los planes de la base con el tarifario",
-  );
-  assert.match(
-    pagina,
-    /cargarPlanesLanding/,
-    "la landing debería leer los planes públicos con el cache server-side",
-  );
-  assert.match(
-    pagina,
-    /cargarVideosLanding/,
-    "la landing debería leer los videos públicos con el cache server-side",
-  );
-  assert.match(
-    pagina,
-    /export const dynamic = "force-dynamic"/,
-    "la landing no puede quedar cacheada estáticamente",
-  );
+  assert.match(pagina, /combinarPlanes/);
+  assert.match(pagina, /cargarPlanesLanding/);
+  assert.match(pagina, /export const dynamic = "force-dynamic"/);
   assert.doesNotMatch(
     pagina,
-    /\$\s*7\.000|\$\s*15\.000|\$\s*30\.000/,
-    "quedaron precios viejos hardcodeados en la landing",
+    /\$\s*7\.000|\$\s*15\.000|\$\s*30\.000|\$\s*50\.000|\$\s*100\.000|\$\s*150\.000/,
   );
+  assert.doesNotMatch(pagina, /DIAS_PRUEBA|15 días gratis|prueba de 15/i);
 });
 
-test("la migración de precios sube los tres planes y es idempotente", () => {
-  const sql = leer("supabase/sql/fase73-precios-planes.sql");
+test("fase98 prepara los tres planes, topes y landing", () => {
+  const sql = leer("supabase/sql/fase98-planes-freemium-pro-premium.sql");
   const plano = sql.toLowerCase().replace(/\s+/g, " ");
 
-  for (const plan of PLANES_COMERCIALES) {
-    assert.ok(
-      plano.includes(`'${plan.nombre.toLowerCase()}'`),
-      `la migración no menciona el plan ${plan.nombre}`,
-    );
-    assert.ok(
-      plano.includes(`precio_usd = ${plan.precioArs}`),
-      `la migración no fija $ ${plan.precioArs} para ${plan.nombre}`,
-    );
-  }
-
-  // Solo sube: nunca baja un precio ya cargado a mano desde el panel.
-  assert.match(plano, /precio_usd < \d+/);
-  assert.doesNotMatch(plano, /delete from|truncate|drop table/);
+  assert.match(plano, /add column if not exists codigo text/);
+  assert.match(plano, /add column if not exists limite_productos integer/);
+  assert.match(plano, /add column if not exists libera_landing boolean/);
+  assert.match(plano, /add column if not exists temas_landing jsonb/);
+  assert.match(plano, /add column if not exists disenos_landing jsonb/);
+  assert.match(plano, /drop constraint if exists planes_precio_usd_rango/);
+  assert.match(
+    plano,
+    /precio_usd = 0 and lower\(coalesce\(codigo, ''\)\) = 'freemium'/,
+  );
+  assert.match(plano, /precio_usd >= 1000 and precio_usd <= 5000000/);
+  assert.match(plano, /'freemium', 'freemium', 0, null, 1, 1, 30, false/);
+  assert.match(plano, /'pro', 'pro', 35000, 35, 2, 2, 100, true/);
+  assert.match(plano, /'premium', 'premium', 70000, 70, 10, 10, 1000, true/);
+  assert.match(plano, /where s\.estado = 'trial'/);
+  assert.match(plano, /create trigger trg_f98_limite_productos/);
+  assert.match(plano, /create or replace function public\.admin_marcar_plan/);
+  assert.match(plano, /create or replace function public\.landing_publica/);
+  assert.match(plano, /v_plan\.libera_landing/);
+  assert.doesNotMatch(plano, /delete from public\.planes|truncate/i);
+  assert.match(plano, /notify pgrst, 'reload schema'/);
 });
 
 test("la migración formal es idéntica al SQL del editor", () => {
@@ -756,10 +534,12 @@ test("la Fase 85 agrega la moneda del negocio y la expone en el catálogo", () =
 test("combinarPlanes usa los plazos activos de la base", () => {
   const planes = combinarPlanes([
     {
-      nombre: "Emprendedor",
+      nombre: "Pro",
       precioArs: 50_000,
-      limiteEmpleados: 1,
+      limiteEmpleados: 2,
       limiteRevendedores: 2,
+      limiteProductos: 100,
+      liberaLanding: true,
       diasDuracion: 30,
       plazos: [30, 60, 365],
       preciosPeriodos: {

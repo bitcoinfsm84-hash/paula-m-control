@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
  *
  * El precio sale del plan vigente (base + períodos); el CTA lleva a
  * `/suscripcion?plan=<id>&dias=<n>` para contratar/pagar o canjear un código.
- * La prueba de 15 días sigue disponible como acción secundaria.
+ * El Plan Freemium arranca directo en `/registro` y no requiere pago.
  */
 export function PlanesLanding({
   planes,
@@ -136,15 +136,18 @@ export function PlanesLanding({
         )}
       >
         {planes.map((plan) => {
+          const esGratis = plan.precioArs === 0;
           // Fase 91: el ARS guardado manda para el cobro; el USD comercial sale
           // de `precioBaseUsd` (si está guardado) y, si no, del blue vivo.
           // Nunca se inventa USD con la referencia de $1.000.
-          const precio = precioLanding({
-            plan,
-            duracion,
-            moneda,
-            cotizacion,
-          });
+          const precio = esGratis
+            ? null
+            : precioLanding({
+                plan,
+                duracion,
+                moneda,
+                cotizacion,
+              });
 
           return (
             <article
@@ -174,25 +177,35 @@ export function PlanesLanding({
 
               <p className="mt-4 flex flex-wrap items-baseline gap-1.5">
                 <span className="amount text-[2rem] text-ink md:text-[1.6rem] lg:text-[2rem]">
-                  {precio.principal}
+                  {esGratis ? "Gratis" : precio?.principal}
                 </span>
-                <span className="text-xs text-ink-2">
-                  /{duracion} días
-                </span>
+                {!esGratis ? (
+                  <span className="text-xs text-ink-2">/{duracion} días</span>
+                ) : null}
               </p>
               <p className="mt-0.5 text-xs font-medium text-ink-2">
-                {precio.secundario ??
-                  "El equivalente en USD se confirma al contratar."}
+                {esGratis
+                  ? "Sin tarjeta · sin vencimiento"
+                  : (precio?.secundario ??
+                    "El equivalente en USD se confirma al contratar.")}
               </p>
               <p className="text-xs text-ink-3">
-                {precio.descuento > 0
-                  ? `Equivale a ${precio.principalPorMes}/mes · ${Math.round(
-                      precio.descuento * 100,
-                    )}% off`
-                  : "Precio mensual por negocio"}
+                {esGratis
+                  ? "Para empezar y probar la libreta"
+                  : precio && precio.descuento > 0
+                    ? `Equivale a ${precio.principalPorMes}/mes · ${Math.round(
+                        precio.descuento * 100,
+                      )}% off`
+                    : "Precio mensual por negocio"}
               </p>
 
               <dl className="mt-4 grid gap-1.5 border-t border-line pt-4 text-sm md:text-xs lg:text-sm">
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-ink-2">Productos</dt>
+                  <dd className="tabular font-semibold text-ink">
+                    {plan.limiteProductos.toLocaleString("es-AR")}
+                  </dd>
+                </div>
                 <div className="flex items-baseline justify-between gap-3">
                   <dt className="text-ink-2">Empleadas</dt>
                   <dd className="tabular font-semibold text-ink">
@@ -206,9 +219,9 @@ export function PlanesLanding({
                   </dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-3">
-                  <dt className="text-ink-2">Plazo</dt>
-                  <dd className="font-semibold text-ink">
-                    {etiquetaDuracion(duracion)}
+                  <dt className="text-ink-2">Landing</dt>
+                  <dd className="text-right font-semibold text-ink">
+                    {plan.liberaLanding ? "Publicada + QR" : "Vista previa"}
                   </dd>
                 </div>
               </dl>
@@ -228,9 +241,13 @@ export function PlanesLanding({
 
               <div className="mt-5 space-y-2">
                 <Link
-                  href={`/suscripcion?plan=${encodeURIComponent(
-                    plan.id,
-                  )}&dias=${duracion}`}
+                  href={
+                    esGratis
+                      ? "/registro"
+                      : `/suscripcion?plan=${encodeURIComponent(
+                          plan.id,
+                        )}&dias=${duracion}`
+                  }
                   className={cn(
                     buttonVariants({
                       variant: plan.destacado ? "primary" : "outline",
@@ -239,19 +256,21 @@ export function PlanesLanding({
                     "w-full gap-2",
                   )}
                 >
-                  Contratar y pagar
+                  {esGratis ? "Empezar gratis" : "Contratar y pagar"}
                   <ArrowRight
                     aria-hidden="true"
                     className="h-4 w-4"
                     strokeWidth={1.9}
                   />
                 </Link>
-                <Link
-                  href="/registro"
-                  className="focus-ring inline-flex min-h-[40px] w-full items-center justify-center rounded-md text-xs font-semibold text-ink-2 underline-offset-4 hover:text-ink hover:underline"
-                >
-                  Probar 15 días gratis
-                </Link>
+                {!esGratis ? (
+                  <Link
+                    href="/registro"
+                    className="focus-ring inline-flex min-h-[40px] w-full items-center justify-center rounded-md text-xs font-semibold text-ink-2 underline-offset-4 hover:text-ink hover:underline"
+                  >
+                    Empezar con Freemium
+                  </Link>
+                ) : null}
               </div>
             </article>
           );

@@ -13,6 +13,10 @@ export function normalizarPlanesPublicos(data: unknown): PlanPublico[] {
   const planes: PlanPublico[] = [];
   for (const fila of data as Array<Record<string, unknown>>) {
     const nombre = String(fila.nombre ?? "").trim();
+    const codigo =
+      typeof fila.codigo === "string" && fila.codigo.trim()
+        ? fila.codigo.trim().toLowerCase()
+        : undefined;
     const precioArs = Number(fila.precio_ars ?? fila.precio_usd);
     const precioBaseUsdCrudo = Number(fila.precio_base_usd);
     const precioBaseUsd =
@@ -27,6 +31,18 @@ export function normalizarPlanesPublicos(data: unknown): PlanPublico[] {
       0,
       Math.trunc(Number(fila.limite_revendedores ?? 0)),
     );
+    const limiteProductos = Math.max(
+      0,
+      Math.trunc(Number(fila.limite_productos ?? 30)),
+    );
+    const liberaLanding =
+      fila.libera_landing === true || fila.libera_landing === "true";
+    const temasLanding = Array.isArray(fila.temas_landing)
+      ? (fila.temas_landing as string[])
+      : [];
+    const disenosLanding = Array.isArray(fila.disenos_landing)
+      ? (fila.disenos_landing as string[])
+      : [];
     const diasDuracion = Math.max(
       1,
       Math.trunc(Number(fila.dias_duracion ?? 30)),
@@ -40,7 +56,7 @@ export function normalizarPlanesPublicos(data: unknown): PlanPublico[] {
     if (preciosCrudos) {
       for (const [clave, valor] of Object.entries(preciosCrudos)) {
         const numero = Number(valor);
-        if (Number.isFinite(numero) && numero > 0) {
+        if (Number.isFinite(numero) && numero >= 0) {
           preciosPeriodos[clave] = numero;
         }
       }
@@ -77,14 +93,19 @@ export function normalizarPlanesPublicos(data: unknown): PlanPublico[] {
     }
 
     if (!nombre) continue;
-    if (!Number.isFinite(precioArs) || precioArs <= 0) continue;
+    if (!Number.isFinite(precioArs) || precioArs < 0) continue;
 
     planes.push({
       nombre,
+      codigo,
       precioArs,
       precioBaseUsd,
       limiteEmpleados,
       limiteRevendedores,
+      limiteProductos,
+      liberaLanding,
+      temasLanding,
+      disenosLanding,
       diasDuracion,
       preciosPeriodos:
         Object.keys(preciosPeriodos).length > 0 ? preciosPeriodos : undefined,

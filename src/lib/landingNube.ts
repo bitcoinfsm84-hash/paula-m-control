@@ -114,6 +114,8 @@ function configDesdeJson(valor: unknown): LandingConfig {
   const fila = comoObjeto(valor);
   if (!fila) return { ...LANDING_VACIA };
   return normalizarLandingConfig({
+    tema: texto(fila.tema) ?? "libreta",
+    diseno: texto(fila.diseno) ?? "clasico",
     portadaUrl: texto(fila.portada_url) ?? "",
     descripcion: texto(fila.descripcion) ?? "",
     horarios: texto(fila.horarios) ?? "",
@@ -206,6 +208,8 @@ export async function guardarMiLanding(
   try {
     const { data, error } = await cliente.rpc("guardar_mi_landing", {
       p_config: {
+        tema: limpia.tema,
+        diseno: limpia.diseno,
         portada_url: limpia.portadaUrl,
         descripcion: limpia.descripcion,
         horarios: limpia.horarios,

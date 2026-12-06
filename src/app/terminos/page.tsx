@@ -65,11 +65,11 @@ export default function TerminosPage() {
           ],
         },
         {
-          titulo: "Planes, prueba y saldo",
+          titulo: "Planes, topes y saldo",
           parrafos: [
-            "El período de prueba es de 15 días. Al finalizar, si no se contrata un plan, la cuenta queda en modo lectura: podés ver tus datos pero no registrar clientes, ventas ni cobros hasta regularizar la suscripción. Los planes Emprendedor, Equipo y Mayorista tienen límites de equipo y un precio mensual en pesos argentinos que se muestra en “Mi suscripción”.",
-            "El modelo freemium incluye un Plan Gratis ($0/mes) con un máximo de 30 productos activos y la landing del comercio en modo vista previa. El Plan Pro (precio publicado en la App, entre $25.000 y $30.000 ARS/mes) habilita la publicación pública de la landing en /<slug>, elimina el tope de productos y amplía el sistema de revendedoras. La activación del Plan Pro se coordina con el titular y puede activarse o desactivarse desde la administración de la plataforma.",
-            "El saldo prepago se carga por transferencia y se acredita contra comprobante. No hay débito automático ni cobro con tarjeta dentro de la App. La falta de saldo o el vencimiento pueden bloquear el uso, sin perjuicio de los derechos que correspondan.",
+            "GADU Control ofrece tres planes. El Plan Freemium es gratuito ($0/mes) e incluye hasta 30 productos, 1 empleado y 1 revendedor, sin vencimiento ni bloqueo por falta de pago. El Plan Pro ($35.000 ARS/mes) incluye hasta 100 productos, 2 empleados, 2 revendedores, landing pública con QR y una variedad limitada de temas y diseños. El Plan Premium ($70.000 ARS/mes) incluye hasta 1.000 productos, 10 empleados, 10 revendedores, landing pública con QR y el catálogo completo de temas y diseños.",
+            "El Plan Freemium no tiene período de prueba ni modo lectura por vencimiento: solo aplican sus topes. El upgrade a Pro o Premium se coordina con el titular y se activa desde la administración de la plataforma. Los topes se cuentan sobre los productos y miembros activos.",
+            "El saldo prepago se carga por transferencia y se acredita contra comprobante. No hay débito automático ni cobro con tarjeta dentro de la App. La falta de saldo o el vencimiento del período contratado pueden bloquear el uso de los planes pagos, sin perjuicio de los derechos que correspondan.",
             "Los precios, límites y condiciones pueden actualizarse. La versión vigente y el detalle aplicable se muestran en la App antes de contratar o recargar.",
           ],
         },

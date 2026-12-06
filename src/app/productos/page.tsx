@@ -41,10 +41,12 @@ import { ReemplazarFotoProducto } from "@/components/productos/reemplazar-foto-p
 import { OcultarProductoModal } from "@/components/productos/ocultar-producto";
 import { RevisarCatalogo } from "@/components/productos/revisar-catalogo";
 import { PromoRelampagoEditor } from "@/components/productos/promo-relampago-editor";
-import { PlanProModal } from "@/components/suscripcion/PlanProModal";
+import { PlanUpgradeModal } from "@/components/suscripcion/PlanProModal";
 import { useAcceso } from "@/components/auth/AccesoProvider";
+import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
 import { usePerfilCompleto } from "@/hooks/usePerfilCompleto";
 import {
+  limiteProductosDeSuscripcion,
   puedeAgregarProducto,
   textoUsoProductos,
 } from "@/lib/planPro";
@@ -105,6 +107,16 @@ export default function ProductosPage() {
   // La revendedora consulta precios: no edita el catálogo ni ve el costo.
   // El link público y el compartir por WhatsApp son para los tres roles.
   const { acceso, editarProductos, esAdmin, negocio, slug, planPro } = useAcceso();
+  const { suscripcion } = useSuscripcion();
+  const planActual = suscripcion?.plan ?? null;
+  const esFounder =
+    suscripcion?.esLifetime === true || suscripcion?.limitesIlimitados === true;
+  const limiteProductos = limiteProductosDeSuscripcion(
+    suscripcion ?? (planPro ? { plan: { limiteProductos: 100 } } : null),
+  );
+  const nombrePlan = esFounder
+    ? "Founder"
+    : planActual?.nombre ?? (planPro ? "Pro" : "Freemium");
   const { toast } = useToast();
   // P5b: empleadas y revendedoras comparten sólo con el perfil completo.
   const router = useRouter();
@@ -189,7 +201,7 @@ export default function ProductosPage() {
     // disparado por error tampoco debe abrir el formulario de alta.
     if (!editarProductos) return;
     // Plan Gratis: el alta número 31 se frena y se ofrece el Plan Pro.
-    if (!puedeAgregarProducto(planPro, productos.length)) {
+    if (!puedeAgregarProducto(limiteProductos, productos.length)) {
       setPlanProAbierto(true);
       return;
     }
@@ -255,7 +267,7 @@ export default function ProductosPage() {
    */
   const duplicarProducto = async (producto: Producto) => {
     if (!editarProductos || duplicandoId) return;
-    if (!puedeAgregarProducto(planPro, productos.length)) {
+    if (!puedeAgregarProducto(limiteProductos, productos.length)) {
       setPlanProAbierto(true);
       return;
     }
@@ -313,9 +325,10 @@ export default function ProductosPage() {
 
   // Fase 51 / E2: revendedoras y empleadas comparten con su propio `?ref=`
   // (atribución de contacto). Plan Gratis: el ?ref= es parte del Plan Pro.
-  const referidoPropio = planPro
-    ? referidoParaCompartir(acceso?.rol, acceso?.userId)
-    : null;
+  const referidoPropio =
+    (esFounder || (planActual ? planActual.codigo !== "freemium" : planPro))
+      ? referidoParaCompartir(acceso?.rol, acceso?.userId)
+      : null;
 
   const urlCatalogoAbsoluta = (): string | null => {
     if (!slug) return null;
@@ -560,22 +573,22 @@ export default function ProductosPage() {
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-3">
               <span
                 className={
-                  planPro
+                  nombrePlan.toLowerCase() !== "freemium"
                     ? "font-medium text-accent"
-                    : productos.length >= 30
+                    : productos.length >= limiteProductos
                       ? "font-semibold text-amber"
                       : ""
                 }
               >
-                {textoUsoProductos(planPro, productos.length)}
+                {textoUsoProductos(limiteProductos, productos.length, nombrePlan)}
               </span>
-              {!planPro ? (
+              {nombrePlan.toLowerCase() !== "premium" ? (
                 <button
                   type="button"
                   onClick={() => setPlanProAbierto(true)}
                   className="focus-ring rounded-sm font-semibold text-accent underline-offset-4 hover:underline"
                 >
-                  Pasar a Plan Pro
+                  Mejorar plan
                 </button>
               ) : null}
             </p>
@@ -1194,11 +1207,22 @@ export default function ProductosPage() {
         />
       ) : null}
 
-      <PlanProModal
+      <PlanUpgradeModal
         open={planProAbierto}
         onClose={() => setPlanProAbierto(false)}
         motivo="productos"
         nombreComercio={negocio.nombre}
+        planActual={
+          esFounder
+            ? "premium"
+            : planActual?.codigo === "premium"
+              ? "premium"
+              : planActual?.codigo === "pro"
+                ? "pro"
+                : planPro
+                  ? "pro"
+                  : "freemium"
+        }
       />
 
       <OcultarProductoModal

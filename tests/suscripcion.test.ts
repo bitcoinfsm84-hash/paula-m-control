@@ -86,6 +86,22 @@ test("el trial no se bloquea aunque el saldo sea 0", () => {
   assert.equal(evaluado.diasRestantes, 15);
 });
 
+test("el Plan Freemium no se bloquea por fecha ni por saldo", () => {
+  const evaluado = evaluarSuscripcion(
+    {
+      estado: "activo",
+      fechaVencimiento: "2020-01-01T12:00:00.000Z",
+      saldoDisponible: 0,
+      esGratis: true,
+    },
+    AHORA,
+  );
+  assert.equal(evaluado.bloqueada, false);
+  assert.equal(evaluado.motivo, "ok");
+  assert.equal(evaluado.estadoEfectivo, "activo");
+  assert.equal(evaluado.diasRestantes, 0);
+});
+
 test("una suscripción activa sin saldo se bloquea para cargar", () => {
   const evaluado = evaluarSuscripcion(
     { estado: "activo", fechaVencimiento: "2026-11-29T12:00:00.000Z", saldoDisponible: 0 },

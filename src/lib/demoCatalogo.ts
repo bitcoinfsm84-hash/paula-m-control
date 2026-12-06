@@ -142,7 +142,7 @@ export function productosDemo(): ProductoCatalogo[] {
  */
 export function escenariosDemo(fechaISO: string): EscenarioDemo[] {
   return [
-    { id: "navidad", fechaISO: "2026-12-15", nota: "15 días antes de Navidad", etiqueta: "Navidad" },
+    { id: "navidad", fechaISO: "2026-12-15", nota: "Campaña de Navidad", etiqueta: "Navidad" },
     { id: "dia-madre", fechaISO: "2027-10-09", nota: "Día de la Madre 2027", etiqueta: "Día de la Madre" },
     { id: "reyes", fechaISO: "2027-01-04", nota: "Reyes Magos 2027", etiqueta: "Reyes Magos" },
     { id: "semana", fechaISO, nota: "Escenario de hoy", etiqueta: "Semana" },

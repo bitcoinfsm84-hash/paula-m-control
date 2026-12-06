@@ -76,10 +76,25 @@ function planDe(valor: unknown): PlanSuscripcion | null {
   const id = texto(fila.id);
   if (!id) return null;
 
+  const codigo = texto(fila.codigo ?? fila.plan_codigo) ?? undefined;
+  const precioUsd = numero(fila.precio_usd ?? fila.precioUsd);
+  const limiteProductosCrudo = Number(
+    fila.limite_productos ?? fila.limiteProductos,
+  );
+  const limiteProductos =
+    Number.isFinite(limiteProductosCrudo) && limiteProductosCrudo >= 0
+      ? Math.trunc(limiteProductosCrudo)
+      : codigo === "premium"
+        ? 1_000
+        : codigo === "pro"
+          ? 100
+          : 30;
+
   return {
     id,
+    codigo,
     nombre: texto(fila.nombre) ?? "Plan",
-    precioUsd: numero(fila.precio_usd ?? fila.precioUsd),
+    precioUsd,
     precioBaseUsd: (() => {
       const crudo = Number(fila.precio_base_usd ?? fila.precioBaseUsd);
       return Number.isFinite(crudo) && crudo > 0
@@ -94,11 +109,31 @@ function planDe(valor: unknown): PlanSuscripcion | null {
       0,
       Math.trunc(numero(fila.limite_revendedores ?? fila.limiteRevendedores)),
     ),
+    limiteProductos,
+    liberaLanding:
+      fila.libera_landing === true ||
+      fila.libera_landing === "true" ||
+      fila.liberaLanding === true,
+    temasLanding: Array.isArray(fila.temas_landing)
+      ? (fila.temas_landing as string[])
+      : Array.isArray(fila.temasLanding)
+        ? (fila.temasLanding as string[])
+        : [],
+    disenosLanding: Array.isArray(fila.disenos_landing)
+      ? (fila.disenos_landing as string[])
+      : Array.isArray(fila.disenosLanding)
+        ? (fila.disenosLanding as string[])
+        : [],
     diasDuracion: Math.max(
       1,
       Math.trunc(numero(fila.dias_duracion ?? fila.diasDuracion)),
     ),
     activo: fila.activo === undefined ? undefined : booleano(fila.activo),
+    esGratis:
+      fila.es_gratis === true ||
+      fila.es_gratis === "true" ||
+      fila.esGratis === true ||
+      precioUsd === 0,
   };
 }
 
@@ -197,6 +232,11 @@ function parseSuscripcion(valor: unknown): Suscripcion | null {
 
   const estado = estadoDe(sus.estado);
   const esLifetime = booleano(sus.es_lifetime);
+  const esGratis =
+    booleano(fila.es_gratis) ||
+    plan.esGratis === true ||
+    plan.codigo === "freemium" ||
+    plan.nombre.trim().toLowerCase() === "freemium";
   const lifetimeOtorgadoEn = texto(sus.lifetime_otorgado_en);
   const lifetimeMotivo = texto(sus.lifetime_motivo);
   // El SQL manda el flag; si la base todavía no tiene la Fase A, un Founder
@@ -209,6 +249,7 @@ function parseSuscripcion(valor: unknown): Suscripcion | null {
     fechaVencimiento,
     saldoDisponible,
     esLifetime,
+    esGratis,
   });
 
   const uso = usoDe(fila.uso);
@@ -223,6 +264,7 @@ function parseSuscripcion(valor: unknown): Suscripcion | null {
     lifetimeMotivo,
     limitesIlimitados,
     estado,
+    esGratis,
     estadoEfectivo: estadoDe(fila.estado_efectivo) ?? evaluado.estadoEfectivo,
     fechaInicio: texto(sus.fecha_inicio),
     fechaVencimiento: fechaVencimiento ?? new Date(0).toISOString(),
@@ -250,6 +292,11 @@ function parseSuscripcion(valor: unknown): Suscripcion | null {
         : limites?.revendedores === undefined
           ? plan.limiteRevendedores
           : Math.max(0, Math.trunc(numero(limites.revendedores))),
+      productos: limitesIlimitados
+        ? LIMITE_ILIMITADO
+        : limites?.productos === undefined
+          ? (plan.limiteProductos ?? 30)
+          : Math.max(0, Math.trunc(numero(limites.productos))),
     },
     consultadoEn: new Date().toISOString(),
   };
@@ -345,6 +392,8 @@ export interface NegocioAdmin {
     telefono: string | null;
   };
   plan: PlanSuscripcion | null;
+  /** Código del plan vigente: freemium | pro | premium. */
+  planCodigo: string | null;
   /** Plan Pro (freemium): landing pública, catálogo sin tope y revendedoras. */
   planPro: boolean;
   /** La landing está publicada (sólo puede ser true con Plan Pro). */
@@ -376,11 +425,17 @@ function parseNegocioAdmin(valor: unknown): NegocioAdmin | null {
   const plan = planDe(fila.plan);
   const sus = comoObjeto(fila.suscripcion);
   const esLifetime = booleano(sus?.es_lifetime);
+  const esGratis =
+    booleano(fila.es_gratis) ||
+    plan?.esGratis === true ||
+    plan?.codigo === "freemium" ||
+    plan?.nombre.trim().toLowerCase() === "freemium";
   const evaluado = evaluarSuscripcion({
     estado: estadoDe(sus?.estado),
     fechaVencimiento: texto(sus?.fecha_vencimiento),
     saldoDisponible: Math.max(0, numero(sus?.saldo_disponible)),
     esLifetime,
+    esGratis,
   });
 
   return {
@@ -396,7 +451,8 @@ function parseNegocioAdmin(valor: unknown): NegocioAdmin | null {
       telefono: texto(dueno?.telefono),
     },
     plan,
-    planPro: booleano(fila.plan_pro),
+    planCodigo: texto(fila.plan_codigo) ?? plan?.codigo ?? null,
+    planPro: booleano(fila.plan_pro) || plan?.liberaLanding === true,
     landingPublicada: booleano(fila.landing_publicada),
     suscripcion: {
       esLifetime,
@@ -568,6 +624,7 @@ function planDesdeFila(fila: Record<string, unknown>): PlanSuscripcion | null {
   if (!id) return null;
   return {
     id,
+    codigo: texto(fila.codigo) ?? undefined,
     nombre: texto(fila.nombre) ?? "Plan",
     precioUsd: numero(fila.precio_usd),
     precioBaseUsd: (() => {
@@ -578,8 +635,18 @@ function planDesdeFila(fila: Record<string, unknown>): PlanSuscripcion | null {
     })(),
     limiteEmpleados: Math.max(0, Math.trunc(numero(fila.limite_empleados))),
     limiteRevendedores: Math.max(0, Math.trunc(numero(fila.limite_revendedores))),
+    limiteProductos: Math.max(0, Math.trunc(numero(fila.limite_productos))),
+    liberaLanding:
+      fila.libera_landing === true || fila.libera_landing === "true",
+    temasLanding: Array.isArray(fila.temas_landing)
+      ? (fila.temas_landing as string[])
+      : [],
+    disenosLanding: Array.isArray(fila.disenos_landing)
+      ? (fila.disenos_landing as string[])
+      : [],
     diasDuracion: Math.max(1, Math.trunc(numero(fila.dias_duracion))),
     activo: fila.activo === undefined ? undefined : booleano(fila.activo),
+    esGratis: numero(fila.precio_usd) === 0,
   };
 }
 
@@ -592,7 +659,7 @@ export async function listarPlanes(): Promise<ResultadoPlanes> {
     const { data, error } = await cliente
       .from("planes")
       .select(
-        "id, nombre, precio_usd, precio_base_usd, limite_empleados, limite_revendedores, dias_duracion, activo",
+        "id, codigo, nombre, precio_usd, precio_base_usd, limite_empleados, limite_revendedores, limite_productos, libera_landing, temas_landing, disenos_landing, dias_duracion, activo",
       )
       .order("precio_usd", { ascending: true });
 
@@ -620,6 +687,10 @@ export interface PlanInput {
   precioBaseUsd?: number | null;
   limiteEmpleados: number;
   limiteRevendedores: number;
+  limiteProductos?: number;
+  liberaLanding?: boolean;
+  temasLanding?: string[];
+  disenosLanding?: string[];
   diasDuracion: number;
 }
 
@@ -650,11 +721,15 @@ export async function crearPlan(
         precio_base_usd: precioBaseUsd,
         limite_empleados: Math.max(0, Math.trunc(input.limiteEmpleados)),
         limite_revendedores: Math.max(0, Math.trunc(input.limiteRevendedores)),
+        limite_productos: Math.max(0, Math.trunc(input.limiteProductos ?? 30)),
+        libera_landing: input.liberaLanding === true,
+        temas_landing: input.temasLanding ?? [],
+        disenos_landing: input.disenosLanding ?? [],
         dias_duracion: Math.max(1, Math.trunc(input.diasDuracion)),
         activo: true,
       })
       .select(
-        "id, nombre, precio_usd, precio_base_usd, limite_empleados, limite_revendedores, dias_duracion",
+        "id, codigo, nombre, precio_usd, precio_base_usd, limite_empleados, limite_revendedores, limite_productos, libera_landing, temas_landing, disenos_landing, dias_duracion",
       )
       .maybeSingle();
 
@@ -713,6 +788,21 @@ export async function actualizarPlan(
       0,
       Math.trunc(cambios.limiteRevendedores),
     );
+  }
+  if (cambios.limiteProductos !== undefined) {
+    parche.limite_productos = Math.max(
+      0,
+      Math.trunc(cambios.limiteProductos),
+    );
+  }
+  if (cambios.liberaLanding !== undefined) {
+    parche.libera_landing = cambios.liberaLanding;
+  }
+  if (cambios.temasLanding !== undefined) {
+    parche.temas_landing = cambios.temasLanding;
+  }
+  if (cambios.disenosLanding !== undefined) {
+    parche.disenos_landing = cambios.disenosLanding;
   }
   if (cambios.diasDuracion !== undefined) {
     parche.dias_duracion = Math.max(1, Math.trunc(cambios.diasDuracion));
@@ -912,24 +1002,36 @@ export async function marcarFounder(
 /* Superadmin: Plan Pro (freemium)                                            */
 /* -------------------------------------------------------------------------- */
 
+export interface ResultadoMarcarPlan {
+  ok: boolean;
+  planCodigo?: string;
+  planNombre?: string;
+  liberaLanding?: boolean;
+  limiteProductos?: number;
+  limiteEmpleados?: number;
+  limiteRevendedores?: number;
+  motivoError?: "sin_sql" | "no_superadmin" | "no_existe" | "plan_invalido" | "error";
+  error?: string;
+}
+
+/** Resultado de la compatibilidad `marcarPlanPro`. */
 export interface ResultadoMarcarPlanPro {
   ok: boolean;
   planPro?: boolean;
-  motivoError?: "sin_sql" | "no_superadmin" | "no_existe" | "error";
+  motivoError?: "sin_sql" | "no_superadmin" | "no_existe" | "plan_invalido" | "error";
   error?: string;
 }
 
 /**
- * Activa o desactiva el Plan Pro de un comercio (solo superadmin).
+ * Asigna Freemium, Pro o Premium a un comercio (solo superadmin).
  *
- * Al activarlo se habilita la landing pública, se elimina el tope de 30
- * productos y se liberan las revendedoras. Al desactivarlo, el SQL despublica
- * la landing.
+ * El servidor ajusta la suscripción, el plan del negocio y la publicación de la
+ * landing. Al bajar a Freemium, la landing se despublica.
  */
-export async function marcarPlanPro(
+export async function marcarPlan(
   negocioId: string,
-  planPro: boolean,
-): Promise<ResultadoMarcarPlanPro> {
+  planCodigo: "freemium" | "pro" | "premium",
+): Promise<ResultadoMarcarPlan> {
   const cliente = getSupabaseClient();
   if (!cliente) {
     return { ok: false, motivoError: "error", error: "Supabase no configurado." };
@@ -939,9 +1041,9 @@ export async function marcarPlanPro(
   }
 
   try {
-    const { data, error } = await cliente.rpc("admin_marcar_plan_pro", {
+    const { data, error } = await cliente.rpc("admin_marcar_plan", {
       p_negocio_id: negocioId,
-      p_plan_pro: planPro,
+      p_plan_codigo: planCodigo,
     });
 
     if (error) {
@@ -950,8 +1052,8 @@ export async function marcarPlanPro(
         ok: false,
         motivoError: sinSql ? "sin_sql" : "error",
         error: sinSql
-          ? "Falta aplicar el SQL del Plan Pro (fase97-plan-pro-landing.sql)."
-          : "No pudimos cambiar el Plan Pro. Probá de nuevo.",
+          ? "Falta aplicar el SQL de planes (fase98-planes-freemium-pro-premium.sql)."
+          : "No pudimos cambiar el plan. Probá de nuevo.",
       };
     }
 
@@ -963,7 +1065,9 @@ export async function marcarPlanPro(
     if (cuerpo.ok === false) {
       const motivo = texto(cuerpo.motivo);
       const motivoError =
-        motivo === "no_superadmin" || motivo === "no_existe"
+        motivo === "no_superadmin" ||
+        motivo === "no_existe" ||
+        motivo === "plan_invalido"
           ? motivo
           : "error";
       return {
@@ -971,22 +1075,49 @@ export async function marcarPlanPro(
         motivoError,
         error:
           motivoError === "no_superadmin"
-            ? "Solo una cuenta superadmin puede cambiar el Plan Pro."
+            ? "Solo una cuenta superadmin puede cambiar el plan."
             : motivoError === "no_existe"
               ? "Ese negocio no existe. Recargá la lista."
-              : "No pudimos cambiar el Plan Pro. Probá de nuevo.",
+              : motivoError === "plan_invalido"
+                ? "El plan elegido no está activo."
+                : "No pudimos cambiar el plan. Probá de nuevo.",
       };
     }
 
     return {
       ok: true,
-      planPro: booleano(cuerpo.plan_pro),
+      planCodigo: texto(cuerpo.plan_codigo) ?? planCodigo,
+      planNombre: texto(cuerpo.plan_nombre) ?? undefined,
+      liberaLanding: booleano(cuerpo.libera_landing),
+      limiteProductos: Math.max(0, Math.trunc(numero(cuerpo.limite_productos))),
+      limiteEmpleados: Math.max(0, Math.trunc(numero(cuerpo.limite_empleados))),
+      limiteRevendedores: Math.max(
+        0,
+        Math.trunc(numero(cuerpo.limite_revendedores)),
+      ),
     };
   } catch {
     return {
       ok: false,
       motivoError: "error",
-      error: "No pudimos cambiar el Plan Pro. Probá de nuevo.",
+      error: "No pudimos cambiar el plan. Probá de nuevo.",
     };
   }
+}
+
+/** Compatibilidad con la UI anterior de dos estados. */
+export async function marcarPlanPro(
+  negocioId: string,
+  planPro: boolean,
+): Promise<ResultadoMarcarPlanPro> {
+  const resultado = await marcarPlan(
+    negocioId,
+    planPro ? "pro" : "freemium",
+  );
+  return {
+    ok: resultado.ok,
+    planPro: resultado.liberaLanding,
+    motivoError: resultado.motivoError,
+    error: resultado.error,
+  };
 }

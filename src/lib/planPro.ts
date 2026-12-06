@@ -1,142 +1,196 @@
+import { PLAN_FREEMIUM } from "./planesComerciales.ts";
 import { linkWhatsappCompartir } from "./catalogo.ts";
 import { datosDeCobro } from "./pagosInfo.ts";
 
 /**
- * Reglas comerciales del modelo freemium de GADU Control.
+ * Reglas de límites y upgrade del modelo Freemium / Pro / Premium.
  *
- * - Plan Gratis ($0/mes): hasta 30 productos activos, landing en vista previa
- *   (sin publicación pública) y revendedoras limitadas.
- * - Plan Pro ($25.000–$30.000 ARS/mes): landing pública, catálogo sin tope y
- *   sistema de revendedoras ampliado.
+ * - Freemium: 30 productos, 1 empleado, 1 revendedor.
+ * - Pro: 100 productos, 2 empleados, 2 revendedores + landing + QR.
+ * - Premium: 1.000 productos, 10 empleados, 10 revendedores + landing + QR.
  *
- * Módulo puro (sin React ni Supabase) para poder testearlo con `node --test`.
+ * La fuente de los topes es `planesComerciales.ts` / `planes` en Supabase.
+ * Este módulo solo resuelve textos y links de upgrade.
  */
 
-/** Tope de productos activos del Plan Gratis. */
-export const LIMITE_PRODUCTOS_GRATIS = 30;
+export const LIMITE_PRODUCTOS_FREEMIUM = PLAN_FREEMIUM.limiteProductos;
 
-/** Precio mensual de referencia del Plan Pro (ARS). */
-export const PLAN_PRO_PRECIO = {
-  min: 25_000,
-  max: 30_000,
-  moneda: "ARS",
-} as const;
+export type MotivoUpgrade =
+  | "productos"
+  | "landing"
+  | "revendedoras"
+  | "general";
 
-export type MotivoPlanPro = "productos" | "landing" | "revendedoras" | "general";
+export type PlanUpgrade = "pro" | "premium";
 
-export interface BeneficioPlanPro {
+export interface BeneficioUpgrade {
   titulo: string;
   detalle: string;
 }
 
-/** Beneficios que se listan en el modal de conversión. */
-export const BENEFICIOS_PLAN_PRO: readonly BeneficioPlanPro[] = [
+export const PRECIOS_PLAN = {
+  pro: 35_000,
+  premium: 70_000,
+  moneda: "ARS",
+} as const;
+
+export const BENEFICIOS_PRO: readonly BeneficioUpgrade[] = [
   {
-    titulo: "Landing Page publicada",
-    detalle:
-      "Tu página oficial en gaducontrol.vercel.app/<tu-comercio>, lista para compartir en Instagram, WhatsApp y redes. Incluye código QR para descargar.",
+    titulo: "Hasta 100 productos",
+    detalle: "Cargá 100 productos activos en tu catálogo.",
   },
   {
-    titulo: "Catálogo sin límites",
-    detalle:
-      "Se elimina el tope de 30 productos: cargá todo tu stock sin restricciones.",
+    titulo: "Hasta 2 empleados y 2 revendedores",
+    detalle: "Sumá dos personas de cada rol a tu equipo.",
   },
   {
-    titulo: "Sistema de revendedoras",
+    titulo: "Landing publicada + QR",
     detalle:
-      "Se habilitan y amplían los enlaces de venta con referencia ?ref= para que cada revendedora comparta con su atribución.",
+      "Tu página web oficial con 3 temas y 2 diseños, lista para compartir y con QR descargable.",
   },
 ];
 
-/** ¿Se puede sumar un producto más con el plan actual? */
-export function puedeAgregarProducto(
-  planPro: boolean,
-  cantidadActual: number,
-): boolean {
-  if (planPro) return true;
-  const total = Number.isFinite(cantidadActual)
-    ? Math.max(0, Math.trunc(cantidadActual))
-    : 0;
-  return total < LIMITE_PRODUCTOS_GRATIS;
+export const BENEFICIOS_PREMIUM: readonly BeneficioUpgrade[] = [
+  {
+    titulo: "Hasta 1.000 productos",
+    detalle: "Escalá el catálogo sin preocuparte por el tope.",
+  },
+  {
+    titulo: "Hasta 10 empleados y 10 revendedores",
+    detalle: "Equipo completo con todos los roles.",
+  },
+  {
+    titulo: "Landing con catálogo completo de temas y diseños",
+    detalle:
+      "12 temas y 4 diseños para que tu página no se parezca a las demás, más QR descargable.",
+  },
+];
+
+/** Tope de productos del plan; si no hay dato, cae al tope Freemium. */
+export function limiteProductosDe(
+  plan?: { limiteProductos?: number | null } | null,
+): number {
+  const valor = Number(plan?.limiteProductos);
+  return Number.isFinite(valor) && valor >= 0
+    ? Math.trunc(valor)
+    : LIMITE_PRODUCTOS_FREEMIUM;
 }
 
-/** `12 / 30 productos usados` (o `12 productos · Plan Pro` si no hay tope). */
-export function textoUsoProductos(
-  planPro: boolean,
+/**
+ * Tope de productos a partir de la suscripción completa.
+ *
+ * Founder/Lifetime y los límites ilimitados tienen prioridad absoluta: se les
+ * asigna el cupo máximo (1.000) aunque su plan apunte a Freemium/Pro.
+ */
+export function limiteProductosDeSuscripcion(
+  suscripcion?:
+    | {
+        esLifetime?: boolean;
+        limitesIlimitados?: boolean;
+        limites?: { productos?: number | null } | null;
+        plan?: { limiteProductos?: number | null } | null;
+      }
+    | null,
+): number {
+  if (!suscripcion) return LIMITE_PRODUCTOS_FREEMIUM;
+  if (suscripcion.esLifetime === true || suscripcion.limitesIlimitados === true) {
+    return 1_000;
+  }
+  const productos = Number(suscripcion.limites?.productos);
+  if (Number.isFinite(productos) && productos >= 0) {
+    return Math.trunc(productos);
+  }
+  return limiteProductosDe(suscripcion.plan);
+}
+
+/** ¿Se puede sumar un producto más con el tope actual? */
+export function puedeAgregarProducto(
+  limite: number,
   cantidadActual: number,
-): string {
+): boolean {
+  const tope = Number.isFinite(limite) && limite >= 0
+    ? Math.trunc(limite)
+    : LIMITE_PRODUCTOS_FREEMIUM;
   const total = Number.isFinite(cantidadActual)
     ? Math.max(0, Math.trunc(cantidadActual))
     : 0;
-  if (planPro) {
-    return `${total} ${total === 1 ? "producto" : "productos"} · Plan Pro`;
+  return total < tope;
+}
+
+/** `12 / 100 productos usados` o `1.000 productos · Premium`. */
+export function textoUsoProductos(
+  limite: number,
+  cantidadActual: number,
+  planNombre?: string | null,
+): string {
+  const tope = Number.isFinite(limite) && limite >= 0
+    ? Math.trunc(limite)
+    : LIMITE_PRODUCTOS_FREEMIUM;
+  const total = Number.isFinite(cantidadActual)
+    ? Math.max(0, Math.trunc(cantidadActual))
+    : 0;
+  const plan = String(planNombre ?? "").trim();
+  if (plan && plan.toLowerCase() !== "freemium") {
+    return `${total} ${total === 1 ? "producto" : "productos"} · ${plan}`;
   }
-  return `${total} / ${LIMITE_PRODUCTOS_GRATIS} productos usados`;
+  return `${total} / ${tope} productos usados`;
 }
 
 /** Título del modal según el punto de conversión. */
-export function tituloPlanPro(motivo: MotivoPlanPro): string {
+export function tituloUpgrade(motivo: MotivoUpgrade): string {
   switch (motivo) {
     case "productos":
-      return "Llegaste al límite de 30 productos";
+      return "Llegaste al tope de productos";
     case "landing":
-      return "Publicá tu Landing Page con el Plan Pro";
+      return "Publicá tu Landing Page";
     case "revendedoras":
-      return "Ampliá tu sistema de revendedoras";
+      return "Sumá más revendedoras";
     default:
-      return "Pasá al Plan Pro";
+      return "Pasá a Pro o Premium";
   }
 }
 
 /** Bajada del modal según el punto de conversión. */
-export function bajadaPlanPro(motivo: MotivoPlanPro): string {
+export function bajadaUpgrade(motivo: MotivoUpgrade): string {
   switch (motivo) {
     case "productos":
-      return "El Plan Gratis permite hasta 30 productos activos. Con el Plan Pro cargás productos ilimitados, publicás tu landing y liberás las revendedoras.";
+      return "Tu plan actual tiene un tope de productos. Con Pro o Premium cargás más y además liberás la landing con QR.";
     case "landing":
-      return "Con el Plan Pro tu página web queda publicada y lista para compartir. Además liberás el catálogo sin límites y las revendedoras.";
+      return "Pro y Premium publican tu página web oficial con datos del negocio, ubicación, redes, link al catálogo y QR descargable.";
     case "revendedoras":
-      return "El Plan Pro amplía los enlaces de venta con referencia para tus revendedoras y suma landing pública y catálogo ilimitado.";
+      return "Pro y Premium amplían los enlaces de venta con referencia y la cantidad de revendedoras del equipo.";
     default:
-      return "Desbloqueá la landing pública, el catálogo sin límites y el sistema de revendedoras.";
+      return "Desbloqueá más productos, más equipo y la landing pública con QR.";
   }
 }
 
-/**
- * Mensaje prearmado para activar el Plan Pro por WhatsApp.
- * Incluye el nombre del comercio si está disponible.
- */
-export function mensajePlanProWhatsApp(
+/** Mensaje prearmado para activar un plan por WhatsApp. */
+export function mensajeUpgradeWhatsApp(
+  plan: PlanUpgrade,
   nombreComercio?: string | null,
 ): string {
   const comercio = String(nombreComercio ?? "").trim();
-  const base =
-    "Hola Franco, quiero activar el Plan Pro de GADU Control para publicar mi Landing Page, liberar revendedoras y cargar más productos.";
+  const nombrePlan = plan === "premium" ? "Premium" : "Pro";
+  const base = `Hola Franco, quiero activar el Plan ${nombrePlan} de GADU Control para cargar más productos, ampliar mi equipo y publicar mi Landing Page con QR.`;
   return comercio ? `${base} Mi comercio es ${comercio}.` : base;
 }
 
 /**
- * Link de WhatsApp para pedir el Plan Pro.
- *
- * Usa el WhatsApp comercial configurado (`NEXT_PUBLIC_WHATSAPP_COBRO`); si no
- * está configurado, abre WhatsApp sin destinatario para que la persona elija
- * el chat. Nunca inventa un número.
+ * Link de WhatsApp para pedir un plan. Usa el WhatsApp comercial configurado
+ * (`NEXT_PUBLIC_WHATSAPP_COBRO`); si no está, abre WhatsApp sin destinatario.
  */
-export function linkPlanProWhatsApp(
+export function linkUpgradeWhatsApp(
+  plan: PlanUpgrade,
   nombreComercio?: string | null,
   entorno: Record<string, string | undefined> = process.env,
 ): string {
-  const mensaje = mensajePlanProWhatsApp(nombreComercio);
+  const mensaje = mensajeUpgradeWhatsApp(plan, nombreComercio);
   const cobro = datosDeCobro(entorno);
   if (cobro.whatsapp) {
-    const directo = linkWhatsappCompartir(mensaje);
-    // `linkWhatsappCompartir` no fija destinatario; para el número comercial
-    // armamos el wa.me con el teléfono normalizado.
     const numero = cobro.whatsapp.replace(/\D/g, "");
     if (numero) {
       return `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`;
     }
-    return directo;
   }
   return linkWhatsappCompartir(mensaje);
 }

@@ -6,19 +6,20 @@ import { SolicitudAccesoForm } from "@/components/auth/SolicitudAccesoForm";
 import { LogoGadu } from "@/components/layout/logo-gadu";
 import { Card } from "@/components/ui/card";
 import { formatMoney } from "@/lib/format";
-import { DIAS_PRUEBA, PLANES_COMERCIALES } from "@/lib/planesComerciales";
+import { PLANES_COMERCIALES } from "@/lib/planesComerciales";
 
 /**
  * Paso previo al registro: filtra interesados y prepara la cuenta.
  *
  * El login de cuentas existentes sigue en `/login`; las invitaciones siguen
  * yendo a `/invitacion/<token>`. Acá sólo entran quienes quieren empezar la
- * prueba.
+ * arrancás con el Plan Freemium.
  */
 
 export const metadata: Metadata = {
-  title: `Empezá tu prueba de ${DIAS_PRUEBA} días — GADU Control`,
-  description: `Dejá tus datos, creá tu cuenta con Google y probá la libreta completa durante ${DIAS_PRUEBA} días. Sin tarjeta, sin comisión por venta.`,
+  title: "Empezá gratis con GADU Control — Plan Freemium",
+  description:
+    "Creá tu cuenta con Google y empezá con el Plan Freemium: 30 productos, 1 empleado y 1 revendedor. Sin tarjeta ni comisión por venta.",
   alternates: { canonical: "/registro" },
 };
 
@@ -31,7 +32,9 @@ const INCLUYE = [
 ] as const;
 
 export default function RegistroPage() {
-  const planBase = PLANES_COMERCIALES[0];
+  const planFreemium = PLANES_COMERCIALES[0];
+  const planPro = PLANES_COMERCIALES[1];
+  const planPremium = PLANES_COMERCIALES[2];
 
   return (
     <div className="mx-auto w-full max-w-5xl">
@@ -63,7 +66,7 @@ export default function RegistroPage() {
           Volver a la landing
         </Link>
         <p className="mt-2 text-sm font-semibold text-accent">
-          Prueba de {DIAS_PRUEBA} días
+          Plan Freemium
         </p>
         <h1 className="mt-2 font-display text-display-sm text-ink text-balance sm:text-display">
           Empezá con tu boutique.
@@ -71,7 +74,7 @@ export default function RegistroPage() {
         <p className="mt-3 max-w-prose text-body text-ink-2">
           Contanos lo básico antes de crear la cuenta: nos sirve para preparar
           tu espacio y entender cómo trabajás hoy. Después entrás con Google y
-          arrancás la prueba.
+          arrancás con el Plan Freemium, sin tarjeta.
         </p>
       </div>
 
@@ -88,7 +91,7 @@ export default function RegistroPage() {
                   strokeWidth={2}
                 />
                 <h2 className="font-display text-h2 text-ink">
-                  Tu prueba incluye
+                  Tu plan Freemium incluye
                 </h2>
               </div>
 
@@ -108,11 +111,15 @@ export default function RegistroPage() {
               <hr className="rule" />
 
               <p className="text-sm text-ink-2">
-                {DIAS_PRUEBA} días gratis. Sin tarjeta. Sin comisión por venta.
+                {planFreemium.limiteProductos} productos,{" "}
+                {planFreemium.limiteEmpleados} empleado y{" "}
+                {planFreemium.limiteRevendedores} revendedor. Gratis para
+                siempre, sin tarjeta y sin comisión por venta.
               </p>
               <p className="text-xs text-ink-2">
-                Después, desde {formatMoney(planBase.precioArs)}/mes (plan{" "}
-                {planBase.nombre}).{" "}
+                Cuando necesites más, pasá a {planPro.nombre} (
+                {formatMoney(planPro.precioArs)}/mes) o {planPremium.nombre} (
+                {formatMoney(planPremium.precioArs)}/mes).{" "}
                 <Link
                   href="/inicio#precios"
                   className="font-semibold text-accent underline underline-offset-4"
@@ -126,13 +133,12 @@ export default function RegistroPage() {
           <Card>
             <div className="space-y-2 p-5">
               <h2 className="font-display text-h2 text-ink">
-                Cuando termina la prueba
+                Cuando necesites más
               </h2>
               <p className="text-sm text-ink-2">
-                Si no activás un plan, la cuenta queda en{" "}
-                <strong className="font-semibold text-ink">modo lectura</strong>
-                : podés ver tus clientes, ventas y catálogo, pero no registrar
-                movimientos. No se borra nada.
+                El Plan Freemium no vence y no se bloquea por falta de pago:
+                solo aplican sus topes. Para publicar la landing o sumar más
+                productos y equipo, pasás a Pro o Premium cuando quieras.
               </p>
               <p className="text-sm text-ink-2">
                 Tus datos quedan en tu cuenta de Google y cada negocio está

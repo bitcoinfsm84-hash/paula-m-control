@@ -48,7 +48,7 @@ import {
 import {
   listarNegociosAdmin,
   marcarFounder,
-  marcarPlanPro,
+  marcarPlan,
   type NegocioAdmin,
   type ResultadoCargarSaldo,
 } from "@/lib/suscripcionNube";
@@ -133,8 +133,8 @@ export function DetalleNegocio({ negocioId }: DetalleNegocioProps) {
   const [modulosAbierto, setModulosAbierto] = useState(false);
   const [modulosEdit, setModulosEdit] = useState<ModulosNegocio | null>(null);
   const [guardandoModulos, setGuardandoModulos] = useState(false);
-  /** Toggle del Plan Pro (freemium). */
-  const [planProBusy, setPlanProBusy] = useState(false);
+  /** Cambio de plan Freemium/Pro/Premium. */
+  const [planBusy, setPlanBusy] = useState(false);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -284,16 +284,16 @@ export function DetalleNegocio({ negocioId }: DetalleNegocioProps) {
     await cargar();
   };
 
-  const alternarPlanPro = async () => {
-    if (!negocio || planProBusy) return;
-    const nuevo = !negocio.planPro;
-    setPlanProBusy(true);
-    const resultado = await marcarPlanPro(negocio.id, nuevo);
-    setPlanProBusy(false);
+  const cambiarPlan = async (planCodigo: "freemium" | "pro" | "premium") => {
+    if (!negocio || planBusy) return;
+    if (negocio.planCodigo === planCodigo) return;
+    setPlanBusy(true);
+    const resultado = await marcarPlan(negocio.id, planCodigo);
+    setPlanBusy(false);
 
     if (!resultado.ok) {
       toast({
-        title: "No pudimos cambiar el Plan Pro",
+        title: "No pudimos cambiar el plan",
         description: resultado.error ?? "Intentá de nuevo.",
         tone: "error",
       });
@@ -301,10 +301,10 @@ export function DetalleNegocio({ negocioId }: DetalleNegocioProps) {
     }
 
     toast({
-      title: nuevo ? "Plan Pro activado" : "Plan Pro desactivado",
-      description: nuevo
-        ? "Landing habilitada, catálogo sin tope y revendedoras liberadas."
-        : "La landing quedó despublicada y vuelve el tope de 30 productos.",
+      title: `Plan ${resultado.planNombre ?? planCodigo} activado`,
+      description: resultado.liberaLanding
+        ? "Landing habilitada, topes actualizados y QR disponible."
+        : "Topes de Freemium aplicados. La landing quedó en vista previa.",
       tone: "success",
     });
     await cargar();
@@ -503,39 +503,49 @@ export function DetalleNegocio({ negocioId }: DetalleNegocioProps) {
                   </span>
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-h2 text-ink">Plan Pro</h2>
+                      <h2 className="text-h2 text-ink">Plan del comercio</h2>
                       <Badge tone={negocio.planPro ? "accent" : "neutral"}>
-                        {negocio.planPro ? "Activo" : "Plan Gratis"}
+                        {negocio.plan?.nombre ?? negocio.planCodigo ?? "Freemium"}
                       </Badge>
                     </div>
                     <p className="mt-1 max-w-2xl text-sm text-ink-2">
-                      Activa el Plan Pro de este comercio. Habilita al instante la
-                      landing pública <code>/{negocio.slug ?? "slug"}</code>,
-                      elimina el tope de 30 productos y libera las revendedoras.
+                      Elegí el plan del comercio. Pro y Premium habilitan la
+                      landing pública <code>/{negocio.slug ?? "slug"}</code> con
+                      QR; Freemium deja la landing en vista previa.
                     </p>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={negocio.planPro}
-                  aria-label="Plan Pro"
-                  onClick={() => void alternarPlanPro()}
-                  disabled={planProBusy}
-                  className={cn(
-                    "relative h-7 w-12 shrink-0 rounded-full transition-colors focus-ring disabled:opacity-60",
-                    negocio.planPro ? "bg-accent" : "bg-line-strong",
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "absolute top-1 h-5 w-5 rounded-full bg-white shadow-sm transition-all",
-                      negocio.planPro ? "left-6" : "left-1",
-                    )}
-                  />
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      ["freemium", "Freemium", "30 productos · 1/1"],
+                      ["pro", "Pro", "100 productos · 2/2"],
+                      ["premium", "Premium", "1.000 productos · 10/10"],
+                    ] as const
+                  ).map(([codigo, label, detalle]) => {
+                    const activo = (negocio.planCodigo ?? "freemium") === codigo;
+                    return (
+                      <button
+                        key={codigo}
+                        type="button"
+                        onClick={() => void cambiarPlan(codigo)}
+                        disabled={planBusy || activo}
+                        className={cn(
+                          "focus-ring min-h-[44px] flex-1 rounded-md border px-3 py-2 text-left text-sm transition-colors disabled:opacity-80",
+                          activo
+                            ? "border-accent bg-accent-soft/60 text-accent"
+                            : "border-line bg-surface text-ink-2 hover:bg-surface-2",
+                        )}
+                      >
+                        <span className="block font-semibold">{label}</span>
+                        <span className="block text-[11px] text-ink-3">
+                          {detalle}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">

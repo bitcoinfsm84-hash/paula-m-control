@@ -72,7 +72,7 @@ export function ContratarPlan({
     [planes, planId],
   );
 
-  if (!plan) return null;
+  if (!plan || plan.precioArs === 0) return null;
 
   const precio = precioPeriodo(plan, dias);
   const mensaje = `${plan.nombre} · ${etiquetaDuracion(dias)} · ${formatMoney(

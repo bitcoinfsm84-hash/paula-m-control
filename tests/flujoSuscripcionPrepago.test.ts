@@ -51,8 +51,8 @@ test("Plazos vigentes: solo 30/90/180/365 (sin 120)", () => {
 });
 
 test("ContratarPlan: precios por plazo usando el sistema", () => {
-  for (const plan of PLANES_COMERCIALES) {
-    // Verificamos que cada plan tenga precios para los 4 plazos
+  for (const plan of PLANES_COMERCIALES.filter((item) => item.precioArs > 0)) {
+    // Verificamos que cada plan pago tenga precios para los 4 plazos
     for (const dias of DURACIONES_PLAN) {
       const precio = precioPeriodo(plan, dias);
       assert.equal(typeof precio, "number", `precio debe ser número para ${plan.id} ${dias}d`);

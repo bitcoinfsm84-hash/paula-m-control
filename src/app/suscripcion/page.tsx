@@ -477,7 +477,19 @@ export default function SuscripcionPage() {
                 </div>
               )}
 
-              <dl className="grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm">
+              <dl className="grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm sm:grid-cols-3">
+                <div>
+                  <dt className="text-ink-3">Productos</dt>
+                  <dd className="font-semibold text-ink">
+                    {limitesIlimitados
+                      ? "Sin límite"
+                      : `Hasta ${
+                          limitesActuales?.productos ??
+                          planActual.limiteProductos ??
+                          30
+                        }`}
+                  </dd>
+                </div>
                 <div>
                   <dt className="text-ink-3">Empleadas</dt>
                   <dd className="font-semibold text-ink">

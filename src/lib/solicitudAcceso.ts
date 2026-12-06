@@ -164,7 +164,7 @@ export function validarSolicitud(datos: DatosSolicitud): {
   }
   if (datos.aceptaPrueba !== true) {
     errores.aceptaPrueba =
-      "Aceptá la prueba de 15 días y el modo lectura al vencer.";
+      "Aceptá el Plan Freemium y sus límites para continuar.";
   }
 
   return { ok: Object.keys(errores).length === 0, errores };

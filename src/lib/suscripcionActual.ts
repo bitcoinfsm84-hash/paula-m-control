@@ -116,15 +116,28 @@ function planDe(valor: unknown): PlanSuscripcion | null {
   if (!id) return null;
   return {
     id,
+    codigo: texto(fila.codigo) ?? undefined,
     nombre: texto(fila.nombre) ?? "Plan",
     precioUsd: numero(fila.precioUsd),
     limiteEmpleados: Math.max(0, Math.trunc(numero(fila.limiteEmpleados))),
     limiteRevendedores: Math.max(0, Math.trunc(numero(fila.limiteRevendedores))),
+    limiteProductos: Math.max(0, Math.trunc(numero(fila.limiteProductos ?? 30))),
+    liberaLanding: fila.liberaLanding === true,
+    temasLanding: Array.isArray(fila.temasLanding)
+      ? (fila.temasLanding as string[])
+      : [],
+    disenosLanding: Array.isArray(fila.disenosLanding)
+      ? (fila.disenosLanding as string[])
+      : [],
     diasDuracion: Math.max(1, Math.trunc(numero(fila.diasDuracion))),
     activo:
       fila.activo === undefined
         ? undefined
         : fila.activo === true || fila.activo === "true",
+    esGratis:
+      fila.esGratis === true ||
+      numero(fila.precioUsd) === 0 ||
+      texto(fila.codigo) === "freemium",
   };
 }
 
@@ -160,11 +173,13 @@ export function deserializarSuscripcion(
     const estado = estadoDe(datos.estado);
     const saldoDisponible = Math.max(0, numero(datos.saldoDisponible));
     const esLifetime = datos.esLifetime === true;
+    const esGratis = datos.esGratis === true || plan.esGratis === true;
     const evaluado = evaluarSuscripcion({
       estado,
       fechaVencimiento,
       saldoDisponible,
       esLifetime,
+      esGratis,
     });
 
     return {
@@ -177,6 +192,7 @@ export function deserializarSuscripcion(
       // Cache viejo (Fase 24): si era Founder, los límites ya eran ilimitados.
       limitesIlimitados: datos.limitesIlimitados === true || esLifetime,
       estado,
+      esGratis,
       estadoEfectivo: evaluado.estadoEfectivo,
       fechaInicio: texto(datos.fechaInicio),
       fechaVencimiento,
@@ -189,6 +205,7 @@ export function deserializarSuscripcion(
       limites: {
         empleados: plan.limiteEmpleados,
         revendedores: plan.limiteRevendedores,
+        productos: plan.limiteProductos ?? 30,
       },
       consultadoEn:
         texto(datos.consultadoEn) ?? new Date(0).toISOString(),

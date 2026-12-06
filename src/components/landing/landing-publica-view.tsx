@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import {
   Clock,
   Instagram,
@@ -18,6 +19,10 @@ import {
   type ProductoLanding,
 } from "@/lib/landing";
 import { inicialesNegocio, preciosProducto, precioCatalogo } from "@/lib/catalogo";
+import {
+  cssVarsTemaLanding,
+  normalizarDisenoLanding,
+} from "@/lib/landingTemas";
 import { cn } from "@/lib/utils";
 
 export interface LandingPublicaViewProps {
@@ -120,11 +125,26 @@ export function LandingPublicaView({
     landing.nombreNegocio,
     landing.descripcion,
   );
+  const diseno = normalizarDisenoLanding(landing.diseno);
+  const estiloTema = cssVarsTemaLanding(landing.tema) as CSSProperties;
 
   return (
-    <div className={cn("surface overflow-hidden", className)}>
+    <div
+      style={estiloTema}
+      data-diseno={diseno}
+      className={cn("surface overflow-hidden", className)}
+    >
       {/* Portada */}
-      <div className="relative min-h-[220px] w-full overflow-hidden bg-surface-2 sm:min-h-[280px]">
+      <div
+        className={cn(
+          "relative w-full overflow-hidden bg-surface-2",
+          diseno === "editorial"
+            ? "min-h-[280px] sm:min-h-[380px]"
+            : diseno === "minimal"
+              ? "min-h-[190px] sm:min-h-[230px]"
+              : "min-h-[220px] sm:min-h-[280px]",
+        )}
+      >
         {portada ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -158,7 +178,14 @@ export function LandingPublicaView({
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/75">
                 Bienvenido
               </p>
-              <h1 className="truncate font-display text-2xl font-semibold text-white sm:text-3xl">
+              <h1
+                className={cn(
+                  "truncate font-display font-semibold text-white",
+                  diseno === "editorial"
+                    ? "text-3xl sm:text-4xl"
+                    : "text-2xl sm:text-3xl",
+                )}
+              >
                 {landing.nombreNegocio}
               </h1>
             </div>

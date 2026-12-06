@@ -34,8 +34,11 @@ import { useAcceso } from "@/components/auth/AccesoProvider";
 import { BloqueoCard } from "@/components/suscripcion/BloqueoCard";
 import { Monograma } from "@/components/productos/Monograma";
 import { ProductoRapidoModal } from "@/components/productos/ProductoRapidoModal";
-import { PlanProModal } from "@/components/suscripcion/PlanProModal";
-import { puedeAgregarProducto } from "@/lib/planPro";
+import { PlanUpgradeModal } from "@/components/suscripcion/PlanProModal";
+import {
+  limiteProductosDeSuscripcion,
+  puedeAgregarProducto,
+} from "@/lib/planPro";
 import {
   ReciboPreviewModal,
   type ReciboConTipo,
@@ -130,6 +133,12 @@ export default function NuevaVentaPage() {
   const { toast } = useToast();
   // P5 (D2): la dueña puede atribuir la venta a quien la atendió.
   const { acceso, esAdmin, slug, planPro, negocio } = useAcceso();
+  const { suscripcion } = useSuscripcion();
+  const esFounder =
+    suscripcion?.esLifetime === true || suscripcion?.limitesIlimitados === true;
+  const limiteProductos = limiteProductosDeSuscripcion(
+    suscripcion ?? (planPro ? { plan: { limiteProductos: 100 } } : null),
+  );
   const [atendio, setAtendio] = useState<string | null>(null);
   const [equipo, setEquipo] = useState<MiembroEquipo[]>([]);
   const [promosVigentes, setPromosVigentes] = useState<PromoPublica[]>([]);
@@ -182,7 +191,7 @@ export default function NuevaVentaPage() {
 
   // Plan Gratis: el alta rápida de producto también respeta el tope de 30.
   const abrirProductoRapido = () => {
-    if (!puedeAgregarProducto(planPro, productos.length)) {
+    if (!puedeAgregarProducto(limiteProductos, productos.length)) {
       setPlanProAbierto(true);
       return;
     }
@@ -1938,11 +1947,22 @@ export default function NuevaVentaPage() {
         onCreado={alCrearProducto}
       />
 
-      <PlanProModal
+      <PlanUpgradeModal
         open={planProAbierto}
         onClose={() => setPlanProAbierto(false)}
         motivo="productos"
         nombreComercio={negocio?.nombre ?? null}
+        planActual={
+          esFounder
+            ? "premium"
+            : suscripcion?.plan?.codigo === "premium"
+              ? "premium"
+              : suscripcion?.plan?.codigo === "pro"
+                ? "pro"
+                : planPro
+                  ? "pro"
+                  : "freemium"
+        }
       />
 
       <ReciboPreviewModal
