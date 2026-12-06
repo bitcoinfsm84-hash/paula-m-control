@@ -18,6 +18,10 @@ import {
   listarSolicitudesSoporte,
   type SolicitudSoporte,
 } from "@/lib/soporteConsentimientoNube";
+import {
+  escucharSolicitudesSoporte,
+  solicitudesSoporteDedupe,
+} from "@/lib/solicitudesSoporte";
 import { SolicitudSoporteModal } from "./solicitud-soporte-modal";
 import {
   limpiarLeidas,
@@ -116,18 +120,53 @@ export function CampanaNotificaciones({
     }
 
     let activo = true;
-    const cargar = async () => {
-      const resultado = await listarSolicitudesSoporte();
+
+    // Sin intervalos: se consulta al montar, al volver a la pestaña y al
+    // enfocar. La caché compartida evita que las dos campanas (header + riel)
+    // dupliquen el POST y limita el ritmo a una consulta por minuto.
+    const cargar = async (forzar = false) => {
+      const resultado = await solicitudesSoporteDedupe(
+        listarSolicitudesSoporte,
+        { forzar },
+      );
       if (activo && resultado.ok) setSolicitudes(resultado.solicitudes);
     };
 
+    const desuscribir = escucharSolicitudesSoporte<SolicitudSoporte>((lista) => {
+      if (activo) setSolicitudes(lista);
+    });
+
+    const alVolver = () => {
+      if (document.visibilityState === "visible") void cargar();
+    };
+    const alEnfocar = () => void cargar();
+
     void cargar();
-    const intervalo = window.setInterval(() => void cargar(), 30_000);
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("focus", alEnfocar);
+
     return () => {
       activo = false;
-      window.clearInterval(intervalo);
+      desuscribir();
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("focus", alEnfocar);
     };
   }, [cargandoAcceso, rol]);
+
+  // Abrir la campana es intención explícita: refresca (la caché decide si
+  // hace falta red). No crea temporizadores.
+  useEffect(() => {
+    if (!abierto || rol !== "admin") return;
+    let activo = true;
+
+    void solicitudesSoporteDedupe(listarSolicitudesSoporte).then((resultado) => {
+      if (activo && resultado.ok) setSolicitudes(resultado.solicitudes);
+    });
+
+    return () => {
+      activo = false;
+    };
+  }, [abierto, rol]);
 
   const lista = avisos ?? [];
   const leidas = lista.filter((aviso) => aviso.leida_en).length;
