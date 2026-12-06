@@ -34,17 +34,19 @@ import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
 import { useProductos } from "@/hooks/useData";
 import {
   ATAJOS_HORARIO,
+  LANDING_MAX_COMENTARIOS,
   LANDING_MAX_DESTACADOS,
   LANDING_VACIA,
   aplicarAtajoHorario,
   normalizarLandingConfig,
+  type ComentarioLanding,
   type LandingConfig,
   type LandingPublica,
   type ProductoLanding,
 } from "@/lib/landing";
 import {
-  comprimirImagenPortada,
-  tamanoImagenKb,
+  eliminarImagenLandingAnterior,
+  subirImagenLanding,
 } from "@/lib/imagenLanding";
 import {
   consultarLandingPropia,
@@ -52,11 +54,17 @@ import {
 } from "@/lib/landingNube";
 import { MARCA, urlLandingComercio } from "@/lib/marca";
 import {
+  DISENOS_LANDING,
   OPCIONES_DISENO_LANDING,
   OPCIONES_TEMA_LANDING,
+  TEMAS_LANDING,
   disenosPermitidos,
   temasPermitidos,
 } from "@/lib/landingTemas";
+import {
+  DISENOS_LANDING_PRO,
+  TEMAS_LANDING_PRO,
+} from "@/lib/planesComerciales";
 import { cn } from "@/lib/utils";
 
 /**
@@ -67,7 +75,8 @@ import { cn } from "@/lib/utils";
  * Pro; el servidor vuelve a validarlo en `guardar_mi_landing`.
  */
 export default function MiPaginaPage() {
-  const { esAdmin, negocio, slug, planPro, telefono } = useAcceso();
+  const { esAdmin, negocio, slug, planPro, planCodigo: planCodigoAcceso, telefono } =
+    useAcceso();
   const { suscripcion } = useSuscripcion();
   const { productos, isLoading: cargandoProductos } = useProductos();
   const { toast } = useToast();
@@ -87,22 +96,33 @@ export default function MiPaginaPage() {
           : "freemium";
   const nombrePlan = esFounder ? "Founder" : plan?.nombre ?? (planPro ? "Pro" : "Freemium");
   const liberaLanding = esFounder || (plan ? plan.liberaLanding === true : planPro);
+  const temasFallback =
+    planCodigoAcceso === "premium"
+      ? TEMAS_LANDING
+      : planCodigoAcceso === "pro" || planPro
+        ? TEMAS_LANDING_PRO
+        : null;
+  const disenosFallback =
+    planCodigoAcceso === "premium"
+      ? DISENOS_LANDING
+      : planCodigoAcceso === "pro" || planPro
+        ? DISENOS_LANDING_PRO
+        : null;
   const temasDisponibles = useMemo(
     () =>
       temasPermitidos(
-        plan ?? (planPro ? { temasLanding: ["libreta", "noir", "rose"] } : null),
+        plan ?? (temasFallback ? { temasLanding: temasFallback } : null),
         esFounder,
       ),
-    [esFounder, plan, planPro],
+    [esFounder, plan, temasFallback],
   );
   const disenosDisponibles = useMemo(
     () =>
       disenosPermitidos(
-        plan ??
-          (planPro ? { disenosLanding: ["clasico", "editorial"] } : null),
+        plan ?? (disenosFallback ? { disenosLanding: disenosFallback } : null),
         esFounder,
       ),
-    [esFounder, plan, planPro],
+    [disenosFallback, esFounder, plan],
   );
 
   const [config, setConfig] = useState<LandingConfig>({
@@ -118,6 +138,8 @@ export default function MiPaginaPage() {
   const [copiado, setCopiado] = useState(false);
   const [subiendoPortada, setSubiendoPortada] = useState(false);
   const [errorPortada, setErrorPortada] = useState("");
+  const [busquedaDestacados, setBusquedaDestacados] = useState("");
+  const [visiblesDestacados, setVisiblesDestacados] = useState(40);
 
   const nombreComercio = negocio.nombre ?? null;
 
@@ -163,6 +185,39 @@ export default function MiPaginaPage() {
     setConfig((actual) => ({ ...actual, [clave]: valor }));
   };
 
+  const cambiarComentario = (
+    indice: number,
+    parcial: Partial<ComentarioLanding>,
+  ) => {
+    setConfig((actual) => ({
+      ...actual,
+      comentarios: actual.comentarios.map((comentario, i) =>
+        i === indice ? { ...comentario, ...parcial } : comentario,
+      ),
+    }));
+  };
+
+  const agregarComentario = () => {
+    setConfig((actual) =>
+      actual.comentarios.length >= LANDING_MAX_COMENTARIOS
+        ? actual
+        : {
+            ...actual,
+            comentarios: [
+              ...actual.comentarios,
+              { nombre: "", texto: "", estrellas: 5 },
+            ],
+          },
+    );
+  };
+
+  const quitarComentario = (indice: number) => {
+    setConfig((actual) => ({
+      ...actual,
+      comentarios: actual.comentarios.filter((_, i) => i !== indice),
+    }));
+  };
+
   const subirPortada = async (event: ChangeEvent<HTMLInputElement>) => {
     const archivo = event.target.files?.[0];
     event.target.value = "";
@@ -171,11 +226,22 @@ export default function MiPaginaPage() {
     setSubiendoPortada(true);
     setErrorPortada("");
     try {
-      const dataUrl = await comprimirImagenPortada(archivo);
-      cambiar("portadaUrl", dataUrl);
+      const anterior = config.portadaUrl;
+      const subida = await subirImagenLanding(archivo, negocio.id);
+      if (!subida.ok || !subida.url) {
+        throw new Error(
+          subida.error ?? "No pudimos subir la portada. Probá de nuevo.",
+        );
+      }
+      cambiar("portadaUrl", subida.url);
+      if (!subida.local && anterior && anterior !== subida.url) {
+        void eliminarImagenLandingAnterior(anterior, negocio.id);
+      }
       toast({
-        title: "Portada lista",
-        description: `Imagen optimizada (~${tamanoImagenKb(dataUrl)} KB). Guardá los cambios para publicarla.`,
+        title: subida.local ? "Portada local" : "Portada subida",
+        description: subida.local
+          ? "Sin Supabase configurado, la portada queda solo en esta sesión."
+          : "La imagen se guardó en Storage. Acordate de guardar los cambios.",
         tone: "success",
       });
     } catch (fallo) {
@@ -268,6 +334,18 @@ export default function MiPaginaPage() {
 
   const urlPublica = slug ? urlLandingComercio(slug) : null;
 
+  const productosFiltrados = useMemo(() => {
+    const termino = busquedaDestacados.trim().toLowerCase();
+    if (!termino) return productos;
+    return productos.filter((producto) =>
+      `${producto.nombre} ${producto.categoria ?? ""}`
+        .toLowerCase()
+        .includes(termino),
+    );
+  }, [busquedaDestacados, productos]);
+
+  const productosVisibles = productosFiltrados.slice(0, visiblesDestacados);
+
   const guardar = useCallback(
     async (publicar: boolean) => {
       if (publicar) setPublicando(true);
@@ -276,8 +354,23 @@ export default function MiPaginaPage() {
       try {
         const resultado = await guardarMiLanding(configEfectiva, publicar);
         if (!resultado.ok) {
-          if (resultado.motivo === "plan_pro_requerido") {
+          if (
+            resultado.motivo === "plan_pro_requerido" ||
+            resultado.motivo === "plan_requerido"
+          ) {
             setPlanProAbierto(true);
+            return;
+          }
+          if (
+            resultado.motivo === "tema_no_permitido" ||
+            resultado.motivo === "diseno_no_permitido"
+          ) {
+            toast({
+              title: "Ese tema no está en tu plan",
+              description:
+                "Elegí un tema o diseño permitido. Los planes pagos y Founder tienen más opciones.",
+              tone: "error",
+            });
             return;
           }
           toast({
@@ -385,7 +478,7 @@ export default function MiPaginaPage() {
               onClick={alPublicar}
               loading={publicando}
               iconLeft={
-                planPro ? (
+                liberaLanding ? (
                   <Rocket className="h-4 w-4" />
                 ) : (
                   <Lock className="h-4 w-4" />
@@ -402,8 +495,9 @@ export default function MiPaginaPage() {
         <p className="flex items-start gap-2 rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-amber">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
-            Falta aplicar <code>supabase/sql/fase97-plan-pro-landing.sql</code> en
-            Supabase. Mientras tanto podés ver la vista previa, pero no guardar.
+            Falta aplicar <code>supabase/sql/fase97-plan-pro-landing.sql</code>{" "}
+            y <code>fase98-planes-freemium-pro-premium.sql</code> en Supabase.
+            Mientras tanto podés ver la vista previa, pero no guardar.
           </span>
         </p>
       ) : null}
@@ -515,7 +609,7 @@ export default function MiPaginaPage() {
               <>
                 <Field
                   label="Portada"
-                  htmlFor="landing-portada"
+                  htmlFor="landing-portada-file"
                   hint="Subí una foto ancha de tu local o tus productos, o pegá una URL."
                 >
                   <div className="space-y-2">
@@ -554,6 +648,7 @@ export default function MiPaginaPage() {
 
                     <Input
                       id="landing-portada"
+                      aria-label="URL de la portada"
                       value={config.portadaUrl}
                       onChange={(e) => cambiar("portadaUrl", e.target.value)}
                       placeholder="O pegá una URL: https://…"
@@ -580,20 +675,43 @@ export default function MiPaginaPage() {
                   </div>
                 </Field>
 
-                <Field
-                  label="Logo (URL de imagen)"
-                  htmlFor="landing-logo"
-                  hint="Si lo dejás vacío se usa el logo de tu perfil de negocio."
-                >
-                  <Input
-                    id="landing-logo"
-                    value={config.logoUrl}
-                    onChange={(e) => cambiar("logoUrl", e.target.value)}
-                    placeholder="https://…"
-                    inputMode="url"
-                    autoComplete="off"
-                  />
-                </Field>
+                <div className="rounded-md border border-line bg-surface-2/40 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      {config.logoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={config.logoUrl}
+                          alt="Logo heredado del negocio"
+                          className="h-12 w-12 shrink-0 rounded-md border border-line bg-surface object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-accent">
+                          <Globe2 className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-ink">
+                          Logo del negocio
+                        </p>
+                        <p className="mt-0.5 text-sm text-ink-2">
+                          Se hereda de la configuración del negocio. Para
+                          cambiarlo, editá el logo en tu perfil.
+                        </p>
+                        <Link
+                          href="/perfil"
+                          className="focus-ring mt-1 inline-block text-sm font-semibold text-accent underline-offset-4 hover:underline"
+                        >
+                          Ir a Mi perfil
+                        </Link>
+                      </div>
+                    </div>
+                    <Badge tone="neutral">
+                      <Lock className="mr-1 h-3 w-3" aria-hidden="true" />
+                      Protegido
+                    </Badge>
+                  </div>
+                </div>
 
                 <Field
                   label="Descripción"
@@ -784,6 +902,129 @@ export default function MiPaginaPage() {
                   </Field>
                 </div>
 
+                <div className="space-y-3 rounded-md border border-line bg-surface-2/30 p-3">
+                  <label className="flex items-start gap-2 text-sm text-ink-2">
+                    <input
+                      type="checkbox"
+                      checked={config.mostrarResenas}
+                      onChange={(e) =>
+                        cambiar("mostrarResenas", e.target.checked)
+                      }
+                      className="mt-0.5 h-4 w-4 accent-accent"
+                    />
+                    <span>
+                      <strong className="block text-ink">
+                        Mostrar reseñas en mi página
+                      </strong>
+                      Sumá tu enlace de Google y hasta{" "}
+                      {LANDING_MAX_COMENTARIOS} comentarios de clientas.
+                    </span>
+                  </label>
+
+                  {config.mostrarResenas ? (
+                    <>
+                      <Field
+                        label="Reseñas de Google"
+                        htmlFor="landing-google-resenas"
+                        hint="Pegá el enlace público a las reseñas de tu ficha de Google."
+                      >
+                        <Input
+                          id="landing-google-resenas"
+                          value={config.googleResenasUrl}
+                          onChange={(e) =>
+                            cambiar("googleResenasUrl", e.target.value)
+                          }
+                          placeholder="https://g.page/r/…/review"
+                          inputMode="url"
+                          autoComplete="off"
+                        />
+                      </Field>
+
+                      <div className="space-y-3">
+                        {config.comentarios.map((comentario, indice) => (
+                          <div
+                            key={indice}
+                            className="space-y-2 rounded-md border border-line bg-surface p-3"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">
+                                Comentario {indice + 1}
+                              </p>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => quitarComentario(indice)}
+                              >
+                                Quitar
+                              </Button>
+                            </div>
+                            <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+                              <Input
+                                value={comentario.nombre}
+                                onChange={(e) =>
+                                  cambiarComentario(indice, {
+                                    nombre: e.target.value,
+                                  })
+                                }
+                                placeholder="Nombre de la clienta"
+                                maxLength={60}
+                                aria-label={`Nombre del comentario ${indice + 1}`}
+                              />
+                              <select
+                                value={comentario.estrellas ?? ""}
+                                onChange={(e) =>
+                                  cambiarComentario(indice, {
+                                    estrellas: e.target.value
+                                      ? Number(e.target.value)
+                                      : null,
+                                  })
+                                }
+                                aria-label={`Estrellas del comentario ${indice + 1}`}
+                                className="focus-ring h-11 rounded-md border border-line bg-surface px-3 text-sm text-ink"
+                              >
+                                <option value="">Sin estrellas</option>
+                                {[5, 4, 3, 2, 1].map((estrellas) => (
+                                  <option key={estrellas} value={estrellas}>
+                                    {estrellas} ★
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <Textarea
+                              value={comentario.texto}
+                              onChange={(e) =>
+                                cambiarComentario(indice, {
+                                  texto: e.target.value,
+                                })
+                              }
+                              placeholder="Ej.: Me atendieron increíble y llegué justo con mi pedido."
+                              maxLength={400}
+                              aria-label={`Texto del comentario ${indice + 1}`}
+                            />
+                          </div>
+                        ))}
+
+                        {config.comentarios.length <
+                        LANDING_MAX_COMENTARIOS ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={agregarComentario}
+                          >
+                            Agregar comentario
+                          </Button>
+                        ) : null}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-xs text-ink-3">
+                      El bloque de reseñas no se muestra en la página pública.
+                    </p>
+                  )}
+                </div>
+
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-medium text-ink-2">
@@ -798,58 +1039,87 @@ export default function MiPaginaPage() {
                     en la portada. Se muestran sólo si tienen stock.
                   </p>
 
+                  <Input
+                    value={busquedaDestacados}
+                    onChange={(e) => {
+                      setBusquedaDestacados(e.target.value);
+                      setVisiblesDestacados(40);
+                    }}
+                    placeholder="Buscar por nombre o categoría…"
+                    aria-label="Buscar productos para destacar"
+                    autoComplete="off"
+                  />
+
                   {cargandoProductos ? (
                     <ListSkeleton rows={3} />
                   ) : productos.length === 0 ? (
                     <p className="rounded-md border border-line bg-surface-2/50 px-3 py-2 text-sm text-ink-2">
                       Todavía no tenés productos en el catálogo.
                     </p>
+                  ) : productosFiltrados.length === 0 ? (
+                    <p className="rounded-md border border-line bg-surface-2/50 px-3 py-2 text-sm text-ink-2">
+                      No encontramos productos con “{busquedaDestacados.trim()}”.
+                    </p>
                   ) : (
-                    <ul className="max-h-72 space-y-1 overflow-y-auto rounded-md border border-line p-1.5">
-                      {productos.map((producto) => {
-                        const activo = config.destacados.includes(producto.id);
-                        const lleno =
-                          config.destacados.length >= LANDING_MAX_DESTACADOS;
-                        return (
-                          <li key={producto.id}>
-                            <button
-                              type="button"
-                              onClick={() => alternarDestacado(producto.id)}
-                              disabled={!activo && lleno}
-                              aria-pressed={activo}
-                              className={cn(
-                                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors",
-                                activo
-                                  ? "bg-accent-soft/60 text-ink"
-                                  : "text-ink-2 hover:bg-surface-2",
-                                !activo && lleno && "opacity-50",
-                              )}
-                            >
-                              <span
+                    <>
+                      <ul className="max-h-72 space-y-1 overflow-y-auto rounded-md border border-line p-1.5">
+                        {productosVisibles.map((producto) => {
+                          const activo = config.destacados.includes(producto.id);
+                          const lleno =
+                            config.destacados.length >= LANDING_MAX_DESTACADOS;
+                          return (
+                            <li key={producto.id}>
+                              <button
+                                type="button"
+                                onClick={() => alternarDestacado(producto.id)}
+                                disabled={!activo && lleno}
+                                aria-pressed={activo}
                                 className={cn(
-                                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border",
+                                  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors",
                                   activo
-                                    ? "border-accent bg-accent text-surface"
-                                    : "border-line",
+                                    ? "bg-accent-soft/60 text-ink"
+                                    : "text-ink-2 hover:bg-surface-2",
+                                  !activo && lleno && "opacity-50",
                                 )}
                               >
-                                {activo ? (
-                                  <Check className="h-3 w-3" aria-hidden="true" />
-                                ) : null}
-                              </span>
-                              <span className="min-w-0 flex-1 truncate">
-                                {producto.nombre}
-                              </span>
-                              {producto.stock_actual <= 0 ? (
-                                <span className="shrink-0 text-[10px] uppercase tracking-wide text-danger">
-                                  Sin stock
+                                <span
+                                  className={cn(
+                                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border",
+                                    activo
+                                      ? "border-accent bg-accent text-surface"
+                                      : "border-line",
+                                  )}
+                                >
+                                  {activo ? (
+                                    <Check className="h-3 w-3" aria-hidden="true" />
+                                  ) : null}
                                 </span>
-                              ) : null}
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                                <span className="min-w-0 flex-1 truncate">
+                                  {producto.nombre}
+                                </span>
+                                {producto.stock_actual <= 0 ? (
+                                  <span className="shrink-0 text-[10px] uppercase tracking-wide text-danger">
+                                    Sin stock
+                                  </span>
+                                ) : null}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      {productosVisibles.length < productosFiltrados.length ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setVisiblesDestacados((actual) => actual + 40)
+                          }
+                        >
+                          Ver más ({productosFiltrados.length - productosVisibles.length})
+                        </Button>
+                      ) : null}
+                    </>
                   )}
                 </div>
               </>

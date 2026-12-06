@@ -85,9 +85,9 @@ test("un Founder conserva equipo sin tope por encima de Premium", () => {
   assert.ok(revendedor.limite > 10);
 });
 
-test("un Founder conserva catálogo de al menos 1.000 productos", () => {
+test("un Founder conserva catálogo sin tope, como el trigger SQL", () => {
   assert.ok(limiteProductosDeSuscripcion(founder) >= 1_000);
-  assert.equal(limiteProductosDeSuscripcion(founder), 1_000);
+  assert.equal(limiteProductosDeSuscripcion(founder), LIMITE_ILIMITADO);
 });
 
 test("un Founder tiene landing liberada y todos los temas/diseños", () => {
@@ -110,4 +110,7 @@ test("el SQL fase98 respeta es_lifetime en panel, trigger y landing", () => {
   assert.match(sql, /when v_es_lifetime then\s+1000/);
   assert.match(sql, /when v_es_lifetime then\s+2147483647/);
   assert.match(sql, /if not coalesce\(v_es_lifetime, false\)/);
+  assert.match(sql, /v_es_lifetime or v_es_gratis then 0/);
+  assert.match(sql, /saldo_acreditado/);
+  assert.match(sql, /billetera_movimientos/);
 });

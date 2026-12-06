@@ -169,6 +169,8 @@ export function cssVarsTemaLanding(
     "--accent": hexATriple(t.accent),
     "--accent-ink": hexATriple(t.accentInk),
     "--accent-soft": hexATriple(t.accentSoft),
+    "--amber": hexATriple(t.amber),
+    "--amber-soft": hexATriple(t.accentSoft),
     "--secondary": hexATriple(t.secondary),
     "--secondary-soft": hexATriple(t.secondarySoft),
     "--secondary-ink": hexATriple(t.secondaryInk),

@@ -7,6 +7,7 @@ import { LoaderCircle } from "lucide-react";
 
 import { useAcceso } from "./AccesoProvider";
 import { OnboardingNegocio } from "./OnboardingNegocio";
+import { SinPermiso } from "./SinPermiso";
 import { Button } from "@/components/ui/button";
 import {
   esRutaSuperadmin,
@@ -124,6 +125,17 @@ export function RutaPorRol({ children }: { children: React.ReactNode }) {
         />
         Te estamos llevando a tu inicio…
       </div>
+    );
+  }
+
+  // F12: los roles de negocio no deben montar una pantalla que no les
+  // corresponde (por ejemplo /mi-pagina o /admin desde un link directo).
+  if (rol && rol !== "superadmin" && !rutaPermitida(rol, pathname)) {
+    return (
+      <SinPermiso
+        titulo="Esta sección no es para tu rol"
+        motivo="La dueña administra la página web y el balance. Volvé a tu inicio para seguir trabajando."
+      />
     );
   }
 

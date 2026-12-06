@@ -68,6 +68,8 @@ export interface Acceso {
    * sin la migración): se trata como Plan Gratis.
    */
   planPro?: boolean;
+  /** Código de plan (`freemium` | `pro` | `premium`) para fallbacks offline. */
+  planCodigo?: string | null;
   /** La membresía está activa (una baja conserva el rol pero no da acceso). */
   activo: boolean;
   /** Origen del dato: nube, cache offline o modo legado (sin multi-tenant). */
@@ -228,7 +230,8 @@ export function setAccesoActual(siguiente: Acceso | null): void {
       anterior.logoUrl === siguiente.logoUrl &&
       anterior.temaCatalogo === siguiente.temaCatalogo &&
       anterior.modoCatalogo === siguiente.modoCatalogo &&
-      anterior.planPro === siguiente.planPro)
+      anterior.planPro === siguiente.planPro &&
+      anterior.planCodigo === siguiente.planCodigo)
   ) {
     return;
   }
@@ -305,6 +308,10 @@ export function deserializarAcceso(valor: string | null | undefined): Acceso | n
             ? datos.monedaConfirmadaEn
             : null,
       planPro: datos.planPro === true,
+      planCodigo:
+        typeof datos.planCodigo === "string" && datos.planCodigo.trim()
+          ? datos.planCodigo.trim()
+          : null,
       activo: datos.activo !== false,
       fuente: "cache",
       consultadoEn:

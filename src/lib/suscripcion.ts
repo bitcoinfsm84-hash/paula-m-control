@@ -281,6 +281,21 @@ export function textoDiasRestantes(
   return `${total} días restantes`;
 }
 
+/**
+ * Texto de vigencia que no miente para planes sin vencimiento real:
+ * Founder → licencia de por vida; Freemium → plan gratis sin vencimiento.
+ */
+export function textoVigenciaSuscripcion(s: {
+  esGratis?: boolean | null;
+  esLifetime?: boolean | null;
+  vencida?: boolean | null;
+  diasRestantes?: number | null;
+}): string {
+  if (s.esLifetime) return "Licencia de por vida · sin vencimiento";
+  if (s.esGratis) return "Plan gratis · sin vencimiento";
+  return textoDiasRestantes(s.diasRestantes, s.vencida === true);
+}
+
 /** Precio en pesos argentinos para planes y saldo (ARS). */
 export function formatearArs(monto: number): string {
   const valor = Number.isFinite(monto) ? monto : 0;

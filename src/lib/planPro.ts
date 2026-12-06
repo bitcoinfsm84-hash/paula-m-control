@@ -1,6 +1,7 @@
 import { PLAN_FREEMIUM } from "./planesComerciales.ts";
 import { linkWhatsappCompartir } from "./catalogo.ts";
 import { datosDeCobro } from "./pagosInfo.ts";
+import { LIMITE_ILIMITADO } from "./suscripcion.ts";
 
 /**
  * Reglas de límites y upgrade del modelo Freemium / Pro / Premium.
@@ -80,7 +81,7 @@ export function limiteProductosDe(
  * Tope de productos a partir de la suscripción completa.
  *
  * Founder/Lifetime y los límites ilimitados tienen prioridad absoluta: se les
- * asigna el cupo máximo (1.000) aunque su plan apunte a Freemium/Pro.
+ * asigna el cupo máximo real, igual que el trigger SQL (sin tope).
  */
 export function limiteProductosDeSuscripcion(
   suscripcion?:
@@ -94,7 +95,7 @@ export function limiteProductosDeSuscripcion(
 ): number {
   if (!suscripcion) return LIMITE_PRODUCTOS_FREEMIUM;
   if (suscripcion.esLifetime === true || suscripcion.limitesIlimitados === true) {
-    return 1_000;
+    return LIMITE_ILIMITADO;
   }
   const productos = Number(suscripcion.limites?.productos);
   if (Number.isFinite(productos) && productos >= 0) {

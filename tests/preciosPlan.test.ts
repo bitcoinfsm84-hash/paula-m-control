@@ -100,16 +100,17 @@ test("desfaseDelPlan detecta planes por debajo del tarifario", () => {
   assert.ok(TOLERANCIA_PISO_ARS > 0.05);
 });
 
-test("validarPrecioPlanArs respeta el rango de la base (1000–5.000.000)", () => {
+test("validarPrecioPlanArs permite 0 solo con permiso de Freemium", () => {
   assert.equal(validarPrecioPlanArs(50_000), null);
   assert.equal(validarPrecioPlanArs(PRECIO_MINIMO_PLAN_ARS), null);
   assert.equal(validarPrecioPlanArs(PRECIO_MAXIMO_PLAN_ARS), null);
+  assert.equal(validarPrecioPlanArs(0, true), null);
 
-  assert.match(String(validarPrecioPlanArs(0)), /mayor a 0/);
-  assert.match(String(validarPrecioPlanArs(-1)), /mayor a 0/);
+  assert.match(String(validarPrecioPlanArs(0)), /Freemium/);
+  assert.match(String(validarPrecioPlanArs(-1)), /mayor o igual/);
   assert.match(String(validarPrecioPlanArs(999)), /mínimo/);
   assert.match(String(validarPrecioPlanArs(5_000_001)), /máximo/);
-  assert.match(String(validarPrecioPlanArs(Number.NaN)), /mayor a 0/);
+  assert.match(String(validarPrecioPlanArs(Number.NaN)), /mayor o igual/);
 });
 
 test("cotizacionConvertible distingue simulación/fallback", () => {

@@ -454,7 +454,8 @@ export function combinarPlanes(
       (fila) => normalizarNombre(fila.nombre) === normalizarNombre(plan.nombre),
     );
     // Sin código ni nombre que coincida, la fila es de otro esquema (planes
-    // viejos): se ignora para no mostrar precios/topes desalineados.
+    // viejos): se ignora. Si no coincide ninguna, más abajo se devuelve el
+    // tarifario de respaldo para no dejar la landing vacía.
     const fila = porCodigo ?? porNombre;
     if (!fila) continue;
 

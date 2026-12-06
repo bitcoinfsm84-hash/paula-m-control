@@ -146,11 +146,51 @@ test("validarPlanFormulario normaliza y rechaza valores negativos", () => {
   assert.equal(valido.ok, true);
   assert.deepEqual(valido.plan, {
     nombre: "Emprendedor",
+    codigo: "emprendedor",
     precioUsd: 7.5,
     limiteEmpleados: 1,
     limiteRevendedores: 2,
+    limiteProductos: 30,
+    liberaLanding: false,
+    temasLanding: [],
+    disenosLanding: [],
     diasDuracion: 30,
   });
+
+  const gratis = validarPlanFormulario({
+    nombre: "Freemium",
+    codigo: "freemium",
+    precioUsd: "0",
+    limiteEmpleados: "1",
+    limiteRevendedores: "1",
+    limiteProductos: "30",
+    diasDuracion: "30",
+  });
+  assert.equal(gratis.ok, true);
+  assert.equal(gratis.plan?.codigo, "freemium");
+  assert.equal(gratis.plan?.precioUsd, 0);
+
+  const gratisConPrecio = validarPlanFormulario({
+    nombre: "Freemium",
+    codigo: "freemium",
+    precioUsd: "100",
+    limiteEmpleados: "1",
+    limiteRevendedores: "1",
+    diasDuracion: "30",
+  });
+  assert.equal(gratisConPrecio.ok, false);
+  assert.match(gratisConPrecio.error ?? "", /Freemium.*precio 0/i);
+
+  const pagoGratis = validarPlanFormulario({
+    nombre: "Pro",
+    codigo: "pro",
+    precioUsd: "0",
+    limiteEmpleados: "1",
+    limiteRevendedores: "1",
+    diasDuracion: "30",
+  });
+  assert.equal(pagoGratis.ok, false);
+  assert.match(pagoGratis.error ?? "", /solo el plan Freemium/i);
 
   // Los límites se truncan a enteros; el precio se redondea a centavos.
   const truncado = validarPlanFormulario({

@@ -24,6 +24,7 @@ export interface CodigoQrProps {
 export function CodigoQr({ url, nombreArchivo = "qr-landing", size = 168 }: CodigoQrProps) {
   const [descargando, setDescargando] = useState(false);
   const [error, setError] = useState("");
+  const [imagenError, setImagenError] = useState(false);
 
   const fuente = `https://api.qrserver.com/v1/create-qr-code/?size=1024x1024&margin=16&data=${encodeURIComponent(
     url,
@@ -61,14 +62,46 @@ export function CodigoQr({ url, nombreArchivo = "qr-landing", size = 168 }: Codi
       </div>
 
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={fuente}
-        alt="Código QR de la landing pública"
-        width={size}
-        height={size}
-        loading="lazy"
-        className="rounded-md border border-line bg-white p-2"
-      />
+      {imagenError ? (
+        <div
+          className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line bg-surface px-4 text-center"
+          style={{ width: size, height: size }}
+        >
+          <QrCode className="h-7 w-7 text-ink-3" aria-hidden="true" />
+          <p className="text-xs text-ink-2">
+            No pudimos cargar el QR.
+          </p>
+          <a
+            href={fuente}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs font-semibold text-accent underline-offset-4 hover:underline"
+          >
+            Abrir imagen del QR
+          </a>
+        </div>
+      ) : (
+        <img
+          src={fuente}
+          alt="Código QR de la landing pública"
+          width={size}
+          height={size}
+          loading="lazy"
+          onError={() => setImagenError(true)}
+          className="rounded-md border border-line bg-white p-2"
+        />
+      )}
+
+      {imagenError ? (
+        <a
+          href={fuente}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-xs font-medium text-ink-3 underline-offset-4 hover:underline"
+        >
+          También podés abrirlo en otra pestaña
+        </a>
+      ) : null}
 
       <Button
         type="button"

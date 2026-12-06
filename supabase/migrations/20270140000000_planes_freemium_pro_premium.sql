@@ -50,6 +50,15 @@ alter table public.negocios
 alter table public.negocios
     add column if not exists landing_diseno text not null default 'clasico';
 
+alter table public.negocios
+    add column if not exists landing_mostrar_resenas boolean not null default false;
+
+alter table public.negocios
+    add column if not exists landing_google_resenas_url text;
+
+alter table public.negocios
+    add column if not exists landing_comentarios jsonb not null default '[]'::jsonb;
+
 comment on column public.planes.limite_productos is
     'Tope de productos activos del plan (30/100/1000).';
 comment on column public.planes.libera_landing is
@@ -259,7 +268,7 @@ begin
         when v_susc.fecha_vencimiento < timezone('utc'::text, now()) then 'vencido'
         else v_susc.estado
     end;
-    v_dias := case when v_es_lifetime then 0
+    v_dias := case when v_es_lifetime or v_es_gratis then 0
                    else greatest(0, (v_susc.fecha_vencimiento::date - current_date))
               end;
     v_vencida := (v_efectivo = 'vencido');
@@ -515,6 +524,9 @@ as $fn$
 declare
     v_plan public.planes%rowtype;
     v_susc public.suscripciones%rowtype;
+    v_saldo_anterior numeric;
+    v_saldo_nuevo numeric;
+    v_credito numeric := 0;
 begin
     if not public.es_superadmin() then
         return jsonb_build_object('ok', false, 'motivo', 'no_superadmin');
@@ -538,6 +550,17 @@ begin
 
     v_susc := public.f4_asegurar_suscripcion(p_negocio_id);
 
+    -- F1: un plan pago asignado por soporte no puede quedar bloqueado por
+    -- saldo 0. Se acredita como mínimo el precio de un período, con movimiento
+    -- de billetera para que el saldo y el historial sigan cuadrando.
+    v_saldo_anterior := v_susc.saldo_disponible;
+    v_saldo_nuevo := case
+        when v_plan.codigo = 'freemium' then 0
+        when v_plan.precio_usd > v_saldo_anterior then v_plan.precio_usd
+        else v_saldo_anterior
+    end;
+    v_credito := greatest(0, v_saldo_nuevo - v_saldo_anterior);
+
     update public.suscripciones s
        set plan_id = v_plan.id,
            estado = 'activo',
@@ -546,12 +569,17 @@ begin
                       then interval '100 years'
                       else interval '30 days'
                  end,
-           saldo_disponible = case when v_plan.codigo = 'freemium'
-                                   then 0
-                                   else s.saldo_disponible
-                              end,
+           saldo_disponible = v_saldo_nuevo,
            actualizado_en = timezone('utc'::text, now())
      where s.id = v_susc.id;
+
+    if v_credito > 0 then
+        insert into public.billetera_movimientos
+            (negocio_id, monto, tipo, creado_por, notas)
+        values
+            (p_negocio_id, v_credito, 'recarga', auth.uid(),
+             format('Activación manual del plan %s', v_plan.nombre));
+    end if;
 
     update public.negocios n
        set plan_codigo = v_plan.codigo,
@@ -570,9 +598,11 @@ begin
         'plan_codigo', v_plan.codigo,
         'plan_nombre', case when coalesce(v_susc.es_lifetime, false) then 'Founder' else v_plan.nombre end,
         'libera_landing', (coalesce(v_susc.es_lifetime, false) or coalesce(v_plan.libera_landing, false)),
-        'limite_productos', case when coalesce(v_susc.es_lifetime, false) then 1000 else v_plan.limite_productos end,
+        'limite_productos', case when coalesce(v_susc.es_lifetime, false) then 2147483647 else v_plan.limite_productos end,
         'limite_empleados', case when coalesce(v_susc.es_lifetime, false) then 2147483647 else v_plan.limite_empleados end,
-        'limite_revendedores', case when coalesce(v_susc.es_lifetime, false) then 2147483647 else v_plan.limite_revendedores end
+        'limite_revendedores', case when coalesce(v_susc.es_lifetime, false) then 2147483647 else v_plan.limite_revendedores end,
+        'saldo_acreditado', v_credito,
+        'saldo_disponible', v_saldo_nuevo
     );
 exception when others then
     return jsonb_build_object('ok', false, 'motivo', 'error', 'detalle', sqlerrm);
@@ -740,7 +770,10 @@ begin
             'whatsapp', v_fila.landing_whatsapp,
             'instagram', v_fila.landing_instagram,
             'facebook', v_fila.landing_facebook,
-            'destacados', coalesce(v_fila.landing_destacados, '[]'::jsonb)
+            'destacados', coalesce(v_fila.landing_destacados, '[]'::jsonb),
+            'mostrar_resenas', coalesce(v_fila.landing_mostrar_resenas, false),
+            'google_resenas_url', v_fila.landing_google_resenas_url,
+            'comentarios', coalesce(v_fila.landing_comentarios, '[]'::jsonb)
         )
     );
 end;
@@ -763,6 +796,7 @@ declare
     v_tema text;
     v_diseno text;
     v_destacados jsonb;
+    v_comentarios jsonb;
     v_publicada boolean;
     v_es_lifetime boolean;
 begin
@@ -829,9 +863,21 @@ begin
               select distinct value #>> '{}' as id
                 from jsonb_array_elements(v_destacados)
                where value #>> '{}' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-               limit 12
+               limit 6
           ) seleccion
     );
+
+    v_comentarios := case
+        when jsonb_typeof(p_config->'comentarios') = 'array' then (
+            select coalesce(jsonb_agg(value), '[]'::jsonb)
+              from (
+                  select value
+                    from jsonb_array_elements(p_config->'comentarios')
+                   limit 3
+              ) comentarios
+        )
+        else '[]'::jsonb
+    end;
 
     update public.negocios n
        set landing_tema = v_tema,
@@ -845,10 +891,9 @@ begin
            landing_instagram = nullif(left(btrim(coalesce(p_config->>'instagram', '')), 200), ''),
            landing_facebook = nullif(left(btrim(coalesce(p_config->>'facebook', '')), 200), ''),
            landing_destacados = v_destacados,
-           logo_url = coalesce(
-               nullif(left(btrim(coalesce(p_config->>'logo_url', '')), 1200000), ''),
-               n.logo_url
-           ),
+           landing_mostrar_resenas = coalesce((p_config->>'mostrar_resenas')::boolean, false),
+           landing_google_resenas_url = nullif(left(btrim(coalesce(p_config->>'google_resenas_url', '')), 1000), ''),
+           landing_comentarios = v_comentarios,
            landing_publicada = case
                                    when v_es_lifetime and v_publicar then true
                                    when v_publicar and coalesce(v_plan.libera_landing, false) then true
@@ -931,6 +976,8 @@ begin
            where p.negocio_id = v_fila.id
              and p.stock_actual > 0
              and coalesce(p.oculto, false) = false
+           order by pos.ord
+           limit 6
       ) prod;
 
     return jsonb_build_object(
@@ -954,6 +1001,9 @@ begin
             'portada_url', v_fila.landing_portada_url,
             'catalogo_url', '/catalogo/' || v_fila.slug,
             'modo', coalesce(v_fila.modo_catalogo, 'dia'),
+            'mostrar_resenas', coalesce(v_fila.landing_mostrar_resenas, false),
+            'google_resenas_url', v_fila.landing_google_resenas_url,
+            'comentarios', coalesce(v_fila.landing_comentarios, '[]'::jsonb),
             'productos', v_productos
         )
     );

@@ -52,7 +52,8 @@ export function BottomNav({ overdueCount }: BottomNavProps) {
               aria-label={item.label}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex min-h-[60px] flex-col items-center justify-center gap-1 px-0.5 pb-2 pt-2.5 text-[10px] font-medium tracking-[0.01em] transition-colors duration-[var(--dur)] ease-paper focus-ring",
+                "relative flex min-h-[56px] flex-col items-center justify-center px-0 pb-1.5 pt-2 text-[10px] font-medium tracking-[0.01em] transition-colors duration-[var(--dur)] ease-paper focus-ring",
+                items.length >= 6 ? "gap-0.5" : "gap-1",
                 active ? "text-accent" : "text-ink-2 hover:text-ink",
               )}
             >
@@ -66,7 +67,7 @@ export function BottomNav({ overdueCount }: BottomNavProps) {
               <span className="relative flex flex-col items-center gap-0.5">
                 <Icon
                   aria-hidden="true"
-                  className={items.length >= 6 ? "h-[22px] w-[22px]" : "h-6 w-6"}
+                  className={items.length >= 6 ? "h-5 w-5" : "h-6 w-6"}
                   strokeWidth={active ? 2.25 : 2}
                 />
                 {showBadge ? (

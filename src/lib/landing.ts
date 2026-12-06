@@ -16,6 +16,13 @@ import {
   normalizarTemaLanding,
 } from "./landingTemas.ts";
 
+export interface ComentarioLanding {
+  nombre: string;
+  texto: string;
+  /** Calificación opcional de 1 a 5. */
+  estrellas: number | null;
+}
+
 export interface LandingConfig {
   /** Tema visual de la landing (id de paleta). */
   tema: string;
@@ -37,10 +44,16 @@ export interface LandingConfig {
   instagram: string;
   /** Facebook (usuario o URL). */
   facebook: string;
-  /** Logo del comercio (puede ser el mismo de `negocios.logo_url`). */
+  /** Logo del comercio (heredado de `negocios.logo_url`, sólo lectura). */
   logoUrl: string;
-  /** IDs de productos destacados (máximo 12). */
+  /** IDs de productos destacados (máximo 6). */
   destacados: string[];
+  /** Mostrar bloque de reseñas/comentarios. */
+  mostrarResenas: boolean;
+  /** Enlace público a las reseñas de Google del comercio. */
+  googleResenasUrl: string;
+  /** Comentarios manuales curados por la dueña. */
+  comentarios: ComentarioLanding[];
 }
 
 export interface ProductoLanding {
@@ -68,7 +81,8 @@ export interface LandingPublica extends LandingConfig {
   modo?: "dia" | "noche";
 }
 
-export const LANDING_MAX_DESTACADOS = 12;
+export const LANDING_MAX_DESTACADOS = 6;
+export const LANDING_MAX_COMENTARIOS = 3;
 
 export const LANDING_VACIA: LandingConfig = {
   tema: "libreta",
@@ -83,6 +97,9 @@ export const LANDING_VACIA: LandingConfig = {
   facebook: "",
   logoUrl: "",
   destacados: [],
+  mostrarResenas: false,
+  googleResenasUrl: "",
+  comentarios: [],
 };
 
 /** Texto de presentación por defecto cuando el comercio no cargó uno. */
@@ -151,7 +168,7 @@ export function urlFacebook(valor: unknown): string {
   return usuario ? `https://www.facebook.com/${usuario}` : "";
 }
 
-/** Normaliza los IDs de productos destacados (UUIDs únicos, máximo 12). */
+/** Normaliza los IDs de productos destacados (UUIDs únicos, máximo 6). */
 export function normalizarDestacados(valor: unknown): string[] {
   if (!Array.isArray(valor)) return [];
   const vistos = new Set<string>();
@@ -166,6 +183,30 @@ export function normalizarDestacados(valor: unknown): string[] {
     vistos.add(clave);
     salida.push(id);
     if (salida.length >= LANDING_MAX_DESTACADOS) break;
+  }
+  return salida;
+}
+
+/** Normaliza comentarios/reseñas manuales (máximo 3, sin HTML). */
+export function normalizarComentarios(valor: unknown): ComentarioLanding[] {
+  if (!Array.isArray(valor)) return [];
+  const salida: ComentarioLanding[] = [];
+  for (const item of valor) {
+    if (!item || typeof item !== "object") continue;
+    const fila = item as Record<string, unknown>;
+    const texto = textoSeguro(fila.texto, 400);
+    if (!texto) continue;
+    const estrellasCrudas = Number(fila.estrellas);
+    const estrellas =
+      Number.isFinite(estrellasCrudas) && estrellasCrudas > 0
+        ? Math.min(5, Math.max(1, Math.round(estrellasCrudas)))
+        : null;
+    salida.push({
+      nombre: textoSeguro(fila.nombre, 60) || "Clienta",
+      texto,
+      estrellas,
+    });
+    if (salida.length >= LANDING_MAX_COMENTARIOS) break;
   }
   return salida;
 }
@@ -187,6 +228,9 @@ export function normalizarLandingConfig(
     facebook: textoSeguro(valor?.facebook, 200),
     logoUrl: urlSegura(valor?.logoUrl, 1_200_000, true),
     destacados: normalizarDestacados(valor?.destacados),
+    mostrarResenas: valor?.mostrarResenas === true,
+    googleResenasUrl: urlSegura(valor?.googleResenasUrl),
+    comentarios: normalizarComentarios(valor?.comentarios),
   };
 }
 

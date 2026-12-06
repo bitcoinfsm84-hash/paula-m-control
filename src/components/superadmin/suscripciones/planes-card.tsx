@@ -27,7 +27,11 @@ import {
 import { useCotizacionPanel } from "@/components/cotizacion/use-cotizacion-panel";
 import { EstadoTasas } from "@/components/cotizacion/estado-tasas";
 import { AvisoErrorCarga, AvisoSqlFase4 } from "./avisos";
-import { mensajeErrorPlan, validarPlanFormulario } from "./panelHelpers";
+import {
+  codigoPlanDesdeNombre,
+  mensajeErrorPlan,
+  validarPlanFormulario,
+} from "./panelHelpers";
 
 /**
  * Bloque "Planes" del panel de suscripciones: alta, edición y pausa.
@@ -40,19 +44,29 @@ import { mensajeErrorPlan, validarPlanFormulario } from "./panelHelpers";
 interface FormularioPlan {
   id: string | null;
   nombre: string;
+  codigo: string;
   /** Precio mensual en USD (se convierte a ARS al guardar). */
   precioUsd: string;
   limiteEmpleados: string;
   limiteRevendedores: string;
+  limiteProductos: string;
+  liberaLanding: boolean;
+  temasLanding: string;
+  disenosLanding: string;
   diasDuracion: string;
 }
 
 const FORM_VACIO: FormularioPlan = {
   id: null,
   nombre: "",
+  codigo: "",
   precioUsd: "50",
   limiteEmpleados: "1",
   limiteRevendedores: "2",
+  limiteProductos: "30",
+  liberaLanding: false,
+  temasLanding: "",
+  disenosLanding: "",
   diasDuracion: "30",
 };
 
@@ -151,6 +165,11 @@ export function PlanesCard({
   const valorFormulario = Number(
     String(formulario?.precioUsd ?? "").replace(",", "."),
   );
+  const codigoFormulario = codigoPlanDesdeNombre(
+    formulario?.codigo || formulario?.nombre || "",
+  );
+  const esGratisFormulario =
+    codigoFormulario === "freemium" && valorFormulario === 0;
   const usdFormulario =
     modoBase === "usd" ? valorFormulario : usdDesdeArs(valorFormulario, tasas);
   const equivalenciasFormulario =
@@ -168,6 +187,7 @@ export function PlanesCard({
     setFormulario({
       id: plan.id,
       nombre: plan.nombre,
+      codigo: plan.codigo ?? "",
       precioUsd:
         modoBase === "ars"
           ? String(Math.round(plan.precioUsd))
@@ -177,6 +197,10 @@ export function PlanesCard({
             ),
       limiteEmpleados: String(plan.limiteEmpleados),
       limiteRevendedores: String(plan.limiteRevendedores),
+      limiteProductos: String(plan.limiteProductos ?? 30),
+      liberaLanding: plan.liberaLanding === true,
+      temasLanding: (plan.temasLanding ?? []).join(", "),
+      disenosLanding: (plan.disenosLanding ?? []).join(", "),
       diasDuracion: String(plan.diasDuracion),
     });
   };
@@ -187,11 +211,20 @@ export function PlanesCard({
     setErrorForm(null);
   };
 
-  const cambiarCampo = (campo: CampoPlan, valor: string) => {
+  const cambiarCampo = (
+    campo: CampoPlan,
+    valor: string | boolean,
+  ) => {
     setFormulario((actual) =>
       actual ? { ...actual, [campo]: valor } : actual,
     );
   };
+
+  const separarLista = (valor: string): string[] =>
+    valor
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
 
   const guardar = async (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
@@ -203,26 +236,35 @@ export function PlanesCard({
       return;
     }
 
+    const codigo = codigoPlanDesdeNombre(
+      formulario.codigo || formulario.nombre,
+    );
+    const esGratis = codigo === "freemium" && valor === 0;
+
     let ars: number;
     if (modoBase === "usd") {
-      if (!cotizacionLista) {
-        setErrorForm(
-          "Falta el dólar blue para convertir el precio. Actualizá la cotización o cambiá a Base ARS.",
-        );
-        return;
+      if (esGratis) {
+        ars = 0;
+      } else {
+        if (!cotizacionLista) {
+          setErrorForm(
+            "Falta el dólar blue para convertir el precio. Actualizá la cotización o cambiá a Base ARS.",
+          );
+          return;
+        }
+        if (simulado) {
+          setErrorForm(
+            "Hay un blue simulado. Quitalo o cambiá a Base ARS para guardar valores reales.",
+          );
+          return;
+        }
+        ars = arsDesdeUsd(valor, tasas);
       }
-      if (simulado) {
-        setErrorForm(
-          "Hay un blue simulado. Quitalo o cambiá a Base ARS para guardar valores reales.",
-        );
-        return;
-      }
-      ars = arsDesdeUsd(valor, tasas);
     } else {
       ars = Math.round(valor);
     }
 
-    const errorRango = validarPrecioPlanArs(ars);
+    const errorRango = validarPrecioPlanArs(ars, esGratis);
     if (errorRango) {
       setErrorForm(errorRango);
       return;
@@ -230,7 +272,12 @@ export function PlanesCard({
 
     const validado = validarPlanFormulario({
       ...formulario,
+      codigo,
       precioUsd: ars,
+      limiteProductos: formulario.limiteProductos,
+      liberaLanding: formulario.liberaLanding,
+      temasLanding: separarLista(formulario.temasLanding),
+      disenosLanding: separarLista(formulario.disenosLanding),
     });
     if (!validado.ok || !validado.plan) {
       setErrorForm(validado.error ?? "Revisá los datos del plan.");
@@ -495,6 +542,24 @@ export function PlanesCard({
                   </Field>
 
                   <Field
+                    label="Código"
+                    htmlFor="plan-codigo"
+                    className="sm:col-span-2"
+                    hint="Estable y único: freemium, pro, premium o uno propio. Si lo dejás vacío se deriva del nombre."
+                  >
+                    <Input
+                      id="plan-codigo"
+                      value={formulario.codigo}
+                      onChange={(evento) =>
+                        cambiarCampo("codigo", evento.target.value)
+                      }
+                      placeholder="freemium"
+                      autoComplete="off"
+                      maxLength={40}
+                    />
+                  </Field>
+
+                  <Field
                     label={
                       modoBase === "usd"
                         ? "Precio mensual (USD)"
@@ -505,7 +570,7 @@ export function PlanesCard({
                     <Input
                       id="plan-precio"
                       type="number"
-                      min={modoBase === "ars" ? "1000" : "1"}
+                      min="0"
                       step={modoBase === "usd" ? "0.01" : "1"}
                       inputMode={modoBase === "usd" ? "decimal" : "numeric"}
                       value={formulario.precioUsd}
@@ -515,7 +580,9 @@ export function PlanesCard({
                       placeholder={modoBase === "usd" ? "50" : "50000"}
                     />
                     <p className="mt-1 text-xs text-ink-3">
-                      {equivalenciasFormulario ? (
+                      {esGratisFormulario ? (
+                        "Plan gratis: no se cobra."
+                      ) : equivalenciasFormulario ? (
                         <>
                           Se guarda como{" "}
                           <strong className="font-semibold text-ink-2">
@@ -584,6 +651,75 @@ export function PlanesCard({
                       }
                     />
                   </Field>
+
+                  <Field
+                    label="Límite de productos"
+                    htmlFor="plan-productos"
+                  >
+                    <Input
+                      id="plan-productos"
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputMode="numeric"
+                      value={formulario.limiteProductos}
+                      onChange={(evento) =>
+                        cambiarCampo("limiteProductos", evento.target.value)
+                      }
+                    />
+                  </Field>
+                </div>
+
+                <div className="space-y-3 rounded-md border border-line bg-surface/60 p-3">
+                  <label className="flex items-start gap-2 text-sm text-ink-2">
+                    <input
+                      type="checkbox"
+                      checked={formulario.liberaLanding}
+                      onChange={(evento) =>
+                        cambiarCampo("liberaLanding", evento.target.checked)
+                      }
+                      className="mt-0.5 h-4 w-4 accent-accent"
+                    />
+                    <span>
+                      <strong className="block text-ink">
+                        Habilita landing pública
+                      </strong>
+                      Permite publicar `/[slug]` y usar el QR.
+                    </span>
+                  </label>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field
+                      label="Temas de landing"
+                      htmlFor="plan-temas"
+                      hint="IDs separados por coma. Vacío = herencia del plan."
+                    >
+                      <Input
+                        id="plan-temas"
+                        value={formulario.temasLanding}
+                        onChange={(evento) =>
+                          cambiarCampo("temasLanding", evento.target.value)
+                        }
+                        placeholder="libreta, noir, rose"
+                        autoComplete="off"
+                      />
+                    </Field>
+                    <Field
+                      label="Diseños de landing"
+                      htmlFor="plan-disenos"
+                      hint="IDs separados por coma. Vacío = herencia del plan."
+                    >
+                      <Input
+                        id="plan-disenos"
+                        value={formulario.disenosLanding}
+                        onChange={(evento) =>
+                          cambiarCampo("disenosLanding", evento.target.value)
+                        }
+                        placeholder="clasico, editorial"
+                        autoComplete="off"
+                      />
+                    </Field>
+                  </div>
                 </div>
 
                 {errorForm ? (

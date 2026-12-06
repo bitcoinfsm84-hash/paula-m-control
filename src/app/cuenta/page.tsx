@@ -39,7 +39,7 @@ import { formatDateTime } from "@/lib/format";
 import {
   etiquetaEstadoSuscripcion,
   formatearArs,
-  textoDiasRestantes,
+  textoVigenciaSuscripcion,
 } from "@/lib/suscripcion";
 import { getSupabaseSessionConTiempo } from "@/lib/supabase/client";
 import {
@@ -295,7 +295,7 @@ export default function CuentaPage() {
             <>
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <p className="text-sm font-medium text-ink">
-                  {textoDiasRestantes(diasRestantes, suscripcion.vencida)}
+                  {textoVigenciaSuscripcion(suscripcion)}
                 </p>
                 <p className="text-sm text-ink-2">
                   Saldo{" "}
@@ -306,8 +306,9 @@ export default function CuentaPage() {
               </div>
               <p className="text-sm text-ink-3">
                 Plan {plan?.nombre ?? suscripcion.plan.nombre} ·{" "}
-                {formatearArs(plan?.precioUsd ?? suscripcion.plan.precioUsd)}
-                /mes
+                {suscripcion.esGratis
+                  ? "Gratis"
+                  : `${formatearArs(plan?.precioUsd ?? suscripcion.plan.precioUsd)}/mes`}
               </p>
             </>
           ) : (

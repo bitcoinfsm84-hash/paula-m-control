@@ -120,7 +120,12 @@ test("tieneAcceso exige rol válido y membresía activa", () => {
 });
 
 test("serializa y reconstruye el acceso cacheado", () => {
-  const original = accesoDe("revendedor", { nombre: "Ana", email: null });
+  const original = accesoDe("revendedor", {
+    nombre: "Ana",
+    email: null,
+    planPro: true,
+    planCodigo: "premium",
+  });
   const reconstruido = deserializarAcceso(serializarAcceso(original));
 
   assert.ok(reconstruido);
@@ -129,6 +134,7 @@ test("serializa y reconstruye el acceso cacheado", () => {
   assert.equal(reconstruido?.negocioId, original.negocioId);
   assert.equal(reconstruido?.nombreNegocio, original.nombreNegocio);
   assert.equal(reconstruido?.activo, true);
+  assert.equal(reconstruido?.planCodigo, "premium");
   // Lo cacheado siempre se marca como cache: sirve para el diagnóstico.
   assert.equal(reconstruido?.fuente, "cache");
 });

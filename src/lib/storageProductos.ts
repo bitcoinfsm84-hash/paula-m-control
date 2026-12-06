@@ -18,6 +18,15 @@ export interface ResultadoSubidaImagen {
   error?: string;
 }
 
+export interface OpcionesSubidaImagen {
+  /** Ancho máximo de compresión (default 1080). */
+  maxAncho?: number;
+  /** Calidad WebP/JPEG (default 0.76). */
+  calidad?: number;
+  /** Prefijo del archivo, por ejemplo `landing`. */
+  prefijo?: string;
+}
+
 function dataUrlABlob(dataUrl: string): Blob {
   const [cabecera, base64] = dataUrl.split(",");
   const mime = /data:([^;]+)/.exec(cabecera ?? "")?.[1] ?? "image/jpeg";
@@ -43,6 +52,7 @@ function dataUrlABlob(dataUrl: string): Blob {
 export async function subirImagenProducto(
   archivo: File,
   negocioId: string | null | undefined,
+  opciones: OpcionesSubidaImagen = {},
 ): Promise<ResultadoSubidaImagen> {
   const validacion = await validarArchivoImagen(archivo);
   if (!validacion.ok) {
@@ -60,7 +70,11 @@ export async function subirImagenProducto(
   try {
     // 1080 px de ancho, WebP 0.76 con fallback a JPEG. El navegador respeta
     // la orientación EXIF en `comprimirFoto`.
-    dataUrl = await comprimirFoto(archivo, 1080, 0.76);
+    dataUrl = await comprimirFoto(
+      archivo,
+      opciones.maxAncho ?? 1080,
+      opciones.calidad ?? 0.76,
+    );
   } catch (error) {
     return {
       ok: false,
@@ -83,7 +97,11 @@ export async function subirImagenProducto(
     return { ok: false, error: "El identificador del negocio no es válido." };
   }
 
-  const path = `${negocioId}/${Date.now()}-${crypto.randomUUID()}.${
+  const prefijo = String(opciones.prefijo ?? "")
+    .trim()
+    .replace(/[^a-z0-9-]/gi, "")
+    .slice(0, 24);
+  const path = `${negocioId}/${prefijo ? `${prefijo}-` : ""}${Date.now()}-${crypto.randomUUID()}.${
     dataUrl.startsWith("data:image/webp") ? "webp" : "jpg"
   }`;
   const blob = dataUrlABlob(dataUrl);

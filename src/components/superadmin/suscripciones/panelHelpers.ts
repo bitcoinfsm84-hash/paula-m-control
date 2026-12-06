@@ -210,9 +210,15 @@ export function validarComprobante(
 
 export interface FormularioPlanValores {
   nombre: string;
+  /** Código estable del plan; si falta se deriva del nombre. */
+  codigo?: string;
   precioUsd: string | number;
   limiteEmpleados: string | number;
   limiteRevendedores: string | number;
+  limiteProductos?: string | number;
+  liberaLanding?: boolean;
+  temasLanding?: string[];
+  disenosLanding?: string[];
   diasDuracion: string | number;
 }
 
@@ -221,11 +227,28 @@ export interface PlanValidado {
   error?: string;
   plan?: {
     nombre: string;
+    codigo: string;
     precioUsd: number;
     limiteEmpleados: number;
     limiteRevendedores: number;
+    limiteProductos: number;
+    liberaLanding: boolean;
+    temasLanding: string[];
+    disenosLanding: string[];
     diasDuracion: number;
   };
+}
+
+/** Código estable para `planes.codigo` a partir de un nombre libre. */
+export function codigoPlanDesdeNombre(valor: string | null | undefined): string {
+  return String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
 }
 
 function parsearEntero(valor: string | number): number | null {
@@ -260,6 +283,20 @@ export function validarPlanFormulario(
     return { ok: false, error: "El precio no puede ser negativo." };
   }
 
+  const codigo = codigoPlanDesdeNombre(datos.codigo || nombre);
+  if (!codigo) {
+    return { ok: false, error: "Poné un código de plan válido." };
+  }
+  if (codigo === "freemium" && precio !== 0) {
+    return { ok: false, error: "El plan Freemium tiene que tener precio 0." };
+  }
+  if (precio === 0 && codigo !== "freemium") {
+    return {
+      ok: false,
+      error: "Solo el plan Freemium puede tener precio 0.",
+    };
+  }
+
   const empleados = parsearEntero(datos.limiteEmpleados);
   if (empleados === null || empleados < 0) {
     return {
@@ -276,6 +313,14 @@ export function validarPlanFormulario(
     };
   }
 
+  const productos = parsearEntero(datos.limiteProductos ?? 30);
+  if (productos === null || productos < 0) {
+    return {
+      ok: false,
+      error: "El límite de productos no puede ser negativo.",
+    };
+  }
+
   const dias = parsearEntero(datos.diasDuracion);
   if (dias === null || dias < 1) {
     return {
@@ -284,13 +329,27 @@ export function validarPlanFormulario(
     };
   }
 
+  const limpiarLista = (valor: unknown): string[] =>
+    Array.isArray(valor)
+      ? [...new Set(
+          valor
+            .map((item) => String(item ?? "").trim())
+            .filter(Boolean),
+        )].slice(0, 20)
+      : [];
+
   return {
     ok: true,
     plan: {
       nombre,
+      codigo,
       precioUsd: Math.round(precio * 100) / 100,
       limiteEmpleados: empleados,
       limiteRevendedores: revendedores,
+      limiteProductos: productos,
+      liberaLanding: datos.liberaLanding === true,
+      temasLanding: limpiarLista(datos.temasLanding),
+      disenosLanding: limpiarLista(datos.disenosLanding),
       diasDuracion: dias,
     },
   };

@@ -132,13 +132,15 @@ export default function NuevaVentaPage() {
   const planPromoAplicado = useRef<string | null>(null);
   const { toast } = useToast();
   // P5 (D2): la dueña puede atribuir la venta a quien la atendió.
-  const { acceso, esAdmin, slug, planPro, negocio } = useAcceso();
+  const { acceso, esAdmin, slug, planPro, planCodigo, negocio } = useAcceso();
   const { suscripcion } = useSuscripcion();
   const esFounder =
     suscripcion?.esLifetime === true || suscripcion?.limitesIlimitados === true;
-  const limiteProductos = limiteProductosDeSuscripcion(
-    suscripcion ?? (planPro ? { plan: { limiteProductos: 100 } } : null),
-  );
+  const limiteFallback =
+    planCodigo === "premium" ? 1_000 : planCodigo === "pro" || planPro ? 100 : 30;
+  const limiteProductos = suscripcion
+    ? limiteProductosDeSuscripcion(suscripcion)
+    : limiteFallback;
   const [atendio, setAtendio] = useState<string | null>(null);
   const [equipo, setEquipo] = useState<MiembroEquipo[]>([]);
   const [promosVigentes, setPromosVigentes] = useState<PromoPublica[]>([]);

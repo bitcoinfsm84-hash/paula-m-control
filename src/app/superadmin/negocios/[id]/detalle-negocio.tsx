@@ -302,9 +302,12 @@ export function DetalleNegocio({ negocioId }: DetalleNegocioProps) {
 
     toast({
       title: `Plan ${resultado.planNombre ?? planCodigo} activado`,
-      description: resultado.liberaLanding
-        ? "Landing habilitada, topes actualizados y QR disponible."
-        : "Topes de Freemium aplicados. La landing quedó en vista previa.",
+      description:
+        resultado.saldoAcreditado && resultado.saldoAcreditado > 0
+          ? `Se acreditaron ${formatearArs(resultado.saldoAcreditado)} de saldo para el período. Landing y topes actualizados.`
+          : resultado.liberaLanding
+            ? "Landing habilitada, topes actualizados y QR disponible."
+            : "Topes de Freemium aplicados. La landing quedó en vista previa.",
       tone: "success",
     });
     await cargar();
@@ -610,7 +613,8 @@ export function DetalleNegocio({ negocioId }: DetalleNegocioProps) {
                   <div className="flex items-baseline justify-between gap-3">
                     <dt className="text-ink-3">Días restantes</dt>
                     <dd className="tabular font-medium text-ink-2">
-                      {negocio.suscripcion.esLifetime
+                      {negocio.suscripcion.esLifetime ||
+                      negocio.suscripcion.esGratis
                         ? "Sin vencimiento"
                         : negocio.suscripcion.diasRestantes}
                     </dd>

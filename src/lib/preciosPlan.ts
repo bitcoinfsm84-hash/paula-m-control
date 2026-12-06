@@ -66,9 +66,17 @@ export const PRECIO_MINIMO_PLAN_ARS = 1_000;
 export const PRECIO_MAXIMO_PLAN_ARS = 5_000_000;
 
 /** Mensaje de validación del precio en ARS, o `null` si está dentro del rango. */
-export function validarPrecioPlanArs(ars: number): string | null {
-  if (!Number.isFinite(ars) || ars <= 0) {
-    return "El precio tiene que ser un número mayor a 0.";
+export function validarPrecioPlanArs(
+  ars: number,
+  permitirCero = false,
+): string | null {
+  if (!Number.isFinite(ars) || ars < 0) {
+    return "El precio tiene que ser un número mayor o igual a 0.";
+  }
+  if (ars === 0) {
+    return permitirCero
+      ? null
+      : "El precio 0 solo está permitido para el plan Freemium.";
   }
   if (ars < PRECIO_MINIMO_PLAN_ARS) {
     return `El precio mínimo es ${PRECIO_MINIMO_PLAN_ARS.toLocaleString("es-AR")} ARS por mes.`;

@@ -3,10 +3,12 @@ import type { CSSProperties } from "react";
 import {
   ArrowRight,
   Clock,
+  ExternalLink,
   Instagram,
   MapPin,
   MessageCircle,
   QrCode,
+  Star,
   Store,
 } from "lucide-react";
 
@@ -476,6 +478,7 @@ function ProductosSeccion({
     landing.nombreNegocio,
   );
   const compacto = variante === "compacto";
+  const productos = landing.productos.slice(0, 6);
 
   return (
     <section className="px-5 py-8 sm:px-6 sm:py-10">
@@ -496,7 +499,7 @@ function ProductosSeccion({
         ) : null}
       </div>
 
-      {landing.productos.length === 0 ? (
+      {productos.length === 0 ? (
         <div className="mt-4">
           <SinDestacados
             preview={preview}
@@ -506,7 +509,7 @@ function ProductosSeccion({
         </div>
       ) : compacto ? (
         <div className={cn("mt-2", gridClass)}>
-          {landing.productos.map((producto) => (
+          {productos.map((producto) => (
             <ProductoDestacado
               key={producto.id}
               producto={producto}
@@ -519,7 +522,7 @@ function ProductosSeccion({
         </div>
       ) : (
         <div className={cn("mt-5", gridClass)}>
-          {landing.productos.map((producto) => (
+          {productos.map((producto) => (
             <ProductoDestacado
               key={producto.id}
               producto={producto}
@@ -530,6 +533,89 @@ function ProductosSeccion({
             />
           ))}
         </div>
+      )}
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Reseñas                                                                    */
+/* -------------------------------------------------------------------------- */
+
+function ResenasLanding({
+  landing,
+  preview,
+}: {
+  landing: LandingPublica;
+  preview: boolean;
+}) {
+  if (!landing.mostrarResenas) return null;
+  const comentarios = landing.comentarios ?? [];
+  const google = landing.googleResenasUrl;
+  if (!google && comentarios.length === 0) return null;
+
+  return (
+    <section className="border-y border-line bg-surface-2/30 px-5 py-8 sm:px-6 sm:py-10">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="eyebrow">Opiniones</p>
+          <h2 className="mt-1 font-display text-xl text-ink sm:text-2xl">
+            Lo que dicen de nosotros
+          </h2>
+        </div>
+        {google ? (
+          <a
+            href={preview ? undefined : google}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-sm font-semibold text-accent hover:bg-surface-2"
+          >
+            Ver reseñas en Google
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+        ) : null}
+      </div>
+
+      {comentarios.length > 0 ? (
+        <div className="mt-5 grid gap-3 md:grid-cols-3">
+          {comentarios.map((comentario, indice) => {
+            const estrellas = comentario.estrellas ?? 0;
+            return (
+              <article
+                key={`${comentario.nombre}-${indice}`}
+                className="rounded-lg border border-line bg-surface p-4"
+              >
+                {estrellas > 0 ? (
+                  <div
+                    className="flex gap-0.5 text-amber"
+                    aria-label={`${estrellas} de 5 estrellas`}
+                  >
+                    {Array.from({ length: 5 }, (_, i) => (
+                      <Star
+                        key={i}
+                        className={cn(
+                          "h-3.5 w-3.5",
+                          i < estrellas ? "fill-current" : "text-line-strong",
+                        )}
+                        aria-hidden="true"
+                      />
+                    ))}
+                  </div>
+                ) : null}
+                <p className="mt-2 text-sm leading-relaxed text-ink-2">
+                  “{comentario.texto}”
+                </p>
+                <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">
+                  {comentario.nombre}
+                </p>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="mt-4 text-sm text-ink-2">
+          Las opiniones de nuestras clientas están disponibles en Google.
+        </p>
       )}
     </section>
   );
@@ -585,6 +671,7 @@ function Clasico({
         </div>
       </section>
       <InfoNegocio landing={landing} ctx={ctx} preview={preview} />
+      <ResenasLanding landing={landing} preview={preview} />
       <ProductosSeccion
         landing={landing}
         preview={preview}
@@ -643,6 +730,7 @@ function Editorial({
         </div>
       </section>
       <InfoNegocio landing={landing} ctx={ctx} preview={preview} variante="lineas" />
+      <ResenasLanding landing={landing} preview={preview} />
       <ProductosSeccion
         landing={landing}
         preview={preview}
@@ -701,6 +789,7 @@ function Minimal({
       )}
 
       <InfoNegocio landing={landing} ctx={ctx} preview={preview} variante="lineas" />
+      <ResenasLanding landing={landing} preview={preview} />
       <ProductosSeccion
         landing={landing}
         preview={preview}
@@ -772,6 +861,7 @@ function Vidriera({
         titulo="Lo que hay en la tienda"
       />
       <InfoNegocio landing={landing} ctx={ctx} preview={preview} />
+      <ResenasLanding landing={landing} preview={preview} />
     </>
   );
 }

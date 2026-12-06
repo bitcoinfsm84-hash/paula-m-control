@@ -25,6 +25,9 @@ export type MotivoLanding =
   | "sin_negocio"
   | "no_admin"
   | "plan_pro_requerido"
+  | "plan_requerido"
+  | "tema_no_permitido"
+  | "diseno_no_permitido"
   | "no_publicada"
   | "no_existe"
   | "slug_invalido"
@@ -109,6 +112,9 @@ function motivoDe(valor: unknown): MotivoLanding {
     "sin_negocio",
     "no_admin",
     "plan_pro_requerido",
+    "plan_requerido",
+    "tema_no_permitido",
+    "diseno_no_permitido",
     "no_publicada",
     "no_existe",
     "slug_invalido",
@@ -138,6 +144,9 @@ function configDesdeJson(valor: unknown): LandingConfig {
     facebook: texto(fila.facebook) ?? "",
     logoUrl: texto(fila.logo_url) ?? "",
     destacados: normalizarDestacados(fila.destacados),
+    mostrarResenas: booleano(fila.mostrar_resenas),
+    googleResenasUrl: texto(fila.google_resenas_url) ?? "",
+    comentarios: Array.isArray(fila.comentarios) ? fila.comentarios : [],
   });
 }
 
@@ -227,8 +236,10 @@ export async function guardarMiLanding(
     whatsapp: limpia.whatsapp,
     instagram: limpia.instagram,
     facebook: limpia.facebook,
-    logo_url: limpia.logoUrl,
     destacados: limpia.destacados,
+    mostrar_resenas: limpia.mostrarResenas,
+    google_resenas_url: limpia.googleResenasUrl,
+    comentarios: limpia.comentarios,
     publicar,
   };
 

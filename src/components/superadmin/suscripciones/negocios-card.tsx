@@ -218,10 +218,12 @@ export function NegociosCard({
                                   : "font-medium text-ink-2 truncate"
                               }
                             >
-                              {sus.esLifetime
+                              {sus.esLifetime || sus.esGratis
                                 ? "Sin vencimiento"
                                 : textoDiasRestantes(sus.diasRestantes, vencida)}
-                              {sus.fechaVencimiento && !sus.esLifetime ? (
+                              {sus.fechaVencimiento &&
+                              !sus.esLifetime &&
+                              !sus.esGratis ? (
                                 <span className="block text-xs font-normal text-ink-3">
                                   {formatDateShort(sus.fechaVencimiento)}
                                 </span>

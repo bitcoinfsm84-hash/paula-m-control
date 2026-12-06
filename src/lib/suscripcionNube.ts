@@ -270,9 +270,11 @@ function parseSuscripcion(valor: unknown): Suscripcion | null {
     fechaVencimiento: fechaVencimiento ?? new Date(0).toISOString(),
     saldoDisponible,
     diasRestantes:
-      fila.dias_restantes === undefined
+      esGratis || esLifetime
         ? evaluado.diasRestantes
-        : Math.max(0, Math.trunc(numero(fila.dias_restantes))),
+        : fila.dias_restantes === undefined
+          ? evaluado.diasRestantes
+          : Math.max(0, Math.trunc(numero(fila.dias_restantes))),
     vencida: fila.vencida === undefined ? evaluado.vencida : booleano(fila.vencida),
     bloqueada:
       fila.bloqueada === undefined ? evaluado.bloqueada : booleano(fila.bloqueada),
@@ -400,6 +402,7 @@ export interface NegocioAdmin {
   landingPublicada: boolean;
   suscripcion: {
     esLifetime: boolean;
+    esGratis: boolean;
     lifetimeOtorgadoEn: string | null;
     lifetimeMotivo: string | null;
     limitesIlimitados: boolean;
@@ -456,6 +459,7 @@ function parseNegocioAdmin(valor: unknown): NegocioAdmin | null {
     landingPublicada: booleano(fila.landing_publicada),
     suscripcion: {
       esLifetime,
+      esGratis,
       lifetimeOtorgadoEn: texto(sus?.lifetime_otorgado_en),
       lifetimeMotivo: texto(sus?.lifetime_motivo),
       limitesIlimitados: booleano(sus?.limites_ilimitados) || esLifetime,
@@ -468,9 +472,11 @@ function parseNegocioAdmin(valor: unknown): NegocioAdmin | null {
       fechaVencimiento: texto(sus?.fecha_vencimiento),
       saldoDisponible: Math.max(0, numero(sus?.saldo_disponible)),
       diasRestantes:
-        sus?.dias_restantes === undefined
-          ? evaluado.diasRestantes
-          : Math.max(0, Math.trunc(numero(sus?.dias_restantes))),
+        esGratis || esLifetime
+          ? 0
+          : sus?.dias_restantes === undefined
+            ? evaluado.diasRestantes
+            : Math.max(0, Math.trunc(numero(sus?.dias_restantes))),
       bloqueada:
         sus?.bloqueada === undefined ? evaluado.bloqueada : booleano(sus?.bloqueada),
       motivo:
@@ -682,6 +688,8 @@ export async function listarPlanes(): Promise<ResultadoPlanes> {
 
 export interface PlanInput {
   nombre: string;
+  /** Código estable (`freemium`, `pro`, `premium`, custom). */
+  codigo?: string | null;
   precioUsd: number;
   /** Fase 91: USD comercial (opcional). */
   precioBaseUsd?: number | null;
@@ -692,6 +700,17 @@ export interface PlanInput {
   temasLanding?: string[];
   disenosLanding?: string[];
   diasDuracion: number;
+}
+
+function codigoPlan(valor: string): string {
+  return String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
 }
 
 /** Crea un plan (solo superadmin por RLS). */
@@ -706,6 +725,14 @@ export async function crearPlan(
   if (!Number.isFinite(input.precioUsd) || input.precioUsd < 0) {
     return { ok: false, error: "El precio no puede ser negativo." };
   }
+  const codigo = codigoPlan(input.codigo?.trim() || nombre);
+  if (!codigo) return { ok: false, error: "El código del plan no es válido." };
+  if (codigo === "freemium" && input.precioUsd !== 0) {
+    return { ok: false, error: "El plan Freemium tiene que tener precio 0." };
+  }
+  if (input.precioUsd === 0 && codigo !== "freemium") {
+    return { ok: false, error: "Solo el plan Freemium puede tener precio 0." };
+  }
   const precioBaseUsd =
     Number.isFinite(Number(input.precioBaseUsd)) &&
     Number(input.precioBaseUsd) > 0
@@ -717,6 +744,7 @@ export async function crearPlan(
       .from("planes")
       .insert({
         nombre,
+        codigo,
         precio_usd: input.precioUsd,
         precio_base_usd: precioBaseUsd,
         limite_empleados: Math.max(0, Math.trunc(input.limiteEmpleados)),
@@ -759,6 +787,11 @@ export async function actualizarPlan(
     const nombre = cambios.nombre.trim();
     if (!nombre) return { ok: false, error: "El nombre no puede quedar vacío." };
     parche.nombre = nombre;
+  }
+  if (cambios.codigo !== undefined) {
+    const codigo = codigoPlan(cambios.codigo ?? "");
+    if (!codigo) return { ok: false, error: "El código del plan no es válido." };
+    parche.codigo = codigo;
   }
   if (cambios.precioUsd !== undefined) {
     if (!Number.isFinite(cambios.precioUsd) || cambios.precioUsd < 0) {
@@ -1010,6 +1043,9 @@ export interface ResultadoMarcarPlan {
   limiteProductos?: number;
   limiteEmpleados?: number;
   limiteRevendedores?: number;
+  /** Saldo acreditado automáticamente al activar un plan pago. */
+  saldoAcreditado?: number;
+  saldoDisponible?: number;
   motivoError?: "sin_sql" | "no_superadmin" | "no_existe" | "plan_invalido" | "error";
   error?: string;
 }
@@ -1095,6 +1131,8 @@ export async function marcarPlan(
         0,
         Math.trunc(numero(cuerpo.limite_revendedores)),
       ),
+      saldoAcreditado: Math.max(0, numero(cuerpo.saldo_acreditado)),
+      saldoDisponible: Math.max(0, numero(cuerpo.saldo_disponible)),
     };
   } catch {
     return {

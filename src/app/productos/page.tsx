@@ -106,17 +106,32 @@ export default function ProductosPage() {
   const { productos, isLoading, lowStockCount, valorVentaInventario } = useProductos();
   // La revendedora consulta precios: no edita el catálogo ni ve el costo.
   // El link público y el compartir por WhatsApp son para los tres roles.
-  const { acceso, editarProductos, esAdmin, negocio, slug, planPro } = useAcceso();
+  const {
+    acceso,
+    editarProductos,
+    esAdmin,
+    negocio,
+    slug,
+    planPro,
+    planCodigo,
+  } = useAcceso();
   const { suscripcion } = useSuscripcion();
   const planActual = suscripcion?.plan ?? null;
   const esFounder =
     suscripcion?.esLifetime === true || suscripcion?.limitesIlimitados === true;
-  const limiteProductos = limiteProductosDeSuscripcion(
-    suscripcion ?? (planPro ? { plan: { limiteProductos: 100 } } : null),
-  );
+  const limiteFallback =
+    planCodigo === "premium" ? 1_000 : planCodigo === "pro" || planPro ? 100 : 30;
+  const limiteProductos = suscripcion
+    ? limiteProductosDeSuscripcion(suscripcion)
+    : limiteFallback;
   const nombrePlan = esFounder
     ? "Founder"
-    : planActual?.nombre ?? (planPro ? "Pro" : "Freemium");
+    : planActual?.nombre ??
+      (planCodigo === "premium"
+        ? "Premium"
+        : planCodigo === "pro" || planPro
+          ? "Pro"
+          : "Freemium");
   const { toast } = useToast();
   // P5b: empleadas y revendedoras comparten sólo con el perfil completo.
   const router = useRouter();

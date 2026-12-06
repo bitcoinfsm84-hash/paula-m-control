@@ -145,6 +145,24 @@ test("sin datos de la nube, la landing usa el tarifario de respaldo", () => {
   );
 });
 
+test("si la base trae solo planes legacy sin código, no deja la landing vacía", () => {
+  const legacy = combinarPlanes([
+    {
+      nombre: "Emprendedor",
+      precioArs: 25_650,
+      limiteEmpleados: 1,
+      limiteRevendedores: 2,
+      diasDuracion: 30,
+    },
+  ]);
+
+  assert.equal(legacy.length, 3);
+  assert.deepEqual(
+    legacy.map((plan) => plan.nombre),
+    PLANES_COMERCIALES.map((plan) => plan.nombre),
+  );
+});
+
 test("combinarPlanes cruza Pro de la base y conserva sus topes", () => {
   const planes = combinarPlanes([
     {

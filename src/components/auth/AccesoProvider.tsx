@@ -77,6 +77,8 @@ export interface AccesoContextValue {
   telefono: string | null;
   /** Plan Pro activo (freemium). */
   planPro: boolean;
+  /** Código del plan vigente para fallbacks de topes y temas. */
+  planCodigo: string | null;
   /** Tema forzado del catálogo público (Fase 18). */
   temaCatalogo: TemaCatalogo;
   /** Modo por defecto del catálogo (Fase 70). */
@@ -117,6 +119,7 @@ export interface NegocioAcceso {
   monedaConfirmadaEn?: string | null;
   /** Plan Pro activo (landing pública, catálogo ilimitado, revendedoras). */
   planPro: boolean;
+  planCodigo: string | null;
   modulos: ModulosNegocio;
 }
 
@@ -134,6 +137,7 @@ function negocioDe(acceso: Acceso | null): NegocioAcceso {
     moneda: normalizarMoneda(acceso?.moneda),
     monedaConfirmadaEn: acceso?.monedaConfirmadaEn,
     planPro: acceso?.planPro === true,
+    planCodigo: acceso?.planCodigo ?? null,
     modulos: normalizarModulos(acceso?.modulos),
   };
 }
@@ -166,6 +170,7 @@ function calcularValor(
     slug: acceso?.slug ?? null,
     telefono: acceso?.telefono ?? null,
     planPro: acceso?.planPro === true,
+    planCodigo: acceso?.planCodigo ?? null,
     temaCatalogo: normalizarTemaCatalogo(acceso?.temaCatalogo),
     modoCatalogo: normalizarModoCatalogo(acceso?.modoCatalogo),
     userId: acceso?.userId ?? null,

@@ -10,6 +10,7 @@ import {
   mensajeLimitePlan,
   puedeInvitarRol,
   textoDiasRestantes,
+  textoVigenciaSuscripcion,
   diasRestantesHasta,
   type PlanSuscripcion,
   type Suscripcion,
@@ -174,6 +175,25 @@ test("textos de bloqueo, límites y estado", () => {
   assert.equal(textoDiasRestantes(12), "12 días restantes");
   assert.equal(textoDiasRestantes(0), "Vence hoy");
   assert.equal(textoDiasRestantes(0, true), "Vencida");
+});
+
+test("la vigencia no miente para Freemium ni Founder", () => {
+  assert.equal(
+    textoVigenciaSuscripcion({ esGratis: true, diasRestantes: 36_500 }),
+    "Plan gratis · sin vencimiento",
+  );
+  assert.equal(
+    textoVigenciaSuscripcion({
+      esLifetime: true,
+      esGratis: false,
+      diasRestantes: 0,
+    }),
+    "Licencia de por vida · sin vencimiento",
+  );
+  assert.equal(
+    textoVigenciaSuscripcion({ diasRestantes: 7, vencida: false }),
+    "7 días restantes",
+  );
 });
 
 test("formatea precios en pesos argentinos", () => {

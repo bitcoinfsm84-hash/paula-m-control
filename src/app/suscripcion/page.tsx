@@ -42,7 +42,7 @@ import {
   etiquetaEstadoSuscripcion,
   formatearArs,
   mensajeBloqueo,
-  textoDiasRestantes,
+  textoVigenciaSuscripcion,
 } from "@/lib/suscripcion";
 import { cn } from "@/lib/utils";
 
@@ -438,9 +438,13 @@ export default function SuscripcionPage() {
                 <>
                   <div className="flex flex-wrap items-end gap-x-1.5 gap-y-0.5">
                     <span className="amount text-[2.5rem] text-ink">
-                      {formatearArs(planActual.precioUsd)}
+                      {suscripcion.esGratis
+                        ? "Gratis"
+                        : formatearArs(planActual.precioUsd)}
                     </span>
-                    <span className="pb-1 text-sm text-ink-3">/mes</span>
+                    {suscripcion.esGratis ? null : (
+                      <span className="pb-1 text-sm text-ink-3">/mes</span>
+                    )}
                   </div>
 
                   <div className="flex items-start gap-2 rounded-md border border-line bg-surface-2/50 px-3 py-2.5">
@@ -451,12 +455,14 @@ export default function SuscripcionPage() {
                     />
                     <div className="min-w-0 text-sm">
                       <p className="font-semibold text-ink">
-                        {textoDiasRestantes(diasRestantes, vencida)}
+                        {textoVigenciaSuscripcion(suscripcion)}
                       </p>
                       <p className="text-ink-3">
-                        {suscripcion.fechaVencimiento
-                          ? `Vence el ${formatDateShort(suscripcion.fechaVencimiento)}`
-                          : "Sin fecha de vencimiento"}
+                        {suscripcion.esGratis
+                          ? "No vence"
+                          : suscripcion.fechaVencimiento
+                            ? `Vence el ${formatDateShort(suscripcion.fechaVencimiento)}`
+                            : "Sin fecha de vencimiento"}
                       </p>
                     </div>
                   </div>
@@ -561,7 +567,7 @@ export default function SuscripcionPage() {
                     {mensajeBloqueo(motivo)}
                   </p>
                   <p className="mt-0.5 text-sm text-amber">
-                    {textoDiasRestantes(diasRestantes, vencida)}
+                    {textoVigenciaSuscripcion(suscripcion)}
                   </p>
                 </div>
               ) : null}

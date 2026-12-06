@@ -70,15 +70,41 @@ test("convierte usuarios de Instagram y Facebook en URLs", () => {
   assert.equal(urlInstagram(""), "");
 });
 
-test("normaliza destacados: UUIDs únicos y máximo 12", () => {
+test("normaliza destacados: UUIDs únicos y máximo 6", () => {
   const muchos = Array.from({ length: 20 }, (_, i) =>
     `33333333-3333-4333-8333-${String(i).padStart(12, "0")}`,
   );
   const resultado = normalizarDestacados([UUID_A, UUID_A, UUID_B, "no-uuid", ...muchos]);
-  assert.equal(resultado.length, 12);
+  assert.equal(resultado.length, 6);
   assert.equal(resultado[0], UUID_A);
   assert.equal(resultado[1], UUID_B);
   assert.deepEqual(normalizarDestacados("nada"), []);
+});
+
+test("normaliza reseñas y comentarios sin permitir bloques vacíos", () => {
+  const config = normalizarLandingConfig({
+    mostrarResenas: true,
+    googleResenasUrl: "https://g.page/r/abc/review",
+    comentarios: [
+      { nombre: "Ana", texto: "Excelente atención", estrellas: 5 },
+      { nombre: "", texto: "  Muy lindo local  ", estrellas: 9 },
+      { nombre: "Sin texto", texto: "", estrellas: 4 },
+      { nombre: "Extra", texto: "Tercer comentario válido", estrellas: 3 },
+      { nombre: "Cuarto", texto: "No debería entrar", estrellas: 5 },
+    ],
+  });
+
+  assert.equal(config.mostrarResenas, true);
+  assert.equal(config.googleResenasUrl, "https://g.page/r/abc/review");
+  assert.equal(config.comentarios.length, 3);
+  assert.deepEqual(config.comentarios[0], {
+    nombre: "Ana",
+    texto: "Excelente atención",
+    estrellas: 5,
+  });
+  assert.equal(config.comentarios[1]?.nombre, "Clienta");
+  assert.equal(config.comentarios[1]?.estrellas, 5);
+  assert.equal(config.comentarios[2]?.nombre, "Extra");
 });
 
 test("normalizarLandingConfig sanea texto, URLs y destacados", () => {

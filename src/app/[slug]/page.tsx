@@ -46,7 +46,10 @@ export async function generateMetadata({
     landing.nombreNegocio,
     landing.descripcion,
   );
-  const imagen = landing.portadaUrl || landing.logoUrl || undefined;
+  const imagen =
+    [landing.portadaUrl, landing.logoUrl].find(
+      (url) => /^https?:\/\//i.test(String(url ?? "")),
+    ) || undefined;
   const canonical = urlLandingComercio(landing.slug) ?? undefined;
 
   return {

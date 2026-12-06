@@ -426,8 +426,17 @@ export function PeriodosCard() {
     }
 
     const base = Number(editor.base);
-    if (!Number.isFinite(base) || base <= 0) {
+    if (!Number.isFinite(base) || base < 0) {
       toast({ title: "Precio base inválido", tone: "error" });
+      return;
+    }
+    if (base === 0 || plan.nombre.trim().toLowerCase() === "freemium") {
+      toast({
+        title: "Plan gratuito",
+        description:
+          "Freemium no tiene precio base ni períodos. Editá sus topes en Planes.",
+        tone: "info",
+      });
       return;
     }
 
@@ -853,6 +862,29 @@ export function PeriodosCard() {
             const esFallback = plan.planId.startsWith("fallback-");
             const bloqueado = sinSql || faltanPlazos || esFallback || cargando;
             const baseArs = Number(editor.base);
+            const esPlanGratis =
+              baseArs === 0 || plan.nombre.trim().toLowerCase() === "freemium";
+
+            if (esPlanGratis) {
+              return (
+                <div
+                  key={plan.planId}
+                  className="rounded-lg border border-line bg-surface-2/30 p-3"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-display text-h3 text-ink">
+                      {plan.nombre}
+                    </p>
+                    <Badge tone="neutral">Plan gratuito</Badge>
+                  </div>
+                  <p className="mt-1 text-sm text-ink-2">
+                    Freemium no tiene precio base ni períodos. Sus topes se
+                    editan en la tarjeta Planes.
+                  </p>
+                </div>
+              );
+            }
+
             const equivalencias =
               Number.isFinite(baseArs) && baseArs > 0
                 ? equivalenciasDeUsd(usdDesdeArs(baseArs, tasas), tasas)
