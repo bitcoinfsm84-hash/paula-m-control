@@ -22,9 +22,20 @@ import {
   type EventoPromocionalAdmin,
   type EventoProductoAdmin,
 } from "@/lib/eventosAdmin";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getSupabaseClient, getSupabaseSession } from "@/lib/supabase/client";
 
 const MAX_PRODUCTOS_EVENTO = 20;
+
+async function cabecerasEventos(): Promise<Record<string, string>> {
+  const cabeceras: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  const sesion = await getSupabaseSession();
+  if (sesion?.access_token) {
+    cabeceras.Authorization = `Bearer ${sesion.access_token}`;
+  }
+  return cabeceras;
+}
 
 interface EventosAdminPanelProps {
   /** ID del negocio actual */
@@ -287,7 +298,7 @@ export function EventosAdminPanel({
 
       const response = await fetch(url, {
         method: metodo,
-        headers: { "Content-Type": "application/json" },
+        headers: await cabecerasEventos(),
         body: JSON.stringify({ negocioId, ...payload }),
       });
 
@@ -326,6 +337,7 @@ export function EventosAdminPanel({
 
       const response = await fetch(`/api/admin/eventos/${eliminandoId}?negocioId=${negocioId}`, {
         method: "DELETE",
+        headers: await cabecerasEventos(),
       });
 
       const resultado = await response.json();

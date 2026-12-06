@@ -238,10 +238,26 @@ export async function middleware(request: NextRequest) {
   // La cookie puede ser falsa: se valida el JWT contra Supabase.
   const { autenticado, respuesta, demoro } = await validarSesion(request);
 
-  // Supabase Auth quedó lento: no devolvemos un 504. Dejamos pasar la request
-  // con cookie y AuthGate/RLS completan la validación en el cliente/servidor.
-  if (demoro && hayCookie) {
-    return respuesta;
+  // Supabase Auth quedó lento: no habilitamos una sesión no verificada.
+  // En APIs devolvemos un error explícito y en pantallas mandamos al login.
+  if (demoro) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "No pudimos verificar la sesión. Reintentá en unos segundos." },
+        {
+          status: 503,
+          headers: { "Cache-Control": "no-store" },
+        },
+      );
+    }
+
+    if (pathname === "/") {
+      return NextResponse.redirect(new URL("/inicio", request.url));
+    }
+
+    return NextResponse.redirect(
+      new URL(rutaDeIngreso(pathname, search), request.url),
+    );
   }
 
   if (!autenticado) {

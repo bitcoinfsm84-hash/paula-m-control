@@ -1,6 +1,13 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 
+import {
+  CABECERAS_PRIVADAS,
+  filtrarProductosDelEvento,
+  productosDeBody,
+  productosPertenecenAlNegocio,
+} from "@/lib/apiEventos";
+
 const PLACEHOLDER =
   /placeholder|tu[-_]?proyecto|your[-_]?project|example|changeme|xxx+/i;
 
@@ -76,6 +83,7 @@ async function validarPermisos(cliente: SupabaseClient<any, any, any>, userId: s
     .select("rol, negocio_id")
     .eq("usuario_id", userId)
     .eq("negocio_id", negocioId)
+    .eq("activo", true)
     .single();
   
   if (error || !miembro) {
@@ -97,6 +105,7 @@ async function validarEstado(cliente: SupabaseClient<any, any, any>, userId: str
     .select("rol")
     .eq("usuario_id", userId)
     .eq("negocio_id", negocioId)
+    .eq("activo", true)
     .single();
   
   if (error || !miembro) return false;
@@ -135,7 +144,7 @@ export async function GET(request: NextRequest) {
           id,
           producto_id,
           precio_promocional,
-          productos:productos (id, nombre, categoria, precio_venta, imagen_url, stock_actual)
+          productos:productos (id, nombre, categoria, precio_venta, imagen_url, stock_actual, negocio_id)
         )
       `)
       .eq("negocio_id", negocioId)
@@ -143,16 +152,25 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       console.error("[api/admin/eventos] Error:", error);
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return NextResponse.json(
+        { ok: false, error: "No pudimos cargar los eventos." },
+        { status: 500 },
+      );
     }
 
-    return NextResponse.json({ ok: true, eventos: data ?? [] }, {
-      headers: {
-        // Cache public eventos for 60 seconds to protect Egress/Disk IO
-        "Cache-Control": "public, max-age=60, s-maxage=60, stale-while-revalidate=30",
-        "Content-Type": "application/json",
-      },
-    });
+    const eventos = (Array.isArray(data) ? data : []).map((evento) =>
+      evento && typeof evento === "object"
+        ? filtrarProductosDelEvento(
+            evento as Record<string, unknown>,
+            negocioId,
+          )
+        : evento,
+    );
+
+    return NextResponse.json(
+      { ok: true, eventos },
+      { headers: { ...CABECERAS_PRIVADAS, "Content-Type": "application/json" } },
+    );
   } catch (error) {
     console.error("[api/admin/eventos] Error inesperado:", error);
     return NextResponse.json({ ok: false, error: "Error de servidor" }, { status: 500 });
@@ -164,20 +182,30 @@ export async function GET(request: NextRequest) {
  * Crea un nuevo evento promocional
  */
 export async function POST(request: NextRequest) {
-  // Parsear body primero
-  let body;
+  let body: Record<string, unknown>;
   try {
-    body = await request.json();
+    const crudo: unknown = await request.json();
+    if (!crudo || typeof crudo !== "object" || Array.isArray(crudo)) {
+      return NextResponse.json(
+        { ok: false, error: "Datos inválidos." },
+        { status: 400 },
+      );
+    }
+    body = crudo as Record<string, unknown>;
   } catch {
-    return NextResponse.json({ ok: false, error: "JSON inválido" }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: "Datos inválidos." },
+      { status: 400 },
+    );
   }
 
-  const { negocioId, ...eventoData } = body;
-  const productos: Array<{ producto_id: string; precio_promocional?: number | null }> = eventoData.productos || [];
-  const evento = { ...eventoData };
-
+  const negocioId =
+    typeof body.negocioId === "string" ? body.negocioId.trim() : "";
   if (!negocioId) {
-    return NextResponse.json({ ok: false, error: "negocioId requerido" }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: "negocioId requerido" },
+      { status: 400 },
+    );
   }
 
   const supabase = await crearSupabaseAdmin(request);
@@ -185,31 +213,71 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, error: "No autorizado" }, { status: 401 });
   }
 
-  // Validar permisos
-  const tienePermisos = await validarPermisos(supabase.cliente, supabase.userId, negocioId);
+  // La membresía debe existir y estar activa.
+  const tienePermisos = await validarPermisos(
+    supabase.cliente,
+    supabase.userId,
+    negocioId,
+  );
   if (!tienePermisos) {
-    return NextResponse.json({ ok: false, error: "No tenés permiso para este negocio" }, { status: 403 });
+    return NextResponse.json(
+      { ok: false, error: "No tenés permiso para este negocio" },
+      { status: 403 },
+    );
   }
 
-  // Validar campos requeridos
-  if (!evento.nombre || !evento.tipo || !evento.fecha_inicio || !evento.fecha_fin) {
-    return NextResponse.json({ ok: false, error: "Campos requeridos: nombre, tipo, fecha_inicio, fecha_fin" }, { status: 400 });
+  const nombre = typeof body.nombre === "string" ? body.nombre.trim() : "";
+  const tipo = typeof body.tipo === "string" ? body.tipo.trim() : "";
+  const fechaInicio =
+    typeof body.fecha_inicio === "string" ? body.fecha_inicio.trim() : "";
+  const fechaFin =
+    typeof body.fecha_fin === "string" ? body.fecha_fin.trim() : "";
+  const mensaje =
+    typeof body.mensaje === "string" && body.mensaje.trim()
+      ? body.mensaje.trim()
+      : null;
+
+  if (!nombre || !tipo || !fechaInicio || !fechaFin) {
+    return NextResponse.json(
+      { ok: false, error: "Faltan datos obligatorios del evento." },
+      { status: 400 },
+    );
   }
 
-  // Validar porcentaje de descuento
-  if (evento.porcentaje_descuento !== undefined && evento.porcentaje_descuento !== null) {
-    if (typeof evento.porcentaje_descuento !== "number" || evento.porcentaje_descuento < 0 || evento.porcentaje_descuento > 100) {
-      return NextResponse.json({ ok: false, error: "El porcentaje de descuento debe estar entre 0 y 100" }, { status: 400 });
-    }
+  const porcentaje = body.porcentaje_descuento;
+  if (
+    porcentaje !== undefined &&
+    porcentaje !== null &&
+    (typeof porcentaje !== "number" ||
+      !Number.isFinite(porcentaje) ||
+      porcentaje < 0 ||
+      porcentaje > 100)
+  ) {
+    return NextResponse.json(
+      { ok: false, error: "El porcentaje debe estar entre 0 y 100." },
+      { status: 400 },
+    );
   }
 
-  // Validar precios promocionales
-  if (productos && Array.isArray(productos)) {
-    for (const p of productos) {
-      if (p.precio_promocional !== undefined && p.precio_promocional !== null && p.precio_promocional < 0) {
-        return NextResponse.json({ ok: false, error: "El precio promocional no puede ser negativo" }, { status: 400 });
-      }
-    }
+  const productos = productosDeBody(body.productos);
+  if (productos === null) {
+    return NextResponse.json(
+      { ok: false, error: "Hay productos inválidos en el evento." },
+      { status: 400 },
+    );
+  }
+
+  if (
+    !(await productosPertenecenAlNegocio(
+      supabase.cliente,
+      negocioId,
+      productos,
+    ))
+  ) {
+    return NextResponse.json(
+      { ok: false, error: "Hay productos que no pertenecen a este negocio." },
+      { status: 400 },
+    );
   }
 
   try {
@@ -218,31 +286,37 @@ export async function POST(request: NextRequest) {
       .from("eventos_promocionales")
       .insert({
         negocio_id: negocioId,
-        nombre: evento.nombre,
-        slug: evento.nombre.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
-        tipo: evento.tipo,
-        fecha_inicio: evento.fecha_inicio,
-        fecha_fin: evento.fecha_fin,
-        porcentaje_descuento: evento.porcentaje_descuento ?? null,
-        mensaje: evento.mensaje ?? null,
-        activo: false, // SIEMPRE en borrador - requiere aprobación explícita
-        aprobado: false, // SIEMPRE en borrador
+        nombre,
+        slug: nombre
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/(^-|-$)/g, ""),
+        tipo,
+        fecha_inicio: fechaInicio,
+        fecha_fin: fechaFin,
+        porcentaje_descuento:
+          typeof porcentaje === "number" ? porcentaje : null,
+        mensaje,
+        activo: false,
+        aprobado: false,
         creado_por: supabase.userId,
       })
       .select()
       .single();
 
-    if (errorEvento) {
+    if (errorEvento || !eventoCreado) {
       console.error("[api/admin/eventos] Error creando evento:", errorEvento);
-      return NextResponse.json({ ok: false, error: errorEvento.message }, { status: 500 });
+      return NextResponse.json(
+        { ok: false, error: "No pudimos crear el evento." },
+        { status: 500 },
+      );
     }
 
-    // Crear productos del evento
-    if (productos && productos.length > 0) {
-      const productosEvento = productos.map((p) => ({
+    if (productos.length > 0) {
+      const productosEvento = productos.map((producto) => ({
         evento_id: eventoCreado.id,
-        producto_id: p.producto_id,
-        precio_promocional: p.precio_promocional ?? null,
+        producto_id: producto.producto_id,
+        precio_promocional: producto.precio_promocional,
       }));
 
       const { error: errorProductos } = await supabase.cliente
@@ -250,14 +324,29 @@ export async function POST(request: NextRequest) {
         .insert(productosEvento);
 
       if (errorProductos) {
-        console.error("[api/admin/eventos] Error creando productos:", errorProductos);
-        // No fallamos el evento, solo log
+        console.error(
+          "[api/admin/eventos] Error creando productos:",
+          errorProductos,
+        );
+        // Evitamos dejar un evento huérfano si falló su detalle.
+        await supabase.cliente
+          .from("eventos_promocionales")
+          .delete()
+          .eq("id", eventoCreado.id)
+          .eq("negocio_id", negocioId);
+        return NextResponse.json(
+          { ok: false, error: "No pudimos crear el evento." },
+          { status: 500 },
+        );
       }
     }
 
     return NextResponse.json({ ok: true, evento: eventoCreado });
   } catch (error) {
     console.error("[api/admin/eventos] Error inesperado:", error);
-    return NextResponse.json({ ok: false, error: "Error de servidor" }, { status: 500 });
+    return NextResponse.json(
+      { ok: false, error: "No pudimos crear el evento." },
+      { status: 500 },
+    );
   }
 }

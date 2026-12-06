@@ -96,7 +96,7 @@ async function esSuperadmin(cliente: SupabaseClient<any, any, any>, userId: stri
   const { data: usuario, error } = await cliente
     .from("usuarios")
     .select("rol")
-    .eq("id", userId)
+    .eq("user_id", userId)
     .single();
   
   if (error) return false;

@@ -1,6 +1,14 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 
+import {
+  CABECERAS_PRIVADAS,
+  camposEditablesEvento,
+  filtrarProductosDelEvento,
+  productosDeBody,
+  productosPertenecenAlNegocio,
+} from "@/lib/apiEventos";
+
 const PLACEHOLDER =
   /placeholder|tu[-_]?proyecto|your[-_]?project|example|changeme|xxx+/i;
 
@@ -74,6 +82,7 @@ async function validarPermisos(cliente: SupabaseClient<any, any, any>, userId: s
     .select("rol, negocio_id")
     .eq("usuario_id", userId)
     .eq("negocio_id", negocioId)
+    .eq("activo", true)
     .single();
   
   if (error || !miembro) {
@@ -93,6 +102,7 @@ async function validarEstado(cliente: SupabaseClient<any, any, any>, userId: str
     .select("rol")
     .eq("usuario_id", userId)
     .eq("negocio_id", negocioId)
+    .eq("activo", true)
     .single();
   
   if (error || !miembro) return false;
@@ -135,7 +145,7 @@ export async function GET(
           id,
           producto_id,
           precio_promocional,
-          productos:productos (id, nombre, categoria, precio_venta, imagen_url, stock_actual)
+          productos:productos (id, nombre, categoria, precio_venta, imagen_url, stock_actual, negocio_id)
         )
       `)
       .eq("id", id)
@@ -144,13 +154,31 @@ export async function GET(
 
     if (error) {
       if (error.code === "PGRST116") {
-        return NextResponse.json({ ok: false, error: "Evento no encontrado" }, { status: 404 });
+        return NextResponse.json(
+          { ok: false, error: "Evento no encontrado" },
+          { status: 404 },
+        );
       }
       console.error("[api/admin/eventos/[id]] Error:", error);
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return NextResponse.json(
+        { ok: false, error: "No pudimos cargar el evento." },
+        { status: 500 },
+      );
     }
 
-    return NextResponse.json({ ok: true, evento: data });
+    return NextResponse.json(
+      {
+        ok: true,
+        evento:
+          data && typeof data === "object"
+            ? filtrarProductosDelEvento(
+                data as Record<string, unknown>,
+                negocioId,
+              )
+            : data,
+      },
+      { headers: CABECERAS_PRIVADAS },
+    );
   } catch (error) {
     console.error("[api/admin/eventos/[id]] Error inesperado:", error);
     return NextResponse.json({ ok: false, error: "Error de servidor" }, { status: 500 });
@@ -185,59 +213,143 @@ export async function PUT(
   }
 
   try {
-    const body = await request.json();
-    const { productos, aprobado, activo, ...eventoData } = body;
-
-    // Verificar porcentaje de descuento si se actualiza
-    if (eventoData.porcentaje_descuento !== undefined && eventoData.porcentaje_descuento !== null) {
-      if (typeof eventoData.porcentaje_descuento !== "number" || eventoData.porcentaje_descuento < 0 || eventoData.porcentaje_descuento > 100) {
-        return NextResponse.json({ ok: false, error: "El porcentaje de descuento debe estar entre 0 y 100" }, { status: 400 });
-      }
+    const crudo: unknown = await request.json();
+    if (!crudo || typeof crudo !== "object" || Array.isArray(crudo)) {
+      return NextResponse.json(
+        { ok: false, error: "Datos inválidos." },
+        { status: 400 },
+      );
     }
 
-    // Verificar rol para cambiar estado (solo admin/dueña)
-    const esAdmin = await validarEstado(supabase.cliente, supabase.userId, negocioId);
-
-    if (!esAdmin && (activo === true || aprobado === true)) {
-      return NextResponse.json({ ok: false, error: "Solo la dueña puede activar o aprobar eventos" }, { status: 403 });
+    const body = crudo as Record<string, unknown>;
+    const productosEnviados = body.productos !== undefined;
+    const productos = productosDeBody(body.productos);
+    if (productos === null) {
+      return NextResponse.json(
+        { ok: false, error: "Hay productos inválidos en el evento." },
+        { status: 400 },
+      );
     }
 
-    const updateData = {
-      ...eventoData,
-      ...(activo !== undefined ? { activo } : {}),
-      ...(aprobado !== undefined ? { aprobado } : {}),
-    };
+    if (
+      productosEnviados &&
+      !(await productosPertenecenAlNegocio(
+        supabase.cliente,
+        negocioId,
+        productos,
+      ))
+    ) {
+      return NextResponse.json(
+        { ok: false, error: "Hay productos que no pertenecen a este negocio." },
+        { status: 400 },
+      );
+    }
 
-    const { data, error } = await supabase.cliente
-      .from("eventos_promocionales")
-      .update(updateData)
-      .eq("id", id)
-      .eq("negocio_id", negocioId)
-      .select("*");
+    const eventoData = camposEditablesEvento(body);
+
+    const porcentaje = eventoData.porcentaje_descuento;
+    if (
+      porcentaje !== undefined &&
+      porcentaje !== null &&
+      (typeof porcentaje !== "number" ||
+        !Number.isFinite(porcentaje) ||
+        porcentaje < 0 ||
+        porcentaje > 100)
+    ) {
+      return NextResponse.json(
+        { ok: false, error: "El porcentaje debe estar entre 0 y 100." },
+        { status: 400 },
+      );
+    }
+
+    const aprobado = body.aprobado;
+    const activo = body.activo;
+    if (
+      (activo !== undefined && typeof activo !== "boolean") ||
+      (aprobado !== undefined && typeof aprobado !== "boolean")
+    ) {
+      return NextResponse.json(
+        { ok: false, error: "Estado inválido." },
+        { status: 400 },
+      );
+    }
+
+    const esAdmin = await validarEstado(
+      supabase.cliente,
+      supabase.userId,
+      negocioId,
+    );
+
+    // Activar, aprobar o desactivar es una decisión exclusiva de admin.
+    if (!esAdmin && (activo !== undefined || aprobado !== undefined)) {
+      return NextResponse.json(
+        { ok: false, error: "Solo la dueña puede cambiar el estado del evento." },
+        { status: 403 },
+      );
+    }
+
+    const updateData: Record<string, unknown> = { ...eventoData };
+    if (activo !== undefined) updateData.activo = activo;
+    if (aprobado !== undefined) {
+      updateData.aprobado = aprobado;
+      updateData.aprobado_por = aprobado ? supabase.userId : null;
+      updateData.aprobado_en = aprobado ? new Date().toISOString() : null;
+    }
+
+    const consultaBase = supabase.cliente.from("eventos_promocionales");
+    const resultado =
+      Object.keys(updateData).length > 0
+        ? await consultaBase
+            .update(updateData)
+            .eq("id", id)
+            .eq("negocio_id", negocioId)
+            .select("*")
+            .maybeSingle()
+        : await consultaBase
+            .select("*")
+            .eq("id", id)
+            .eq("negocio_id", negocioId)
+            .maybeSingle();
+    const { data, error } = resultado;
 
     if (error) {
       console.error("[api/admin/eventos/[id]] Error actualizando:", error);
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return NextResponse.json(
+        { ok: false, error: "No pudimos actualizar el evento." },
+        { status: 500 },
+      );
     }
 
     if (!data) {
-      return NextResponse.json({ ok: false, error: "Evento no encontrado" }, { status: 404 });
+      return NextResponse.json(
+        { ok: false, error: "Evento no encontrado" },
+        { status: 404 },
+      );
     }
 
-    // Actualizar productos si se envían
-    if (productos && Array.isArray(productos)) {
-      // Eliminar productos actuales
-      await supabase.cliente
+    if (productosEnviados) {
+      // Primero se validó que todos los IDs pertenecen al negocio.
+      const { error: errorEliminar } = await supabase.cliente
         .from("evento_productos")
         .delete()
         .eq("evento_id", id);
 
-      // Insertar nuevos productos
+      if (errorEliminar) {
+        console.error(
+          "[api/admin/eventos/[id]] Error limpiando productos:",
+          errorEliminar,
+        );
+        return NextResponse.json(
+          { ok: false, error: "No pudimos actualizar el evento." },
+          { status: 500 },
+        );
+      }
+
       if (productos.length > 0) {
-        const productosEvento = productos.map((p: { producto_id: string; precio_promocional?: number | null }) => ({
+        const productosEvento = productos.map((producto) => ({
           evento_id: id,
-          producto_id: p.producto_id,
-          precio_promocional: p.precio_promocional ?? null,
+          producto_id: producto.producto_id,
+          precio_promocional: producto.precio_promocional,
         }));
 
         const { error: errorProductos } = await supabase.cliente
@@ -245,15 +357,28 @@ export async function PUT(
           .insert(productosEvento);
 
         if (errorProductos) {
-          console.error("[api/admin/eventos/[id]] Error actualizando productos:", errorProductos);
+          console.error(
+            "[api/admin/eventos/[id]] Error actualizando productos:",
+            errorProductos,
+          );
+          return NextResponse.json(
+            { ok: false, error: "No pudimos actualizar el evento." },
+            { status: 500 },
+          );
         }
       }
     }
 
-    return NextResponse.json({ ok: true, evento: data });
+    return NextResponse.json(
+      { ok: true, evento: data },
+      { headers: CABECERAS_PRIVADAS },
+    );
   } catch (error) {
     console.error("[api/admin/eventos/[id]] Error inesperado:", error);
-    return NextResponse.json({ ok: false, error: "Error de servidor" }, { status: 500 });
+    return NextResponse.json(
+      { ok: false, error: "No pudimos actualizar el evento." },
+      { status: 500 },
+    );
   }
 }
 
@@ -284,6 +409,19 @@ export async function DELETE(
     return NextResponse.json({ ok: false, error: "No tenés permiso para este negocio" }, { status: 403 });
   }
 
+  // Eliminar es una decisión exclusiva de admin.
+  const esAdmin = await validarEstado(
+    supabase.cliente,
+    supabase.userId,
+    negocioId,
+  );
+  if (!esAdmin) {
+    return NextResponse.json(
+      { ok: false, error: "Solo la dueña puede eliminar eventos." },
+      { status: 403 },
+    );
+  }
+
   try {
     const { error } = await supabase.cliente
       .from("eventos_promocionales")
@@ -293,13 +431,19 @@ export async function DELETE(
 
     if (error) {
       console.error("[api/admin/eventos/[id]] Error eliminando:", error);
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return NextResponse.json(
+        { ok: false, error: "No pudimos eliminar el evento." },
+        { status: 500 },
+      );
     }
 
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("[api/admin/eventos/[id]] Error inesperado:", error);
-    return NextResponse.json({ ok: false, error: "Error de servidor" }, { status: 500 });
+    return NextResponse.json(
+      { ok: false, error: "No pudimos eliminar el evento." },
+      { status: 500 },
+    );
   }
 }
 
