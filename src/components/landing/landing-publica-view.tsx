@@ -10,6 +10,7 @@ import {
   MessageCircle,
   Star,
   Store,
+  Truck,
 } from "lucide-react";
 
 import { CarruselLanding } from "@/components/landing/carrusel-landing";
@@ -19,8 +20,10 @@ import {
   descripcionLanding,
   linkWhatsappLanding,
   linkWhatsappProductoLanding,
+  resumenHorarios,
   urlFacebook,
   urlInstagram,
+  urlMapaLanding,
   type LandingPublica,
   type ProductoLanding,
 } from "@/lib/landing";
@@ -183,22 +186,24 @@ function InfoNegocio({
     {
       icon: Clock,
       label: "Horarios",
-      valor: landing.horarios || "Consultanos por WhatsApp.",
+      valor: resumenHorarios(landing.horarios) || "Consultanos por WhatsApp.",
       extra: null,
     },
     {
       icon: MapPin,
-      label: "Dirección",
+      label: "Ubicación",
       valor: landing.direccion || "Consultanos por WhatsApp.",
       extra:
-        landing.mapaUrl && !preview ? (
+        urlMapaLanding(landing.direccion, landing.mapaUrl) && !preview ? (
           <a
-            href={landing.mapaUrl}
+            href={
+              urlMapaLanding(landing.direccion, landing.mapaUrl) ?? undefined
+            }
             target="_blank"
             rel="noopener noreferrer"
             className="focus-ring mt-1 inline-block text-sm font-semibold text-accent underline-offset-4 hover:underline"
           >
-            Ver en el mapa
+            Ver en Google Maps
           </a>
         ) : null,
     },
@@ -206,6 +211,12 @@ function InfoNegocio({
       icon: CreditCard,
       label: "Formas de pago",
       valor: landing.formasPago || "Consultanos por WhatsApp.",
+      extra: null,
+    },
+    {
+      icon: Truck,
+      label: "Envíos",
+      valor: landing.envios || "Consultanos por WhatsApp.",
       extra: null,
     },
     {
@@ -255,7 +266,9 @@ function InfoNegocio({
                 {item.label}
               </p>
               {item.valor ? (
-                <p className="mt-2 text-sm text-ink-2">{item.valor}</p>
+                <p className="mt-2 whitespace-pre-line break-words text-sm text-ink-2">
+                  {item.valor}
+                </p>
               ) : null}
               {item.extra}
             </div>
@@ -279,7 +292,9 @@ function InfoNegocio({
                 {item.label}
               </p>
               {item.valor ? (
-                <p className="text-sm text-ink-2">{item.valor}</p>
+                <p className="whitespace-pre-line break-words text-sm text-ink-2">
+                  {item.valor}
+                </p>
               ) : null}
               {item.extra}
             </div>
@@ -596,10 +611,10 @@ function ResenasLanding({
                     ))}
                   </div>
                 ) : null}
-                <p className="mt-2 text-sm leading-relaxed text-ink-2">
+                <p className="mt-2 break-words text-sm leading-relaxed text-ink-2">
                   “{comentario.texto}”
                 </p>
-                <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">
+                <p className="mt-3 break-words text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">
                   {comentario.nombre}
                 </p>
               </article>
@@ -644,7 +659,7 @@ function ComoComprar({ landing }: { landing: LandingPublica }) {
             Cómo comprar o encargar
           </h2>
           {landing.formasPago ? (
-            <p className="mt-2 text-sm leading-relaxed text-ink-2">
+            <p className="mt-2 break-words text-sm leading-relaxed text-ink-2">
               Formas de pago: {landing.formasPago}.
             </p>
           ) : null}
@@ -706,10 +721,12 @@ function GaleriaLanding({ landing }: { landing: LandingPublica }) {
             {item.titulo || item.descripcion ? (
               <div className="space-y-1 p-3">
                 {item.titulo ? (
-                  <h3 className="font-semibold text-ink">{item.titulo}</h3>
+                  <h3 className="break-words font-semibold text-ink">
+                    {item.titulo}
+                  </h3>
                 ) : null}
                 {item.descripcion ? (
-                  <p className="text-sm leading-relaxed text-ink-2">
+                  <p className="break-words text-sm leading-relaxed text-ink-2">
                     {item.descripcion}
                   </p>
                 ) : null}
@@ -758,7 +775,7 @@ function Clasico({
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/75">
               Bienvenido
             </p>
-            <h1 className="mt-1 max-w-3xl font-display text-4xl font-semibold leading-[0.95] text-white sm:text-5xl">
+            <h1 className="mt-1 max-w-3xl break-words font-display text-4xl font-semibold leading-[0.95] text-white sm:text-5xl">
               {landing.nombreNegocio}
             </h1>
           </div>
@@ -801,7 +818,7 @@ function Editorial({
           <LogoMarca landing={landing} tamano="md" />
           <div>
             <p className="eyebrow">Boutique</p>
-            <h1 className="mt-2 max-w-xl font-display text-4xl font-semibold leading-[0.92] text-ink sm:text-5xl lg:text-6xl">
+            <h1 className="mt-2 max-w-xl break-words font-display text-4xl font-semibold leading-[0.92] text-ink sm:text-5xl lg:text-6xl">
               {landing.nombreNegocio}
             </h1>
           </div>
@@ -860,7 +877,7 @@ function Minimal({
           <LogoMarca landing={landing} tamano="sm" />
         </div>
         <p className="eyebrow mt-5">Bienvenido</p>
-        <h1 className="mx-auto mt-2 max-w-2xl font-display text-3xl font-semibold text-ink sm:text-4xl">
+        <h1 className="mx-auto mt-2 max-w-2xl break-words font-display text-3xl font-semibold text-ink sm:text-4xl">
           {landing.nombreNegocio}
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-ink-2">
@@ -976,15 +993,37 @@ function FooterLanding({
 }) {
   return (
     <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-4 text-xs text-ink-3 sm:px-6">
-      <span>
+      <span className="min-w-0 break-words">
         © {new Date().getFullYear()} {landing.nombreNegocio}
       </span>
-      <Link
-        href="/inicio"
-        className="focus-ring font-semibold text-accent underline-offset-4 hover:underline"
-      >
-        {preview ? "Vista previa · GADU Control" : "Hecho con GADU Control"}
-      </Link>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Link
+          href="/inicio"
+          className="focus-ring font-semibold text-accent underline-offset-4 hover:underline"
+        >
+          {preview ? "Vista previa · GADU Control" : "Hecho con GADU Control"}
+        </Link>
+        <span aria-hidden="true" className="text-ink-3/70">
+          ·
+        </span>
+        <a
+          href="https://www.instagram.com/jacinto.cards"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="focus-ring text-[11px] text-ink-3 underline-offset-4 transition-colors hover:text-ink hover:underline"
+        >
+          creado por @jacinto.cards
+        </a>
+        <span aria-hidden="true" className="text-ink-3/70">
+          ·
+        </span>
+        <Link
+          href="/inicio"
+          className="focus-ring text-[11px] font-medium text-ink-3 underline-offset-4 transition-colors hover:text-accent hover:underline"
+        >
+          Creá el tuyo
+        </Link>
+      </div>
     </footer>
   );
 }
@@ -1046,7 +1085,7 @@ export function LandingPublicaView({
       data-diseno={diseno as DisenoLanding}
       data-modo={modoFinal}
       className={cn(
-        "overflow-hidden bg-paper text-ink shadow-paper",
+        "overflow-hidden [overflow-x:clip] bg-paper text-ink shadow-paper",
         className,
       )}
     >

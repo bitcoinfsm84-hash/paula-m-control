@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 
 import {
   LANDING_VACIA,
+  agregarEstadoHorario,
+  agregarHorario,
+  agregarTurnoHorario,
   aplicarAtajoHorario,
   descripcionLanding,
   landingCompleta,
@@ -16,8 +19,10 @@ import {
   normalizarGaleria,
   normalizarLandingConfig,
   normalizarTiposConsulta,
+  resumenHorarios,
   urlFacebook,
   urlInstagram,
+  urlMapaLanding,
   urlSegura,
 } from "../src/lib/landing.ts";
 import {
@@ -62,6 +67,74 @@ test("los atajos de horarios respetan la edición manual", () => {
     "Lun a Vie · 16 a 20 hs",
   );
   assert.equal(aplicarAtajoHorario("", "corrido"), "Lun a Vie · Corrido");
+  assert.match(
+    aplicarAtajoHorario("", "manana-tarde"),
+    /09:00–13:00 y 16:00–20:00/,
+  );
+  assert.equal(aplicarAtajoHorario("", "24hs"), "24 hs");
+  assert.equal(aplicarAtajoHorario("", "cerrado"), "Cerrado");
+  assert.equal(
+    resumenHorarios("Lun a Vie · Mañana · Sábado"),
+    "Lun a Vie\nMañana\nSábado",
+  );
+});
+
+test("suma sábado, domingo y feriados sin pisar el horario", () => {
+  const base = "Lun a Vie · 09:00–13:00 y 16:00–20:00";
+  const conSabado = agregarHorario(base, "Sábado 09:00–13:00");
+  assert.match(conSabado, /Lun a Vie/);
+  assert.match(conSabado, /Sábado 09:00–13:00/);
+  assert.equal(
+    agregarHorario(conSabado, "Sábado 09:00–13:00"),
+    conSabado,
+  );
+});
+
+test("el armador de turnos suma mañana y tarde sin repetir el día", () => {
+  assert.equal(
+    agregarTurnoHorario("", "Lun a Vie", "09:00", "13:00"),
+    "Lun a Vie · 09:00–13:00",
+  );
+  assert.equal(
+    agregarTurnoHorario(
+      "Lun a Vie · 09:00–13:00",
+      "Lun a Vie",
+      "16:00",
+      "20:00",
+    ),
+    "Lun a Vie · 09:00–13:00 y 16:00–20:00",
+  );
+  assert.equal(
+    agregarTurnoHorario("", "Lun a Vie", "15:00", "07:30"),
+    "",
+  );
+});
+
+test("cerrado y 24 hs reemplazan el turno del mismo día", () => {
+  assert.equal(
+    agregarEstadoHorario("Lun a Vie · 09:00–13:00", "Lun a Vie", "Cerrado"),
+    "Lun a Vie · Cerrado",
+  );
+  assert.equal(
+    agregarEstadoHorario("Sábado · 09:00–13:00", "Sábado", "24 hs"),
+    "Sábado · 24 hs",
+  );
+  assert.equal(
+    agregarEstadoHorario("Domingo · Cerrado", "Domingo", "Cerrado"),
+    "Domingo · Cerrado",
+  );
+});
+
+test("la ubicación cae a Google Maps con la dirección si no hay link", () => {
+  assert.equal(
+    urlMapaLanding("Av. Siempreviva 742"),
+    "https://www.google.com/maps/search/?api=1&query=Av.%20Siempreviva%20742",
+  );
+  assert.equal(
+    urlMapaLanding("Av. Siempreviva 742", "https://maps.google.com/x"),
+    "https://maps.google.com/x",
+  );
+  assert.equal(urlMapaLanding(""), null);
 });
 
 test("convierte usuarios de Instagram y Facebook en URLs", () => {
@@ -117,6 +190,7 @@ test("normaliza el carrusel libre y los tipos de consulta", () => {
 test("arma el mensaje y el link wa.me de la consulta", () => {
   const datos = {
     nombre: "Ana",
+    telefono: "351 555-4444",
     zona: "Centro",
     tipo: "Presupuesto",
     detalle: "Necesito un sillón",
@@ -124,6 +198,7 @@ test("arma el mensaje y el link wa.me de la consulta", () => {
   const mensaje = mensajeConsultaLanding("Boutique Sol", datos);
   assert.match(mensaje, /Boutique Sol/);
   assert.match(mensaje, /Ana/);
+  assert.match(mensaje, /351 555-4444/);
   assert.match(mensaje, /Centro/);
   assert.match(mensaje, /Presupuesto/);
 

@@ -48,6 +48,8 @@ export interface LandingConfig {
   mapaUrl: string;
   /** Formas de pago aceptadas (texto breve). */
   formasPago: string;
+  /** Condiciones de envío a domicilio (texto breve). */
+  envios: string;
   /** WhatsApp de contacto del comercio (sólo este canal público). */
   whatsapp: string;
   /** Instagram (usuario o URL). */
@@ -113,6 +115,7 @@ export const LANDING_VACIA: LandingConfig = {
   direccion: "",
   mapaUrl: "",
   formasPago: "",
+  envios: "",
   whatsapp: "",
   instagram: "",
   facebook: "",
@@ -287,6 +290,7 @@ export function normalizarLandingConfig(
     direccion: textoSeguro(valor?.direccion, 300),
     mapaUrl: urlSegura(valor?.mapaUrl),
     formasPago: textoSeguro(valor?.formasPago, 200),
+    envios: textoSeguro(valor?.envios, 200),
     whatsapp: textoSeguro(valor?.whatsapp, 40),
     instagram: textoSeguro(valor?.instagram, 200),
     facebook: textoSeguro(valor?.facebook, 200),
@@ -317,6 +321,7 @@ export function mensajeProductoLanding(nombreProducto: string): string {
 
 export interface ConsultaWhatsAppDatos {
   nombre: string;
+  telefono: string;
   zona: string;
   tipo?: string;
   detalle?: string;
@@ -329,12 +334,14 @@ export function mensajeConsultaLanding(
 ): string {
   const comercio = String(nombreComercio ?? "").trim();
   const nombre = textoSeguro(datos.nombre, 80);
+  const telefono = textoSeguro(datos.telefono, 40);
   const zona = textoSeguro(datos.zona, 100);
   const tipo = textoSeguro(datos.tipo, 60);
   const detalle = textoSeguro(datos.detalle, 500);
   const lineas = [
     comercio ? `¡Hola ${comercio}!` : "¡Hola!",
     `Soy ${nombre}.`,
+    `Teléfono: ${telefono}.`,
     `Zona: ${zona}.`,
   ];
   if (tipo) lineas.push(`Consulta: ${tipo}.`);
@@ -349,6 +356,22 @@ export function linkConsultaWhatsApp(
   datos: ConsultaWhatsAppDatos,
 ): string | null {
   return linkWhatsapp(telefono, mensajeConsultaLanding(nombreComercio, datos));
+}
+
+/**
+ * Link de ubicación: usa el mapa directo si existe o busca la dirección en
+ * Google Maps. No confundir con el enlace de reseñas de Google.
+ */
+export function urlMapaLanding(
+  direccion: string | null | undefined,
+  mapaUrl?: string | null,
+): string | null {
+  const directo = urlSegura(mapaUrl);
+  if (directo) return directo;
+  const texto = textoSeguro(direccion, 300);
+  return texto
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(texto)}`
+    : null;
 }
 
 /** Link de WhatsApp del comercio para la landing. */
@@ -375,15 +398,155 @@ export function landingCompleta(config: LandingConfig): boolean {
   );
 }
 
-export type AtajoHorario = "lun-vie" | "lun-sab" | "9-13" | "16-20" | "corrido";
+export type AtajoHorario =
+  | "lun-vie"
+  | "lun-sab"
+  | "9-13"
+  | "16-20"
+  | "corrido"
+  | "manana-tarde"
+  | "24hs"
+  | "cerrado";
 
 export const ATAJOS_HORARIO: readonly { id: AtajoHorario; label: string }[] = [
   { id: "lun-vie", label: "Lun a Vie" },
   { id: "lun-sab", label: "Lun a Sáb" },
-  { id: "9-13", label: "9 a 13 hs" },
-  { id: "16-20", label: "16 a 20 hs" },
+  { id: "9-13", label: "Mañana 9–13" },
+  { id: "16-20", label: "Tarde 16–20" },
+  { id: "manana-tarde", label: "Mañana y tarde" },
   { id: "corrido", label: "Corrido" },
+  { id: "24hs", label: "24 hs" },
+  { id: "cerrado", label: "Cerrado" },
 ];
+
+/** Fragmentos para sumar al texto libre sin pisar lo anterior. */
+export const EXTRAS_HORARIO: readonly { label: string; texto: string }[] = [
+  { label: "Sábado", texto: "Sábado 09:00–13:00" },
+  { label: "Domingo", texto: "Domingo cerrado" },
+  { label: "Feriados", texto: "Feriados cerrado" },
+];
+
+/** Opciones de hora cada 30 minutos, de 00:00 a 23:30. */
+export const HORAS_HORARIO: readonly string[] = Array.from(
+  { length: 48 },
+  (_, indice) => {
+    const hora = Math.floor(indice / 2);
+    const minutos = indice % 2 === 0 ? "00" : "30";
+    return `${String(hora).padStart(2, "0")}:${minutos}`;
+  },
+);
+
+/** Días/bloques para el armador de horarios. */
+export const DIAS_HORARIO: readonly string[] = [
+  "Lun a Vie",
+  "Lun a Sáb",
+  "Lunes",
+  "Martes",
+  "Miércoles",
+  "Jueves",
+  "Viernes",
+  "Sábado",
+  "Domingo",
+  "Feriados",
+  "Todos los días",
+];
+
+function horaValida(valor: string): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(valor);
+}
+
+/**
+ * Agrega un turno `Día · 09:00–13:00`. Si el día ya existe, suma el segundo
+ * turno (`09:00–13:00 y 16:00–20:00`) en lugar de repetir el día.
+ */
+export function agregarTurnoHorario(
+  actual: string | null | undefined,
+  dia: string,
+  apertura: string,
+  cierre: string,
+): string {
+  const base = String(actual ?? "").trim();
+  const diaLimpio = String(dia ?? "").trim();
+  const desde = String(apertura ?? "").trim();
+  const hasta = String(cierre ?? "").trim();
+  if (!diaLimpio || !horaValida(desde) || !horaValida(hasta)) return base;
+  if (desde >= hasta) return base;
+
+  const turno = `${desde}–${hasta}`;
+  const partes = base
+    .split("·")
+    .map((parte) => parte.trim())
+    .filter(Boolean);
+  const indiceDia = partes.findIndex(
+    (parte) => parte.toLowerCase() === diaLimpio.toLowerCase(),
+  );
+
+  if (indiceDia < 0) {
+    partes.push(diaLimpio, turno);
+  } else {
+    const siguiente = partes[indiceDia + 1] ?? "";
+    if (/^\d{2}:\d{2}[–-]\d{2}:\d{2}/.test(siguiente)) {
+      if (!siguiente.includes(turno)) {
+        partes[indiceDia + 1] = `${siguiente} y ${turno}`;
+      }
+    } else if (
+      siguiente.toLowerCase() === "cerrado" ||
+      siguiente.toLowerCase() === "24 hs"
+    ) {
+      partes[indiceDia + 1] = turno;
+    } else {
+      partes.splice(indiceDia + 1, 0, turno);
+    }
+  }
+
+  return partes.join(" · ");
+}
+
+/** Marca un día como cerrado o 24 hs, reemplazando su turno si ya existía. */
+export function agregarEstadoHorario(
+  actual: string | null | undefined,
+  dia: string,
+  estado: "Cerrado" | "24 hs",
+): string {
+  const base = String(actual ?? "").trim();
+  const diaLimpio = String(dia ?? "").trim();
+  if (!diaLimpio) return base;
+
+  const partes = base
+    .split("·")
+    .map((parte) => parte.trim())
+    .filter(Boolean);
+  const indiceDia = partes.findIndex(
+    (parte) => parte.toLowerCase() === diaLimpio.toLowerCase(),
+  );
+  if (indiceDia < 0) {
+    partes.push(diaLimpio, estado);
+  } else {
+    const siguiente = partes[indiceDia + 1] ?? "";
+    if (
+      /^\d{2}:\d{2}[–-]\d{2}:\d{2}/.test(siguiente) ||
+      siguiente.toLowerCase() === "cerrado" ||
+      siguiente.toLowerCase() === "24 hs"
+    ) {
+      partes[indiceDia + 1] = estado;
+    } else {
+      partes.splice(indiceDia + 1, 0, estado);
+    }
+  }
+  return partes.join(" · ");
+}
+
+/** Agrega un fragmento al horario si todavía no está. */
+export function agregarHorario(
+  actual: string | null | undefined,
+  fragmento: string,
+): string {
+  const base = String(actual ?? "").trim();
+  const extra = String(fragmento ?? "").trim();
+  if (!extra) return base;
+  if (base.toLowerCase().includes(extra.toLowerCase())) return base;
+  return base ? `${base} · ${extra}` : extra;
+}
 
 /**
  * Aplica un atajo de días/horarios sobre el texto libre sin borrar la otra
@@ -393,6 +556,9 @@ export function aplicarAtajoHorario(
   actual: string | null | undefined,
   atajo: AtajoHorario,
 ): string {
+  if (atajo === "24hs") return "24 hs";
+  if (atajo === "cerrado") return "Cerrado";
+
   const partes = String(actual ?? "")
     .split("·")
     .map((parte) => parte.trim())
@@ -413,6 +579,10 @@ export function aplicarAtajoHorario(
     case "16-20":
       horas = "16 a 20 hs";
       break;
+    case "manana-tarde":
+      dias = dias || "Lun a Vie";
+      horas = "09:00–13:00 y 16:00–20:00";
+      break;
     case "corrido":
       horas = "Corrido";
       break;
@@ -421,4 +591,13 @@ export function aplicarAtajoHorario(
   if (!dias) dias = "Lun a Vie";
   if (!horas) horas = "9 a 19 hs";
   return `${dias} · ${horas}`;
+}
+
+/** Resume el texto libre en líneas separadas para leerlo en la landing. */
+export function resumenHorarios(valor: string | null | undefined): string {
+  return String(valor ?? "")
+    .split("·")
+    .map((parte) => parte.trim())
+    .filter(Boolean)
+    .join("\n");
 }

@@ -43,6 +43,22 @@ test("/mi-pagina permite reseñas opcionales y protege el logo heredado", () => 
   assert.doesNotMatch(fuente, /cambiar\("logoUrl"/);
 });
 
+test("el formulario de consulta pide teléfono validado y tipos de ayuda", () => {
+  const fuente = leer("src/components/landing/consulta-whatsapp.tsx");
+  const editor = leer("src/app/mi-pagina/page.tsx");
+  const horarios = leer("src/lib/landing.ts");
+
+  assert.match(fuente, /telefonoValido/);
+  assert.match(fuente, /consulta-telefono/);
+  assert.match(fuente, /telefonoCliente/);
+  assert.match(editor, /Presupuesto, Turno, Envío a domicilio/);
+  assert.match(editor, /EXTRAS_HORARIO/);
+  assert.match(horarios, /Mañana y tarde/);
+  assert.match(editor, /HORAS_HORARIO/);
+  assert.match(editor, /Agregar turno/);
+  assert.match(editor, /Armar con horas exactas/);
+});
+
 test("la landing pública corta a 6, tiene carruseles y no muestra QR", () => {
   const fuente = leer("src/components/landing/landing-publica-view.tsx");
 

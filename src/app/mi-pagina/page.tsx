@@ -37,13 +37,20 @@ import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
 import { useProductos } from "@/hooks/useData";
 import {
   ATAJOS_HORARIO,
+  DIAS_HORARIO,
+  EXTRAS_HORARIO,
+  HORAS_HORARIO,
   LANDING_MAX_COMENTARIOS,
   LANDING_MAX_DESTACADOS,
   LANDING_MAX_GALERIA,
   LANDING_MAX_TIPOS_CONSULTA,
   LANDING_VACIA,
+  agregarHorario,
+  agregarEstadoHorario,
+  agregarTurnoHorario,
   aplicarAtajoHorario,
   normalizarLandingConfig,
+  resumenHorarios,
   type ComentarioLanding,
   type GaleriaLandingItem,
   type LandingConfig,
@@ -159,6 +166,10 @@ export default function MiPaginaPage() {
   const [buscandoDireccion, setBuscandoDireccion] = useState(false);
   const [mensajeDireccion, setMensajeDireccion] = useState("");
   const [direccionFocus, setDireccionFocus] = useState(false);
+  const [horarioDia, setHorarioDia] = useState("Lun a Vie");
+  const [horarioApertura, setHorarioApertura] = useState("09:00");
+  const [horarioCierre, setHorarioCierre] = useState("13:00");
+  const [errorHorario, setErrorHorario] = useState("");
 
   const nombreComercio = negocio.nombre ?? null;
 
@@ -313,6 +324,7 @@ export default function MiPaginaPage() {
         ? actual
         : {
             ...actual,
+            mostrarGaleria: true,
             galeria: [
               ...actual.galeria,
               {
@@ -354,6 +366,7 @@ export default function MiPaginaPage() {
         throw new Error(subida.error ?? "No pudimos subir la foto.");
       }
       cambiarGaleria(indice, { imagenUrl: subida.url });
+      cambiar("mostrarGaleria", true);
       if (!subida.local && anterior && anterior !== subida.url) {
         void eliminarImagenLandingAnterior(anterior, negocio.id);
       }
@@ -752,7 +765,7 @@ export default function MiPaginaPage() {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:items-start">
         {/* Editor */}
-        <Card className="order-1">
+        <Card className="order-1 min-w-0">
           <div className="space-y-5 p-4 md:p-5">
             <div>
               <p className="eyebrow">Contenido</p>
@@ -766,7 +779,7 @@ export default function MiPaginaPage() {
                 <Field
                   label="Portada"
                   htmlFor="landing-portada-file"
-                  hint="Subí una foto ancha de tu local o tus productos, o pegá una URL. Formato horizontal recomendado: 1200×600 px."
+                  hint="Subí una foto ancha de tu local o tus productos, o pegá una URL. Formato horizontal recomendado: 1200×600 px. La subida se optimiza automáticamente."
                 >
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1040,7 +1053,7 @@ export default function MiPaginaPage() {
                   <Field
                     label="Horarios"
                     htmlFor="landing-horarios"
-                    hint="Ej.: Lun a Vie 9–19 h."
+                    hint="Mañana/tarde, 24 hs, cerrado, sábados, domingos o feriados. Después podés editarlo a mano."
                   >
                     <div className="space-y-2">
                       <Input
@@ -1048,7 +1061,7 @@ export default function MiPaginaPage() {
                         value={config.horarios}
                         onChange={(e) => cambiar("horarios", e.target.value)}
                         maxLength={300}
-                        placeholder="Lun a Vie 9–19 h"
+                        placeholder="Lun a Vie · 09:00–13:00 y 16:00–20:00"
                       />
                       <div className="flex flex-wrap gap-1.5">
                         {ATAJOS_HORARIO.map((atajo) => (
@@ -1067,6 +1080,148 @@ export default function MiPaginaPage() {
                           </button>
                         ))}
                       </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] text-ink-3">Sumar:</span>
+                        {EXTRAS_HORARIO.map((extra) => (
+                          <button
+                            key={extra.label}
+                            type="button"
+                            onClick={() =>
+                              cambiar(
+                                "horarios",
+                                agregarHorario(config.horarios, extra.texto),
+                              )
+                            }
+                            className="focus-ring min-h-8 rounded-full border border-dashed border-line bg-surface px-2.5 text-xs font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
+                          >
+                            {extra.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="space-y-2 rounded-md border border-line bg-surface p-2.5">
+                        <p className="text-xs font-semibold text-ink">
+                          Armar con horas exactas
+                        </p>
+                        <div className="grid gap-2 sm:grid-cols-3">
+                          <select
+                            value={horarioDia}
+                            onChange={(e) => setHorarioDia(e.target.value)}
+                            aria-label="Día del horario"
+                            className="focus-ring h-10 w-full rounded-md border border-line bg-surface px-2 text-sm text-ink"
+                          >
+                            {DIAS_HORARIO.map((dia) => (
+                              <option key={dia} value={dia}>
+                                {dia}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={horarioApertura}
+                            onChange={(e) => setHorarioApertura(e.target.value)}
+                            aria-label="Hora de apertura"
+                            className="focus-ring h-10 w-full rounded-md border border-line bg-surface px-2 text-sm text-ink"
+                          >
+                            {HORAS_HORARIO.map((hora) => (
+                              <option key={`a-${hora}`} value={hora}>
+                                Apertura {hora}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={horarioCierre}
+                            onChange={(e) => setHorarioCierre(e.target.value)}
+                            aria-label="Hora de cierre"
+                            className="focus-ring h-10 w-full rounded-md border border-line bg-surface px-2 text-sm text-ink"
+                          >
+                            {HORAS_HORARIO.map((hora) => (
+                              <option key={`c-${hora}`} value={hora}>
+                                Cierre {hora}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              if (horarioApertura >= horarioCierre) {
+                                setErrorHorario(
+                                  "La apertura tiene que ser anterior al cierre.",
+                                );
+                                return;
+                              }
+                              setErrorHorario("");
+                              cambiar(
+                                "horarios",
+                                agregarTurnoHorario(
+                                  config.horarios,
+                                  horarioDia,
+                                  horarioApertura,
+                                  horarioCierre,
+                                ),
+                              );
+                            }}
+                          >
+                            Agregar turno
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setErrorHorario("");
+                              cambiar(
+                                "horarios",
+                                agregarEstadoHorario(
+                                  config.horarios,
+                                  horarioDia,
+                                  "Cerrado",
+                                ),
+                              );
+                            }}
+                          >
+                            Día cerrado
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setErrorHorario("");
+                              cambiar(
+                                "horarios",
+                                agregarEstadoHorario(
+                                  config.horarios,
+                                  horarioDia,
+                                  "24 hs",
+                                ),
+                              );
+                            }}
+                          >
+                            24 hs
+                          </Button>
+                        </div>
+                        {errorHorario ? (
+                          <p role="alert" className="text-xs font-medium text-danger">
+                            {errorHorario}
+                          </p>
+                        ) : null}
+                        <p className="text-[11px] text-ink-3">
+                          Se suma al texto. Podés agregar un segundo turno para
+                          el mismo día (mañana y tarde).
+                        </p>
+                      </div>
+
+                      {config.horarios ? (
+                        <p className="rounded-md border border-line bg-surface-2/50 px-3 py-2 text-xs leading-relaxed text-ink-2">
+                          <strong className="text-ink">Resumen:</strong>{" "}
+                          <span className="whitespace-pre-line">
+                            {resumenHorarios(config.horarios)}
+                          </span>
+                        </p>
+                      ) : null}
                     </div>
                   </Field>
                   <Field
@@ -1146,7 +1301,9 @@ export default function MiPaginaPage() {
                                 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent"
                                 aria-hidden="true"
                               />
-                              {sugerencia}
+                              <span className="min-w-0 break-words">
+                                {sugerencia}
+                              </span>
                             </button>
                           </li>
                         ))}
@@ -1176,9 +1333,23 @@ export default function MiPaginaPage() {
                 </Field>
 
                 <Field
+                  label="Envíos a domicilio"
+                  htmlFor="landing-envios"
+                  hint="Ej: Envíos en la ciudad; coordinar zona y costo. Opcional."
+                >
+                  <Input
+                    id="landing-envios"
+                    value={config.envios}
+                    onChange={(e) => cambiar("envios", e.target.value)}
+                    maxLength={200}
+                    placeholder="Envíos a domicilio en la zona"
+                  />
+                </Field>
+
+                <Field
                   label="Link del mapa (opcional)"
                   htmlFor="landing-mapa"
-                  hint="Pegá el link de Google Maps para “Ver en el mapa”."
+                  hint="Link directo de Google Maps para la ubicación. No es el enlace de reseñas de Google; si lo dejás vacío, usamos la dirección."
                 >
                   <Input
                     id="landing-mapa"
@@ -1350,6 +1521,13 @@ export default function MiPaginaPage() {
                     </span>
                   </label>
 
+                  {config.galeria.length > 0 && !config.mostrarGaleria ? (
+                    <p className="rounded-md border border-amber/40 bg-amber-soft/40 px-3 py-2 text-xs text-ink-2">
+                      Tenés fotos guardadas. Activá el carrusel para que se
+                      muestren en la página pública.
+                    </p>
+                  ) : null}
+
                   {config.mostrarGaleria ? (
                     <>
                       <div className="space-y-3">
@@ -1480,7 +1658,7 @@ export default function MiPaginaPage() {
                     <Field
                       label="Tipos de consulta"
                       htmlFor="landing-tipos-consulta"
-                      hint={`Opcional, separados por coma. Máximo ${LANDING_MAX_TIPOS_CONSULTA}.`}
+                      hint={`Opcional, separados por coma. Máximo ${LANDING_MAX_TIPOS_CONSULTA}. Ej.: Presupuesto, Turno, Envío a domicilio, Consulta general.`}
                     >
                       <Input
                         id="landing-tipos-consulta"
@@ -1638,7 +1816,7 @@ export default function MiPaginaPage() {
         </Card>
 
         {/* Vista previa */}
-        <div className="order-2 space-y-3">
+        <div className="order-2 min-w-0 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
