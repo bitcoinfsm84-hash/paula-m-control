@@ -17,6 +17,25 @@ function texto(valor: unknown): string | null {
   return typeof valor === "string" && valor.trim() ? valor.trim() : null;
 }
 
+export interface ResultadoVerificarPin {
+  ok: boolean;
+  valido: boolean;
+  motivo?: string;
+  error?: string;
+  /** El PIN quedó bloqueado temporalmente por demasiados intentos. */
+  bloqueado?: boolean;
+  /** Intentos restantes antes del bloqueo, cuando aplica. */
+  restantes?: number;
+  /** Segundos que faltan para poder reintentar, cuando está bloqueado. */
+  reintentarEnSegundos?: number;
+}
+
+function numero(valor: unknown): number | null {
+  if (valor === null || valor === undefined) return null;
+  const n = Number(valor);
+  return Number.isFinite(n) ? n : null;
+}
+
 export async function estadoPinSeguridad(): Promise<EstadoPin> {
   const cliente = getSupabaseClient();
   if (!cliente) return { ok: false, hasPin: false, error: "Supabase no configurado." };
@@ -45,7 +64,7 @@ export async function estadoPinSeguridad(): Promise<EstadoPin> {
 
 export async function verificarPinSeguridad(
   pin: string,
-): Promise<{ ok: boolean; valido: boolean; motivo?: string; error?: string }> {
+): Promise<ResultadoVerificarPin> {
   const cliente = getSupabaseClient();
   if (!cliente) return { ok: false, valido: false, error: "Supabase no configurado." };
   try {
@@ -54,10 +73,27 @@ export async function verificarPinSeguridad(
     });
     if (error) return { ok: false, valido: false, error: error.message };
     const fila = objeto(data);
+    if (!fila) {
+      return {
+        ok: false,
+        valido: false,
+        error: "Respuesta inesperada al verificar el PIN.",
+      };
+    }
+
+    const motivo = texto(fila.motivo) ?? undefined;
+    const bloqueado =
+      fila.bloqueado === true || motivo === "pin_bloqueado";
+    const restantes = numero(fila.restantes);
+    const reintentar = numero(fila.reintentar_en_segundos);
+
     return {
-      ok: fila?.ok !== false,
-      valido: fila?.valido === true,
-      motivo: texto(fila?.motivo) ?? undefined,
+      ok: fila.ok !== false,
+      valido: fila.valido === true,
+      motivo,
+      bloqueado,
+      restantes: restantes ?? undefined,
+      reintentarEnSegundos: reintentar ?? undefined,
     };
   } catch (error) {
     return {

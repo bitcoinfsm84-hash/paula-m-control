@@ -368,11 +368,27 @@ export function BalanceVault({ children }: { children: React.ReactNode }) {
     const resultado = await verificarPinSeguridad(pin);
     setProcesando(false);
     if (!resultado.ok || !resultado.valido) {
-      setError(
-        resultado.motivo === "pin_incorrecto"
-          ? "PIN incorrecto."
-          : resultado.error ?? "No pudimos verificar el PIN.",
-      );
+      if (resultado.motivo === "pin_bloqueado" || resultado.bloqueado) {
+        const segundos = resultado.reintentarEnSegundos ?? 900;
+        const minutos = Math.max(1, Math.ceil(segundos / 60));
+        setError(
+          `Demasiados intentos. Por seguridad, esperá ${minutos} ${
+            minutos === 1 ? "minuto" : "minutos"
+          } antes de volver a intentar.`,
+        );
+      } else if (resultado.motivo === "pin_incorrecto") {
+        const restantes = resultado.restantes;
+        setError(
+          restantes && restantes > 0
+            ? `PIN incorrecto. Te quedan ${restantes} ${
+                restantes === 1 ? "intento" : "intentos"
+              }.`
+            : "PIN incorrecto.",
+        );
+      } else {
+        setError(resultado.error ?? "No pudimos verificar el PIN.");
+      }
+      setPin("");
       return;
     }
     setError(null);

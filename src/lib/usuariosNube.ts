@@ -225,9 +225,34 @@ export async function reclamarSuperadmin(): Promise<ResultadoReclamoSuperadmin> 
       return { ok: false, error: "La función no devolvió un resultado." };
     }
 
+    const motivo = fila.motivo;
+    if (motivo === "bootstrap_no_configurado") {
+      return {
+        ok: false,
+        motivo,
+        error:
+          "El bootstrap de superadmin todavía no tiene un email autorizado. Pedile a soporte que lo configure.",
+      };
+    }
+    if (motivo === "bootstrap_no_autorizado") {
+      return {
+        ok: false,
+        motivo,
+        error:
+          "Esta cuenta no está autorizada para reclamar el superadmin. Iniciá sesión con la cuenta de la dueña.",
+      };
+    }
+    if (motivo === "ya_existe_superadmin") {
+      return {
+        ok: false,
+        motivo,
+        error: "Ya existe una cuenta superadmin. Pedile acceso a esa cuenta.",
+      };
+    }
+
     return {
       ok: Boolean(fila.ok),
-      motivo: fila.motivo,
+      motivo,
       error: fila.detalle,
     };
   } catch (error) {
