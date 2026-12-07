@@ -10,6 +10,7 @@ import {
   limiteProductosDe,
   linkUpgradeWhatsApp,
   mensajeUpgradeWhatsApp,
+  linkActivacionSuperadmin,
   puedeAgregarProducto,
   textoUsoProductos,
   tituloUpgrade,
@@ -64,6 +65,27 @@ test("el mensaje de WhatsApp pide el plan correcto e incluye el comercio", () =>
   const premium = mensajeUpgradeWhatsApp("premium");
   assert.match(premium, /^Hola Franco, quiero activar el Plan Premium/);
   assert.equal(premium.includes("Mi comercio es"), false);
+});
+
+test("el mensaje agrega alias y link de activación cuando existen", () => {
+  const mensaje = mensajeUpgradeWhatsApp("pro", "Boutique Sol", {
+    alias: "paula.boutique",
+    linkSuperadmin: "/superadmin/negocios/n-1?plan=pro&origen=activacion",
+  });
+  assert.match(mensaje, /Transferí el pago al alias paula\.boutique\./);
+  assert.match(mensaje, /Link de activación: \/superadmin\/negocios\/n-1/);
+  assert.match(mensaje, /Mi comercio es Boutique Sol\./);
+
+  const link = linkActivacionSuperadmin("n-1", "premium");
+  assert.equal(
+    link,
+    "/superadmin/negocios/n-1?plan=premium&origen=activacion",
+  );
+  assert.equal(
+    linkActivacionSuperadmin("n-1", "pro", "https://gadu.test"),
+    "https://gadu.test/superadmin/negocios/n-1?plan=pro&origen=activacion",
+  );
+  assert.equal(linkActivacionSuperadmin(null, "pro"), null);
 });
 
 test("el link usa el WhatsApp comercial configurado o abre sin destinatario", () => {

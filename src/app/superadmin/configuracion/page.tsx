@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SeccionSeguridad } from "@/components/superadmin/fase1";
+import { ConfiguracionCobroCard } from "@/components/superadmin/configuracion-cobro-card";
 import { ContenidoLandingCard } from "@/components/superadmin/contenido-landing-card";
 import {
   resumirVerificacion,
@@ -37,6 +38,8 @@ export default function ConfiguracionTecnicaPage() {
         title="Configuración técnica"
         subtitle="Verificación de funciones, seguridad de la sesión y herramientas internas de QA."
       />
+
+      <ConfiguracionCobroCard />
 
       <ContenidoLandingCard />
 

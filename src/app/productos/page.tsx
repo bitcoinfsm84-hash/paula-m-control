@@ -1227,6 +1227,7 @@ export default function ProductosPage() {
         onClose={() => setPlanProAbierto(false)}
         motivo="productos"
         nombreComercio={negocio.nombre}
+        negocioId={negocio.id}
         planActual={
           esFounder
             ? "premium"

@@ -10,12 +10,14 @@ import {
   BENEFICIOS_PRO,
   PRECIOS_PLAN,
   bajadaUpgrade,
+  linkActivacionSuperadmin,
   linkUpgradeWhatsApp,
   tituloUpgrade,
   type MotivoUpgrade,
   type PlanUpgrade,
 } from "@/lib/planPro";
 import { formatearArs } from "@/lib/suscripcion";
+import { useConfiguracionCobro } from "@/hooks/useConfiguracionCobro";
 import { cn } from "@/lib/utils";
 
 export interface PlanUpgradeModalProps {
@@ -23,6 +25,8 @@ export interface PlanUpgradeModalProps {
   onClose: () => void;
   motivo?: MotivoUpgrade;
   nombreComercio?: string | null;
+  /** Negocio para armar el link interno de activación. */
+  negocioId?: string | null;
   /** Plan actual, para no ofrecer el mismo. */
   planActual?: "freemium" | "pro" | "premium" | null;
 }
@@ -30,16 +34,39 @@ export interface PlanUpgradeModalProps {
 function TarjetaPlan({
   plan,
   nombreComercio,
+  negocioId,
+  alias,
+  whatsappCobro,
+  mensajeBase,
   onClose,
 }: {
   plan: PlanUpgrade;
   nombreComercio?: string | null;
+  negocioId?: string | null;
+  alias?: string | null;
+  whatsappCobro?: string | null;
+  mensajeBase?: string | null;
   onClose: () => void;
 }) {
   const esPremium = plan === "premium";
   const beneficios = esPremium ? BENEFICIOS_PREMIUM : BENEFICIOS_PRO;
   const precio = esPremium ? PRECIOS_PLAN.premium : PRECIOS_PLAN.pro;
-  const whatsapp = linkUpgradeWhatsApp(plan, nombreComercio);
+  const linkSuperadmin = linkActivacionSuperadmin(
+    negocioId,
+    plan,
+    typeof window !== "undefined" ? window.location.origin : undefined,
+  );
+  const whatsapp = linkUpgradeWhatsApp(
+    plan,
+    nombreComercio,
+    undefined,
+    {
+      alias,
+      linkSuperadmin,
+      whatsapp: whatsappCobro,
+      mensajeBase,
+    },
+  );
 
   return (
     <div
@@ -111,8 +138,10 @@ export function PlanUpgradeModal({
   onClose,
   motivo = "general",
   nombreComercio,
+  negocioId,
   planActual = "freemium",
 }: PlanUpgradeModalProps) {
+  const configCobro = useConfiguracionCobro();
   const mostrarPro = planActual !== "pro";
   const mostrarPremium = planActual !== "premium";
 
@@ -136,6 +165,10 @@ export function PlanUpgradeModal({
           <TarjetaPlan
             plan="pro"
             nombreComercio={nombreComercio}
+            negocioId={negocioId}
+            alias={configCobro.alias}
+            whatsappCobro={configCobro.whatsapp}
+            mensajeBase={configCobro.mensaje}
             onClose={onClose}
           />
         ) : null}
@@ -143,13 +176,18 @@ export function PlanUpgradeModal({
           <TarjetaPlan
             plan="premium"
             nombreComercio={nombreComercio}
+            negocioId={negocioId}
+            alias={configCobro.alias}
+            whatsappCobro={configCobro.whatsapp}
+            mensajeBase={configCobro.mensaje}
             onClose={onClose}
           />
         ) : null}
       </div>
 
       <p className="mt-4 rounded-md border border-line bg-surface-2/50 px-3 py-2 text-xs text-ink-2">
-        El mensaje de WhatsApp ya viene armado con el nombre de tu comercio. La
+        El mensaje de WhatsApp ya viene armado con el nombre de tu comercio
+        {configCobro.alias ? ` y el alias ${configCobro.alias}` : ""}. La
         activación se confirma con Franco y queda aplicada a tu cuenta.
       </p>
     </Sheet>

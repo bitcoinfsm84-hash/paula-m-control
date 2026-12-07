@@ -1954,6 +1954,7 @@ export default function NuevaVentaPage() {
         onClose={() => setPlanProAbierto(false)}
         motivo="productos"
         nombreComercio={negocio?.nombre ?? null}
+        negocioId={negocio?.id ?? null}
         planActual={
           esFounder
             ? "premium"

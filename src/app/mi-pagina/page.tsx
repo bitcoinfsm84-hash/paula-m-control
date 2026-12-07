@@ -110,13 +110,15 @@ export default function MiPaginaPage() {
   const esFounder =
     suscripcion?.esLifetime === true || suscripcion?.limitesIlimitados === true;
   const planCodigo =
-    plan?.codigo === "premium"
+    esFounder
       ? "premium"
-      : plan?.codigo === "pro"
-        ? "pro"
-        : planPro
+      : plan?.codigo === "premium"
+        ? "premium"
+        : plan?.codigo === "pro"
           ? "pro"
-          : "freemium";
+          : planPro
+            ? "pro"
+            : "freemium";
   const nombrePlan = esFounder ? "Founder" : plan?.nombre ?? (planPro ? "Pro" : "Freemium");
   const liberaLanding = esFounder || (plan ? plan.liberaLanding === true : planPro);
   const temasFallback =
@@ -2012,6 +2014,7 @@ export default function MiPaginaPage() {
         onClose={() => setPlanProAbierto(false)}
         motivo="landing"
         nombreComercio={nombreComercio}
+        negocioId={negocio.id}
         planActual={planCodigo}
       />
     </div>

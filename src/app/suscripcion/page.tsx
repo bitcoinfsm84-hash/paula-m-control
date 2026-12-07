@@ -31,12 +31,10 @@ import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { ContratarPlan } from "@/components/suscripcion/contratar-plan";
+import { useConfiguracionCobro } from "@/hooks/useConfiguracionCobro";
 import { canjearCupon, mensajeCanjeCupon } from "@/lib/cuponesNube";
 import { formatDateShort } from "@/lib/format";
-import {
-  datosDeCobro,
-  linkComprobante,
-} from "@/lib/pagosInfo";
+import { linkComprobante } from "@/lib/pagosInfo";
 import {
   esLicenciaFounder,
   etiquetaEstadoSuscripcion,
@@ -53,16 +51,10 @@ import { cn } from "@/lib/utils";
  * equipo y los datos para cargar saldo. Se puede abrir aunque la cuenta esté
  * bloqueada: es justamente donde se resuelve.
  *
- * Los datos de cobro se leen con referencias directas a `process.env` para que
- * Next los inline en el bundle del cliente; `datosDeCobro()` sigue siendo la
- * única fuente de verdad y acepta ese objeto.
+ * Los datos de cobro se leen de la configuración de plataforma editable en
+ * Superadmin; si la migración todavía no está aplicada, `pagosInfo.ts` usa las
+ * variables de entorno como fallback.
  */
-
-const COBRO = datosDeCobro({
-  NEXT_PUBLIC_ALIAS_COBRO: process.env.NEXT_PUBLIC_ALIAS_COBRO,
-  NEXT_PUBLIC_CBU_COBRO: process.env.NEXT_PUBLIC_CBU_COBRO,
-  NEXT_PUBLIC_WHATSAPP_COBRO: process.env.NEXT_PUBLIC_WHATSAPP_COBRO,
-});
 
 const SQL_FASE_4 = "supabase/sql/fase4-suscripciones.sql";
 
@@ -115,6 +107,7 @@ export default function SuscripcionPage() {
     refrescar,
   } = useSuscripcion();
   const { toast } = useToast();
+  const cobro = useConfiguracionCobro();
   const [sheetAbierto, setSheetAbierto] = useState(false);
   const [codigoPrepago, setCodigoPrepago] = useState("");
   const [canjeando, setCanjeando] = useState(false);
@@ -158,7 +151,7 @@ export default function SuscripcionPage() {
   const limitesIlimitados =
     esFounder || suscripcion?.limitesIlimitados === true;
   const whatsapp = linkComprobante(
-    COBRO,
+    cobro,
     nombreDelNegocio,
     planActual?.nombre,
   );
@@ -217,7 +210,7 @@ export default function SuscripcionPage() {
     <div className="space-y-5 pb-8">
       {header}
 
-      <ContratarPlan negocioNombre={nombreDelNegocio ?? null} cobro={COBRO} />
+      <ContratarPlan negocioNombre={nombreDelNegocio ?? null} cobro={cobro} />
 
       <Card id="codigo-prepago" className="scroll-mt-24">
         <div className="space-y-4 p-4 md:p-5">
@@ -598,7 +591,7 @@ export default function SuscripcionPage() {
         </div>
       ) : null}
 
-      {!COBRO.configurado ? (
+      {!cobro.configurado ? (
         <Card tone="amber">
           <div className="flex items-start gap-2 p-4 md:p-5">
             <AlertTriangle
@@ -617,13 +610,13 @@ export default function SuscripcionPage() {
               </p>
               <ul className="grid gap-1 font-mono text-xs text-ink sm:grid-cols-3">
                 <li className="rounded-xs border border-line bg-surface px-2 py-1">
-                  NEXT_PUBLIC_ALIAS_COBRO
+                  NEXT_PUBLIC_ALIAS_cobro
                 </li>
                 <li className="rounded-xs border border-line bg-surface px-2 py-1">
-                  NEXT_PUBLIC_CBU_COBRO
+                  NEXT_PUBLIC_CBU_cobro
                 </li>
                 <li className="rounded-xs border border-line bg-surface px-2 py-1">
-                  NEXT_PUBLIC_WHATSAPP_COBRO
+                  NEXT_PUBLIC_WHATSAPP_cobro
                 </li>
               </ul>
               <p className="text-sm text-ink-2">
@@ -675,7 +668,7 @@ export default function SuscripcionPage() {
             </p>
           ) : null}
 
-          {!COBRO.configurado ? (
+          {!cobro.configurado ? (
             <div className="rounded-md border border-amber/40 bg-amber-soft/60 p-3 text-sm">
               <p className="font-semibold text-ink">
                 Falta configurar los datos de cobro
@@ -685,9 +678,9 @@ export default function SuscripcionPage() {
                 en el repositorio:
               </p>
               <ul className="mt-2 space-y-1 font-mono text-xs text-ink">
-                <li>NEXT_PUBLIC_ALIAS_COBRO</li>
-                <li>NEXT_PUBLIC_CBU_COBRO</li>
-                <li>NEXT_PUBLIC_WHATSAPP_COBRO</li>
+                <li>NEXT_PUBLIC_ALIAS_cobro</li>
+                <li>NEXT_PUBLIC_CBU_cobro</li>
+                <li>NEXT_PUBLIC_WHATSAPP_cobro</li>
               </ul>
               <p className="mt-2 text-ink-2">
                 Mientras tanto, coordiná el pago con la dueña por el canal de
@@ -696,22 +689,22 @@ export default function SuscripcionPage() {
             </div>
           ) : (
             <>
-              {COBRO.alias ? (
+              {cobro.alias ? (
                 <DatoCopiable
                   etiqueta="Alias"
-                  valor={COBRO.alias}
+                  valor={cobro.alias}
                   onCopiar={copiar}
                 />
               ) : null}
-              {COBRO.cbu ? (
+              {cobro.cbu ? (
                 <DatoCopiable
                   etiqueta="CBU/CVU"
-                  valor={COBRO.cbu}
+                  valor={cobro.cbu}
                   onCopiar={copiar}
                 />
               ) : null}
 
-              {!COBRO.alias && !COBRO.cbu ? (
+              {!cobro.alias && !cobro.cbu ? (
                 <p className="rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink-2">
                   No hay alias ni CBU configurados. Coordiná el pago por
                   WhatsApp.

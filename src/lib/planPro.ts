@@ -166,29 +166,70 @@ export function bajadaUpgrade(motivo: MotivoUpgrade): string {
 }
 
 /** Mensaje prearmado para activar un plan por WhatsApp. */
+export interface OpcionesMensajeUpgrade {
+  alias?: string | null;
+  linkSuperadmin?: string | null;
+  /** Texto base editable desde Superadmin; vacío = mensaje estándar. */
+  mensajeBase?: string | null;
+}
+
 export function mensajeUpgradeWhatsApp(
   plan: PlanUpgrade,
   nombreComercio?: string | null,
+  opciones: OpcionesMensajeUpgrade = {},
 ): string {
   const comercio = String(nombreComercio ?? "").trim();
   const nombrePlan = plan === "premium" ? "Premium" : "Pro";
-  const base = `Hola Franco, quiero activar el Plan ${nombrePlan} de GADU Control para cargar más productos, ampliar mi equipo y publicar mi Landing Page con QR.`;
-  return comercio ? `${base} Mi comercio es ${comercio}.` : base;
+  const baseEstandar = `Hola Franco, quiero activar el Plan ${nombrePlan} de GADU Control para cargar más productos, ampliar mi equipo y publicar mi Landing Page con QR.`;
+  const basePersonalizada = String(opciones.mensajeBase ?? "").trim();
+  const base = basePersonalizada || baseEstandar;
+  const partes = [base];
+  if (comercio) partes.push(`Mi comercio es ${comercio}.`);
+
+  const alias = String(opciones.alias ?? "").trim();
+  if (alias) partes.push(`Transferí el pago al alias ${alias}.`);
+
+  const link = String(opciones.linkSuperadmin ?? "").trim();
+  if (link) partes.push(`Link de activación: ${link}`);
+
+  return partes.join(" ");
+}
+
+/**
+ * Link interno de Superadmin con el negocio y el plan precargados.
+ * El query param no autoriza nada: la ruta sigue protegida por rol.
+ */
+export function linkActivacionSuperadmin(
+  negocioId: string | null | undefined,
+  plan: PlanUpgrade,
+  baseUrl?: string | null,
+): string | null {
+  const id = String(negocioId ?? "").trim();
+  if (!id) return null;
+  const base = String(baseUrl ?? "").trim().replace(/\/+$/, "");
+  return `${base}/superadmin/negocios/${encodeURIComponent(id)}?plan=${plan}&origen=activacion`;
 }
 
 /**
  * Link de WhatsApp para pedir un plan. Usa el WhatsApp comercial configurado
- * (`NEXT_PUBLIC_WHATSAPP_COBRO`); si no está, abre WhatsApp sin destinatario.
+ * (`NEXT_PUBLIC_WHATSAPP_COBRO`) o el que se pase en `opciones.whatsapp`; si no
+ * está, abre WhatsApp sin destinatario.
  */
+export interface OpcionesLinkUpgrade extends OpcionesMensajeUpgrade {
+  whatsapp?: string | null;
+}
+
 export function linkUpgradeWhatsApp(
   plan: PlanUpgrade,
   nombreComercio?: string | null,
   entorno: Record<string, string | undefined> = process.env,
+  opciones: OpcionesLinkUpgrade = {},
 ): string {
-  const mensaje = mensajeUpgradeWhatsApp(plan, nombreComercio);
+  const mensaje = mensajeUpgradeWhatsApp(plan, nombreComercio, opciones);
   const cobro = datosDeCobro(entorno);
-  if (cobro.whatsapp) {
-    const numero = cobro.whatsapp.replace(/\D/g, "");
+  const whatsapp = String(opciones.whatsapp ?? cobro.whatsapp ?? "").trim();
+  if (whatsapp) {
+    const numero = whatsapp.replace(/\D/g, "");
     if (numero) {
       return `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`;
     }

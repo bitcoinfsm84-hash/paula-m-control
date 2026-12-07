@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowUpRight,
   Copy,
@@ -52,6 +53,7 @@ import {
   type NegocioAdmin,
   type ResultadoCargarSaldo,
 } from "@/lib/suscripcionNube";
+import { linkActivacionSuperadmin, type PlanUpgrade } from "@/lib/planPro";
 import { listarSaludNegocios } from "@/lib/saludNube";
 import { cn } from "@/lib/utils";
 
@@ -119,6 +121,11 @@ export interface DetalleNegocioProps {
  */
 export function DetalleNegocio({ negocioId }: DetalleNegocioProps) {
   const { toast } = useToast();
+  const searchParams = useSearchParams();
+  const planQuery = searchParams.get("plan");
+  const origen = searchParams.get("origen");
+  const planSugerido: PlanUpgrade | null =
+    planQuery === "pro" || planQuery === "premium" ? planQuery : null;
   const [negocio, setNegocio] = useState<NegocioAdmin | null>(null);
   const [ultimaActividad, setUltimaActividad] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -312,6 +319,16 @@ export function DetalleNegocio({ negocioId }: DetalleNegocioProps) {
     });
     await cargar();
   };
+
+  const planParaLink: PlanUpgrade =
+    planSugerido ?? (negocio?.planCodigo === "premium" ? "premium" : "pro");
+  const linkActivacion = negocio
+    ? linkActivacionSuperadmin(
+        negocio.id,
+        planParaLink,
+        typeof window !== "undefined" ? window.location.origin : undefined,
+      )
+    : null;
 
   const salud = (() => {
     if (!negocio) return { tono: "neutral" as BadgeTone, etiqueta: "Sin datos" };
@@ -528,17 +545,21 @@ export function DetalleNegocio({ negocioId }: DetalleNegocioProps) {
                     ] as const
                   ).map(([codigo, label, detalle]) => {
                     const activo = (negocio.planCodigo ?? "freemium") === codigo;
+                    const sugerido = planSugerido === codigo;
                     return (
                       <button
                         key={codigo}
                         type="button"
                         onClick={() => void cambiarPlan(codigo)}
                         disabled={planBusy || activo}
+                        data-plan-sugerido={sugerido ? "true" : undefined}
                         className={cn(
                           "focus-ring min-h-[44px] flex-1 rounded-md border px-3 py-2 text-left text-sm transition-colors disabled:opacity-80",
                           activo
                             ? "border-accent bg-accent-soft/60 text-accent"
-                            : "border-line bg-surface text-ink-2 hover:bg-surface-2",
+                            : sugerido
+                              ? "border-accent/60 bg-accent-soft/30 text-ink"
+                              : "border-line bg-surface text-ink-2 hover:bg-surface-2",
                         )}
                       >
                         <span className="block font-semibold">{label}</span>
@@ -550,6 +571,32 @@ export function DetalleNegocio({ negocioId }: DetalleNegocioProps) {
                   })}
                 </div>
               </div>
+
+              {planSugerido ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-accent/30 bg-accent-soft/40 px-3 py-2 text-sm text-ink-2">
+                  <span>
+                    Link de activación recibido para el Plan{" "}
+                    <strong className="text-ink">
+                      {planSugerido === "premium" ? "Premium" : "Pro"}
+                    </strong>
+                    {origen === "activacion" ? " · origen WhatsApp" : ""}.
+                    No se cambió nada automáticamente.
+                  </span>
+                  {linkActivacion ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        void copiar(linkActivacion, "Link de activación")
+                      }
+                      iconLeft={<Copy className="h-3.5 w-3.5" />}
+                    >
+                      Copiar link
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
 
               <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
                 {negocio.slug ? (
@@ -566,6 +613,19 @@ export function DetalleNegocio({ negocioId }: DetalleNegocioProps) {
                     Ver landing
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
+                ) : null}
+                {linkActivacion ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      void copiar(linkActivacion, "Link de activación")
+                    }
+                    iconLeft={<Copy className="h-3.5 w-3.5" />}
+                  >
+                    Copiar link de activación
+                  </Button>
                 ) : null}
                 <span className="flex items-center gap-1.5 text-xs text-ink-3">
                   <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
