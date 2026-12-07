@@ -1,12 +1,14 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import {
+  AlertCircle,
   ArrowRight,
   Clock,
   ExternalLink,
   Instagram,
   MapPin,
   MessageCircle,
+  Rocket,
   Star,
   Store,
 } from "lucide-react";
@@ -17,6 +19,7 @@ import { PortadaLanding } from "@/components/landing/portada-landing";
 import { VideoLanding } from "@/components/landing/video-landing";
 import { WhatsappFlotante } from "@/components/landing/whatsapp-flotante";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   descripcionLanding,
   linkWhatsappLanding,
@@ -46,6 +49,10 @@ export interface LandingPublicaViewProps {
   /** Fuerza día/noche (la vista previa sigue el tema activo de la app). */
   modo?: "dia" | "noche";
   className?: string;
+  /** Si la landing no está publicada y no tiene plan Pro, muestra aviso glassmorphism. */
+  sinPublicar?: boolean;
+  /** Callback al tocar "Publicar" en el aviso (abre PlanProModal). */
+  onPublicar?: () => void;
 }
 
 interface ContextoLanding {
@@ -1246,11 +1253,51 @@ function FooterLanding({
  * cambia la composición (no solo el color) y el tema pinta los tokens día/noche
  * de la paleta elegida.
  */
+export function ToastNoPublicada({
+  sinPublicar,
+  onPublicar,
+  landing,
+}: {
+  sinPublicar: boolean;
+  onPublicar?: () => void;
+  landing: LandingPublica;
+}) {
+  if (!sinPublicar) return null;
+  return (
+    <div
+      className="pointer-events-none fixed inset-x-4 bottom-4 z-50 md:bottom-6"
+      data-testid="landing-toast-no-publicada"
+    >
+      <div className="glass-panel pointer-events-auto mx-auto max-w-sm rounded-xl border border-line/80 p-4 shadow-sheet">
+        <div className="flex items-start gap-3">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber" aria-hidden="true" />
+          <div className="flex-1">
+            <p className="font-semibold text-ink">Landing no publicada</p>
+            <p className="mt-1 text-sm text-ink-2">
+              Activa el Plan Pro para que tus clientes la vean en{" "}
+              <code>/{landing.nombreNegocio}</code>.
+            </p>
+          </div>
+        </div>
+        <Button
+          className="mt-3 w-full"
+          onClick={() => onPublicar?.()}
+          iconLeft={<Rocket className="h-4 w-4" />}
+        >
+          Publicar
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function LandingPublicaView({
   landing,
   preview = false,
   modo,
   className,
+  sinPublicar = false,
+  onPublicar,
 }: LandingPublicaViewProps) {
   const whatsapp = linkWhatsappLanding(
     landing.whatsapp || landing.telefono,
@@ -1385,6 +1432,11 @@ export function LandingPublicaView({
         />
       ) : null}
       <FooterLanding landing={landing} preview={preview} />
+      <ToastNoPublicada
+        sinPublicar={sinPublicar}
+        onPublicar={onPublicar}
+        landing={landing}
+      />
     </div>
   );
 }

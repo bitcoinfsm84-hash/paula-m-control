@@ -529,6 +529,23 @@ export function landingCompleta(config: LandingConfig): boolean {
   );
 }
 
+/**
+ * ¿Corresponde el aviso glassmorphism de "landing no publicada"?
+ *
+ * Se muestra solo a quien ve la landing sin publicarla y sin un plan que la
+ * libere (Freemium). Founder/Pro (`liberaLanding === true`) no lo ven, y una
+ * landing ya publicada tampoco. Módulo puro para testear la tabla de verdad.
+ */
+export function debeMostrarAvisoNoPublicada({
+  liberaLanding,
+  publicada,
+}: {
+  liberaLanding: boolean;
+  publicada: boolean;
+}): boolean {
+  return !liberaLanding && !publicada;
+}
+
 export type AtajoHorario =
   | "lun-vie"
   | "lun-sab"

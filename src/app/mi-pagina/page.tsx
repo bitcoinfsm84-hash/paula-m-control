@@ -7,6 +7,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Eye,
   Globe2,
   ImagePlus,
   LoaderCircle,
@@ -28,6 +29,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { ListSkeleton } from "@/components/ui/skeleton";
+import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { PlanUpgradeModal } from "@/components/suscripcion/PlanProModal";
 import { CodigoQr } from "@/components/landing/codigo-qr";
@@ -51,6 +53,7 @@ import {
   agregarEstadoHorario,
   agregarTurnoHorario,
   aplicarAtajoHorario,
+  debeMostrarAvisoNoPublicada,
   normalizarLandingConfig,
   resumenHorarios,
   urlVideoLanding,
@@ -170,12 +173,17 @@ export default function MiPaginaPage() {
   });
   const videoValido = urlVideoLanding(config.videoUrl);
   const [publicada, setPublicada] = useState(false);
+  const mostrarAvisoNoPublicada = debeMostrarAvisoNoPublicada({
+    liberaLanding,
+    publicada,
+  });
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [publicando, setPublicando] = useState(false);
   const [sinSql, setSinSql] = useState(false);
   const [error, setError] = useState("");
   const [planProAbierto, setPlanProAbierto] = useState(false);
+  const [verPreview, setVerPreview] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const portadasPendientes = useRef<string[]>([]);
   const [subiendoGaleria, setSubiendoGaleria] = useState<number | null>(null);
@@ -710,6 +718,15 @@ export default function MiPaginaPage() {
         subtitle="Editá portada, descripción, horarios, contacto y productos destacados. La vista previa se actualiza en vivo."
         action={
           <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setVerPreview(true)}
+              className="md:hidden"
+              iconLeft={<Eye className="h-4 w-4" />}
+            >
+              Ver landing
+            </Button>
             <Button
               variant="outline"
               onClick={() => void guardar(false)}
@@ -1996,7 +2013,29 @@ export default function MiPaginaPage() {
             <Badge tone="neutral">Así la ve tu clienta</Badge>
           </div>
 
-          <LandingPublicaView landing={vistaPrevia} preview className="shadow-paper" />
+          <LandingPublicaView
+            landing={vistaPrevia}
+            preview
+            sinPublicar={mostrarAvisoNoPublicada}
+            onPublicar={() => setPlanProAbierto(true)}
+            className="shadow-paper"
+          />
+
+          <Sheet
+            open={verPreview}
+            onClose={() => setVerPreview(false)}
+            title="Vista previa"
+            description="Así verán a tu clienta la landing"
+            size="lg"
+          >
+            <LandingPublicaView
+              landing={vistaPrevia}
+              preview
+              sinPublicar={mostrarAvisoNoPublicada}
+              onPublicar={() => setPlanProAbierto(true)}
+              className="w-full"
+            />
+          </Sheet>
 
           {publicada && urlPublica ? (
             <CodigoQr url={urlPublica} nombreArchivo={slug ?? "landing"} />
