@@ -67,7 +67,7 @@ export function LandingNav({ landing }: { landing: LandingPublica }) {
   );
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-paper/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-line/70 bg-paper/90 backdrop-blur-lg">
       <div className="mx-auto flex min-h-[56px] w-full max-w-content items-center gap-3 px-4 sm:px-6">
         {marca}
 

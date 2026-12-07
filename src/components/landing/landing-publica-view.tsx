@@ -1288,6 +1288,7 @@ export function LandingPublicaView({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
       >
+        <div className="landing-atmosphere absolute inset-0" />
         <div
           className="absolute inset-0 opacity-[0.055]"
           style={{
