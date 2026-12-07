@@ -87,7 +87,7 @@ export function EventoCompletoModal({
       await navigator.clipboard.writeText(url);
       setCopiado(producto.id);
       toast({ title: "Link copiado", description: nombre + " listo para compartir", tone: "success" });
-      window.setTimeout(() => setCopiado(null), 2000);
+      // El useEffect de `copiado` se encarga de limpiar el aviso y su timer.
     } catch {
       toast({ title: "No pudimos copiar", description: "Seleccioná el link manualmente", tone: "error" });
     }

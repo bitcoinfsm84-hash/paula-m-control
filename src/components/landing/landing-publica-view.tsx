@@ -323,7 +323,7 @@ function ProductoDestacado({
 
   if (variante === "compacto") {
     return (
-      <article className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
+      <article className="flex items-center gap-3 rounded-lg border border-line bg-surface p-3 shadow-sm">
         <div className="h-16 w-16 shrink-0 overflow-hidden rounded-md bg-surface-2">
           {producto.imagen_url ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -331,7 +331,7 @@ function ProductoDestacado({
               src={producto.imagen_url}
               alt={producto.nombre}
               loading="lazy"
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover object-top"
             />
           ) : (
             <div className="grid h-full w-full place-items-center text-lg font-display text-ink-3">
