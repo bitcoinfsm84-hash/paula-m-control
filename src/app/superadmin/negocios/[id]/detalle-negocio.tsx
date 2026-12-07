@@ -29,6 +29,7 @@ import { useToast } from "@/components/ui/toast";
 import {
   CargarSaldoSheet,
 } from "@/components/superadmin/suscripciones/cargar-saldo-sheet";
+import { CodigoGaduCard } from "@/components/superadmin/codigo-gadu-card";
 import {
   ReciboSheet,
   type ReciboPago,
@@ -636,6 +637,13 @@ export function DetalleNegocio({ negocioId }: DetalleNegocioProps) {
               </div>
             </div>
           </Card>
+
+          <CodigoGaduCard
+            negocioId={negocio.id}
+            nombreNegocio={negocio.nombreNegocio}
+            planCodigo={negocio.planCodigo}
+            esFounder={negocio.suscripcion.esLifetime}
+          />
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>

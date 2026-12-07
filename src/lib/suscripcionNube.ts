@@ -1,6 +1,8 @@
 import { db } from "@/db/dexie";
 import { normalizarModulos, type ModulosNegocio } from "@/lib/modulosNube";
 import {
+  diasRestantesHasta,
+  estaVencida,
   evaluarSuscripcion,
   LIMITE_ILIMITADO,
   MENSAJE_FOUNDER_NO_RECARGA,
@@ -243,6 +245,12 @@ function parseSuscripcion(valor: unknown): Suscripcion | null {
   // igual es ilimitado (la Fase 24 ya lo trataba así).
   const limitesIlimitados = booleano(sus.limites_ilimitados) || esLifetime;
   const fechaVencimiento = texto(sus.fecha_vencimiento);
+  const fechaVisibleHasta =
+    texto(sus.fecha_visible_hasta) ?? texto(fila.fecha_visible_hasta) ?? fechaVencimiento;
+  const diasVisiblesRestantes =
+    fila.dias_visibles_restantes === undefined
+      ? diasRestantesHasta(fechaVisibleHasta)
+      : Math.max(0, Math.trunc(numero(fila.dias_visibles_restantes)));
   const saldoDisponible = Math.max(0, numero(sus.saldo_disponible));
   const evaluado = evaluarSuscripcion({
     estado,
@@ -268,6 +276,13 @@ function parseSuscripcion(valor: unknown): Suscripcion | null {
     estadoEfectivo: estadoDe(fila.estado_efectivo) ?? evaluado.estadoEfectivo,
     fechaInicio: texto(sus.fecha_inicio),
     fechaVencimiento: fechaVencimiento ?? new Date(0).toISOString(),
+    fechaVisibleHasta,
+    diasVisiblesRestantes,
+    enGracia:
+      booleano(fila.en_gracia) ||
+      (fechaVisibleHasta !== null &&
+        estaVencida(fechaVisibleHasta) &&
+        !evaluado.vencida),
     saldoDisponible,
     diasRestantes:
       esGratis || esLifetime

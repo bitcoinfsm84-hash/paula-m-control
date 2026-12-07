@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   CalendarClock,
@@ -91,7 +92,8 @@ async function copiarTexto(texto: string): Promise<boolean> {
 }
 
 export default function SuscripcionPage() {
-  const { nombreNegocio } = useAcceso();
+  const { nombreNegocio, refrescar: refrescarAcceso } = useAcceso();
+  const searchParams = useSearchParams();
   const {
     suscripcion,
     cargando,
@@ -100,6 +102,8 @@ export default function SuscripcionPage() {
     bloqueado,
     motivo,
     diasRestantes,
+    diasVisiblesRestantes,
+    enGracia,
     plan,
     saldo,
     uso,
@@ -109,7 +113,9 @@ export default function SuscripcionPage() {
   const { toast } = useToast();
   const cobro = useConfiguracionCobro();
   const [sheetAbierto, setSheetAbierto] = useState(false);
-  const [codigoPrepago, setCodigoPrepago] = useState("");
+  const [codigoPrepago, setCodigoPrepago] = useState(
+    () => searchParams.get("codigo")?.trim().toUpperCase() ?? "",
+  );
   const [canjeando, setCanjeando] = useState(false);
 
   const abrirCobro = () => setSheetAbierto(true);
@@ -129,6 +135,16 @@ export default function SuscripcionPage() {
       return;
     }
     setCodigoPrepago("");
+    if (resultado.esLifetime) {
+      toast({
+        title: "Cuenta Founder",
+        description:
+          "Tu cuenta tiene licencia de por vida; no necesita canjear códigos.",
+        tone: "info",
+      });
+      await Promise.all([refrescar(), refrescarAcceso()]);
+      return;
+    }
     toast({
       title: "Código canjeado",
       description: `Sumamos ${resultado.diasAgregados ?? 0} días${
@@ -139,6 +155,7 @@ export default function SuscripcionPage() {
       tone: "success",
     });
     await refrescar();
+    await refrescarAcceso();
   };
 
   const nombreDelNegocio = suscripcion?.nombreNegocio ?? nombreNegocio;
@@ -148,6 +165,15 @@ export default function SuscripcionPage() {
   const vencida = suscripcion?.vencida ?? motivo === "vencida";
   // Fase B: licencia Founder/Lifetime — no vence, no cobra y no tiene topes.
   const esFounder = esLicenciaFounder(suscripcion);
+  const diasCicloVisible =
+    suscripcion?.diasVisiblesRestantes ?? diasVisiblesRestantes ?? diasRestantes;
+  const enGraciaCiclo = suscripcion?.enGracia === true || enGracia;
+  const avisarCiclo =
+    Boolean(suscripcion) &&
+    !esFounder &&
+    suscripcion?.esGratis !== true &&
+    !suscripcion?.bloqueada &&
+    (enGraciaCiclo || diasCicloVisible <= 5);
   const limitesIlimitados =
     esFounder || suscripcion?.limitesIlimitados === true;
   const whatsapp = linkComprobante(
@@ -210,6 +236,31 @@ export default function SuscripcionPage() {
     <div className="space-y-5 pb-8">
       {header}
 
+      {avisarCiclo ? (
+        <Card tone="amber">
+          <div className="flex items-start gap-3 p-4 text-sm text-ink-2">
+            <CalendarClock
+              aria-hidden="true"
+              className="mt-0.5 h-5 w-5 shrink-0 text-amber"
+            />
+            <div>
+              <p className="font-semibold text-ink">
+                {enGraciaCiclo
+                  ? "Tu ciclo de 30 días ya venció"
+                  : "Tu ciclo de 30 días está por vencer"}
+              </p>
+              <p className="mt-1">
+                {enGraciaCiclo
+                  ? "Tenés 10 días de gracia para renovar. Pasado ese plazo se corta el servicio."
+                  : `Te quedan ${diasCicloVisible} ${
+                      diasCicloVisible === 1 ? "día" : "días"
+                    } del ciclo visible. Renová con tu código GADU o pedile ayuda a la plataforma.`}
+              </p>
+            </div>
+          </div>
+        </Card>
+      ) : null}
+
       <ContratarPlan negocioNombre={nombreDelNegocio ?? null} cobro={cobro} />
 
       <Card id="codigo-prepago" className="scroll-mt-24">
@@ -252,10 +303,10 @@ export default function SuscripcionPage() {
                   onChange={(evento) =>
                     setCodigoPrepago(evento.target.value.toUpperCase())
                   }
-                  placeholder="PROMO-30D-ABCD"
+                  placeholder="GADU-XXXXXXX"
                   autoComplete="off"
                   spellCheck={false}
-                  maxLength={40}
+                  maxLength={20}
                   disabled={sinSql || canjeando}
                   className="font-mono uppercase"
                 />
@@ -453,9 +504,11 @@ export default function SuscripcionPage() {
                       <p className="text-ink-3">
                         {suscripcion.esGratis
                           ? "No vence"
-                          : suscripcion.fechaVencimiento
-                            ? `Vence el ${formatDateShort(suscripcion.fechaVencimiento)}`
-                            : "Sin fecha de vencimiento"}
+                          : suscripcion.fechaVisibleHasta
+                            ? `Vence el ${formatDateShort(suscripcion.fechaVisibleHasta)}`
+                            : suscripcion.fechaVencimiento
+                              ? `Vence el ${formatDateShort(suscripcion.fechaVencimiento)}`
+                              : "Sin fecha de vencimiento"}
                       </p>
                     </div>
                   </div>

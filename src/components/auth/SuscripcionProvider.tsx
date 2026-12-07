@@ -49,6 +49,8 @@ export interface SuscripcionContextValue {
   bloqueado: boolean;
   motivo: MotivoBloqueo;
   diasRestantes: number;
+  diasVisiblesRestantes: number;
+  enGracia: boolean;
   plan: Suscripcion["plan"] | null;
   saldo: number;
   uso: Suscripcion["uso"] | null;
@@ -83,6 +85,9 @@ function calcularValor(
     bloqueado: suscripcion?.bloqueada === true,
     motivo: suscripcion?.motivo ?? "ok",
     diasRestantes: suscripcion?.diasRestantes ?? 0,
+    diasVisiblesRestantes:
+      suscripcion?.diasVisiblesRestantes ?? suscripcion?.diasRestantes ?? 0,
+    enGracia: suscripcion?.enGracia === true,
     plan: suscripcion?.plan ?? null,
     saldo: suscripcion?.saldoDisponible ?? 0,
     uso: suscripcion?.uso ?? null,

@@ -1,6 +1,8 @@
 // Import relativo con extensión `.ts`: este módulo también corre con
 // `node --test` (no resuelve el alias `@/`).
 import {
+  diasRestantesHasta,
+  estaVencida,
   evaluarSuscripcion,
   type EstadoSuscripcion,
   type MotivoBloqueo,
@@ -174,6 +176,7 @@ export function deserializarSuscripcion(
     const saldoDisponible = Math.max(0, numero(datos.saldoDisponible));
     const esLifetime = datos.esLifetime === true;
     const esGratis = datos.esGratis === true || plan.esGratis === true;
+    const fechaVisibleHasta = texto(datos.fechaVisibleHasta) ?? fechaVencimiento;
     const evaluado = evaluarSuscripcion({
       estado,
       fechaVencimiento,
@@ -196,6 +199,12 @@ export function deserializarSuscripcion(
       estadoEfectivo: evaluado.estadoEfectivo,
       fechaInicio: texto(datos.fechaInicio),
       fechaVencimiento,
+      fechaVisibleHasta,
+      diasVisiblesRestantes: diasRestantesHasta(fechaVisibleHasta),
+      enGracia:
+        fechaVisibleHasta !== null &&
+        estaVencida(fechaVisibleHasta) &&
+        !evaluado.vencida,
       saldoDisponible,
       diasRestantes: evaluado.diasRestantes,
       vencida: evaluado.vencida,

@@ -67,6 +67,10 @@ export interface Suscripcion {
   estadoEfectivo: EstadoSuscripcion;
   fechaInicio: string | null;
   fechaVencimiento: string;
+  /** Fin de los 30 días visibles (el vencimiento real puede ser 10 días después). */
+  fechaVisibleHasta?: string | null;
+  diasVisiblesRestantes?: number;
+  enGracia?: boolean;
   saldoDisponible: number;
   diasRestantes: number;
   vencida: boolean;
@@ -290,10 +294,16 @@ export function textoVigenciaSuscripcion(s: {
   esLifetime?: boolean | null;
   vencida?: boolean | null;
   diasRestantes?: number | null;
+  diasVisiblesRestantes?: number | null;
+  enGracia?: boolean | null;
 }): string {
   if (s.esLifetime) return "Licencia de por vida · sin vencimiento";
   if (s.esGratis) return "Plan gratis · sin vencimiento";
-  return textoDiasRestantes(s.diasRestantes, s.vencida === true);
+  if (s.enGracia) return "En período de gracia";
+  return textoDiasRestantes(
+    s.diasVisiblesRestantes ?? s.diasRestantes,
+    s.vencida === true,
+  );
 }
 
 /** Precio en pesos argentinos para planes y saldo (ARS). */

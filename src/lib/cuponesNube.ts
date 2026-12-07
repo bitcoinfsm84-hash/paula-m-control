@@ -71,6 +71,95 @@ export async function generarCupon(
   }
 }
 
+export interface CodigoGadu {
+  codigo: string;
+  planNombre: string | null;
+  planId: string | null;
+  reutilizado: boolean;
+  fechaVisibleHasta: string | null;
+  fechaCorteReal: string | null;
+}
+
+function codigoGaduDe(data: unknown): CodigoGadu | null {
+  if (!data || typeof data !== "object") return null;
+  const fila = data as Record<string, unknown>;
+  if (fila.ok === false) return null;
+  const codigo = texto(fila.codigo);
+  if (!codigo) return null;
+  return {
+    codigo,
+    planNombre: texto(fila.plan_nombre),
+    planId: texto(fila.plan_id),
+    reutilizado: fila.reutilizado === true,
+    fechaVisibleHasta: texto(fila.fecha_visible_hasta),
+    fechaCorteReal: texto(fila.fecha_corte_real),
+  };
+}
+
+export async function generarCodigoGadu(
+  negocioId: string,
+  planCodigo: "pro" | "premium",
+): Promise<{ ok: boolean; codigo?: CodigoGadu; error?: string; sinSql?: boolean }> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, error: "Supabase no configurado." };
+  try {
+    const { data, error } = await cliente.rpc("admin_generar_codigo_gadu", {
+      p_negocio_id: negocioId,
+      p_plan_codigo: planCodigo,
+    });
+    if (error) {
+      return {
+        ok: false,
+        sinSql: /PGRST202|does not exist|could not find the function/i.test(
+          error.message,
+        ),
+        error: error.message,
+      };
+    }
+    const codigo = codigoGaduDe(data);
+    return codigo
+      ? { ok: true, codigo }
+      : { ok: false, error: "No se pudo generar el código GADU." };
+  } catch (fallo) {
+    return {
+      ok: false,
+      error: fallo instanceof Error ? fallo.message : "Error al generar el código.",
+    };
+  }
+}
+
+export async function rehabilitarCodigoGadu(
+  negocioId: string,
+  planCodigo: "pro" | "premium",
+): Promise<{ ok: boolean; codigo?: CodigoGadu; error?: string; sinSql?: boolean }> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, error: "Supabase no configurado." };
+  try {
+    const { data, error } = await cliente.rpc("admin_rehabilitar_gadu", {
+      p_negocio_id: negocioId,
+      p_plan_codigo: planCodigo,
+    });
+    if (error) {
+      return {
+        ok: false,
+        sinSql: /PGRST202|does not exist|could not find the function/i.test(
+          error.message,
+        ),
+        error: error.message,
+      };
+    }
+    const codigo = codigoGaduDe(data);
+    return codigo
+      ? { ok: true, codigo }
+      : { ok: false, error: "No se pudo rehabilitar el ciclo." };
+  } catch (fallo) {
+    return {
+      ok: false,
+      error: fallo instanceof Error ? fallo.message : "Error al rehabilitar.",
+    };
+  }
+}
+
 export async function canjearCupon(
   codigo: string,
 ): Promise<{
@@ -80,6 +169,9 @@ export async function canjearCupon(
   montoAgregado?: number;
   saldoDisponible?: number;
   planNombre?: string | null;
+  fechaVisibleHasta?: string | null;
+  fechaCorteReal?: string | null;
+  esLifetime?: boolean;
   error?: string;
 }> {
   const cliente = getSupabaseClient();
@@ -100,6 +192,9 @@ export async function canjearCupon(
       montoAgregado: numero(fila.monto_agregado),
       saldoDisponible: numero(fila.saldo_disponible),
       planNombre: texto(fila.plan_nombre),
+      fechaVisibleHasta: texto(fila.fecha_visible_hasta),
+      fechaCorteReal: texto(fila.fecha_vencimiento),
+      esLifetime: fila.es_lifetime === true || fila.motivo === "es_founder",
       error:
         fila.ok === false
           ? texto(fila.motivo) ?? "Código inválido."
