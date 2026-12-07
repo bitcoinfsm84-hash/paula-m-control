@@ -32,11 +32,12 @@ test("PortadaLanding usa picture y fallback móvil ↔ PC", () => {
   assert.match(fuente, /const paraMovil = \(movil \|\| principal\)/);
 });
 
-test("los seis héroes usan PortadaLanding", () => {
+test("los seis héroes usan la portada como fondo", () => {
   const view = leer("src/components/landing/landing-publica-view.tsx");
-  const cantidad = (view.match(/<PortadaLanding/g) ?? []).length;
+  const cantidad = (view.match(/<FondoHeroe/g) ?? []).length;
 
   assert.equal(cantidad, 6);
+  assert.equal((view.match(/<PortadaLanding/g) ?? []).length, 1);
   assert.match(view, /portadaMovil: string/);
   assert.match(view, /portadaMovil = landing\.portadaMovilUrl \|\| landing\.portadaUrl/);
 });

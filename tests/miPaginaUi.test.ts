@@ -72,7 +72,9 @@ test("la landing pública corta a 6, tiene carruseles y no muestra QR", () => {
   assert.match(fuente, /<CarruselLanding/);
   assert.match(fuente, /<GaleriaLanding/);
   assert.match(fuente, /<WhatsappFlotante/);
-  assert.match(fuente, /<BienvenidaLanding/);
+  assert.match(fuente, /<FondoHeroe/);
+  assert.doesNotMatch(fuente, /<BienvenidaLanding/);
+  assert.doesNotMatch(fuente, /function LogoMarca/);
   assert.match(fuente, /<MapaNegocio/);
   assert.match(fuente, /<PreguntasFrecuentes/);
   assert.doesNotMatch(fuente, /<ConsultaWhatsApp/);

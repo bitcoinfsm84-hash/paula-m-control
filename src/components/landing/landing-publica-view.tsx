@@ -62,50 +62,6 @@ interface ContextoLanding {
 /* Piezas compartidas                                                         */
 /* -------------------------------------------------------------------------- */
 
-function LogoMarca({
-  landing,
-  tamano = "md",
-  claro = false,
-}: {
-  landing: LandingPublica;
-  tamano?: "sm" | "md" | "lg";
-  claro?: boolean;
-}) {
-  const clases =
-    tamano === "lg"
-      ? "h-20 w-20 text-2xl"
-      : tamano === "sm"
-        ? "h-10 w-10 text-sm"
-        : "h-14 w-14 text-lg";
-  const borde = claro
-    ? "border-white/40 bg-white/90 text-ink"
-    : "border-line bg-surface text-ink";
-
-  if (landing.logoUrl) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={landing.logoUrl}
-        alt={`Logo de ${landing.nombreNegocio}`}
-        className={cn("shrink-0 rounded-lg border object-cover", clases, borde)}
-      />
-    );
-  }
-
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "grid shrink-0 place-items-center rounded-lg border font-display font-semibold",
-        clases,
-        borde,
-      )}
-    >
-      {inicialesNegocio(landing.nombreNegocio)}
-    </span>
-  );
-}
-
 function BotonWhatsApp({
   href,
   preview,
@@ -745,6 +701,33 @@ function GaleriaLanding({ landing }: { landing: LandingPublica }) {
 /* Diseños                                                                    */
 /* -------------------------------------------------------------------------- */
 
+function FondoHeroe({ ctx }: { ctx: ContextoLanding }) {
+  if (ctx.portada) {
+    return (
+      <PortadaLanding
+        pc={ctx.portada}
+        movil={ctx.portadaMovil}
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+    );
+  }
+  return (
+    <div
+      aria-hidden="true"
+      className="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgb(var(--accent-soft)),transparent_55%),radial-gradient(circle_at_88%_8%,rgb(var(--amber-soft)),transparent_45%)]"
+    />
+  );
+}
+
+function VeloHeroe() {
+  return (
+    <div
+      aria-hidden="true"
+      className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/45 to-black/15"
+    />
+  );
+}
+
 function Clasico({
   landing,
   ctx,
@@ -757,21 +740,9 @@ function Clasico({
   return (
     <>
       <section className="relative min-h-[320px] overflow-hidden bg-surface-2 sm:min-h-[420px]">
-        {ctx.portada ? (
-          <PortadaLanding
-            pc={ctx.portada}
-            movil={ctx.portadaMovil}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        ) : (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgb(var(--accent-soft)),transparent_55%),radial-gradient(circle_at_88%_8%,rgb(var(--amber-soft)),transparent_45%)]"
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+        <FondoHeroe ctx={ctx} />
+        <VeloHeroe />
         <div className="relative flex min-h-[320px] flex-col justify-end gap-4 p-6 sm:min-h-[420px] sm:p-10">
-          <LogoMarca landing={landing} tamano="lg" claro />
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/75">
               Bienvenido
@@ -804,37 +775,23 @@ function Editorial({
 }) {
   return (
     <>
-      <section className="grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-        <div className="flex flex-col justify-center gap-5 px-6 py-10 sm:px-10 lg:px-14 lg:py-16">
-          <LogoMarca landing={landing} tamano="md" />
-          <div>
-            <p className="eyebrow">Boutique</p>
-            <h1 className="mt-2 max-w-xl break-words font-display text-4xl font-semibold leading-[0.92] text-ink sm:text-5xl lg:text-6xl">
-              {landing.nombreNegocio}
-            </h1>
-          </div>
-          <p className="max-w-prose text-base leading-relaxed text-ink-2">
+      <section className="relative min-h-[360px] overflow-hidden bg-surface-2 sm:min-h-[500px]">
+        <FondoHeroe ctx={ctx} />
+        <VeloHeroe />
+        <div className="relative mx-auto flex min-h-[360px] w-full max-w-content flex-col justify-center gap-5 px-6 py-10 sm:min-h-[500px] sm:px-10 lg:px-14">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/75">
+            Boutique
+          </p>
+          <h1 className="max-w-3xl break-words font-display text-4xl font-semibold leading-[0.92] text-white sm:text-5xl lg:text-6xl">
+            {landing.nombreNegocio}
+          </h1>
+          <p className="max-w-prose text-base leading-relaxed text-white/90">
             {ctx.descripcion}
           </p>
           <div className="flex flex-wrap gap-2">
             <BotonWhatsApp href={ctx.whatsapp} preview={preview} />
-            <BotonCatalogo href={landing.catalogoUrl} preview={preview} />
+            <BotonCatalogo href={landing.catalogoUrl} preview={preview} claro />
           </div>
-        </div>
-        <div className="relative min-h-[300px] overflow-hidden bg-surface-2 lg:min-h-[540px]">
-          {ctx.portada ? (
-            <PortadaLanding
-              pc={ctx.portada}
-              movil={ctx.portadaMovil}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          ) : (
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-[linear-gradient(145deg,rgb(var(--accent-soft)),rgb(var(--surface-2))_55%,rgb(var(--accent)))] opacity-80"
-            />
-          )}
-          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/35 to-transparent" />
         </div>
       </section>
     </>
@@ -852,38 +809,30 @@ function Minimal({
 }) {
   return (
     <>
-      <header className="px-6 py-12 text-center sm:py-16">
-        <div className="flex justify-center">
-          <LogoMarca landing={landing} tamano="sm" />
-        </div>
-        <p className="eyebrow mt-5">Bienvenido</p>
-        <h1 className="mx-auto mt-2 max-w-2xl break-words font-display text-3xl font-semibold text-ink sm:text-4xl">
-          {landing.nombreNegocio}
-        </h1>
-        <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-ink-2">
-          {ctx.descripcion}
-        </p>
-        <div className="mt-5 flex flex-wrap justify-center gap-2">
-          <BotonWhatsApp href={ctx.whatsapp} preview={preview} compacto />
-          <BotonCatalogo
-            href={landing.catalogoUrl}
-            preview={preview}
-            compacto
-          />
-        </div>
-      </header>
-
-      {ctx.portada ? (
-        <div className="mx-5 h-40 overflow-hidden sm:mx-8 sm:h-56">
-          <PortadaLanding
-            pc={ctx.portada}
-            movil={ctx.portadaMovil}
-            className="h-full w-full object-cover"
-          />
-        </div>
-      ) : (
-        <div className="mx-6 border-t border-line" />
-      )}
+      <section className="relative overflow-hidden bg-surface-2">
+        <FondoHeroe ctx={ctx} />
+        <VeloHeroe />
+        <header className="relative px-6 py-14 text-center sm:py-20">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/75">
+            Bienvenido
+          </p>
+          <h1 className="mx-auto mt-2 max-w-2xl break-words font-display text-3xl font-semibold text-white sm:text-4xl">
+            {landing.nombreNegocio}
+          </h1>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-white/90">
+            {ctx.descripcion}
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <BotonWhatsApp href={ctx.whatsapp} preview={preview} compacto />
+            <BotonCatalogo
+              href={landing.catalogoUrl}
+              preview={preview}
+              compacto
+              claro
+            />
+          </div>
+        </header>
+      </section>
     </>
   );
 }
@@ -899,43 +848,30 @@ function Vidriera({
 }) {
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <LogoMarca landing={landing} tamano="sm" />
-          <div className="min-w-0">
-            <p className="truncate font-display text-lg font-semibold text-ink">
-              {landing.nombreNegocio}
-            </p>
-            <p className="text-xs text-ink-3">Tienda oficial</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <BotonWhatsApp href={ctx.whatsapp} preview={preview} compacto />
-          <BotonCatalogo
-            href={landing.catalogoUrl}
-            preview={preview}
-            compacto
-          />
-        </div>
-      </header>
-
-      {ctx.portada ? (
-        <div className="relative h-44 overflow-hidden sm:h-56">
-          <PortadaLanding
-            pc={ctx.portada}
-            movil={ctx.portadaMovil}
-            className="h-full w-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-          <p className="absolute bottom-4 left-5 right-5 max-w-2xl text-sm text-white/95 sm:left-6">
+      <section className="relative min-h-[260px] overflow-hidden border-b border-line bg-surface-2">
+        <FondoHeroe ctx={ctx} />
+        <VeloHeroe />
+        <div className="relative flex min-h-[260px] flex-col justify-end gap-3 px-5 py-6 sm:px-6 sm:py-8">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/75">
+            Tienda oficial
+          </p>
+          <h1 className="max-w-3xl break-words font-display text-3xl font-semibold leading-[0.95] text-white sm:text-4xl">
+            {landing.nombreNegocio}
+          </h1>
+          <p className="max-w-2xl text-sm leading-relaxed text-white/90">
             {ctx.descripcion}
           </p>
+          <div className="flex flex-wrap gap-2">
+            <BotonWhatsApp href={ctx.whatsapp} preview={preview} compacto />
+            <BotonCatalogo
+              href={landing.catalogoUrl}
+              preview={preview}
+              compacto
+              claro
+            />
+          </div>
         </div>
-      ) : (
-        <div className="border-b border-line bg-surface-2/50 px-5 py-5 sm:px-6">
-          <p className="max-w-2xl text-sm text-ink-2">{ctx.descripcion}</p>
-        </div>
-      )}
+      </section>
     </>
   );
 }
@@ -954,21 +890,9 @@ function Tienda({
   return (
     <>
       <section className="relative overflow-hidden bg-surface-2">
-        {ctx.portada ? (
-          <PortadaLanding
-            pc={ctx.portada}
-            movil={ctx.portadaMovil}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        ) : (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,rgb(var(--accent-soft)),transparent_55%),radial-gradient(circle_at_90%_10%,rgb(var(--amber-soft)),transparent_45%)]"
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+        <FondoHeroe ctx={ctx} />
+        <VeloHeroe />
         <div className="relative flex min-h-[320px] flex-col justify-end gap-4 p-6 sm:min-h-[400px] sm:p-10">
-          <LogoMarca landing={landing} tamano="lg" claro />
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/75">
             Tienda oficial
           </p>
@@ -1046,37 +970,23 @@ function WebServicios({
 
   return (
     <>
-      <section className="grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-        <div className="flex flex-col justify-center gap-5 px-6 py-10 sm:px-10 lg:px-14 lg:py-16">
-          <LogoMarca landing={landing} tamano="md" />
-          <div>
-            <p className="eyebrow">Servicios</p>
-            <h1 className="mt-2 max-w-xl break-words font-display text-4xl font-semibold leading-[0.92] text-ink sm:text-5xl">
-              {landing.nombreNegocio}
-            </h1>
-          </div>
-          <p className="max-w-prose text-base leading-relaxed text-ink-2">
+      <section className="relative min-h-[360px] overflow-hidden bg-surface-2 sm:min-h-[500px]">
+        <FondoHeroe ctx={ctx} />
+        <VeloHeroe />
+        <div className="relative mx-auto flex min-h-[360px] w-full max-w-content flex-col justify-center gap-5 px-6 py-10 sm:min-h-[500px] sm:px-10 lg:px-14">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/75">
+            Servicios
+          </p>
+          <h1 className="max-w-3xl break-words font-display text-4xl font-semibold leading-[0.92] text-white sm:text-5xl">
+            {landing.nombreNegocio}
+          </h1>
+          <p className="max-w-prose text-base leading-relaxed text-white/90">
             {ctx.descripcion}
           </p>
           <div className="flex flex-wrap gap-2">
             <BotonWhatsApp href={ctx.whatsapp} preview={preview} />
-            <BotonCatalogo href={landing.catalogoUrl} preview={preview} />
+            <BotonCatalogo href={landing.catalogoUrl} preview={preview} claro />
           </div>
-        </div>
-        <div className="relative min-h-[300px] overflow-hidden bg-surface-2 lg:min-h-[540px]">
-          {ctx.portada ? (
-            <PortadaLanding
-              pc={ctx.portada}
-              movil={ctx.portadaMovil}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          ) : (
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-[linear-gradient(145deg,rgb(var(--accent-soft)),rgb(var(--surface-2))_55%,rgb(var(--accent)))] opacity-80"
-            />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
         </div>
       </section>
 
@@ -1100,23 +1010,6 @@ function WebServicios({
 /* -------------------------------------------------------------------------- */
 /* Secciones compartidas                                                      */
 /* -------------------------------------------------------------------------- */
-
-function BienvenidaLanding({ landing }: { landing: LandingPublica }) {
-  return (
-    <div className="border-b border-line bg-accent-soft/25 px-5 py-5 sm:px-6">
-      <div className="mx-auto w-full max-w-content">
-        <p className="eyebrow">Bienvenido</p>
-        <p className="mt-1 break-words font-display text-xl font-semibold text-ink sm:text-2xl">
-          ¡Hola! Bienvenido a {landing.nombreNegocio}.
-        </p>
-        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-2">
-          Recorré la propuesta, conocé los servicios y el catálogo, y escribinos
-          cuando quieras.
-        </p>
-      </div>
-    </div>
-  );
-}
 
 function MapaNegocio({ landing }: { landing: LandingPublica }) {
   const embed = urlMapaEmbedLanding(landing.direccion, landing.mapaUrl);
@@ -1492,7 +1385,6 @@ export function LandingPublicaView({
           id="inicio"
           className="landing-glass landing-glass--paper scroll-mt-20 overflow-hidden rounded-2xl"
         >
-          <BienvenidaLanding landing={landing} />
           {hero}
         </section>
         {tieneVideo ? (
