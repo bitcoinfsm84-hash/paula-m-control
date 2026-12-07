@@ -13,6 +13,7 @@ import {
 
 import { CarruselLanding } from "@/components/landing/carrusel-landing";
 import { LandingNav } from "@/components/landing/landing-nav";
+import { PortadaLanding } from "@/components/landing/portada-landing";
 import { VideoLanding } from "@/components/landing/video-landing";
 import { WhatsappFlotante } from "@/components/landing/whatsapp-flotante";
 import { Badge } from "@/components/ui/badge";
@@ -53,6 +54,7 @@ interface ContextoLanding {
   facebook: string | null;
   tiktok: string | null;
   portada: string;
+  portadaMovil: string;
   descripcion: string;
 }
 
@@ -756,10 +758,9 @@ function Clasico({
     <>
       <section className="relative min-h-[320px] overflow-hidden bg-surface-2 sm:min-h-[420px]">
         {ctx.portada ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={ctx.portada}
-            alt=""
+          <PortadaLanding
+            pc={ctx.portada}
+            movil={ctx.portadaMovil}
             className="absolute inset-0 h-full w-full object-cover"
           />
         ) : (
@@ -822,10 +823,9 @@ function Editorial({
         </div>
         <div className="relative min-h-[300px] overflow-hidden bg-surface-2 lg:min-h-[540px]">
           {ctx.portada ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={ctx.portada}
-              alt=""
+            <PortadaLanding
+              pc={ctx.portada}
+              movil={ctx.portadaMovil}
               className="absolute inset-0 h-full w-full object-cover"
             />
           ) : (
@@ -875,10 +875,9 @@ function Minimal({
 
       {ctx.portada ? (
         <div className="mx-5 h-40 overflow-hidden sm:mx-8 sm:h-56">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={ctx.portada}
-            alt=""
+          <PortadaLanding
+            pc={ctx.portada}
+            movil={ctx.portadaMovil}
             className="h-full w-full object-cover"
           />
         </div>
@@ -922,10 +921,9 @@ function Vidriera({
 
       {ctx.portada ? (
         <div className="relative h-44 overflow-hidden sm:h-56">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={ctx.portada}
-            alt=""
+          <PortadaLanding
+            pc={ctx.portada}
+            movil={ctx.portadaMovil}
             className="h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
@@ -957,10 +955,9 @@ function Tienda({
     <>
       <section className="relative overflow-hidden bg-surface-2">
         {ctx.portada ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={ctx.portada}
-            alt=""
+          <PortadaLanding
+            pc={ctx.portada}
+            movil={ctx.portadaMovil}
             className="absolute inset-0 h-full w-full object-cover"
           />
         ) : (
@@ -1068,10 +1065,9 @@ function WebServicios({
         </div>
         <div className="relative min-h-[300px] overflow-hidden bg-surface-2 lg:min-h-[540px]">
           {ctx.portada ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={ctx.portada}
-              alt=""
+            <PortadaLanding
+              pc={ctx.portada}
+              movil={ctx.portadaMovil}
               className="absolute inset-0 h-full w-full object-cover"
             />
           ) : (
@@ -1416,12 +1412,16 @@ export function LandingPublicaView({
     landing.temaVariante,
   ) as CSSProperties;
 
+  const portadaPc = landing.portadaUrl || landing.portadaMovilUrl;
+  const portadaMovil = landing.portadaMovilUrl || landing.portadaUrl;
+
   const ctx: ContextoLanding = {
     whatsapp,
     instagram,
     facebook,
     tiktok,
-    portada: landing.portadaUrl,
+    portada: portadaPc,
+    portadaMovil,
     descripcion,
   };
 

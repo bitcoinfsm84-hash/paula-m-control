@@ -48,6 +48,8 @@ export interface LandingConfig {
   diseno: string;
   /** URL de la imagen de portada. */
   portadaUrl: string;
+  /** URL opcional de portada para móvil; si falta, usa la principal. */
+  portadaMovilUrl: string;
   /** Texto de presentación del comercio. */
   descripcion: string;
   /** Horarios de atención en texto libre. */
@@ -128,6 +130,7 @@ export const LANDING_VACIA: LandingConfig = {
   temaVariante: 0,
   diseno: "clasico",
   portadaUrl: "",
+  portadaMovilUrl: "",
   descripcion: "",
   horarios: "",
   direccion: "",
@@ -390,6 +393,7 @@ export function normalizarLandingConfig(
     temaVariante: normalizarTemaVariante(valor?.temaVariante),
     diseno: normalizarDisenoLanding(valor?.diseno),
     portadaUrl: urlSegura(valor?.portadaUrl, 1_200_000, true),
+    portadaMovilUrl: urlSegura(valor?.portadaMovilUrl, 1_200_000),
     descripcion: textoSeguro(valor?.descripcion, 600),
     horarios: textoSeguro(valor?.horarios, 300),
     direccion: textoSeguro(valor?.direccion, 300),

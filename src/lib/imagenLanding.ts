@@ -22,8 +22,8 @@ export async function subirImagenLanding(
   negocioId: string | null | undefined,
 ): Promise<ResultadoSubidaImagen> {
   return subirImagenProducto(archivo, negocioId, {
-    maxAncho: 1400,
-    calidad: 0.8,
+    maxAncho: 1600,
+    calidad: 0.82,
     prefijo: "landing",
   });
 }

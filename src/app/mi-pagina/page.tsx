@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef, type ChangeEvent } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -32,6 +32,7 @@ import { useToast } from "@/components/ui/toast";
 import { PlanUpgradeModal } from "@/components/suscripcion/PlanProModal";
 import { CodigoQr } from "@/components/landing/codigo-qr";
 import { LandingPublicaView } from "@/components/landing/landing-publica-view";
+import { PortadaEditor } from "@/components/landing/portada-editor";
 import { VideoLanding } from "@/components/landing/video-landing";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
@@ -137,21 +138,31 @@ export default function MiPaginaPage() {
       : planCodigoAcceso === "pro" || planPro
         ? DISENOS_LANDING_PRO
         : null;
-  const temasDisponibles = useMemo(
+  const planParaTemas = useMemo(
     () =>
-      temasPermitidos(
-        plan ?? (temasFallback ? { temasLanding: temasFallback } : null),
-        esFounder,
-      ),
-    [esFounder, plan, temasFallback],
+      plan && (plan.temasLanding?.length ?? 0) > 0
+        ? plan
+        : temasFallback
+          ? { temasLanding: temasFallback }
+          : null,
+    [plan, temasFallback],
+  );
+  const planParaDisenos = useMemo(
+    () =>
+      plan && (plan.disenosLanding?.length ?? 0) > 0
+        ? plan
+        : disenosFallback
+          ? { disenosLanding: disenosFallback }
+          : null,
+    [plan, disenosFallback],
+  );
+  const temasDisponibles = useMemo(
+    () => temasPermitidos(planParaTemas, esFounder),
+    [esFounder, planParaTemas],
   );
   const disenosDisponibles = useMemo(
-    () =>
-      disenosPermitidos(
-        plan ?? (disenosFallback ? { disenosLanding: disenosFallback } : null),
-        esFounder,
-      ),
-    [disenosFallback, esFounder, plan],
+    () => disenosPermitidos(planParaDisenos, esFounder),
+    [disenosFallback, esFounder, planParaDisenos],
   );
 
   const [config, setConfig] = useState<LandingConfig>({
@@ -166,8 +177,7 @@ export default function MiPaginaPage() {
   const [error, setError] = useState("");
   const [planProAbierto, setPlanProAbierto] = useState(false);
   const [copiado, setCopiado] = useState(false);
-  const [subiendoPortada, setSubiendoPortada] = useState(false);
-  const [errorPortada, setErrorPortada] = useState("");
+  const portadasPendientes = useRef<string[]>([]);
   const [subiendoGaleria, setSubiendoGaleria] = useState<number | null>(null);
   const [busquedaDestacados, setBusquedaDestacados] = useState("");
   const [visiblesDestacados, setVisiblesDestacados] = useState(40);
@@ -430,46 +440,25 @@ export default function MiPaginaPage() {
     }
   };
 
-  const subirPortada = async (event: ChangeEvent<HTMLInputElement>) => {
-    const archivo = event.target.files?.[0];
-    event.target.value = "";
-    if (!archivo) return;
-
-    setSubiendoPortada(true);
-    setErrorPortada("");
-    try {
-      const anterior = config.portadaUrl;
-      const subida = await subirImagenLanding(archivo, negocio.id);
-      if (!subida.ok || !subida.url) {
-        throw new Error(
-          subida.error ?? "No pudimos subir la portada. Probá de nuevo.",
-        );
-      }
-      cambiar("portadaUrl", subida.url);
-      if (!subida.local && anterior && anterior !== subida.url) {
-        void eliminarImagenLandingAnterior(anterior, negocio.id);
-      }
-      toast({
-        title: subida.local ? "Portada local" : "Portada subida",
-        description: subida.local
-          ? "Sin Supabase configurado, la portada queda solo en esta sesión."
-          : "La imagen se guardó en Storage. Acordate de guardar los cambios.",
-        tone: "success",
-      });
-    } catch (fallo) {
-      const mensaje =
-        fallo instanceof Error
-          ? fallo.message
-          : "No pudimos procesar la imagen. Probá con otra.";
-      setErrorPortada(mensaje);
-      toast({
-        title: "No pudimos subir la portada",
-        description: mensaje,
-        tone: "error",
-      });
-    } finally {
-      setSubiendoPortada(false);
+  const cambiarPortada = (
+    clave: "portadaUrl" | "portadaMovilUrl",
+    url: string,
+  ) => {
+    const anterior = config[clave];
+    if (
+      anterior &&
+      anterior !== url &&
+      /^https?:\/\//i.test(anterior) &&
+      !portadasPendientes.current.includes(anterior)
+    ) {
+      portadasPendientes.current.push(anterior);
     }
+    // Si la persona vuelve a elegir una imagen que estaba pendiente de borrar,
+    // no la eliminamos al guardar.
+    portadasPendientes.current = portadasPendientes.current.filter(
+      (item) => item !== url,
+    );
+    setConfig((actual) => ({ ...actual, [clave]: url }));
   };
 
   const alternarDestacado = (id: string) => {
@@ -487,22 +476,22 @@ export default function MiPaginaPage() {
   };
 
   /** Tema/diseño válidos para el plan actual (cae al primero permitido). */
-  const configEfectiva = useMemo<LandingConfig>(() => {
-    const tema = (temasDisponibles as readonly string[]).includes(config.tema)
-      ? config.tema
-      : temasDisponibles[0];
-    const diseno = (disenosDisponibles as readonly string[]).includes(
-      config.diseno,
-    )
-      ? config.diseno
-      : disenosDisponibles[0];
-    return {
+  /** Tema/diseño elegidos: se muestran tal cual para no pisar la selección. */
+  const configEfectiva = useMemo<LandingConfig>(
+    () => ({
       ...config,
-      tema,
       temaVariante: normalizarTemaVariante(config.temaVariante),
-      diseno,
-    };
-  }, [config, temasDisponibles, disenosDisponibles]);
+    }),
+    [config],
+  );
+  const temaSeleccionadoPermitido = (
+    temasDisponibles as readonly string[]
+  ).includes(configEfectiva.tema);
+  const disenoSeleccionadoPermitido = (
+    disenosDisponibles as readonly string[]
+  ).includes(configEfectiva.diseno);
+  const seleccionNoPermitida =
+    !temaSeleccionadoPermitido || !disenoSeleccionadoPermitido;
 
   /**
    * El primer click elige un tema; volver a tocar el tema activo rota sus
@@ -580,6 +569,15 @@ export default function MiPaginaPage() {
 
   const guardar = useCallback(
     async (publicar: boolean) => {
+      if (seleccionNoPermitida) {
+        toast({
+          title: "Elegí un tema y un diseño permitidos",
+          description:
+            "La selección actual no está incluida en tu plan. Cambiala antes de guardar; no la reemplazamos automáticamente.",
+          tone: "error",
+        });
+        return;
+      }
       if (publicar) setPublicando(true);
       else setGuardando(true);
 
@@ -617,6 +615,21 @@ export default function MiPaginaPage() {
         }
 
         setPublicada(resultado.publicada === true);
+        const porBorrar = portadasPendientes.current.splice(0);
+        const portadasActivas = new Set(
+          [configEfectiva.portadaUrl, configEfectiva.portadaMovilUrl].filter(
+            Boolean,
+          ),
+        );
+        if (porBorrar.length > 0) {
+          await Promise.all(
+            porBorrar
+              .filter((url) => !portadasActivas.has(url))
+              .map((url) =>
+                eliminarImagenLandingAnterior(url, negocio.id),
+              ),
+          );
+        }
         toast({
           title: publicar ? "¡Página publicada!" : "Cambios guardados",
           description: publicar
@@ -629,7 +642,7 @@ export default function MiPaginaPage() {
         setPublicando(false);
       }
     },
-    [configEfectiva, toast],
+    [configEfectiva, negocio.id, seleccionNoPermitida, toast],
   );
 
   const alPublicar = () => {
@@ -839,88 +852,36 @@ export default function MiPaginaPage() {
               <ListSkeleton rows={4} />
             ) : (
               <>
-                <Field
-                  label="Portada"
-                  htmlFor="landing-portada-file"
-                  hint="Subí una foto ancha de tu local o tus productos, o pegá una URL. Formato horizontal recomendado: 1200×600 px. La subida se optimiza automáticamente."
-                >
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        id="landing-portada-file"
-                        type="file"
-                        accept="image/*"
-                        onChange={subirPortada}
-                        className="sr-only"
-                      />
-                      <label
-                        htmlFor="landing-portada-file"
-                        className={cn(
-                          buttonVariants({ variant: "outline", size: "sm" }),
-                          "cursor-pointer gap-1.5",
-                          subiendoPortada && "pointer-events-none opacity-60",
-                        )}
-                      >
-                        <ImagePlus className="h-4 w-4" aria-hidden="true" />
-                        {subiendoPortada
-                          ? "Optimizando…"
-                          : "Subir desde el dispositivo"}
-                      </label>
-                      {config.portadaUrl ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => cambiar("portadaUrl", "")}
-                        >
-                          Quitar
-                        </Button>
-                      ) : null}
-                    </div>
-
-                    <Input
-                      id="landing-portada"
-                      aria-label="URL de la portada"
-                      value={
-                        config.portadaUrl.startsWith("data:image/")
-                          ? ""
-                          : config.portadaUrl
-                      }
-                      onChange={(e) => cambiar("portadaUrl", e.target.value)}
-                      placeholder={
-                        config.portadaUrl.startsWith("data:image/")
-                          ? "Imagen cargada desde el dispositivo"
-                          : "O pegá una URL: https://…"
-                      }
-                      inputMode="url"
-                      autoComplete="off"
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-ink-2">Portada</p>
+                  <p className="text-xs text-ink-3">
+                    Subí una imagen distinta para PC y otra para móvil. Si falta
+                    la móvil se usa la de PC. Podés ajustar el encuadre antes de
+                    guardar.
+                  </p>
+                  <div className="grid gap-3 lg:grid-cols-2">
+                    <PortadaEditor
+                      tipo="pc"
+                      actual={config.portadaUrl}
+                      negocioId={negocio.id}
+                      onCambiar={(url) => cambiarPortada("portadaUrl", url)}
                     />
-
-                    {config.portadaUrl.startsWith("data:image/") ? (
-                      <p className="text-xs text-ink-3">
-                        La portada está cargada desde el dispositivo. Se ve en
-                        la vista previa y se guarda al publicar.
-                      </p>
-                    ) : null}
-
-                    {errorPortada ? (
-                      <p role="alert" className="text-sm font-medium text-danger">
-                        {errorPortada}
-                      </p>
-                    ) : null}
-
-                    {config.portadaUrl ? (
-                      <div className="overflow-hidden rounded-md border border-line">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={config.portadaUrl}
-                          alt="Vista previa de la portada"
-                          className="h-28 w-full object-cover sm:h-36"
-                        />
-                      </div>
-                    ) : null}
+                    <PortadaEditor
+                      tipo="movil"
+                      actual={config.portadaMovilUrl}
+                      negocioId={negocio.id}
+                      onCambiar={(url) =>
+                        cambiarPortada("portadaMovilUrl", url)
+                      }
+                    />
                   </div>
-                </Field>
+                  {config.portadaUrl.startsWith("data:image/") ? (
+                    <p className="text-xs text-ink-3">
+                      La portada está cargada desde el dispositivo. Volvé a
+                      subirla para guardarla como URL pública.
+                    </p>
+                  ) : null}
+                </div>
 
                 <Field
                   label="Video de YouTube (opcional)"
@@ -1190,6 +1151,17 @@ export default function MiPaginaPage() {
                       );
                     })}
                   </div>
+
+                  {seleccionNoPermitida ? (
+                    <p
+                      role="alert"
+                      className="text-sm font-medium text-danger"
+                    >
+                      El tema o diseño elegido no está incluido en tu plan
+                      actual. Elegí una opción permitida antes de guardar; no
+                      reemplazamos tu selección automáticamente.
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">

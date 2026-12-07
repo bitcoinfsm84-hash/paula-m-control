@@ -48,7 +48,9 @@ export async function generateMetadata({
   );
   const imagen =
     imagenParaCompartir(
-      [landing.logoUrl, landing.portadaUrl],
+      [landing.logoUrl, landing.portadaUrl].concat(
+        landing.portadaMovilUrl ? [landing.portadaMovilUrl] : [],
+      ),
       MARCA.siteUrl,
     ) ?? urlPublica(MARCA.logoDia);
   const canonical = urlLandingComercio(landing.slug) ?? undefined;
