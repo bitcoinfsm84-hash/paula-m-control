@@ -80,6 +80,7 @@ function BotonWhatsApp({
       className={cn(
         "focus-ring inline-flex items-center gap-2 rounded-md bg-accent font-semibold text-surface transition-colors hover:bg-accent-ink",
         compacto ? "min-h-9 px-3 text-xs" : "min-h-10 px-4 text-sm",
+        "hidden sm:flex" // ocultar en móvil: el botón flotante cubre WhatsApp
       )}
     >
       <MessageCircle className={compacto ? "h-3.5 w-3.5" : "h-4 w-4"} aria-hidden="true" />
@@ -754,10 +755,6 @@ function Clasico({
           <p className="max-w-2xl text-sm leading-relaxed text-white/90 sm:text-base">
             {ctx.descripcion}
           </p>
-          <div className="flex flex-wrap gap-2">
-            <BotonWhatsApp href={ctx.whatsapp} preview={preview} />
-            <BotonCatalogo href={landing.catalogoUrl} preview={preview} claro />
-          </div>
         </div>
       </section>
     </>
@@ -788,10 +785,6 @@ function Editorial({
           <p className="max-w-prose text-base leading-relaxed text-white/90">
             {ctx.descripcion}
           </p>
-          <div className="flex flex-wrap gap-2">
-            <BotonWhatsApp href={ctx.whatsapp} preview={preview} />
-            <BotonCatalogo href={landing.catalogoUrl} preview={preview} claro />
-          </div>
         </div>
       </section>
     </>
@@ -822,15 +815,6 @@ function Minimal({
           <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-white/90">
             {ctx.descripcion}
           </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <BotonWhatsApp href={ctx.whatsapp} preview={preview} compacto />
-            <BotonCatalogo
-              href={landing.catalogoUrl}
-              preview={preview}
-              compacto
-              claro
-            />
-          </div>
         </header>
       </section>
     </>
@@ -861,15 +845,6 @@ function Vidriera({
           <p className="max-w-2xl text-sm leading-relaxed text-white/90">
             {ctx.descripcion}
           </p>
-          <div className="flex flex-wrap gap-2">
-            <BotonWhatsApp href={ctx.whatsapp} preview={preview} compacto />
-            <BotonCatalogo
-              href={landing.catalogoUrl}
-              preview={preview}
-              compacto
-              claro
-            />
-          </div>
         </div>
       </section>
     </>
@@ -902,10 +877,6 @@ function Tienda({
           <p className="max-w-2xl text-sm leading-relaxed text-white/90 sm:text-base">
             {ctx.descripcion}
           </p>
-          <div className="flex flex-wrap gap-2">
-            <BotonWhatsApp href={ctx.whatsapp} preview={preview} />
-            <BotonCatalogo href={landing.catalogoUrl} preview={preview} claro />
-          </div>
         </div>
       </section>
 
@@ -983,10 +954,6 @@ function WebServicios({
           <p className="max-w-prose text-base leading-relaxed text-white/90">
             {ctx.descripcion}
           </p>
-          <div className="flex flex-wrap gap-2">
-            <BotonWhatsApp href={ctx.whatsapp} preview={preview} />
-            <BotonCatalogo href={landing.catalogoUrl} preview={preview} claro />
-          </div>
         </div>
       </section>
 
