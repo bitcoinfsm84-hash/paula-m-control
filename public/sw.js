@@ -5,7 +5,7 @@
    - Resto (RSC/payloads): red primero con respaldo en caché.
    Los datos viven en IndexedDB; el SW sólo se ocupa del shell de la app. */
 
-const VERSION = "cc-v12";
+const VERSION = "cc-v13";
 const SHELL_CACHE = `credi-shell-${VERSION}`;
 const RUNTIME_CACHE = `credi-runtime-${VERSION}`;
 
@@ -96,16 +96,34 @@ function isStaticAsset(url) {
   );
 }
 
+/**
+ * Assets que nunca cambian (Next hashea el nombre). Para éstos no tiene
+ * sentido revalidar: ya están en caché y un `fetch` extra por cada uno, en
+ * cada navegación, multiplica requests sin aportar nada.
+ */
+function esInmutable(url) {
+  if (url.pathname.startsWith("/_next/static/")) return true;
+  return /[-.][a-f0-9]{8,}\.(?:png|jpe?g|webp|avif|gif|svg)$/i.test(url.pathname);
+}
+
+/** El catálogo es dato vivo: se pide a la red y no se guarda en caché. */
+function esCatalogo(url) {
+  return url.pathname === "/catalogo" || url.pathname.startsWith("/catalogo/");
+}
+
 async function cacheFirst(request) {
+  const url = new URL(request.url);
   const cache = await caches.open(SHELL_CACHE);
   const cached = await cache.match(request);
   if (cached) {
-    // Revalidación silenciosa en segundo plano.
-    fetch(request)
-      .then((response) => {
-        if (response && response.ok) cache.put(request, response.clone());
-      })
-      .catch(() => undefined);
+    // Revalidación silenciosa sólo para assets con nombre estable.
+    if (!esInmutable(url)) {
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) cache.put(request, response.clone());
+        })
+        .catch(() => undefined);
+    }
     return cached;
   }
   const response = await fetch(request);
@@ -162,16 +180,18 @@ self.addEventListener("fetch", (event) => {
   // Login, registro e invitaciones por link: SIEMPRE red (nunca caché). Los
   // links de invitación llevan un token: no deben quedar guardados en el
   // dispositivo ni servirse desde una copia vieja a otra cuenta.
+  // El catálogo también queda fuera de caché: es dato vivo (stock/precios) y
+  // guardarlo suma Disk IO y puede mostrar información desactualizada.
   const esRutaSinCache =
     url.pathname === "/login" ||
     url.pathname === "/registro" ||
     url.pathname === "/invitacion" ||
     url.pathname.startsWith("/invitacion/");
 
+  const usarCache = !esRutaSinCache && !esCatalogo(url);
+
   if (isNavigation) {
-    event.respondWith(
-      networkFirst(request, "/offline.html", !esRutaSinCache),
-    );
+    event.respondWith(networkFirst(request, "/offline.html", usarCache));
     return;
   }
 
@@ -181,10 +201,6 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (isRsc) {
-    event.respondWith(
-      esRutaSinCache
-        ? networkFirst(request, "/offline.html", false)
-        : networkFirst(request),
-    );
+    event.respondWith(networkFirst(request, "/offline.html", usarCache));
   }
 });

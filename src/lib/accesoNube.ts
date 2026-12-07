@@ -20,6 +20,12 @@ import {
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
 import type { RolUsuario } from "@/types/models";
+import {
+  guardarVarianteAcceso,
+  leerVarianteAcceso,
+  ordenarVariantes,
+  type VarianteAcceso,
+} from "@/lib/varianteAcceso";
 
 /**
  * Resolución del acceso multi-tenant contra Supabase.
@@ -225,34 +231,45 @@ async function leerMembresia(
     "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono)";
   const minimo = "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio)";
 
-  let resultado = await consultar(completo);
-  if (resultado.error && esColumnaInexistente(resultado.error)) {
-    resultado = await consultar(sinPlanCodigo);
+  /**
+   * Variantes de campos, de la más completa a la mínima.
+   *
+   * Se recuerda en el dispositivo la última que funcionó y se intenta primero:
+   * así, en un esquema viejo no se repiten hasta 10 consultas en cada arranque.
+   */
+  const variantes: ReadonlyArray<{ id: VarianteAcceso; campos: string }> = [
+    { id: "completo", campos: completo },
+    { id: "sin_plan_codigo", campos: sinPlanCodigo },
+    { id: "sin_plan_pro", campos: sinPlanPro },
+    { id: "sin_confirmacion", campos: sinConfirmacion },
+    { id: "sin_moneda", campos: sinMoneda },
+    { id: "sin_modo", campos: sinModo },
+    { id: "sin_tema", campos: sinTema },
+    {
+      id: "sin_logo_fase5",
+      campos:
+        "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url)",
+    },
+    { id: "sin_logo", campos: sinLogo },
+    { id: "minimo", campos: minimo },
+  ];
+
+  const recordada = leerVarianteAcceso();
+  let resultado: Awaited<ReturnType<typeof consultar>> | undefined;
+
+  for (const variante of ordenarVariantes(variantes, recordada)) {
+    resultado = await consultar(variante.campos);
+
+    if (!resultado.error) {
+      if (variante.id !== recordada) guardarVarianteAcceso(variante.id);
+      break;
+    }
+
+    // Un error que no sea "columna inexistente" no se arregla cambiando campos.
+    if (!esColumnaInexistente(resultado.error)) break;
   }
-  if (resultado.error && esColumnaInexistente(resultado.error)) {
-    resultado = await consultar(sinPlanPro);
-  }
-  if (resultado.error && esColumnaInexistente(resultado.error)) {
-    resultado = await consultar(sinConfirmacion);
-  }
-  if (resultado.error && esColumnaInexistente(resultado.error)) {
-    resultado = await consultar(sinMoneda);
-  }
-  if (resultado.error && esColumnaInexistente(resultado.error)) {
-    resultado = await consultar(sinModo);
-  }
-  if (resultado.error && esColumnaInexistente(resultado.error)) {
-    resultado = await consultar(sinTema);
-  }
-  if (resultado.error && esColumnaInexistente(resultado.error)) {
-    resultado = await consultar("id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url)");
-  }
-  if (resultado.error && esColumnaInexistente(resultado.error)) {
-    resultado = await consultar(sinLogo);
-  }
-  if (resultado.error && esColumnaInexistente(resultado.error)) {
-    resultado = await consultar(minimo);
-  }
+
+  if (!resultado) return undefined;
 
   const { data, error } = resultado;
 
@@ -294,13 +311,17 @@ export async function asegurarNegocioPropio(
 
     if (existente) {
       const negocio = existente as NegocioPropio;
-      // Si el trigger no creó la membresía (dataset viejo), la creamos.
-      await cliente.from("miembros_negocio").insert({
-        negocio_id: negocio.id,
-        usuario_id: usuarioId,
-        rol: "admin",
-        activo: true,
-      });
+      // Idempotente: si el trigger ya creó la membresía, no duplica ni
+      // devuelve 409 (hay unique negocio_id + usuario_id).
+      await cliente.from("miembros_negocio").upsert(
+        {
+          negocio_id: negocio.id,
+          usuario_id: usuarioId,
+          rol: "admin",
+          activo: true,
+        },
+        { onConflict: "negocio_id,usuario_id", ignoreDuplicates: true },
+      );
       return negocio;
     }
 

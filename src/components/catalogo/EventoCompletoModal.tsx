@@ -57,15 +57,13 @@ export function EventoCompletoModal({
     ? formatearContadorCompleto(evento.fecha_fin)
     : { dias: 0, horas: 0, minutos: 0, segundos: 0, texto: "", vencido: false };
 
+  // El aviso de "copiado" se oculta solo. Antes había un intervalo de 1 s que
+  // re-renderizaba el modal permanentemente sin necesidad.
   useEffect(() => {
-    if (!open || !evento?.fecha_fin) return;
-    
-    const timer = window.setInterval(() => {
-      setCopiado(null);
-    }, 1000);
-    
-    return () => window.clearInterval(timer);
-  }, [open, evento?.fecha_fin]);
+    if (!copiado) return;
+    const timer = window.setTimeout(() => setCopiado(null), 2200);
+    return () => window.clearTimeout(timer);
+  }, [copiado]);
 
   const [, setTick] = useState(0);
   useEffect(() => {

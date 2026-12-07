@@ -16,45 +16,79 @@ export function PwaRegistration() {
     if (process.env.NODE_ENV !== "production") return;
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
 
+    /** Un chequeo de versión por hora como máximo, no un timer por pestaña. */
+    const REFRESCO_MS = 60 * 60 * 1000;
+
     let refreshing = false;
+    let desmontado = false;
+    let registro: ServiceWorkerRegistration | undefined;
+    let instalando: ServiceWorker | null = null;
+    let ultimoChequeo = 0;
+
     const onControllerChange = () => {
       if (refreshing) return;
       refreshing = true;
       window.location.reload();
     };
-    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
 
-    let interval: ReturnType<typeof setInterval> | undefined;
+    const onStateChange = () => {
+      if (
+        instalando?.state === "installed" &&
+        navigator.serviceWorker.controller
+      ) {
+        setWaiting(instalando);
+      }
+    };
+
+    const onUpdateFound = () => {
+      instalando = registro?.installing ?? null;
+      if (instalando) {
+        instalando.addEventListener("statechange", onStateChange);
+      }
+    };
+
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || !registro) return;
+      const ahora = Date.now();
+      if (ahora - ultimoChequeo < REFRESCO_MS) return;
+      ultimoChequeo = ahora;
+      void registro.update().catch(() => undefined);
+    };
+
+    navigator.serviceWorker.addEventListener(
+      "controllerchange",
+      onControllerChange,
+    );
+    document.addEventListener("visibilitychange", onVisible);
 
     navigator.serviceWorker
       .register("/sw.js", { scope: "/" })
       .then((registration) => {
+        if (desmontado) return;
+
+        registro = registration;
+        ultimoChequeo = Date.now();
         void registrarBackgroundSync();
+
         if (registration.waiting && navigator.serviceWorker.controller) {
           setWaiting(registration.waiting);
         }
 
-        registration.addEventListener("updatefound", () => {
-          const installing = registration.installing;
-          if (!installing) return;
-          installing.addEventListener("statechange", () => {
-            if (installing.state === "installed" && navigator.serviceWorker.controller) {
-              setWaiting(installing);
-            }
-          });
-        });
-
-        interval = setInterval(() => {
-          registration.update().catch(() => undefined);
-        }, 60 * 60 * 1000);
+        registration.addEventListener("updatefound", onUpdateFound);
       })
       .catch((error) => {
         console.warn("No se pudo registrar el service worker:", error);
       });
 
     return () => {
-      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
-      if (interval) clearInterval(interval);
+      desmontado = true;
+      navigator.serviceWorker.removeEventListener(
+        "controllerchange",
+        onControllerChange,
+      );
+      document.removeEventListener("visibilitychange", onVisible);
+      registro?.removeEventListener("updatefound", onUpdateFound);
+      instalando?.removeEventListener("statechange", onStateChange);
     };
   }, []);
 
