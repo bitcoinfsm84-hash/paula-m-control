@@ -24,6 +24,7 @@ import { useToast } from "@/components/ui/toast";
 import { sincronizarAhora } from "@/db/syncEngine";
 import { rutaSegura } from "@/lib/authRoutes";
 import { cerrarSesionCompleta } from "@/lib/sesionSalida";
+import { redirigirUnaVez } from "@/lib/ingreso";
 import {
   getSupabaseClient,
   getSupabaseSessionConTiempo,
@@ -194,7 +195,7 @@ export default function LoginPage() {
       (typeof window !== "undefined" &&
         new URLSearchParams(window.location.search).get("salida") === "1");
     if (!emailSesion || esSalida) return;
-    window.location.replace(destino);
+    redirigirUnaVez(destino);
   }, [emailSesion, destino, salidaForzada]);
 
   const iniciarConGoogle = useCallback(async () => {
@@ -427,7 +428,7 @@ export default function LoginPage() {
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
-                    onClick={() => window.location.replace(destino)}
+                    onClick={() => redirigirUnaVez(destino)}
                     className="gap-2"
                   >
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />

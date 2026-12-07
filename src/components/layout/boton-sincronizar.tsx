@@ -4,7 +4,7 @@ import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 
 import { useToast } from "@/components/ui/toast";
-import { sincronizarAhora } from "@/db/syncEngine";
+import { sincronizarUnaVez } from "@/lib/backgroundSync";
 import {
   reiniciarEstadoVisualSync,
   useSyncAutomatico,
@@ -32,7 +32,7 @@ export function BotonSincronizar({ className }: { className?: string }) {
     reiniciarEstadoVisualSync();
     setSincronizando(true);
     try {
-      const resultado = await sincronizarAhora();
+      const resultado = await sincronizarUnaVez({ force: true });
       if (resultado.failedCount > 0 || !resultado.pullOk) {
         toast({
           title: "Error al sincronizar",

@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { db } from "@/db/dexie";
-import { sincronizarAhora } from "@/db/syncEngine";
+import { sincronizarUnaVez } from "@/lib/backgroundSync";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { useLoadingTracker } from "@/components/layout/GlobalLoading";
 
@@ -73,7 +73,7 @@ export function CargaInicialDatos() {
       }, 12_000);
 
       try {
-        await sincronizarAhora();
+        await sincronizarUnaVez();
       } catch {
         // Sin red o error: la cola y el estado offline siguen funcionando.
       } finally {

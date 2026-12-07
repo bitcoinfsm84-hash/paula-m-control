@@ -1,3 +1,8 @@
+import {
+  sincronizarAhora,
+  type ResultadoSincronizacionCompleta,
+} from "@/db/syncEngine";
+
 /**
  * Background Sync de la PWA.
  *
@@ -47,4 +52,48 @@ export function escucharBackgroundSync(handler: () => void): () => void {
 
   navigator.serviceWorker.addEventListener("message", alRecibir);
   return () => navigator.serviceWorker.removeEventListener("message", alRecibir);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Coordinación de sincronizaciones completas                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Varios componentes (SessionGuard, AccesoProvider, CargaInicialDatos,
+ * SyncBadge) piden un sync al abrir la app. El motor deduplica el push, pero
+ * no el pull: esta capa comparte la promesa en curso y aplica un cooldown corto
+ * para no encadenar ráfagas de requests.
+ *
+ * Un botón manual pasa `force: true` para no quedar bloqueado por el cooldown.
+ */
+const COOLDOWN_MS = 4_000;
+
+let syncEnCurso: Promise<ResultadoSincronizacionCompleta> | null = null;
+let ultimaFinalizacion = 0;
+
+export interface OpcionesSincronizarUnaVez {
+  force?: boolean;
+}
+
+export function sincronizarUnaVez(
+  opciones: OpcionesSincronizarUnaVez = {},
+): Promise<ResultadoSincronizacionCompleta> {
+  const ahora = Date.now();
+
+  if (!opciones.force && ahora - ultimaFinalizacion < COOLDOWN_MS) {
+    return Promise.resolve({
+      successCount: 0,
+      failedCount: 0,
+      pullOk: true,
+    });
+  }
+
+  if (syncEnCurso) return syncEnCurso;
+
+  syncEnCurso = sincronizarAhora().finally(() => {
+    syncEnCurso = null;
+    ultimaFinalizacion = Date.now();
+  });
+
+  return syncEnCurso;
 }

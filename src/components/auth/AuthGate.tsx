@@ -6,7 +6,7 @@ import { ShieldCheck } from "lucide-react";
 
 import { LogoGadu } from "@/components/layout/logo-gadu";
 import { rutaDeIngreso } from "@/lib/authRoutes";
-import { redirigirUnaVez } from "@/lib/redireccion";
+import { redirigirUnaVez } from "@/lib/ingreso";
 import {
   getSupabaseClient,
   getSupabaseUserConTiempo,

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { sincronizarAhora } from "@/db/syncEngine";
+import { sincronizarUnaVez } from "@/lib/backgroundSync";
 import {
   esAdmin,
   esEmpleado,
@@ -272,7 +272,7 @@ export function AccesoProvider({
         // acceso estuviera listo (y entonces trató al equipo como "legado").
         if (!syncDisparado.current && resultado.acceso) {
           syncDisparado.current = true;
-          void sincronizarAhora().catch(() => undefined);
+          void sincronizarUnaVez({ force: true }).catch(() => undefined);
         }
       } catch (fallo) {
         if (cancelado) return;

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { sincronizarUnaVez } from "@/lib/syncCoordinar";
+import { sincronizarUnaVez } from "@/lib/backgroundSync";
 import {
   ACTIVE_USER_STORAGE_KEY,
   clearActiveUser,
@@ -16,9 +16,8 @@ import {
   setActiveUserId,
 } from "@/lib/session";
 import { migrarDatosInvitadoAUsuario } from "@/lib/migracionLocal";
-import { finalizarSalida } from "@/lib/ingreso";
+import { finalizarSalida, recargarUnaVez, redirigirUnaVez } from "@/lib/ingreso";
 import { limpiarSesionBoveda } from "@/lib/bovedaSesion";
-import { recargarUnaVez, redirigirUnaVez } from "@/lib/redireccion";
 import {
   getSupabaseClient,
   getSupabaseSessionConTiempo,

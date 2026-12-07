@@ -4,8 +4,10 @@ import * as React from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { WifiOff } from "lucide-react";
 import { db } from "@/db/dexie";
-import { sincronizarAhora } from "@/db/syncEngine";
-import { escucharBackgroundSync } from "@/lib/backgroundSync";
+import {
+  escucharBackgroundSync,
+  sincronizarUnaVez,
+} from "@/lib/backgroundSync";
 import { useSyncAutomatico } from "@/hooks/useSyncAutomatico";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -46,19 +48,17 @@ export function SyncBadge({ className }: SyncBadgeProps) {
     const goOnline = () => {
       setOnline(true);
       // Al recuperar la red, empujamos la cola y bajamos cambios de la nube.
-      void sincronizarAhora().catch(() => undefined);
+      void sincronizarUnaVez().catch(() => undefined);
     };
     const goOffline = () => setOnline(false);
 
     window.addEventListener("online", goOnline);
     window.addEventListener("offline", goOffline);
 
-    // Al abrir la app con red, intentamos subir pendientes y bajar lo que haya
-    // cambiado en otro dispositivo.
-    if (navigator.onLine) void sincronizarAhora().catch(() => undefined);
-
+    // Al abrir la app con red, el sync inicial lo coordina AccesoProvider
+    // cuando ya resolvió el negocio; acá sólo reaccionamos a reconexiones.
     const dejarDeEscuchar = escucharBackgroundSync(() => {
-      void sincronizarAhora().catch(() => undefined);
+      void sincronizarUnaVez().catch(() => undefined);
     });
 
     return () => {

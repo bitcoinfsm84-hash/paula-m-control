@@ -70,3 +70,46 @@ export function finalizarSalida(): void {
   // PWA sirviendo la app con la sesión vieja.
   window.location.href = "/login?salida=1";
 }
+
+/* -------------------------------------------------------------------------- */
+/* Navegación de una sola vez                                                 */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * Varias capas (AuthGate, SessionGuard, login) pueden querer redirigir o
+ * recargar durante el arranque. Sin este candado, cada una dispara su propio
+ * `location.replace` y se producen navegaciones en cadena. El flag vive en el
+ * documento actual; una navegación real lo reinicia.
+ */
+
+let redirigiendo = false;
+
+/** Redirige sólo la primera vez en este documento. Devuelve si navegó. */
+export function redirigirUnaVez(destino: string): boolean {
+  if (typeof window === "undefined" || redirigiendo) return false;
+  redirigiendo = true;
+  try {
+    window.location.replace(destino);
+  } catch {
+    try {
+      window.location.href = destino;
+    } catch {
+      /* sin API de navegación */
+    }
+  }
+  return true;
+}
+
+let recargando = false;
+
+/** Recarga sólo la primera vez en este documento. Devuelve si lo intentó. */
+export function recargarUnaVez(): boolean {
+  if (typeof window === "undefined" || recargando) return false;
+  recargando = true;
+  try {
+    window.location.reload();
+  } catch {
+    return false;
+  }
+  return true;
+}
