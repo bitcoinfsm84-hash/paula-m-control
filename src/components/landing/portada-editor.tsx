@@ -12,6 +12,7 @@ import { Crop, ImagePlus, LoaderCircle, RotateCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { subirImagenLanding } from "@/lib/imagenLanding";
+import { limitesPortada } from "@/lib/portadaRecorte";
 
 type TipoPortada = "pc" | "movil";
 
@@ -95,15 +96,7 @@ function limitesOffset(
   zoom: number,
   rotacion: number,
 ) {
-  const grados = ((rotacion % 360) + 360) % 360;
-  const rotada = grados === 90 || grados === 270;
-  const anchoBase = rotada ? imagen.naturalHeight : imagen.naturalWidth;
-  const altoBase = rotada ? imagen.naturalWidth : imagen.naturalHeight;
-  const escala = Math.max(ancho / anchoBase, alto / altoBase) * zoom;
-  return {
-    x: Math.max(0, (anchoBase * escala - ancho) / (2 * ancho)),
-    y: Math.max(0, (altoBase * escala - alto) / (2 * alto)),
-  };
+  return limitesPortada(imagen, ancho, alto, zoom, rotacion);
 }
 
 function cargarImagen(url: string, crossOrigin: boolean): Promise<HTMLImageElement> {
@@ -136,7 +129,11 @@ export function PortadaEditor({
   const [cargando, setCargando] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const arrastre = useRef<{ x: number; y: number } | null>(null);
+  const arrastre = useRef<{
+    x: number;
+    y: number;
+    pointerId: number;
+  } | null>(null);
 
   useEffect(() => {
     setUrlTexto(actual.startsWith("data:image/") ? "" : actual);
@@ -247,12 +244,32 @@ export function PortadaEditor({
     setSubiendo(false);
   };
 
+  const iniciarArrastre = (evento: ReactPointerEvent<HTMLCanvasElement>) => {
+    // En mouse sólo arrastramos con el botón principal.
+    if (evento.pointerType === "mouse" && evento.button !== 0) return;
+    evento.preventDefault();
+    evento.stopPropagation();
+    evento.currentTarget.setPointerCapture(evento.pointerId);
+    arrastre.current = {
+      x: evento.clientX,
+      y: evento.clientY,
+      pointerId: evento.pointerId,
+    };
+  };
+
   const mover = (evento: ReactPointerEvent<HTMLCanvasElement>) => {
     if (!arrastre.current || !canvasRef.current) return;
+    if (arrastre.current.pointerId !== evento.pointerId) return;
+    evento.preventDefault();
+
     const rect = canvasRef.current.getBoundingClientRect();
     const dx = (evento.clientX - arrastre.current.x) / rect.width;
     const dy = (evento.clientY - arrastre.current.y) / rect.height;
-    arrastre.current = { x: evento.clientX, y: evento.clientY };
+    arrastre.current = {
+      x: evento.clientX,
+      y: evento.clientY,
+      pointerId: evento.pointerId,
+    };
     const limit = limitesOffset(
       editor!.elemento,
       canvasRef.current.width,
@@ -262,6 +279,13 @@ export function PortadaEditor({
     );
     setOffsetX((valor) => Math.max(-limit.x, Math.min(limit.x, valor + dx)));
     setOffsetY((valor) => Math.max(-limit.y, Math.min(limit.y, valor + dy)));
+  };
+
+  const terminarArrastre = (evento: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (evento.currentTarget.hasPointerCapture(evento.pointerId)) {
+      evento.currentTarget.releasePointerCapture(evento.pointerId);
+    }
+    arrastre.current = null;
   };
 
   const confirmar = async () => {
@@ -466,23 +490,21 @@ export function PortadaEditor({
 
             <div
               className="mt-4 overflow-hidden rounded-lg border border-line bg-surface-2"
-              style={{ aspectRatio: String(proporcion) }}
+              style={{ aspectRatio: String(proporcion), touchAction: "none" }}
             >
               <canvas
                 ref={canvasRef}
                 width={800}
                 height={Math.round(800 / proporcion)}
-                onPointerDown={(evento) => {
-                  evento.currentTarget.setPointerCapture(evento.pointerId);
-                  arrastre.current = { x: evento.clientX, y: evento.clientY };
-                }}
+                onPointerDown={iniciarArrastre}
                 onPointerMove={mover}
-                onPointerUp={() => {
+                onPointerUp={terminarArrastre}
+                onPointerCancel={terminarArrastre}
+                onLostPointerCapture={() => {
                   arrastre.current = null;
                 }}
-                onPointerCancel={() => {
-                  arrastre.current = null;
-                }}
+                onContextMenu={(evento) => evento.preventDefault()}
+                style={{ touchAction: "none", userSelect: "none" }}
                 className="h-full w-full cursor-grab touch-none active:cursor-grabbing"
                 aria-label="Área de recorte de portada"
               />
