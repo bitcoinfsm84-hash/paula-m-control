@@ -12,8 +12,8 @@ const leer = (ruta: string) =>
 test("el pie de la landing conserva GADU y suma 'Creá el tuyo'", () => {
   const landing = leer("src/components/landing/landing-publica-view.tsx");
 
-  assert.match(landing, /Hecho con GADU Control/);
-  assert.match(landing, /creado por @jacinto\.cards/);
+  assert.match(landing, /GADU Control, todos los derechos reservados\./);
+  assert.match(landing, /creado por Jacinto Cards/);
   assert.match(landing, /Creá el tuyo/);
   assert.match(landing, /href="\/inicio"/);
   assert.match(landing, /instagram\.com\/jacinto\.cards/);

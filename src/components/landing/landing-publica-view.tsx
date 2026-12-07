@@ -22,6 +22,7 @@ import {
   resumenHorarios,
   urlFacebook,
   urlInstagram,
+  urlTikTok,
   urlMapaEmbedLanding,
   urlMapaLanding,
   type LandingPublica,
@@ -48,6 +49,7 @@ interface ContextoLanding {
   whatsapp: string | null;
   instagram: string | null;
   facebook: string | null;
+  tiktok: string | null;
   portada: string;
   descripcion: string;
 }
@@ -212,7 +214,7 @@ function InfoNegocio({
       label: "Redes",
       valor: null,
       extra:
-        ctx.instagram || ctx.facebook ? (
+        ctx.instagram || ctx.facebook || ctx.tiktok ? (
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {ctx.instagram ? (
               <a
@@ -222,6 +224,16 @@ function InfoNegocio({
                 className="font-semibold text-accent underline-offset-4 hover:underline"
               >
                 Instagram
+              </a>
+            ) : null}
+            {ctx.tiktok ? (
+              <a
+                href={preview ? undefined : ctx.tiktok}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-accent underline-offset-4 hover:underline"
+              >
+                TikTok
               </a>
             ) : null}
             {ctx.facebook ? (
@@ -354,14 +366,7 @@ function ProductoDestacado({
   const vidriera = variante === "vidriera";
 
   return (
-    <article
-      className={cn(
-        "overflow-hidden",
-        editorial || vidriera
-          ? "bg-transparent"
-          : "rounded-lg border border-line bg-surface",
-      )}
-    >
+    <article className="overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
       <div
         className={cn(
           "relative w-full overflow-hidden bg-surface-2",
@@ -374,7 +379,7 @@ function ProductoDestacado({
             src={producto.imagen_url}
             alt={producto.nombre}
             loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-500 hover:scale-[1.03]"
+            className="h-full w-full object-cover object-top transition-transform duration-500 hover:scale-[1.03]"
           />
         ) : (
           <div className="grid h-full w-full place-items-center text-2xl font-display text-ink-3">
@@ -387,7 +392,7 @@ function ProductoDestacado({
           </Badge>
         ) : null}
       </div>
-      <div className={cn("space-y-1.5", editorial || vidriera ? "pt-3" : "p-3")}>
+      <div className="space-y-1.5 p-3">
         <div className="flex items-start justify-between gap-2">
           <h3 className="min-w-0 text-sm font-semibold text-ink">
             {producto.nombre}
@@ -440,7 +445,7 @@ function SinDestacados({
       </p>
       <p className="mx-auto mt-1 max-w-md text-sm text-ink-2">
         {preview
-          ? "Desde Mi Página Web podés elegir hasta 12 productos para mostrarlos acá."
+          ? "Desde Mi Página Web podés elegir hasta 6 productos para mostrarlos acá."
           : whatsapp
             ? "Consultanos por WhatsApp o entrá al catálogo para ver todo lo disponible."
             : "Entrá al catálogo para ver todo lo disponible."}
@@ -1177,37 +1182,37 @@ function FooterLanding({
   preview: boolean;
 }) {
   return (
-    <footer className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-4 text-xs text-ink-3 sm:px-6">
+    <footer
+      aria-label={`Pie de página de ${landing.nombreNegocio}`}
+      className="relative z-10 flex flex-col items-center gap-2 border-t border-line px-5 py-4 text-center text-xs text-ink-3 sm:flex-row sm:justify-between sm:px-6 sm:text-left"
+    >
       <span className="min-w-0 break-words">
-        © {new Date().getFullYear()} {landing.nombreNegocio}
+        GADU Control, todos los derechos reservados.
       </span>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <Link
-          href="/inicio"
-          className="focus-ring font-semibold text-accent underline-offset-4 hover:underline"
-        >
-          {preview ? "Vista previa · GADU Control" : "Hecho con GADU Control"}
-        </Link>
-        <span aria-hidden="true" className="text-ink-3/70">
-          ·
-        </span>
+      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 sm:justify-end">
         <a
           href="https://www.instagram.com/jacinto.cards"
           target="_blank"
           rel="noopener noreferrer"
           className="focus-ring text-[11px] text-ink-3 underline-offset-4 transition-colors hover:text-ink hover:underline"
         >
-          creado por @jacinto.cards
+          creado por Jacinto Cards
         </a>
         <span aria-hidden="true" className="text-ink-3/70">
           ·
         </span>
         <Link
           href="/inicio"
-          className="focus-ring text-[11px] font-medium text-ink-3 underline-offset-4 transition-colors hover:text-accent hover:underline"
+          className="focus-ring inline-flex min-h-8 items-center gap-1 rounded-full border border-line bg-surface px-3 text-[11px] font-semibold text-ink-2 transition-colors hover:border-line-strong hover:text-accent"
         >
           Creá el tuyo
+          <ArrowRight className="h-3 w-3" aria-hidden="true" />
         </Link>
+        {preview ? (
+          <span className="rounded-full border border-line bg-surface-2/60 px-2 py-0.5 text-[10px] font-semibold text-ink-3">
+            Vista previa
+          </span>
+        ) : null}
       </div>
     </footer>
   );
@@ -1236,6 +1241,7 @@ export function LandingPublicaView({
   );
   const instagram = urlInstagram(landing.instagram || landing.instagramUrl);
   const facebook = urlFacebook(landing.facebook);
+  const tiktok = urlTikTok(landing.tiktok);
   const descripcion = descripcionLanding(
     landing.nombreNegocio,
     landing.descripcion,
@@ -1248,6 +1254,7 @@ export function LandingPublicaView({
     whatsapp,
     instagram,
     facebook,
+    tiktok,
     portada: landing.portadaUrl,
     descripcion,
   };
@@ -1309,7 +1316,7 @@ export function LandingPublicaView({
 
       <LandingNav landing={landing} />
       <div className="relative z-10 h-1 w-full bg-accent" />
-      <main className="relative z-10 mx-auto w-full max-w-content space-y-4 px-3 py-4 sm:space-y-5 sm:px-5 sm:py-6">
+      <main className="relative z-10 mx-auto w-full max-w-content space-y-5 px-3 py-4 sm:space-y-6 sm:px-5 sm:py-6">
         <section
           id="inicio"
           className="landing-glass landing-glass--paper scroll-mt-20 overflow-hidden rounded-2xl"

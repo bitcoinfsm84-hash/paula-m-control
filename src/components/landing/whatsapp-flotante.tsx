@@ -80,50 +80,49 @@ export function WhatsappFlotante({
   };
 
   const claseBase =
-    "focus-ring inline-flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border border-line bg-surface px-4 py-3 text-sm font-semibold text-ink shadow-paper transition-transform hover:-translate-y-0.5";
+    "focus-ring grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-ink shadow-paper transition-transform hover:-translate-y-0.5 sm:h-12 sm:w-12";
 
   if (!href) {
     return (
-      <div className="fixed bottom-4 right-4 z-50 max-w-[calc(100vw-2rem)]">
+      <div className="fixed bottom-4 right-4 z-50 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2">
+        {error ? (
+          <p
+            role="alert"
+            className="max-w-56 rounded-md border border-line bg-surface px-2 py-1 text-[11px] text-ink-2 shadow-paper"
+          >
+            {error}
+          </p>
+        ) : null}
         <button
           type="button"
           onClick={() => void copiar()}
           className={claseBase}
           title="El comercio todavía no configuró un número de WhatsApp"
+          aria-label={
+            copiado ? "Consulta copiada" : "Copiar consulta para WhatsApp"
+          }
         >
           {copiado ? (
-            <Check className="h-4 w-4 text-success" aria-hidden="true" />
+            <Check className="h-5 w-5 text-success" aria-hidden="true" />
           ) : (
             <Copy className="h-4 w-4 text-accent" aria-hidden="true" />
           )}
-          <span className="truncate">Copiar consulta</span>
         </button>
-        {error ? (
-          <p
-            role="alert"
-            className="mt-1 rounded-md border border-line bg-surface px-2 py-1 text-[11px] text-ink-2"
-          >
-            {error}
-          </p>
-        ) : null}
       </div>
     );
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 max-w-[calc(100vw-2rem)]">
+    <div className="fixed bottom-4 right-4 z-50">
       <a
         href={href}
         target="_blank"
         rel="noopener noreferrer"
         aria-label={`Escribir por WhatsApp a ${nombreNegocio}`}
+        title={`Escribir por WhatsApp a ${nombreNegocio}`}
         className={claseBase}
       >
-        <MessageCircle className="h-4 w-4 text-accent" aria-hidden="true" />
-        <span className="hidden truncate sm:inline">Escribinos</span>
-        <span className="sm:hidden" aria-hidden="true">
-          WhatsApp
-        </span>
+        <MessageCircle className="h-5 w-5 text-accent" aria-hidden="true" />
       </a>
     </div>
   );

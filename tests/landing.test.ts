@@ -23,6 +23,7 @@ import {
   resumenHorarios,
   urlFacebook,
   urlInstagram,
+  urlTikTok,
   urlMapaEmbedLanding,
   urlMapaLanding,
   urlSegura,
@@ -158,15 +159,33 @@ test("las preguntas frecuentes se recortan, deduplican y limitan", () => {
   assert.equal(faqs[1]?.pregunta, "Pregunta 0");
 });
 
-test("convierte usuarios de Instagram y Facebook en URLs", () => {
+test("convierte usuarios de Instagram y Facebook en URLs limpias", () => {
   assert.equal(urlInstagram("@mi.comercio"), "https://www.instagram.com/mi.comercio");
   assert.equal(
     urlInstagram("https://instagram.com/mi.comercio"),
     "https://instagram.com/mi.comercio",
   );
   assert.equal(urlFacebook("mi.comercio"), "https://www.facebook.com/mi.comercio");
-  assert.equal(urlFacebook("https://facebook.com/mi.comercio"), "https://facebook.com/mi.comercio");
+  assert.equal(
+    urlFacebook("https://facebook.com/mi.comercio"),
+    "https://www.facebook.com/mi.comercio",
+  );
+  assert.equal(
+    urlFacebook("https://www.facebook.com/mi.comercio?ref=qr"),
+    "https://www.facebook.com/mi.comercio?ref=qr",
+  );
+  assert.equal(urlFacebook("https://example.com/mi.comercio"), "");
   assert.equal(urlInstagram(""), "");
+});
+
+test("normaliza TikTok y descarta hosts ajenos", () => {
+  assert.equal(urlTikTok("@mi.comercio"), "https://www.tiktok.com/@mi.comercio");
+  assert.equal(
+    urlTikTok("https://www.tiktok.com/@mi.comercio"),
+    "https://www.tiktok.com/@mi.comercio",
+  );
+  assert.equal(urlTikTok("https://example.com/@mi.comercio"), "");
+  assert.equal(urlTikTok(""), "");
 });
 
 test("normaliza destacados: UUIDs únicos y máximo 6", () => {
@@ -265,6 +284,7 @@ test("normalizarLandingConfig sanea texto, URLs y destacados", () => {
     mapaUrl: "https://maps.test/x",
     whatsapp: "351 555-4444",
     instagram: "@gadu",
+    tiktok: "@gadu",
     destacados: [UUID_A, "x"],
   });
 
@@ -272,6 +292,7 @@ test("normalizarLandingConfig sanea texto, URLs y destacados", () => {
   assert.equal(config.horarios, "Lun a Vie");
   assert.equal(config.portadaUrl, "");
   assert.equal(config.mapaUrl, "https://maps.test/x");
+  assert.equal(config.tiktok, "@gadu");
   assert.deepEqual(config.destacados, [UUID_A]);
   assert.equal(config.logoUrl, "");
 });

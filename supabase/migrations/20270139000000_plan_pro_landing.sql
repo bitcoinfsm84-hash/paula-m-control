@@ -42,6 +42,9 @@ alter table public.negocios
     add column if not exists landing_facebook text;
 
 alter table public.negocios
+    add column if not exists landing_tiktok text;
+
+alter table public.negocios
     add column if not exists landing_portada_url text;
 
 alter table public.negocios

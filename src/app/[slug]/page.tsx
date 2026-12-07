@@ -5,10 +5,10 @@ import { cache } from "react";
 import { LogoGadu } from "@/components/layout/logo-gadu";
 import { LandingPublicaView } from "@/components/landing/landing-publica-view";
 import { buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { descripcionLanding, urlInstagram } from "@/lib/landing";
+import { imagenParaCompartir } from "@/components/catalogo/helpers";
+import { descripcionLanding } from "@/lib/landing";
 import { consultarLandingPublica } from "@/lib/landingNube";
-import { MARCA, urlLandingComercio } from "@/lib/marca";
+import { MARCA, urlLandingComercio, urlPublica } from "@/lib/marca";
 import { cn } from "@/lib/utils";
 
 /**
@@ -47,9 +47,10 @@ export async function generateMetadata({
     landing.descripcion,
   );
   const imagen =
-    [landing.portadaUrl, landing.logoUrl].find(
-      (url) => /^https?:\/\//i.test(String(url ?? "")),
-    ) || undefined;
+    imagenParaCompartir(
+      [landing.logoUrl, landing.portadaUrl],
+      MARCA.siteUrl,
+    ) ?? urlPublica(MARCA.logoDia);
   const canonical = urlLandingComercio(landing.slug) ?? undefined;
 
   return {
@@ -62,13 +63,13 @@ export async function generateMetadata({
       type: "website",
       siteName: landing.nombreNegocio,
       locale: "es_AR",
-      images: imagen ? [{ url: imagen, alt: landing.nombreNegocio }] : undefined,
+      images: [{ url: imagen, alt: landing.nombreNegocio }],
     },
     twitter: {
-      card: imagen ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title: landing.nombreNegocio,
       description: descripcion,
-      images: imagen ? [imagen] : undefined,
+      images: [imagen],
     },
   };
 }
@@ -118,7 +119,6 @@ export default async function LandingPage({ params }: LandingPageProps) {
   }
 
   const landing = estado.landing;
-  const instagram = urlInstagram(landing.instagram || landing.instagramUrl);
 
   return (
     <div className="py-4 sm:py-6">
@@ -127,30 +127,6 @@ export default async function LandingPage({ params }: LandingPageProps) {
         modo={landing.modo}
         className="shadow-paper"
       />
-
-      <Card tone="flat" className="mt-4">
-        <div className="flex flex-col items-center gap-2 px-4 py-3 text-center text-xs text-ink-3 sm:flex-row sm:justify-between sm:text-left">
-          <span>
-            {landing.nombreNegocio} · página publicada con{" "}
-            <Link
-              href="/inicio"
-              className="font-semibold text-accent underline-offset-4 hover:underline"
-            >
-              {MARCA.nombre}
-            </Link>
-          </span>
-          {instagram ? (
-            <a
-              href={instagram}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-accent underline-offset-4 hover:underline"
-            >
-              Instagram
-            </a>
-          ) : null}
-        </div>
-      </Card>
     </div>
   );
 }

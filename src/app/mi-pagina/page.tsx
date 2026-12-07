@@ -1409,7 +1409,7 @@ export default function MiPaginaPage() {
                   />
                 </Field>
 
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   <Field label="Instagram" htmlFor="landing-instagram">
                     <Input
                       id="landing-instagram"
@@ -1418,12 +1418,28 @@ export default function MiPaginaPage() {
                       placeholder="@mi.comercio"
                     />
                   </Field>
-                  <Field label="Facebook" htmlFor="landing-facebook">
+                  <Field
+                    label="Facebook"
+                    htmlFor="landing-facebook"
+                    hint="Pegá el enlace completo o tu usuario; se normaliza a facebook.com."
+                  >
                     <Input
                       id="landing-facebook"
                       value={config.facebook}
                       onChange={(e) => cambiar("facebook", e.target.value)}
-                      placeholder="mi.comercio"
+                      placeholder="mi.comercio o https://www.facebook.com/..."
+                    />
+                  </Field>
+                  <Field
+                    label="TikTok"
+                    htmlFor="landing-tiktok"
+                    hint="Podés pegar @usuario o el enlace completo."
+                  >
+                    <Input
+                      id="landing-tiktok"
+                      value={config.tiktok}
+                      onChange={(e) => cambiar("tiktok", e.target.value)}
+                      placeholder="@mi.comercio"
                     />
                   </Field>
                 </div>

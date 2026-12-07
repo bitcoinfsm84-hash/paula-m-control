@@ -62,6 +62,8 @@ export interface LandingConfig {
   instagram: string;
   /** Facebook (usuario o URL). */
   facebook: string;
+  /** TikTok (usuario o URL). */
+  tiktok: string;
   /** Logo del comercio (heredado de `negocios.logo_url`, sólo lectura). */
   logoUrl: string;
   /** IDs de productos destacados (máximo 6). */
@@ -128,6 +130,7 @@ export const LANDING_VACIA: LandingConfig = {
   whatsapp: "",
   instagram: "",
   facebook: "",
+  tiktok: "",
   logoUrl: "",
   destacados: [],
   mostrarResenas: false,
@@ -197,13 +200,59 @@ export function urlInstagram(valor: unknown): string {
   return usuario ? `https://www.instagram.com/${usuario}` : "";
 }
 
-/** Convierte un usuario de Facebook en URL (acepta URL completa). */
+/** Convierte un usuario de Facebook en una URL limpia de facebook.com. */
 export function urlFacebook(valor: unknown): string {
   const texto = textoSeguro(valor, 200);
   if (!texto) return "";
-  if (/^https?:\/\//i.test(texto)) return urlSegura(texto);
-  const usuario = texto.replace(/^@+/, "").replace(/[^a-zA-Z0-9._-]/g, "");
+
+  if (/^https?:\/\//i.test(texto)) {
+    try {
+      const url = new URL(texto);
+      const host = url.hostname.toLowerCase();
+      if (
+        host !== "facebook.com" &&
+        host !== "www.facebook.com" &&
+        host !== "m.facebook.com" &&
+        host !== "fb.com"
+      ) {
+        return "";
+      }
+      const path = url.pathname.replace(/\/+$/, "");
+      return `https://www.facebook.com${path}${url.search}`;
+    } catch {
+      return "";
+    }
+  }
+
+  const usuario = texto
+    .replace(/^@+/, "")
+    .replace(/^(?:www\.)?(?:facebook\.com|fb\.com)\//i, "")
+    .replace(/[^a-zA-Z0-9._-]/g, "");
   return usuario ? `https://www.facebook.com/${usuario}` : "";
+}
+
+/** Convierte un usuario de TikTok en una URL limpia de tiktok.com. */
+export function urlTikTok(valor: unknown): string {
+  const texto = textoSeguro(valor, 200);
+  if (!texto) return "";
+
+  if (/^https?:\/\//i.test(texto)) {
+    try {
+      const url = new URL(texto);
+      const host = url.hostname.toLowerCase();
+      if (host !== "tiktok.com" && host !== "www.tiktok.com") return "";
+      const path = url.pathname.replace(/\/+$/, "");
+      return `https://www.tiktok.com${path}`;
+    } catch {
+      return "";
+    }
+  }
+
+  const usuario = texto
+    .replace(/^@+/, "")
+    .replace(/^(?:www\.)?tiktok\.com\//i, "")
+    .replace(/[^a-zA-Z0-9._]/g, "");
+  return usuario ? `https://www.tiktok.com/@${usuario}` : "";
 }
 
 /** Normaliza los IDs de productos destacados (UUIDs únicos, máximo 6). */
@@ -326,6 +375,7 @@ export function normalizarLandingConfig(
     whatsapp: textoSeguro(valor?.whatsapp, 40),
     instagram: textoSeguro(valor?.instagram, 200),
     facebook: textoSeguro(valor?.facebook, 200),
+    tiktok: textoSeguro(valor?.tiktok, 200),
     logoUrl: urlSegura(valor?.logoUrl, 1_200_000, true),
     destacados: normalizarDestacados(valor?.destacados),
     mostrarResenas: valor?.mostrarResenas === true,

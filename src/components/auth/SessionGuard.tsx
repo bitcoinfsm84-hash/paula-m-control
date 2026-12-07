@@ -68,7 +68,7 @@ export function SessionGuard() {
     const cliente = getSupabaseClient();
 
     const alCambiarStorage = (evento: StorageEvent) => {
-      if (evento.key === ACTIVE_USER_STORAGE_KEY) window.location.reload();
+      if (evento.key === ACTIVE_USER_STORAGE_KEY) recargarUnaVez();
     };
     window.addEventListener("storage", alCambiarStorage);
 
@@ -177,7 +177,7 @@ export function SessionGuard() {
           <Button
             type="button"
             fullWidth
-            onClick={() => window.location.reload()}
+            onClick={() => recargarUnaVez()}
             className="gap-2"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />

@@ -42,7 +42,7 @@ test("la navegación tiene modo escritorio y menú hamburguesa accesible", () =>
 test("el pie conserva la firma y el alta discreta", () => {
   const view = leer("src/components/landing/landing-publica-view.tsx");
 
-  assert.match(view, /Hecho con GADU Control/);
-  assert.match(view, /creado por @jacinto\.cards/);
+  assert.match(view, /GADU Control, todos los derechos reservados\./);
+  assert.match(view, /creado por Jacinto Cards/);
   assert.match(view, /Creá el tuyo/);
 });

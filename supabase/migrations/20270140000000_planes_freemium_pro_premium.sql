@@ -19,6 +19,10 @@
 
 begin;
 
+-- Compatibilidad con instalaciones que ya tenían Fase 97 aplicada.
+alter table public.negocios
+    add column if not exists landing_tiktok text;
+
 -- ----------------------------------------------------------------------------
 -- 1. Columnas nuevas
 -- ----------------------------------------------------------------------------
@@ -793,6 +797,7 @@ begin
             'whatsapp', v_fila.landing_whatsapp,
             'instagram', v_fila.landing_instagram,
             'facebook', v_fila.landing_facebook,
+            'tiktok', v_fila.landing_tiktok,
             'destacados', (
                 select coalesce(jsonb_agg(value), '[]'::jsonb)
                   from (
@@ -978,6 +983,7 @@ begin
            landing_whatsapp = nullif(left(btrim(coalesce(p_config->>'whatsapp', '')), 40), ''),
            landing_instagram = nullif(left(btrim(coalesce(p_config->>'instagram', '')), 200), ''),
            landing_facebook = nullif(left(btrim(coalesce(p_config->>'facebook', '')), 200), ''),
+           landing_tiktok = nullif(left(btrim(coalesce(p_config->>'tiktok', '')), 200), ''),
            landing_destacados = v_destacados,
            landing_mostrar_resenas = coalesce((p_config->>'mostrar_resenas')::boolean, false),
            landing_google_resenas_url = nullif(left(btrim(coalesce(p_config->>'google_resenas_url', '')), 1000), ''),
@@ -1093,6 +1099,7 @@ begin
             'whatsapp', v_fila.landing_whatsapp,
             'instagram', v_fila.landing_instagram,
             'facebook', v_fila.landing_facebook,
+            'tiktok', v_fila.landing_tiktok,
             'portada_url', v_fila.landing_portada_url,
             'catalogo_url', '/catalogo/' || v_fila.slug,
             'modo', coalesce(v_fila.modo_catalogo, 'dia'),

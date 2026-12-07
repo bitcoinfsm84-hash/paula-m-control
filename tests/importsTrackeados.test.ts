@@ -70,7 +70,7 @@ test("redirigir/recargar viven en el módulo trackeado de ingreso", () => {
   const sessionGuard = leer("components/auth/SessionGuard.tsx");
   assert.match(
     sessionGuard,
-    /import \{[^}]*recargarUnaVez[^}]*redirigirUnaVez[^}]*\} from "@\/lib\/ingreso"/s,
+    /import \{[^}]*recargarUnaVez[^}]*redirigirUnaVez[^}]*\} from "@\/lib\/ingreso"/,
   );
 });
 
