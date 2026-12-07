@@ -23,6 +23,9 @@ begin;
 alter table public.negocios
     add column if not exists landing_tiktok text;
 
+alter table public.negocios
+    add column if not exists landing_video_url text;
+
 -- ----------------------------------------------------------------------------
 -- 1. Columnas nuevas
 -- ----------------------------------------------------------------------------
@@ -798,6 +801,7 @@ begin
             'instagram', v_fila.landing_instagram,
             'facebook', v_fila.landing_facebook,
             'tiktok', v_fila.landing_tiktok,
+            'video_url', v_fila.landing_video_url,
             'destacados', (
                 select coalesce(jsonb_agg(value), '[]'::jsonb)
                   from (
@@ -984,6 +988,7 @@ begin
            landing_instagram = nullif(left(btrim(coalesce(p_config->>'instagram', '')), 200), ''),
            landing_facebook = nullif(left(btrim(coalesce(p_config->>'facebook', '')), 200), ''),
            landing_tiktok = nullif(left(btrim(coalesce(p_config->>'tiktok', '')), 200), ''),
+           landing_video_url = nullif(left(btrim(coalesce(p_config->>'video_url', '')), 1000), ''),
            landing_destacados = v_destacados,
            landing_mostrar_resenas = coalesce((p_config->>'mostrar_resenas')::boolean, false),
            landing_google_resenas_url = nullif(left(btrim(coalesce(p_config->>'google_resenas_url', '')), 1000), ''),
@@ -1100,6 +1105,7 @@ begin
             'instagram', v_fila.landing_instagram,
             'facebook', v_fila.landing_facebook,
             'tiktok', v_fila.landing_tiktok,
+            'video_url', v_fila.landing_video_url,
             'portada_url', v_fila.landing_portada_url,
             'catalogo_url', '/catalogo/' || v_fila.slug,
             'modo', coalesce(v_fila.modo_catalogo, 'dia'),

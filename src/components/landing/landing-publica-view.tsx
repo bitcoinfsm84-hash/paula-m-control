@@ -13,6 +13,7 @@ import {
 
 import { CarruselLanding } from "@/components/landing/carrusel-landing";
 import { LandingNav } from "@/components/landing/landing-nav";
+import { VideoLanding } from "@/components/landing/video-landing";
 import { WhatsappFlotante } from "@/components/landing/whatsapp-flotante";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -23,6 +24,7 @@ import {
   urlFacebook,
   urlInstagram,
   urlTikTok,
+  urlVideoLanding,
   urlMapaEmbedLanding,
   urlMapaLanding,
   type LandingPublica,
@@ -1242,6 +1244,7 @@ export function LandingPublicaView({
   const instagram = urlInstagram(landing.instagram || landing.instagramUrl);
   const facebook = urlFacebook(landing.facebook);
   const tiktok = urlTikTok(landing.tiktok);
+  const tieneVideo = urlVideoLanding(landing.videoUrl) !== null;
   const descripcion = descripcionLanding(
     landing.nombreNegocio,
     landing.descripcion,
@@ -1324,6 +1327,26 @@ export function LandingPublicaView({
           <BienvenidaLanding landing={landing} />
           {hero}
         </section>
+        {tieneVideo ? (
+          <section
+            aria-labelledby="video-landing-titulo"
+            className="landing-glass landing-glass--surface scroll-mt-20 overflow-hidden rounded-2xl px-5 py-8 sm:px-6 sm:py-10"
+          >
+            <p className="eyebrow">Video</p>
+            <h2
+              id="video-landing-titulo"
+              className="mt-1 font-display text-2xl text-ink sm:text-3xl"
+            >
+              Conocé el comercio en movimiento
+            </h2>
+            <div className="mt-5">
+              <VideoLanding
+                videoUrl={landing.videoUrl}
+                titulo={`Video de ${landing.nombreNegocio}`}
+              />
+            </div>
+          </section>
+        ) : null}
         <QuienesSomos landing={landing} ctx={ctx} preview={preview} />
         <Servicios landing={landing} preview={preview} />
         <Contacto landing={landing} ctx={ctx} preview={preview} />

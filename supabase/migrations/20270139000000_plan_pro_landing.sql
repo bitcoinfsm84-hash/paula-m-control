@@ -45,6 +45,9 @@ alter table public.negocios
     add column if not exists landing_tiktok text;
 
 alter table public.negocios
+    add column if not exists landing_video_url text;
+
+alter table public.negocios
     add column if not exists landing_portada_url text;
 
 alter table public.negocios

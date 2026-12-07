@@ -32,6 +32,7 @@ import { useToast } from "@/components/ui/toast";
 import { PlanUpgradeModal } from "@/components/suscripcion/PlanProModal";
 import { CodigoQr } from "@/components/landing/codigo-qr";
 import { LandingPublicaView } from "@/components/landing/landing-publica-view";
+import { VideoLanding } from "@/components/landing/video-landing";
 import { useAcceso } from "@/components/auth/AccesoProvider";
 import { useSuscripcion } from "@/components/auth/SuscripcionProvider";
 import { useProductos } from "@/hooks/useData";
@@ -51,6 +52,7 @@ import {
   aplicarAtajoHorario,
   normalizarLandingConfig,
   resumenHorarios,
+  urlVideoLanding,
   type ComentarioLanding,
   type GaleriaLandingItem,
   type LandingConfig,
@@ -149,6 +151,7 @@ export default function MiPaginaPage() {
   const [config, setConfig] = useState<LandingConfig>({
     ...LANDING_VACIA,
   });
+  const videoValido = urlVideoLanding(config.videoUrl);
   const [publicada, setPublicada] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
@@ -887,6 +890,37 @@ export default function MiPaginaPage() {
                           src={config.portadaUrl}
                           alt="Vista previa de la portada"
                           className="h-28 w-full object-cover sm:h-36"
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                </Field>
+
+                <Field
+                  label="Video de YouTube (opcional)"
+                  htmlFor="landing-video"
+                  hint="Pegá un enlace de YouTube (watch, youtu.be, Shorts o embed). Se reproduce en silencio y con carga diferida."
+                >
+                  <div className="space-y-2">
+                    <Input
+                      id="landing-video"
+                      value={config.videoUrl}
+                      onChange={(e) => cambiar("videoUrl", e.target.value)}
+                      maxLength={1000}
+                      inputMode="url"
+                      autoComplete="off"
+                      placeholder="https://www.youtube.com/watch?v=…"
+                    />
+                    {config.videoUrl.trim() && !videoValido ? (
+                      <p role="alert" className="text-xs font-medium text-danger">
+                        El enlace no es un video válido de YouTube.
+                      </p>
+                    ) : null}
+                    {videoValido ? (
+                      <div className="overflow-hidden rounded-md border border-line">
+                        <VideoLanding
+                          videoUrl={config.videoUrl}
+                          titulo={`Vista previa del video de ${nombreComercio ?? "tu comercio"}`}
                         />
                       </div>
                     ) : null}

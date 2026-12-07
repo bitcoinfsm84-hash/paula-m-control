@@ -15,6 +15,7 @@ import {
   normalizarDisenoLanding,
   normalizarTemaLanding,
 } from "./landingTemas.ts";
+import { analizarEnlaceYouTube } from "./youtube.ts";
 
 export interface ComentarioLanding {
   nombre: string;
@@ -64,6 +65,8 @@ export interface LandingConfig {
   facebook: string;
   /** TikTok (usuario o URL). */
   tiktok: string;
+  /** Video de YouTube de la landing (URL canónica o vacío). */
+  videoUrl: string;
   /** Logo del comercio (heredado de `negocios.logo_url`, sólo lectura). */
   logoUrl: string;
   /** IDs de productos destacados (máximo 6). */
@@ -131,6 +134,7 @@ export const LANDING_VACIA: LandingConfig = {
   instagram: "",
   facebook: "",
   tiktok: "",
+  videoUrl: "",
   logoUrl: "",
   destacados: [],
   mostrarResenas: false,
@@ -255,6 +259,21 @@ export function urlTikTok(valor: unknown): string {
   return usuario ? `https://www.tiktok.com/@${usuario}` : "";
 }
 
+/**
+ * URL de embed de YouTube para la landing.
+ *
+ * Reutiliza el parser existente (watch, youtu.be, shorts, embed). Devuelve
+ * `null` para cualquier enlace que no sea de YouTube. El iframe arranca
+ * silenciado y sin controles invasivos; el componente que lo consume decide
+ * cuándo montarlo.
+ */
+export function urlVideoLanding(valor: unknown): string | null {
+  if (typeof valor !== "string") return null;
+  const analisis = analizarEnlaceYouTube(valor);
+  if (!analisis) return null;
+  return `https://www.youtube-nocookie.com/embed/${analisis.videoId}?autoplay=1&mute=1&playsinline=1&rel=0`;
+}
+
 /** Normaliza los IDs de productos destacados (UUIDs únicos, máximo 6). */
 export function normalizarDestacados(valor: unknown): string[] {
   if (!Array.isArray(valor)) return [];
@@ -376,6 +395,10 @@ export function normalizarLandingConfig(
     instagram: textoSeguro(valor?.instagram, 200),
     facebook: textoSeguro(valor?.facebook, 200),
     tiktok: textoSeguro(valor?.tiktok, 200),
+    videoUrl:
+      analizarEnlaceYouTube(
+        typeof valor?.videoUrl === "string" ? valor.videoUrl : "",
+      )?.url ?? "",
     logoUrl: urlSegura(valor?.logoUrl, 1_200_000, true),
     destacados: normalizarDestacados(valor?.destacados),
     mostrarResenas: valor?.mostrarResenas === true,
