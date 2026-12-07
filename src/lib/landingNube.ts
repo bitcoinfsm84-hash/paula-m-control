@@ -134,6 +134,12 @@ function configDesdeJson(valor: unknown): LandingConfig {
   if (!fila) return { ...LANDING_VACIA };
   return normalizarLandingConfig({
     tema: texto(fila.tema) ?? "libreta",
+    temaVariante: (() => {
+      const numeroVariante = Number(fila.tema_variante);
+      return Number.isFinite(numeroVariante)
+        ? Math.min(2, Math.max(0, Math.trunc(numeroVariante)))
+        : 0;
+    })(),
     diseno: texto(fila.diseno) ?? "clasico",
     portadaUrl: texto(fila.portada_url) ?? "",
     descripcion: texto(fila.descripcion) ?? "",
@@ -241,6 +247,7 @@ export async function guardarMiLanding(
   const limpia = normalizarLandingConfig(config);
   const pConfig = {
     tema: limpia.tema,
+    tema_variante: limpia.temaVariante,
     diseno: limpia.diseno,
     portada_url: limpia.portadaUrl,
     descripcion: limpia.descripcion,

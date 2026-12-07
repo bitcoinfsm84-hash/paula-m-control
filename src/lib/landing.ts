@@ -14,6 +14,7 @@ import { linkWhatsapp } from "./catalogo.ts";
 import {
   normalizarDisenoLanding,
   normalizarTemaLanding,
+  normalizarTemaVariante,
 } from "./landingTemas.ts";
 import { analizarEnlaceYouTube } from "./youtube.ts";
 
@@ -41,6 +42,8 @@ export interface PreguntaFrecuenteLanding {
 export interface LandingConfig {
   /** Tema visual de la landing (id de paleta). */
   tema: string;
+  /** Variante armónica del tema (0 base, 1 suave, 2 profunda). */
+  temaVariante: number;
   /** Diseño/composición de la landing. */
   diseno: string;
   /** URL de la imagen de portada. */
@@ -122,6 +125,7 @@ export const LANDING_MAX_FAQ = 6;
 
 export const LANDING_VACIA: LandingConfig = {
   tema: "libreta",
+  temaVariante: 0,
   diseno: "clasico",
   portadaUrl: "",
   descripcion: "",
@@ -383,6 +387,7 @@ export function normalizarLandingConfig(
 ): LandingConfig {
   return {
     tema: normalizarTemaLanding(valor?.tema),
+    temaVariante: normalizarTemaVariante(valor?.temaVariante),
     diseno: normalizarDisenoLanding(valor?.diseno),
     portadaUrl: urlSegura(valor?.portadaUrl, 1_200_000, true),
     descripcion: textoSeguro(valor?.descripcion, 600),

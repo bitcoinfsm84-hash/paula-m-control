@@ -82,6 +82,8 @@ export const DISENOS_LANDING_PREMIUM: readonly string[] = [
   "editorial",
   "minimal",
   "vidriera",
+  "tienda",
+  "web",
 ];
 
 /** Plazos publicados por defecto (fallback si la base no informa). */

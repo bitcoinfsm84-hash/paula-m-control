@@ -76,7 +76,7 @@ test("Pro limita temas/diseños y Premium los tiene completos", () => {
   assert.equal(pro.temasLanding.length, 3);
   assert.equal(pro.disenosLanding.length, 2);
   assert.equal(premium.temasLanding.length, 12);
-  assert.equal(premium.disenosLanding.length, 4);
+  assert.equal(premium.disenosLanding.length, 6);
 });
 
 test("el Plan Freemium no paga el piso comercial; los pagos sí", () => {

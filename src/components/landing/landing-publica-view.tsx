@@ -942,6 +942,165 @@ function Vidriera({
   );
 }
 
+function Tienda({
+  landing,
+  ctx,
+  preview,
+}: {
+  landing: LandingPublica;
+  ctx: ContextoLanding;
+  preview: boolean;
+}) {
+  const productos = landing.productos.slice(0, 6);
+
+  return (
+    <>
+      <section className="relative overflow-hidden bg-surface-2">
+        {ctx.portada ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={ctx.portada}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,rgb(var(--accent-soft)),transparent_55%),radial-gradient(circle_at_90%_10%,rgb(var(--amber-soft)),transparent_45%)]"
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+        <div className="relative flex min-h-[320px] flex-col justify-end gap-4 p-6 sm:min-h-[400px] sm:p-10">
+          <LogoMarca landing={landing} tamano="lg" claro />
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/75">
+            Tienda oficial
+          </p>
+          <h1 className="max-w-3xl break-words font-display text-4xl font-semibold leading-[0.95] text-white sm:text-5xl">
+            {landing.nombreNegocio}
+          </h1>
+          <p className="max-w-2xl text-sm leading-relaxed text-white/90 sm:text-base">
+            {ctx.descripcion}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <BotonWhatsApp href={ctx.whatsapp} preview={preview} />
+            <BotonCatalogo href={landing.catalogoUrl} preview={preview} claro />
+          </div>
+        </div>
+      </section>
+
+      <section className="border-b border-line px-5 py-8 sm:px-6 sm:py-10">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="eyebrow">Catálogo</p>
+            <h2 className="mt-1 font-display text-2xl text-ink sm:text-3xl">
+              Productos destacados
+            </h2>
+          </div>
+          <BotonCatalogo
+            href={landing.catalogoUrl}
+            preview={preview}
+            compacto
+          />
+        </div>
+        {productos.length > 0 ? (
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {productos.map((producto) => (
+              <ProductoDestacado
+                key={producto.id}
+                producto={producto}
+                telefono={landing.whatsapp || landing.telefono}
+                nombreComercio={landing.nombreNegocio}
+                preview={preview}
+                variante="vidriera"
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="mt-4 max-w-xl text-sm text-ink-2">
+            Los productos destacados aparecen acá cuando los cargues en tu
+            catálogo.
+          </p>
+        )}
+      </section>
+    </>
+  );
+}
+
+function WebServicios({
+  landing,
+  ctx,
+  preview,
+}: {
+  landing: LandingPublica;
+  ctx: ContextoLanding;
+  preview: boolean;
+}) {
+  const servicios = [
+    landing.horarios
+      ? { icono: Clock, titulo: "Horarios", detalle: resumenHorarios(landing.horarios) }
+      : null,
+    landing.direccion
+      ? { icono: MapPin, titulo: "Dónde encontrarnos", detalle: landing.direccion }
+      : null,
+    landing.formasPago
+      ? { icono: Store, titulo: "Formas de pago", detalle: landing.formasPago }
+      : null,
+  ].filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+  return (
+    <>
+      <section className="grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+        <div className="flex flex-col justify-center gap-5 px-6 py-10 sm:px-10 lg:px-14 lg:py-16">
+          <LogoMarca landing={landing} tamano="md" />
+          <div>
+            <p className="eyebrow">Servicios</p>
+            <h1 className="mt-2 max-w-xl break-words font-display text-4xl font-semibold leading-[0.92] text-ink sm:text-5xl">
+              {landing.nombreNegocio}
+            </h1>
+          </div>
+          <p className="max-w-prose text-base leading-relaxed text-ink-2">
+            {ctx.descripcion}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <BotonWhatsApp href={ctx.whatsapp} preview={preview} />
+            <BotonCatalogo href={landing.catalogoUrl} preview={preview} />
+          </div>
+        </div>
+        <div className="relative min-h-[300px] overflow-hidden bg-surface-2 lg:min-h-[540px]">
+          {ctx.portada ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={ctx.portada}
+              alt=""
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-[linear-gradient(145deg,rgb(var(--accent-soft)),rgb(var(--surface-2))_55%,rgb(var(--accent)))] opacity-80"
+            />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
+        </div>
+      </section>
+
+      {servicios.length > 0 ? (
+        <section className="grid gap-3 border-b border-line px-5 py-7 sm:grid-cols-3 sm:px-6">
+          {servicios.map(({ icono: Icono, titulo, detalle }) => (
+            <div key={titulo} className="rounded-lg border border-line bg-surface p-4">
+              <Icono className="h-4 w-4 text-accent" aria-hidden="true" />
+              <p className="mt-2 text-sm font-semibold text-ink">{titulo}</p>
+              <p className="mt-1 whitespace-pre-line break-words text-sm text-ink-2">
+                {detalle}
+              </p>
+            </div>
+          ))}
+        </section>
+      ) : null}
+    </>
+  );
+}
+
 /* -------------------------------------------------------------------------- */
 /* Secciones compartidas                                                      */
 /* -------------------------------------------------------------------------- */
@@ -1089,19 +1248,19 @@ function Servicios({
     | "editorial"
     | "compacto"
     | "vidriera" =
-    diseno === "minimal"
+    diseno === "minimal" || diseno === "web"
       ? "compacto"
       : diseno === "editorial"
         ? "editorial"
-        : diseno === "vidriera"
+        : diseno === "vidriera" || diseno === "tienda"
           ? "vidriera"
           : "tarjeta";
   const cardClass =
-    diseno === "minimal"
+    diseno === "minimal" || diseno === "web"
       ? "w-[88%] shrink-0 snap-start sm:w-[48%]"
       : diseno === "editorial"
         ? "w-[82%] shrink-0 snap-start sm:w-[48%] lg:w-[38%]"
-        : diseno === "vidriera"
+        : diseno === "vidriera" || diseno === "tienda"
           ? "w-[74%] shrink-0 snap-start sm:w-[42%] lg:w-[31%]"
           : "w-[78%] shrink-0 snap-start sm:w-[45%] lg:w-[31%]";
 
@@ -1251,7 +1410,11 @@ export function LandingPublicaView({
   );
   const diseno = normalizarDisenoLanding(landing.diseno);
   const modoFinal = modo ?? landing.modo ?? "dia";
-  const estiloTema = cssVarsTemaLanding(landing.tema, modoFinal) as CSSProperties;
+  const estiloTema = cssVarsTemaLanding(
+    landing.tema,
+    modoFinal,
+    landing.temaVariante,
+  ) as CSSProperties;
 
   const ctx: ContextoLanding = {
     whatsapp,
@@ -1270,6 +1433,10 @@ export function LandingPublicaView({
       <Minimal {...props} />
     ) : diseno === "vidriera" ? (
       <Vidriera {...props} />
+    ) : diseno === "tienda" ? (
+      <Tienda {...props} />
+    ) : diseno === "web" ? (
+      <WebServicios {...props} />
     ) : (
       <Clasico {...props} />
     );

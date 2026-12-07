@@ -1,4 +1,11 @@
-import { IDS_CATALOGO, PALETAS_POR_ID, tokensDesdePaleta } from "./paletas.ts";
+import {
+  aHex,
+  aRgb,
+  IDS_CATALOGO,
+  mezclar,
+  PALETAS_POR_ID,
+  tokensDesdePaleta,
+} from "./paletas.ts";
 
 /**
  * Temas y diseños disponibles para la landing del comercio.
@@ -9,7 +16,7 @@ import { IDS_CATALOGO, PALETAS_POR_ID, tokensDesdePaleta } from "./paletas.ts";
  * Regla comercial:
  *  - Freemium: 1 tema base y 1 diseño base (solo vista previa).
  *  - Pro: subconjunto limitado (3 temas × 2 diseños).
- *  - Premium: catálogo completo (12 temas × 4 diseños).
+ *  - Premium: catálogo completo (12 temas × 6 diseños).
  *
  * Módulo puro para poder usarlo en Server Components, en el backoffice y en
  * `node --test`.
@@ -23,11 +30,34 @@ export const DISENOS_LANDING = [
   "editorial",
   "minimal",
   "vidriera",
+  "tienda",
+  "web",
 ] as const;
 export type DisenoLanding = (typeof DISENOS_LANDING)[number];
 
 export const TEMA_LANDING_DEFAULT: TemaLanding = "libreta";
 export const DISENO_LANDING_DEFAULT: DisenoLanding = "clasico";
+
+/** Variantes armónicas de un mismo tema: original, suave y profunda. */
+export const VARIANTES_TEMA_LANDING = 3;
+export const ETIQUETAS_VARIANTE = [
+  "Original",
+  "Suave",
+  "Profunda",
+] as const;
+
+export function normalizarTemaVariante(valor: unknown): number {
+  const numero = typeof valor === "number" ? valor : Number(valor);
+  if (!Number.isFinite(numero)) return 0;
+  return Math.min(
+    VARIANTES_TEMA_LANDING - 1,
+    Math.max(0, Math.trunc(numero)),
+  );
+}
+
+export function etiquetaVarianteTema(valor: unknown): string {
+  return ETIQUETAS_VARIANTE[normalizarTemaVariante(valor)] ?? "Original";
+}
 
 export interface TemaLandingOpcion {
   id: TemaLanding;
@@ -71,6 +101,16 @@ export const OPCIONES_DISENO_LANDING: readonly DisenoLandingOpcion[] = [
     id: "vidriera",
     label: "Vidriera",
     description: "Productos primero, datos del local al final.",
+  },
+  {
+    id: "tienda",
+    label: "Tienda",
+    description: "Portada comercial y productos destacados.",
+  },
+  {
+    id: "web",
+    label: "Web / Servicios",
+    description: "Presentación de servicios, horarios y contacto.",
   },
 ];
 
@@ -152,15 +192,40 @@ function hexATriple(hex: string): string {
 export function cssVarsTemaLanding(
   tema: unknown,
   modo: "dia" | "noche" = "dia",
+  temaVariante: unknown = 0,
 ): Record<string, string> {
   const id = normalizarTemaLanding(tema);
   const paleta = PALETAS_POR_ID.get(id);
   if (!paleta) return {};
   const t = tokensDesdePaleta(paleta, modo);
+  const variante = normalizarTemaVariante(temaVariante);
+
+  const mezcla = (a: string, b: string, cantidad: number) =>
+    aHex(mezclar(aRgb(a), aRgb(b), cantidad));
+
+  let paper = t.paper;
+  let surface = t.surface;
+  let surface2 = t.surface2;
+  let accentSoft = t.accentSoft;
+
+  if (variante === 1) {
+    // Más aire: superficies cercanas al papel, sin tocar tinta ni acento.
+    paper = mezcla(t.paper, t.surface, 0.08);
+    surface = mezcla(t.surface, t.paper, 0.16);
+    surface2 = mezcla(t.surface2, t.surface, 0.14);
+    accentSoft = mezcla(t.accentSoft, t.surface, 0.18);
+  } else if (variante === 2) {
+    // Más presencia: profundiza el material, mantiene el acento intacto.
+    paper = mezcla(t.paper, t.ink, 0.04);
+    surface = mezcla(t.surface, t.ink, 0.06);
+    surface2 = mezcla(t.surface2, t.ink, 0.08);
+    accentSoft = mezcla(t.accentSoft, t.accent, 0.14);
+  }
+
   return {
-    "--paper": hexATriple(t.paper),
-    "--surface": hexATriple(t.surface),
-    "--surface-2": hexATriple(t.surface2),
+    "--paper": hexATriple(paper),
+    "--surface": hexATriple(surface),
+    "--surface-2": hexATriple(surface2),
     "--ink": hexATriple(t.ink),
     "--ink-2": hexATriple(t.ink2),
     "--ink-3": hexATriple(t.ink3),
@@ -168,9 +233,9 @@ export function cssVarsTemaLanding(
     "--line-strong": hexATriple(t.lineStrong),
     "--accent": hexATriple(t.accent),
     "--accent-ink": hexATriple(t.accentInk),
-    "--accent-soft": hexATriple(t.accentSoft),
+    "--accent-soft": hexATriple(accentSoft),
     "--amber": hexATriple(t.amber),
-    "--amber-soft": hexATriple(t.accentSoft),
+    "--amber-soft": hexATriple(accentSoft),
     "--secondary": hexATriple(t.secondary),
     "--secondary-soft": hexATriple(t.secondarySoft),
     "--secondary-ink": hexATriple(t.secondaryInk),
@@ -195,8 +260,9 @@ export interface MuestraTemaLanding {
 export function muestraTemaLanding(
   tema: unknown,
   modo: "dia" | "noche" = "dia",
+  temaVariante: unknown = 0,
 ): MuestraTemaLanding {
-  const vars = cssVarsTemaLanding(tema, modo);
+  const vars = cssVarsTemaLanding(tema, modo, temaVariante);
   return {
     paper: vars["--paper"] ?? "255 255 255",
     surface: vars["--surface"] ?? "240 240 240",

@@ -74,9 +74,13 @@ import {
   OPCIONES_DISENO_LANDING,
   OPCIONES_TEMA_LANDING,
   TEMAS_LANDING,
+  VARIANTES_TEMA_LANDING,
   disenosPermitidos,
+  etiquetaVarianteTema,
   muestraTemaLanding,
+  normalizarTemaVariante,
   temasPermitidos,
+  type TemaLanding,
 } from "@/lib/landingTemas";
 import {
   DISENOS_LANDING_PRO,
@@ -492,8 +496,28 @@ export default function MiPaginaPage() {
     )
       ? config.diseno
       : disenosDisponibles[0];
-    return { ...config, tema, diseno };
+    return {
+      ...config,
+      tema,
+      temaVariante: normalizarTemaVariante(config.temaVariante),
+      diseno,
+    };
   }, [config, temasDisponibles, disenosDisponibles]);
+
+  /**
+   * El primer click elige un tema; volver a tocar el tema activo rota sus
+   * variantes armónicas (Original → Suave → Profunda).
+   */
+  const elegirTema = (tema: TemaLanding) => {
+    if (configEfectiva.tema === tema) {
+      cambiar(
+        "temaVariante",
+        (configEfectiva.temaVariante + 1) % VARIANTES_TEMA_LANDING,
+      );
+      return;
+    }
+    setConfig((actual) => ({ ...actual, tema, temaVariante: 0 }));
+  };
 
   const productosLanding = useMemo<ProductoLanding[]>(() => {
     const porId = new Map(productos.map((producto) => [producto.id, producto]));
@@ -1044,18 +1068,32 @@ export default function MiPaginaPage() {
                       temasDisponibles.includes(opcion.id),
                     ).map((opcion) => {
                       const activo = opcion.id === configEfectiva.tema;
+                      const varianteActiva = activo
+                        ? configEfectiva.temaVariante
+                        : 0;
                       const muestra = muestraTemaLanding(
                         opcion.id,
                         modoLanding,
+                        varianteActiva,
                       );
+                      const etiquetaVariante = etiquetaVarianteTema(varianteActiva);
                       return (
                         <button
                           key={opcion.id}
                           type="button"
                           role="radio"
                           aria-checked={activo}
-                          onClick={() => cambiar("tema", opcion.id)}
-                          title={`${opcion.label} · ${modoLanding}`}
+                          aria-label={
+                            activo
+                              ? `${opcion.label}, variante ${etiquetaVariante}. Volver a tocar para cambiarla.`
+                              : `Elegir tema ${opcion.label}`
+                          }
+                          onClick={() => elegirTema(opcion.id)}
+                          title={
+                            activo
+                              ? `${opcion.label} · ${etiquetaVariante} · ${modoLanding}`
+                              : `${opcion.label} · ${modoLanding}`
+                          }
                           className={cn(
                             "focus-ring flex flex-col gap-1.5 rounded-md border px-2 py-2 text-left text-xs font-medium transition-colors",
                             activo
@@ -1093,6 +1131,26 @@ export default function MiPaginaPage() {
                             />
                           </span>
                           <span className="truncate">{opcion.label}</span>
+                          {activo ? (
+                            <span className="flex items-center gap-1 text-[10px] font-normal text-ink-3">
+                              <span className="flex items-center gap-0.5">
+                                {Array.from({
+                                  length: VARIANTES_TEMA_LANDING,
+                                }).map((_, indice) => (
+                                  <span
+                                    key={indice}
+                                    className={cn(
+                                      "h-1.5 w-1.5 rounded-full",
+                                      indice === varianteActiva
+                                        ? "bg-accent"
+                                        : "bg-line-strong",
+                                    )}
+                                  />
+                                ))}
+                              </span>
+                              <span>{etiquetaVariante}</span>
+                            </span>
+                          ) : null}
                         </button>
                       );
                     })}
