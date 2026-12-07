@@ -25,6 +25,11 @@ export interface OpcionesSubidaImagen {
   calidad?: number;
   /** Prefijo del archivo, por ejemplo `landing`. */
   prefijo?: string;
+  /**
+   * Formato de salida. `auto` usa WebP cuando el navegador lo soporta.
+   * Para OG/WhatsApp conviene forzar `jpeg`.
+   */
+  formato?: "auto" | "jpeg" | "webp";
 }
 
 function dataUrlABlob(dataUrl: string): Blob {
@@ -74,6 +79,7 @@ export async function subirImagenProducto(
       archivo,
       opciones.maxAncho ?? 1080,
       opciones.calidad ?? 0.76,
+      opciones.formato ?? "auto",
     );
   } catch (error) {
     return {

@@ -63,7 +63,11 @@ export async function generateMetadata({
       type: "website",
       siteName: landing.nombreNegocio,
       locale: "es_AR",
-      images: [{ url: imagen, alt: landing.nombreNegocio }],
+      images: [{ url: imagen, alt: landing.nombreNegocio }].map((imagenOg) => ({
+        ...imagenOg,
+        width: 1200,
+        height: 630,
+      })),
     },
     twitter: {
       card: "summary_large_image",

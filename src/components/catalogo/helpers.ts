@@ -40,7 +40,10 @@ export function imagenCompartible(
 ): string | null {
   const url = urlImagenVisible(valor);
   if (!url) return null;
-  if (/^https?:\/\//i.test(url)) return url;
+  if (/^https:\/\//i.test(url)) return url;
+  // Open Graph/WhatsApp no acepta imágenes inseguras. En desarrollo HTTP se
+  // usa el fallback absoluto; producción siempre debe servir por HTTPS.
+  if (/^http:\/\//i.test(url)) return null;
   if (baseUrl && /^\/(?!\/)/.test(url)) {
     try {
       return new URL(url, baseUrl).toString();

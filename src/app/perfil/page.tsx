@@ -23,6 +23,11 @@ import { MONEDAS, etiquetaMonedaConCodigo, type Moneda } from "@/lib/monedas";
 import { RegistroAccesos } from "@/components/cuenta/registro-accesos";
 import { BiometriaConfig } from "@/components/perfil/biometria-config";
 import { comprimirFoto } from "@/lib/imagen";
+import {
+  esLogoPublico,
+  subirLogoNegocio,
+  subirLogoNegocioDesdeDataUrl,
+} from "@/lib/storageNegocio";
 import { initials } from "@/lib/format";
 import { useGeneroRol } from "@/hooks/useGeneroRol";
 import { OPCIONES_GENERO, type GeneroRol } from "@/lib/rolGenero";
@@ -192,8 +197,12 @@ export default function PerfilPage() {
 
     try {
       setError("");
-      const dataUrl = await comprimirFoto(archivo);
-      cambiar("logoNegocio", dataUrl);
+      const subida = await subirLogoNegocio(archivo, negocio.id);
+      if (!subida.ok || !subida.url) {
+        setError(subida.error ?? "No pudimos subir el logo.");
+        return;
+      }
+      cambiar("logoNegocio", subida.url);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No pudimos procesar el logo.");
     }
@@ -208,6 +217,27 @@ export default function PerfilPage() {
 
     setGuardando(true);
     try {
+      // El logo debe terminar en `negocios.logo_url` como URL HTTPS pública.
+      // Los logos viejos se guardaron como data URL y no sirven para OG.
+      let logoUrl = form.logoNegocio.trim();
+      if (esAdmin) {
+        if (logoUrl.startsWith("data:image/")) {
+          const subida = await subirLogoNegocioDesdeDataUrl(logoUrl, negocio.id);
+          if (!subida.ok || !subida.url) {
+            setError(
+              subida.error ??
+                "No pudimos subir el logo. Para compartir la landing necesitamos una URL pública HTTPS.",
+            );
+            return;
+          }
+          logoUrl = subida.url;
+          setForm((actual) => ({ ...actual, logoNegocio: logoUrl }));
+        } else if (logoUrl && !esLogoPublico(logoUrl)) {
+          setError("El logo debe ser una URL HTTPS pública.");
+          return;
+        }
+      }
+
       // El negocio solo lo edita la dueña. La identidad se guarda en Supabase
       // (`negocios`) porque la usan cabecera y comprobantes de TODOS los roles.
       let negocioOk = !esAdmin;
@@ -215,7 +245,7 @@ export default function PerfilPage() {
         const resultado = await actualizarNegocio({
           nombre: form.negocioNombre.trim() || "GADU Control",
           telefono: form.negocioTelefono.trim(),
-          logoUrl: form.logoNegocio.trim(),
+          logoUrl,
           temaCatalogo: form.temaCatalogo,
           modoCatalogo: form.modoCatalogo,
           // F1: el Instagram estaba en el formulario pero no se guardaba.
