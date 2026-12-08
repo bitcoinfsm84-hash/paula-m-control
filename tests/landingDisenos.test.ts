@@ -7,25 +7,49 @@ import {
   OPCIONES_DISENO_LANDING,
   disenosPermitidos,
 } from "../src/lib/landingTemas.ts";
-import { DISENOS_LANDING_PREMIUM } from "../src/lib/planesComerciales.ts";
+import {
+  DISENOS_LANDING_PREMIUM,
+  DISENOS_LANDING_PRO,
+} from "../src/lib/planesComerciales.ts";
 
 const leer = (ruta: string) =>
   readFileSync(new URL(`../${ruta}`, import.meta.url), "utf8");
 
-test("Tienda y Web / Servicios están tipados como diseños", () => {
-  assert.ok(DISENOS_LANDING.includes("tienda"));
-  assert.ok(DISENOS_LANDING.includes("web"));
-  assert.ok(OPCIONES_DISENO_LANDING.some((opcion) => opcion.id === "tienda"));
-  assert.ok(OPCIONES_DISENO_LANDING.some((opcion) => opcion.id === "web"));
-  assert.ok(DISENOS_LANDING_PREMIUM.includes("tienda"));
-  assert.ok(DISENOS_LANDING_PREMIUM.includes("web"));
+test("los tres diseños nuevos están tipados y Pro/Premium los reciben según plan", () => {
+  for (const id of ["profesionales", "turnos", "inmobiliaria"] as const) {
+    assert.ok(DISENOS_LANDING.includes(id), id);
+    assert.ok(
+      OPCIONES_DISENO_LANDING.some((opcion) => opcion.id === id),
+      `${id} sin opción`,
+    );
+    assert.ok(DISENOS_LANDING_PREMIUM.includes(id), `${id} falta en Premium`);
+  }
+  // `minimal` se retiró de listas y opciones.
+  assert.ok(!(DISENOS_LANDING as readonly string[]).includes("minimal"));
+  assert.ok(
+    !OPCIONES_DISENO_LANDING.some(
+      (opcion) => (opcion.id as string) === "minimal",
+    ),
+  );
+
+  assert.deepEqual(DISENOS_LANDING_PRO, [
+    "clasico",
+    "editorial",
+    "profesionales",
+  ]);
+  assert.ok(DISENOS_LANDING_PRO.includes("profesionales"));
+  assert.ok(!DISENOS_LANDING_PRO.includes("turnos"));
+  assert.ok(!DISENOS_LANDING_PRO.includes("inmobiliaria"));
+  assert.equal(DISENOS_LANDING_PREMIUM.length, 8);
+  assert.deepEqual([...DISENOS_LANDING_PREMIUM], [...DISENOS_LANDING]);
 });
 
-test("Founder recibe todos los diseños y Pro conserva dos", () => {
+test("Founder recibe todos los diseños y los planes respetan sus listas", () => {
   assert.equal(disenosPermitidos(null, true).length, DISENOS_LANDING.length);
+  assert.deepEqual(disenosPermitidos(null), ["clasico"]);
   assert.deepEqual(
-    disenosPermitidos({ disenosLanding: ["clasico", "editorial"] }),
-    ["clasico", "editorial"],
+    disenosPermitidos({ disenosLanding: DISENOS_LANDING_PRO }),
+    [...DISENOS_LANDING_PRO],
   );
   assert.deepEqual(
     disenosPermitidos({ disenosLanding: DISENOS_LANDING_PREMIUM }),
@@ -36,12 +60,20 @@ test("Founder recibe todos los diseños y Pro conserva dos", () => {
 test("los diseños nuevos tienen render propio y no caen en Clásico", () => {
   const view = leer("src/components/landing/landing-publica-view.tsx");
 
-  assert.match(view, /function Tienda\(/);
-  assert.match(view, /function WebServicios\(/);
-  assert.match(view, /diseno === "tienda"/);
-  assert.match(view, /diseno === "web"/);
-  assert.match(view, /Productos destacados/);
-  assert.match(view, /WebServicios/);
+  assert.match(view, /function Profesionales\(/);
+  assert.match(view, /function Turnos\(/);
+  assert.match(view, /function Inmobiliaria\(/);
+  assert.match(view, /diseno === "profesionales"/);
+  assert.match(view, /diseno === "turnos"/);
+  assert.match(view, /diseno === "inmobiliaria"/);
+  assert.doesNotMatch(view, /function Minimal\(/);
+  assert.doesNotMatch(view, /diseno === "minimal"/);
+  assert.doesNotMatch(view, /"minimal"/);
+});
+
+test("CSS y opciones ya no hablan de minimal", () => {
+  const css = leer("src/app/globals.css");
+  assert.doesNotMatch(css, /data-diseno="minimal"/);
 });
 
 test("SQL y migración de variantes/diseños quedan espejados", () => {
@@ -55,4 +87,22 @@ test("SQL y migración de variantes/diseños quedan espejados", () => {
   assert.match(sql, /"tienda"/);
   assert.match(sql, /"web"/);
   assert.match(sql, /notify pgrst, 'reload schema';/);
+});
+
+test("la migración nueva actualiza planes y limpia minimal", () => {
+  const sql = leer(
+    "supabase/migrations/20270141120000_landing_modo_disenos.sql",
+  );
+  const espejo = leer("supabase/sql/fase106-landing-modo-disenos.sql");
+
+  assert.equal(sql.trim(), espejo.trim());
+  assert.match(sql, /profesionales/);
+  assert.match(sql, /turnos/);
+  assert.match(sql, /inmobiliaria/);
+  assert.match(sql, /where codigo = 'pro'/);
+  assert.match(sql, /where codigo = 'premium'/);
+  assert.match(sql, /landing_diseno = 'clasico'/);
+  assert.match(sql, /landing_diseno = 'minimal'/);
+  assert.match(sql, /notify pgrst, 'reload schema';/);
+  assert.doesNotMatch(sql, /'minimal',/);
 });

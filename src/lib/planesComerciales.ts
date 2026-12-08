@@ -74,16 +74,22 @@ export const TEMAS_LANDING_PREMIUM: readonly string[] = [
 ];
 
 /** Diseños limitados de Pro. */
-export const DISENOS_LANDING_PRO: readonly string[] = ["clasico", "editorial"];
+export const DISENOS_LANDING_PRO: readonly string[] = [
+  "clasico",
+  "editorial",
+  "profesionales",
+];
 
 /** Diseños completos de Premium. */
 export const DISENOS_LANDING_PREMIUM: readonly string[] = [
   "clasico",
   "editorial",
-  "minimal",
   "vidriera",
   "tienda",
   "web",
+  "profesionales",
+  "turnos",
+  "inmobiliaria",
 ];
 
 /** Plazos publicados por defecto (fallback si la base no informa). */

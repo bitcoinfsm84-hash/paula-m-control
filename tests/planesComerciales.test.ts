@@ -74,9 +74,9 @@ test("cada plan tiene sus topes de productos y equipo", () => {
 test("Pro limita temas/diseños y Premium los tiene completos", () => {
   const [, pro, premium] = PLANES_COMERCIALES;
   assert.equal(pro.temasLanding.length, 3);
-  assert.equal(pro.disenosLanding.length, 2);
+  assert.equal(pro.disenosLanding.length, 3);
   assert.equal(premium.temasLanding.length, 12);
-  assert.equal(premium.disenosLanding.length, 6);
+  assert.equal(premium.disenosLanding.length, 8);
 });
 
 test("el Plan Freemium no paga el piso comercial; los pagos sí", () => {

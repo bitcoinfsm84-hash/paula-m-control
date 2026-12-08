@@ -105,14 +105,6 @@ export default function MiPaginaPage() {
   const { suscripcion } = useSuscripcion();
   const { productos, isLoading: cargandoProductos } = useProductos();
   const { toast } = useToast();
-  const [modoPrevia, setModoPrevia] = useState<"dia" | "noche">(
-    negocio.modoCatalogo ?? "dia",
-  );
-  const modoLanding = modoPrevia;
-
-  useEffect(() => {
-    setModoPrevia(negocio.modoCatalogo ?? "dia");
-  }, [negocio.modoCatalogo]);
 
   const plan = suscripcion?.plan ?? null;
   const esFounder =
@@ -213,6 +205,7 @@ export default function MiPaginaPage() {
           // Sin SQL igual mostramos la vista previa con lo que ya existe.
           setConfig((actual) => ({
             ...actual,
+            modo: negocio.modoCatalogo ?? "dia",
             logoUrl: actual.logoUrl || negocio.logoUrl || "",
             whatsapp: actual.whatsapp || telefono || "",
           }));
@@ -492,6 +485,7 @@ export default function MiPaginaPage() {
     }),
     [config],
   );
+  const modoLanding = configEfectiva.modo;
   const temaSeleccionadoPermitido = (
     temasDisponibles as readonly string[]
   ).includes(configEfectiva.tema);
@@ -546,12 +540,10 @@ export default function MiPaginaPage() {
       telefono,
       instagramUrl: negocio.instagramUrl,
       catalogoUrl: slug ? `/catalogo/${slug}` : "/catalogo",
-      modo: modoLanding,
       productos: productosLanding,
     }),
     [
       configEfectiva,
-      modoLanding,
       negocio.id,
       negocio.instagramUrl,
       nombreComercio,
@@ -1007,7 +999,7 @@ export default function MiPaginaPage() {
                         <button
                           type="button"
                           aria-pressed={modoLanding === "dia"}
-                          onClick={() => setModoPrevia("dia")}
+                          onClick={() => cambiar("modo", "dia")}
                           className={cn(
                             "focus-ring inline-flex min-h-7 items-center gap-1 rounded-full px-2 text-[11px] font-semibold transition-colors",
                             modoLanding === "dia"
@@ -1021,7 +1013,7 @@ export default function MiPaginaPage() {
                         <button
                           type="button"
                           aria-pressed={modoLanding === "noche"}
-                          onClick={() => setModoPrevia("noche")}
+                          onClick={() => cambiar("modo", "noche")}
                           className={cn(
                             "focus-ring inline-flex min-h-7 items-center gap-1 rounded-full px-2 text-[11px] font-semibold transition-colors",
                             modoLanding === "noche"

@@ -369,7 +369,7 @@ test("cada plan limita sus temas y diseños de landing", () => {
   assert.equal(premium.length, 12);
   assert.equal(
     disenosPermitidos({
-      disenosLanding: ["clasico", "editorial", "minimal", "vidriera"],
+      disenosLanding: ["clasico", "editorial", "vidriera", "tienda"],
     }).length,
     4,
   );
@@ -378,7 +378,11 @@ test("cada plan limita sus temas y diseños de landing", () => {
 test("normaliza tema y diseño y genera variables RGB para la landing", () => {
   assert.equal(normalizarTemaLanding("noir"), "noir");
   assert.equal(normalizarTemaLanding("inventado"), "libreta");
-  assert.equal(normalizarDisenoLanding("minimal"), "minimal");
+  assert.equal(normalizarDisenoLanding("profesionales"), "profesionales");
+  assert.equal(normalizarDisenoLanding("turnos"), "turnos");
+  assert.equal(normalizarDisenoLanding("inmobiliaria"), "inmobiliaria");
+  // `minimal` ya no existe: cae al diseño base.
+  assert.equal(normalizarDisenoLanding("minimal"), "clasico");
   assert.equal(normalizarDisenoLanding("inventado"), "clasico");
 
   const vars = cssVarsTemaLanding("noir");

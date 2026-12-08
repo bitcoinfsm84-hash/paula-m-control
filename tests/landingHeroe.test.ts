@@ -15,11 +15,11 @@ test("el logo aparece sólo en el header, no duplicado en héroes", () => {
   assert.match(nav, /inicialesNegocio/);
 });
 
-test("la portada es fondo de los seis héroes", () => {
+test("la portada es fondo de los ocho héroes", () => {
   const view = leer("src/components/landing/landing-publica-view.tsx");
 
-  assert.equal((view.match(/<FondoHeroe/g) ?? []).length, 6);
-  assert.equal((view.match(/<VeloHeroe/g) ?? []).length, 6);
+  assert.equal((view.match(/<FondoHeroe/g) ?? []).length, 8);
+  assert.equal((view.match(/<VeloHeroe/g) ?? []).length, 8);
   assert.equal((view.match(/<PortadaLanding/g) ?? []).length, 1);
   assert.match(view, /function FondoHeroe/);
   assert.match(view, /absolute inset-0 h-full w-full object-cover/);

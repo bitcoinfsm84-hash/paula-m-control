@@ -42,8 +42,10 @@ export interface PreguntaFrecuenteLanding {
 export interface LandingConfig {
   /** Tema visual de la landing (id de paleta). */
   tema: string;
-  /** Variante armónica del tema (0 base, 1 suave, 2 profunda). */
+  /** Variante armónica del tema (0 base, 1 contraste, 2 profunda). */
   temaVariante: number;
+  /** Modo día/noche elegido por la dueña para la landing pública. */
+  modo: "dia" | "noche";
   /** Diseño/composición de la landing. */
   diseno: string;
   /** URL de la imagen de portada. */
@@ -115,8 +117,6 @@ export interface LandingPublica extends LandingConfig {
   instagramUrl: string | null;
   catalogoUrl: string;
   productos: ProductoLanding[];
-  /** Modo visual con el que se pinta la landing. */
-  modo?: "dia" | "noche";
 }
 
 export const LANDING_MAX_DESTACADOS = 6;
@@ -128,6 +128,7 @@ export const LANDING_MAX_FAQ = 6;
 export const LANDING_VACIA: LandingConfig = {
   tema: "libreta",
   temaVariante: 0,
+  modo: "dia",
   diseno: "clasico",
   portadaUrl: "",
   portadaMovilUrl: "",
@@ -391,6 +392,7 @@ export function normalizarLandingConfig(
   return {
     tema: normalizarTemaLanding(valor?.tema),
     temaVariante: normalizarTemaVariante(valor?.temaVariante),
+    modo: valor?.modo === "noche" ? "noche" : "dia",
     diseno: normalizarDisenoLanding(valor?.diseno),
     portadaUrl: urlSegura(valor?.portadaUrl, 1_200_000, true),
     portadaMovilUrl: urlSegura(valor?.portadaMovilUrl, 1_200_000),

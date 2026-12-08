@@ -1012,10 +1012,6 @@ html[data-soporte="lectura"] [data-soporte-accion]:not([data-soporte-permitido])
     );
 }
 
-[data-diseno="minimal"] .landing-atmosphere {
-  opacity: 0.55;
-}
-
 [data-diseno="editorial"] .landing-atmosphere {
   opacity: 0.75;
 }

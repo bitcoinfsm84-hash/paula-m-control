@@ -50,6 +50,6 @@ test("LandingPublicaView monta el aviso y no toca Founder/Pro", () => {
 test("la landing pública real (/[slug]) nunca muestra el aviso", () => {
   const slug = leer("src/app/[slug]/page.tsx");
 
-  assert.match(slug, /<LandingPublicaView/);
-  assert.ok(!/sinPublicar=/.test(slug), "la ruta pública no pasa sinPublicar");
+  assert.match(slug, /<LandingConModo/);
+  assert.doesNotMatch(slug, /sinPublicar=/);
 });

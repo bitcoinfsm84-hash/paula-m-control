@@ -3,8 +3,11 @@ import type { CSSProperties } from "react";
 import {
   AlertCircle,
   ArrowRight,
+  Briefcase,
+  CalendarDays,
   Clock,
   ExternalLink,
+  House,
   Instagram,
   MapPin,
   MessageCircle,
@@ -34,7 +37,12 @@ import {
   type LandingPublica,
   type ProductoLanding,
 } from "@/lib/landing";
-import { inicialesNegocio, preciosProducto, precioCatalogo } from "@/lib/catalogo";
+import {
+  inicialesNegocio,
+  linkWhatsapp,
+  preciosProducto,
+  precioCatalogo,
+} from "@/lib/catalogo";
 import {
   cssVarsTemaLanding,
   normalizarDisenoLanding,
@@ -798,7 +806,64 @@ function Editorial({
   );
 }
 
-function Minimal({
+function Profesionales({
+  landing,
+  ctx,
+}: {
+  landing: LandingPublica;
+  ctx: ContextoLanding;
+  preview: boolean;
+}) {
+  const datos = [
+    landing.horarios
+      ? { Icono: Clock, texto: resumenHorarios(landing.horarios) }
+      : null,
+    landing.direccion
+      ? { Icono: MapPin, texto: landing.direccion }
+      : null,
+    landing.formasPago
+      ? { Icono: Store, texto: landing.formasPago }
+      : null,
+  ].filter(
+    (dato): dato is { Icono: typeof Clock; texto: string } => dato !== null,
+  );
+
+  return (
+    <>
+      <section className="relative overflow-hidden bg-surface-2">
+        <FondoHeroe ctx={ctx} />
+        <VeloHeroe />
+        <div className="relative mx-auto flex min-h-[380px] w-full max-w-content flex-col justify-center gap-5 px-6 py-10 sm:min-h-[480px] sm:px-10 lg:px-14">
+          <p className="inline-flex w-fit items-center gap-2 rounded-full border border-white/30 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/85">
+            <Briefcase className="h-3 w-3" aria-hidden="true" />
+            Profesionales
+          </p>
+          <h1 className="max-w-3xl break-words font-display text-4xl font-semibold leading-[0.92] text-white sm:text-5xl lg:text-6xl">
+            {landing.nombreNegocio}
+          </h1>
+          <p className="max-w-prose text-base leading-relaxed text-white/90">
+            {ctx.descripcion}
+          </p>
+          {datos.length > 0 ? (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {datos.map(({ Icono, texto }) => (
+                <span
+                  key={texto}
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs text-white/90"
+                >
+                  <Icono className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{texto}</span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function Turnos({
   landing,
   ctx,
   preview,
@@ -807,23 +872,115 @@ function Minimal({
   ctx: ContextoLanding;
   preview: boolean;
 }) {
+  const telefono = landing.whatsapp || landing.telefono;
+  const reserva = linkWhatsapp(
+    telefono,
+    `¡Hola! Quiero reservar un turno en ${landing.nombreNegocio}.`,
+  );
+
   return (
     <>
       <section className="relative overflow-hidden bg-surface-2">
         <FondoHeroe ctx={ctx} />
         <VeloHeroe />
-        <header className="relative px-6 py-14 text-center sm:py-20">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/75">
-            Bienvenido
+        <div className="relative mx-auto flex min-h-[380px] w-full max-w-content flex-col justify-center gap-5 px-6 py-10 sm:min-h-[480px] sm:px-10 lg:px-14">
+          <p className="inline-flex w-fit items-center gap-2 rounded-full border border-white/30 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/85">
+            <CalendarDays className="h-3 w-3" aria-hidden="true" />
+            Turnos y estética
           </p>
-          <h1 className="mx-auto mt-2 max-w-2xl break-words font-display text-3xl font-semibold text-white sm:text-4xl">
+          <h1 className="max-w-3xl break-words font-display text-4xl font-semibold leading-[0.92] text-white sm:text-5xl lg:text-6xl">
             {landing.nombreNegocio}
           </h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-white/90">
+          <p className="max-w-prose text-base leading-relaxed text-white/90">
             {ctx.descripcion}
           </p>
-        </header>
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            {reserva ? (
+              <a
+                href={preview ? undefined : reserva}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-surface transition-colors hover:bg-accent-ink"
+              >
+                <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                Reservar turno
+              </a>
+            ) : null}
+            {landing.horarios ? (
+              <span className="inline-flex min-h-10 items-center gap-2 rounded-md border border-white/30 bg-white/10 px-3 text-xs text-white/90 backdrop-blur-sm">
+                <Clock className="h-4 w-4" aria-hidden="true" />
+                {resumenHorarios(landing.horarios)}
+              </span>
+            ) : null}
+          </div>
+        </div>
       </section>
+    </>
+  );
+}
+
+function Inmobiliaria({
+  landing,
+  ctx,
+  preview,
+}: {
+  landing: LandingPublica;
+  ctx: ContextoLanding;
+  preview: boolean;
+}) {
+  const propiedades = landing.productos.slice(0, 6);
+
+  return (
+    <>
+      <section className="relative overflow-hidden bg-surface-2">
+        <FondoHeroe ctx={ctx} />
+        <VeloHeroe />
+        <div className="relative mx-auto flex min-h-[360px] w-full max-w-content flex-col justify-center gap-5 px-6 py-10 sm:min-h-[460px] sm:px-10 lg:px-14">
+          <p className="inline-flex w-fit items-center gap-2 rounded-full border border-white/30 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/85">
+            <House className="h-3 w-3" aria-hidden="true" />
+            Inmobiliaria
+          </p>
+          <h1 className="max-w-3xl break-words font-display text-4xl font-semibold leading-[0.92] text-white sm:text-5xl lg:text-6xl">
+            {landing.nombreNegocio}
+          </h1>
+          <p className="max-w-prose text-base leading-relaxed text-white/90">
+            {ctx.descripcion}
+          </p>
+          <div className="pt-1">
+            <BotonCatalogo
+              href={landing.catalogoUrl}
+              preview={preview}
+              compacto
+              claro
+            />
+          </div>
+        </div>
+      </section>
+
+      {propiedades.length > 0 ? (
+        <section className="border-b border-line px-5 py-8 sm:px-6 sm:py-10">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="eyebrow">Propiedades</p>
+              <h2 className="mt-1 font-display text-2xl text-ink sm:text-3xl">
+                Propiedades destacadas
+              </h2>
+            </div>
+          </div>
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {propiedades.map((propiedad) => (
+              <ProductoDestacado
+                key={propiedad.id}
+                producto={propiedad}
+                telefono={landing.whatsapp || landing.telefono}
+                nombreComercio={landing.nombreNegocio}
+                preview={preview}
+                variante="vidriera"
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
     </>
   );
 }
@@ -1111,19 +1268,23 @@ function Servicios({
     | "editorial"
     | "compacto"
     | "vidriera" =
-    diseno === "minimal" || diseno === "web"
+    diseno === "web" || diseno === "turnos" || diseno === "profesionales"
       ? "compacto"
       : diseno === "editorial"
         ? "editorial"
-        : diseno === "vidriera" || diseno === "tienda"
+        : diseno === "vidriera" ||
+            diseno === "tienda" ||
+            diseno === "inmobiliaria"
           ? "vidriera"
           : "tarjeta";
   const cardClass =
-    diseno === "minimal" || diseno === "web"
+    diseno === "web" || diseno === "turnos" || diseno === "profesionales"
       ? "w-[88%] shrink-0 snap-start sm:w-[48%]"
       : diseno === "editorial"
         ? "w-[82%] shrink-0 snap-start sm:w-[48%] lg:w-[38%]"
-        : diseno === "vidriera" || diseno === "tienda"
+        : diseno === "vidriera" ||
+            diseno === "tienda" ||
+            diseno === "inmobiliaria"
           ? "w-[74%] shrink-0 snap-start sm:w-[42%] lg:w-[31%]"
           : "w-[78%] shrink-0 snap-start sm:w-[45%] lg:w-[31%]";
 
@@ -1336,14 +1497,18 @@ export function LandingPublicaView({
   const hero =
     diseno === "editorial" ? (
       <Editorial {...props} />
-    ) : diseno === "minimal" ? (
-      <Minimal {...props} />
     ) : diseno === "vidriera" ? (
       <Vidriera {...props} />
     ) : diseno === "tienda" ? (
       <Tienda {...props} />
     ) : diseno === "web" ? (
       <WebServicios {...props} />
+    ) : diseno === "profesionales" ? (
+      <Profesionales {...props} />
+    ) : diseno === "turnos" ? (
+      <Turnos {...props} />
+    ) : diseno === "inmobiliaria" ? (
+      <Inmobiliaria {...props} />
     ) : (
       <Clasico {...props} />
     );

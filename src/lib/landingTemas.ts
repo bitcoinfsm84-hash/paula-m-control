@@ -1,10 +1,14 @@
 import {
   aHex,
   aRgb,
+  asegurar,
   IDS_CATALOGO,
   mezclar,
+  OBJETIVOS,
   PALETAS_POR_ID,
+  tinteConContraste,
   tokensDesdePaleta,
+  type RGB,
 } from "./paletas.ts";
 
 /**
@@ -28,21 +32,23 @@ export type TemaLanding = (typeof IDS_CATALOGO)[number];
 export const DISENOS_LANDING = [
   "clasico",
   "editorial",
-  "minimal",
   "vidriera",
   "tienda",
   "web",
+  "profesionales",
+  "turnos",
+  "inmobiliaria",
 ] as const;
 export type DisenoLanding = (typeof DISENOS_LANDING)[number];
 
 export const TEMA_LANDING_DEFAULT: TemaLanding = "libreta";
 export const DISENO_LANDING_DEFAULT: DisenoLanding = "clasico";
 
-/** Variantes armónicas de un mismo tema: original, suave y profunda. */
+/** Variantes de color de un mismo tema: original, contraste y profunda. */
 export const VARIANTES_TEMA_LANDING = 3;
 export const ETIQUETAS_VARIANTE = [
   "Original",
-  "Suave",
+  "Contraste",
   "Profunda",
 ] as const;
 
@@ -93,11 +99,6 @@ export const OPCIONES_DISENO_LANDING: readonly DisenoLandingOpcion[] = [
     description: "Titular grande, mucho aire y foco en la historia.",
   },
   {
-    id: "minimal",
-    label: "Minimal",
-    description: "Compacto y directo al catálogo.",
-  },
-  {
     id: "vidriera",
     label: "Vidriera",
     description: "Productos primero, datos del local al final.",
@@ -111,6 +112,21 @@ export const OPCIONES_DISENO_LANDING: readonly DisenoLandingOpcion[] = [
     id: "web",
     label: "Web / Servicios",
     description: "Presentación de servicios, horarios y contacto.",
+  },
+  {
+    id: "profesionales",
+    label: "Profesionales",
+    description: "Presentación sobria con sello de confianza y servicios.",
+  },
+  {
+    id: "turnos",
+    label: "Turnos / Estética",
+    description: "Reserva y horarios primero, con contacto directo.",
+  },
+  {
+    id: "inmobiliaria",
+    label: "Inmobiliaria",
+    description: "Propiedades destacadas y ubicación del comercio.",
   },
 ];
 
@@ -185,9 +201,72 @@ function hexATriple(hex: string): string {
   return `${r} ${g} ${b}`;
 }
 
+function rgbAHsl(rgb: RGB): { h: number; s: number; l: number } {
+  const r = rgb[0] / 255;
+  const g = rgb[1] / 255;
+  const b = rgb[2] / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+
+  if (max === min) return { h: 0, s: 0, l };
+
+  const delta = max - min;
+  const s = l > 0.5 ? delta / (2 - max - min) : delta / (max + min);
+  let h: number;
+  if (max === r) h = (g - b) / delta + (g < b ? 6 : 0);
+  else if (max === g) h = (b - r) / delta + 2;
+  else h = (r - g) / delta + 4;
+
+  return { h: (h / 6) * 360, s, l };
+}
+
+function hslARgb(h: number, s: number, l: number): RGB {
+  const tono = (((h % 360) + 360) % 360) / 360;
+  const canal = (p: number, q: number, t: number) => {
+    let valor = t;
+    if (valor < 0) valor += 1;
+    if (valor > 1) valor -= 1;
+    if (valor < 1 / 6) return p + (q - p) * 6 * valor;
+    if (valor < 1 / 2) return q;
+    if (valor < 2 / 3) return p + (q - p) * (2 / 3 - valor) * 6;
+    return p;
+  };
+
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  return [
+    Math.round(canal(p, q, tono + 1 / 3) * 255),
+    Math.round(canal(p, q, tono) * 255),
+    Math.round(canal(p, q, tono - 1 / 3) * 255),
+  ];
+}
+
+/** Gira el tono del acento para que la variante se note de verdad. */
+function rotarTono(
+  hex: string,
+  grados: number,
+  deltaLuz = 0,
+  factorSat = 1,
+  sumaSat = 0,
+): string {
+  const { h, s, l } = rgbAHsl(aRgb(hex));
+  return aHex(
+    hslARgb(
+      h + grados,
+      Math.min(1, Math.max(0, s * factorSat + sumaSat)),
+      Math.min(1, Math.max(0, l + deltaLuz)),
+    ),
+  );
+}
+
 /**
  * Variables CSS (formato `R G B`, el que consume Tailwind) para pintar la
  * landing con el tema elegido. Es puro: sirve en servidor y cliente.
+ *
+ * Las variantes cambian el material (papel/superficies) y también el tono del
+ * acento, para que el botón principal no quede siempre del mismo color. El
+ * acento rotado se vuelve a pasar por `asegurar()` para mantener AA.
  */
 export function cssVarsTemaLanding(
   tema: unknown,
@@ -206,21 +285,47 @@ export function cssVarsTemaLanding(
   let paper = t.paper;
   let surface = t.surface;
   let surface2 = t.surface2;
-  let accentSoft = t.accentSoft;
 
   if (variante === 1) {
-    // Más aire: superficies cercanas al papel, sin tocar tinta ni acento.
+    // Más aire: superficies cercanas al papel, sin tocar la tinta.
     paper = mezcla(t.paper, t.surface, 0.08);
     surface = mezcla(t.surface, t.paper, 0.16);
     surface2 = mezcla(t.surface2, t.surface, 0.14);
-    accentSoft = mezcla(t.accentSoft, t.surface, 0.18);
   } else if (variante === 2) {
-    // Más presencia: profundiza el material, mantiene el acento intacto.
+    // Más presencia: profundiza el material, sin tocar la tinta.
     paper = mezcla(t.paper, t.ink, 0.04);
     surface = mezcla(t.surface, t.ink, 0.06);
     surface2 = mezcla(t.surface2, t.ink, 0.08);
-    accentSoft = mezcla(t.accentSoft, t.accent, 0.14);
   }
+
+  const direccion = modo === "dia" ? "oscurecer" : "aclarar";
+  const fondos = [paper, surface, surface2];
+  const acentoRotado =
+    variante === 1
+      ? rotarTono(t.accent, 42, 0.02, 1.9, 0.1)
+      : variante === 2
+        ? rotarTono(t.accent, -48, -0.03, 2, 0.12)
+        : t.accent;
+  const accent = aHex(
+    asegurar(acentoRotado, fondos, OBJETIVOS.accent, direccion),
+  );
+  const tintes =
+    modo === "dia" ? [0.1, 0.07, 0.05, 0.03] : [0.2, 0.14, 0.1, 0.06];
+  const accentSoftRgb = tinteConContraste(
+    aRgb(accent),
+    aRgb(surface),
+    OBJETIVOS.accent,
+    tintes,
+  );
+  const accentInk = aHex(
+    asegurar(
+      accent,
+      [...fondos, aHex(accentSoftRgb)],
+      OBJETIVOS.accentInk,
+      direccion,
+    ),
+  );
+  const accentSoft = aHex(accentSoftRgb);
 
   return {
     "--paper": hexATriple(paper),
@@ -231,8 +336,8 @@ export function cssVarsTemaLanding(
     "--ink-3": hexATriple(t.ink3),
     "--line": hexATriple(t.line),
     "--line-strong": hexATriple(t.lineStrong),
-    "--accent": hexATriple(t.accent),
-    "--accent-ink": hexATriple(t.accentInk),
+    "--accent": hexATriple(accent),
+    "--accent-ink": hexATriple(accentInk),
     "--accent-soft": hexATriple(accentSoft),
     "--amber": hexATriple(t.amber),
     "--amber-soft": hexATriple(accentSoft),

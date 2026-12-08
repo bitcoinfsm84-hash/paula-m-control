@@ -18,7 +18,8 @@ test("/mi-pagina muestra swatches y respeta el modo del negocio", () => {
 
   assert.match(fuente, /muestraTemaLanding/);
   assert.match(fuente, /backgroundColor: `rgb\(\$\{muestra\.paper\}\)`/);
-  assert.match(fuente, /modoPrevia/);
+  assert.match(fuente, /configEfectiva\.modo/);
+  assert.match(fuente, /cambiar\("modo"/);
   assert.match(fuente, /negocio\.modoCatalogo/);
   assert.match(fuente, /aria-label="Previsualizar landing en día o noche"/);
 });

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { cache } from "react";
 
 import { LogoGadu } from "@/components/layout/logo-gadu";
-import { LandingPublicaView } from "@/components/landing/landing-publica-view";
+import { LandingConModo } from "@/components/landing/landing-con-modo";
 import { buttonVariants } from "@/components/ui/button";
 import { imagenParaCompartir } from "@/components/catalogo/helpers";
 import { descripcionLanding } from "@/lib/landing";
@@ -128,11 +128,7 @@ export default async function LandingPage({ params }: LandingPageProps) {
 
   return (
     <div className="py-4 sm:py-6">
-      <LandingPublicaView
-        landing={landing}
-        modo={landing.modo}
-        className="shadow-paper"
-      />
+      <LandingConModo landing={landing} className="shadow-paper" />
     </div>
   );
 }

@@ -93,7 +93,7 @@ test("un Founder conserva catálogo sin tope, como el trigger SQL", () => {
 test("un Founder tiene landing liberada y todos los temas/diseños", () => {
   assert.equal(planLiberaLanding(founder.plan, true), true);
   assert.equal(temasPermitidos(founder.plan, true).length, 12);
-  assert.equal(disenosPermitidos(founder.plan, true).length, 6);
+  assert.equal(disenosPermitidos(founder.plan, true).length, 8);
   // Aun sin el flag explícito, el plan Freemium no libera: el Founder sí.
   assert.equal(planLiberaLanding(founder.plan, false), false);
 });

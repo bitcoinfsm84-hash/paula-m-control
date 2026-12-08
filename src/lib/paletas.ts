@@ -115,7 +115,7 @@ export function asegurar(
  * color de texto. Si el tinte más fuerte no alcanza, se baja el porcentaje:
  * el chip queda más sutil antes que ilegible.
  */
-function tinteConContraste(
+export function tinteConContraste(
   color: RGB,
   superficie: RGB,
   objetivo: number,

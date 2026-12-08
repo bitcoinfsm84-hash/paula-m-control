@@ -18,6 +18,10 @@ function rgbDe(vars: Record<string, string>, clave: string): RGB {
     .map((canal) => Number.parseInt(canal, 10)) as unknown as RGB;
 }
 
+function distanciaRgb(a: RGB, b: RGB): number {
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+
 test("la variante se normaliza entre 0 y 2 y arranca en 0", () => {
   assert.equal(VARIANTES_TEMA_LANDING, 3);
   assert.equal(normalizarTemaVariante(undefined), 0);
@@ -79,6 +83,56 @@ test("las variantes mantienen contraste AA de tinta sobre superficie", () => {
         assert.ok(
           ratio >= 4.5,
           `${tema}/${modo}/${variante} tiene contraste ${ratio.toFixed(2)}`,
+        );
+      }
+    }
+  }
+});
+
+test("las variantes rotan el acento y el botón cambia de color", () => {
+  for (const tema of [
+    "libreta",
+    "noir",
+    "tinta",
+    "rose",
+    "bosque",
+    "pizarra",
+    "cobalto",
+    "lavanda",
+    "violeta",
+    "durazno",
+    "fucsia",
+    "turquesa",
+  ]) {
+    for (const modo of ["dia", "noche"] as const) {
+      const base = rgbDe(cssVarsTemaLanding(tema, modo, 0), "--accent");
+      const contraste1 = rgbDe(cssVarsTemaLanding(tema, modo, 1), "--accent");
+      const profunda = rgbDe(cssVarsTemaLanding(tema, modo, 2), "--accent");
+
+      assert.ok(
+        distanciaRgb(base, contraste1) >= 35,
+        `${tema}/${modo}: variante 1 no cambia lo suficiente el acento`,
+      );
+      assert.ok(
+        distanciaRgb(base, profunda) >= 35,
+        `${tema}/${modo}: variante 2 no cambia lo suficiente el acento`,
+      );
+
+      for (const vars of [
+        cssVarsTemaLanding(tema, modo, 0),
+        cssVarsTemaLanding(tema, modo, 1),
+        cssVarsTemaLanding(tema, modo, 2),
+      ]) {
+        const accent = rgbDe(vars, "--accent");
+        const sobreSurface = contraste(accent, rgbDe(vars, "--surface"));
+        const sobrePaper = contraste(accent, rgbDe(vars, "--paper"));
+        assert.ok(
+          sobreSurface >= 4.5,
+          `${tema}/${modo}: botón accent/surface ${sobreSurface.toFixed(2)}`,
+        );
+        assert.ok(
+          sobrePaper >= 4.5,
+          `${tema}/${modo}: texto accent/paper ${sobrePaper.toFixed(2)}`,
         );
       }
     }

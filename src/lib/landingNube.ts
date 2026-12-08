@@ -140,6 +140,7 @@ function configDesdeJson(valor: unknown): LandingConfig {
         ? Math.min(2, Math.max(0, Math.trunc(numeroVariante)))
         : 0;
     })(),
+    modo: texto(fila.modo) === "noche" ? "noche" : "dia",
     diseno: texto(fila.diseno) ?? "clasico",
     portadaUrl: texto(fila.portada_url) ?? "",
     portadaMovilUrl: texto(fila.portada_movil_url) ?? "",
@@ -249,6 +250,7 @@ export async function guardarMiLanding(
   const pConfig = {
     tema: limpia.tema,
     tema_variante: limpia.temaVariante,
+    modo: limpia.modo,
     diseno: limpia.diseno,
     portada_url: limpia.portadaUrl,
     portada_movil_url: limpia.portadaMovilUrl,
