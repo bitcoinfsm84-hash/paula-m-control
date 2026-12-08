@@ -93,3 +93,41 @@ test("la landing pública corta a 6, tiene carruseles y no muestra QR", () => {
   assert.match(config, /frame-src[^;]*google\.com/);
   assert.match(config, /api\.qrserver\.com/);
 });
+
+/* -------------------------------------------------------------------------- */
+/* Fase 109: puente con GADU Turnos                                           */
+/* -------------------------------------------------------------------------- */
+
+test("/mi-pagina permite conectar la agenda de GADU Turnos", () => {
+  const fuente = leer("src/app/mi-pagina/page.tsx");
+
+  assert.match(fuente, /id="landing-turnos"/);
+  assert.match(fuente, /cambiar\("urlTurnos"/);
+  assert.match(fuente, /urlReservasLanding/);
+  assert.match(fuente, /errorUrlTurnos/);
+  // El guard de guardado no deja perder un link inválido en silencio.
+  assert.match(fuente, /configEfectiva\.urlTurnos\.trim\(\)/);
+  assert.match(fuente, /url_invalida/);
+  // Aviso de "viniste de GADU Turnos" + limpieza del puente.
+  assert.match(fuente, /avisoTurnos/);
+  assert.match(fuente, /limpiarPuente/);
+  assert.match(fuente, /Viniste de GADU Turnos/);
+});
+
+test("la landing pública reserva con un enlace, sin iframe ni dominio fijo", () => {
+  const view = leer("src/components/landing/landing-publica-view.tsx");
+  const nav = leer("src/components/landing/landing-nav.tsx");
+
+  assert.match(view, /function BotonReserva/);
+  assert.match(view, /landing\.urlTurnos/);
+  assert.match(view, /Reservar turno/);
+  // Abre en otra pestaña, sin incrustar GADU Turnos (la CSP lo bloquea).
+  assert.match(view, /rel="noopener noreferrer"/);
+  assert.doesNotMatch(view, /<iframe[^>]*turnos/i);
+  // El dominio no se hardcodea: cada comercio pega el suyo.
+  assert.doesNotMatch(view, /gaduturnos\.vercel\.app/);
+
+  assert.match(nav, /landing\.urlTurnos/);
+  assert.match(nav, /lg:inline-flex/);
+  assert.match(nav, /CalendarDays/);
+});

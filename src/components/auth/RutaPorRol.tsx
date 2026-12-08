@@ -15,6 +15,7 @@ import {
   rutaInicioPara,
   rutaPermitida,
 } from "@/lib/navAcceso";
+import { leerPuente, limpiarPuente } from "@/lib/puenteTurnos";
 
 /**
  * Guard de navegación por rol, montado dentro de `AccesoProvider`.
@@ -40,6 +41,7 @@ export function RutaPorRol({ children }: { children: React.ReactNode }) {
     error,
     refrescar,
     reclamandoInvitacion,
+    esAdmin,
   } = useAcceso();
 
   const sinNegocio = estado === "sin-negocio";
@@ -58,6 +60,21 @@ export function RutaPorRol({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (destinoRedireccion) router.replace(destinoRedireccion);
   }, [destinoRedireccion, router]);
+
+  /**
+   * Puente con GADU Turnos (Fase 109).
+   *
+   * Cuando la cuenta ya tiene negocio, el prellenado del onboarding no sirve.
+   * Se conserva **sólo** la intención de landing (para el aviso de /mi-pagina)
+   * y se descarta lo demás: sin consultas, sin renders extra, sin dejar el
+   * nombre ni el teléfono colgados en el dispositivo.
+   */
+  useEffect(() => {
+    if (estado !== "listo") return;
+    const puente = leerPuente();
+    if (!puente) return;
+    if (!esAdmin || puente.modulo !== "landing") limpiarPuente();
+  }, [estado, esAdmin]);
 
   if (sinNegocio) {
     // Mientras `AccesoProvider` intenta vincular una invitación pendiente no

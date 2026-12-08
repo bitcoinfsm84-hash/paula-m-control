@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useRef, type ChangeEvent } f
 import Link from "next/link";
 import {
   AlertTriangle,
+  CalendarDays,
   Check,
   Copy,
   ExternalLink,
@@ -56,6 +57,7 @@ import {
   debeMostrarAvisoNoPublicada,
   normalizarLandingConfig,
   resumenHorarios,
+  urlReservasLanding,
   urlVideoLanding,
   type ComentarioLanding,
   type GaleriaLandingItem,
@@ -72,6 +74,12 @@ import {
   consultarLandingPropia,
   guardarMiLanding,
 } from "@/lib/landingNube";
+import {
+  avisoTurnosYaVisto,
+  leerPuente,
+  limpiarPuente,
+  marcarAvisoTurnosVisto,
+} from "@/lib/puenteTurnos";
 import { MARCA, urlLandingComercio } from "@/lib/marca";
 import {
   DISENOS_LANDING,
@@ -164,6 +172,12 @@ export default function MiPaginaPage() {
     ...LANDING_VACIA,
   });
   const videoValido = urlVideoLanding(config.videoUrl);
+  /** Fase 109: link de reservas de GADU Turnos (sólo https público). */
+  const urlTurnosValido = urlReservasLanding(config.urlTurnos);
+  const errorUrlTurnos =
+    config.urlTurnos.trim() && !urlTurnosValido
+      ? "El link tiene que empezar con https:// y ser una dirección pública válida."
+      : undefined;
   const [publicada, setPublicada] = useState(false);
   const mostrarAvisoNoPublicada = debeMostrarAvisoNoPublicada({
     liberaLanding,
@@ -177,6 +191,8 @@ export default function MiPaginaPage() {
   const [planProAbierto, setPlanProAbierto] = useState(false);
   const [verPreview, setVerPreview] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  /** Fase 109: aviso "viniste de GADU Turnos" (una vez por sesión). */
+  const [avisoTurnos, setAvisoTurnos] = useState(false);
   const portadasPendientes = useRef<string[]>([]);
   const [subiendoGaleria, setSubiendoGaleria] = useState<number | null>(null);
   const [busquedaDestacados, setBusquedaDestacados] = useState("");
@@ -227,6 +243,26 @@ export default function MiPaginaPage() {
       activo = false;
     };
   }, [negocio.logoUrl, telefono]);
+
+  /**
+   * Fase 109: si la persona llegó desde GADU Turnos pidiendo la landing y
+   * todavía no conectó su agenda, se lo recordamos una vez por sesión.
+   *
+   * No consulta nada: lee el puente local que dejó `/login`. Se apaga solo al
+   * guardar el link o al tocar "Descartar" (que además borra el puente).
+   */
+  useEffect(() => {
+    if (cargando || !esAdmin) return;
+    if (config.urlTurnos.trim()) {
+      setAvisoTurnos(false);
+      return;
+    }
+    const puente = leerPuente();
+    if (!puente || puente.modulo !== "landing") return;
+    if (avisoTurnosYaVisto()) return;
+    marcarAvisoTurnosVisto();
+    setAvisoTurnos(true);
+  }, [cargando, esAdmin, config.urlTurnos]);
 
   useEffect(() => {
     const termino = config.direccion.trim();
@@ -578,6 +614,17 @@ export default function MiPaginaPage() {
         });
         return;
       }
+      // Fase 109: el link de reservas es una integración; no lo guardamos a
+      // medias ni lo descartamos en silencio si no es https público.
+      if (configEfectiva.urlTurnos.trim() && !urlReservasLanding(configEfectiva.urlTurnos)) {
+        toast({
+          title: "Revisá el link de reservas",
+          description:
+            "Tiene que empezar con https:// y ser una dirección pública (sin localhost ni IPs privadas).",
+          tone: "error",
+        });
+        return;
+      }
       if (publicar) setPublicando(true);
       else setGuardando(true);
 
@@ -603,6 +650,15 @@ export default function MiPaginaPage() {
             });
             return;
           }
+          if (resultado.motivo === "url_invalida") {
+            toast({
+              title: "Revisá el link de reservas",
+              description:
+                "El servidor no aceptó el link: tiene que empezar con https:// y ser una dirección pública.",
+              tone: "error",
+            });
+            return;
+          }
           toast({
             title: "No pudimos guardar la página",
             description:
@@ -615,6 +671,11 @@ export default function MiPaginaPage() {
         }
 
         setPublicada(resultado.publicada === true);
+        // El link de reservas ya quedó conectado: el puente de Turnos sobra.
+        if (configEfectiva.urlTurnos) {
+          setAvisoTurnos(false);
+          limpiarPuente();
+        }
         const porBorrar = portadasPendientes.current.splice(0);
         const portadasActivas = new Set(
           [configEfectiva.portadaUrl, configEfectiva.portadaMovilUrl].filter(
@@ -676,6 +737,12 @@ export default function MiPaginaPage() {
         tone: "error",
       });
     }
+  };
+
+  /** Fase 109: descarta el recordatorio y el puente de GADU Turnos. */
+  const descartarAvisoTurnos = () => {
+    setAvisoTurnos(false);
+    limpiarPuente();
   };
 
   if (!esAdmin) {
@@ -760,6 +827,34 @@ export default function MiPaginaPage() {
         <p className="rounded-md border border-danger/40 bg-danger-soft/50 px-3 py-2 text-sm text-danger">
           {error}
         </p>
+      ) : null}
+
+      {avisoTurnos ? (
+        <Card tone="accent">
+          <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-accent/30 bg-surface/70 text-accent">
+                <CalendarDays className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-semibold text-ink">Viniste de GADU Turnos</p>
+                <p className="mt-0.5 text-sm text-ink-2">
+                  Pegá el link de tu agenda en “Reservas de GADU Turnos” (abajo)
+                  para que tus clientas lo vean como botón “Reservar turno” en tu
+                  página.
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={descartarAvisoTurnos}
+            >
+              Descartar
+            </Button>
+          </div>
+        </Card>
       ) : null}
 
       {/* Estado de publicación */}
@@ -1363,6 +1458,24 @@ export default function MiPaginaPage() {
                     />
                   </Field>
                 </div>
+
+                <Field
+                  label="Reservas de GADU Turnos (opcional)"
+                  htmlFor="landing-turnos"
+                  hint="Pegá el link público de tu agenda de GADU Turnos. En tu página publicada aparece como el botón principal “Reservar turno”. Si lo dejás vacío, tus clientas te escriben por WhatsApp como siempre."
+                  error={errorUrlTurnos}
+                >
+                  <Input
+                    id="landing-turnos"
+                    value={config.urlTurnos}
+                    onChange={(e) => cambiar("urlTurnos", e.target.value)}
+                    maxLength={500}
+                    inputMode="url"
+                    autoComplete="off"
+                    placeholder="https://gaduturnos.vercel.app/mi-negocio"
+                    aria-invalid={errorUrlTurnos ? true : undefined}
+                  />
+                </Field>
 
                 <Field
                   label="Dirección"

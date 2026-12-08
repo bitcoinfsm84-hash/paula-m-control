@@ -179,6 +179,75 @@ export function rutaDeIngreso(pathname: string, search = ""): string {
   return `/login?next=${encodeURIComponent(destino)}`;
 }
 
+/* -------------------------------------------------------------------------- */
+/* Módulos de ingreso (puente con GADU Turnos)                                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Módulos que GADU Turnos puede pedir después del login (`?modulo=...`).
+ *
+ * Lista cerrada a propósito: el valor viene de un enlace externo y `rutaSegura`
+ * sólo garantiza "ruta interna", no "ruta existente ni permitida". Al usarlo
+ * como clave de este mapa, `?modulo=/superadmin` cae a `/` en vez de navegar a
+ * una pantalla de la app.
+ */
+export const MODULOS_INGRESO = {
+  landing: "/mi-pagina",
+  catalogo: "/productos",
+} as const;
+
+export type ModuloIngreso = keyof typeof MODULOS_INGRESO;
+
+/** Clave de módulo válida (sin importar mayúsculas ni espacios). */
+export function moduloDe(valor: unknown): ModuloIngreso | null {
+  const clave = String(valor ?? "").trim().toLowerCase().slice(0, 20);
+  if (!clave) return null;
+  return Object.prototype.hasOwnProperty.call(MODULOS_INGRESO, clave)
+    ? (clave as ModuloIngreso)
+    : null;
+}
+
+/**
+ * `modulo` cuando viene embebido dentro de `next`.
+ *
+ * El middleware mueve la ruta privada completa (con su query) a
+ * `/login?next=...`, así que un deep link `/<ruta>?modulo=landing` llega como
+ * `next=%2F<ruta>%3Fmodulo%3Dlanding` y el módulo ya no está en la URL visible.
+ */
+export function moduloDeNext(
+  next: string | null | undefined,
+): ModuloIngreso | null {
+  const ruta = (next ?? "").trim();
+  const indice = ruta.indexOf("?");
+  if (indice < 0) return null;
+  try {
+    return moduloDe(new URLSearchParams(ruta.slice(indice + 1)).get("modulo"));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Destino final del login / callback.
+ *
+ * - Un `next` interno y válido siempre manda (incluye su query).
+ * - `next` que apunta a `/login` se descarta para no hacer un bucle.
+ * - Sin destino explícito, manda el módulo pedido por GADU Turnos.
+ */
+export function destinoDeIngreso(
+  next: string | null | undefined,
+  modulo?: string | null,
+): string {
+  const seguro = rutaSegura(next, "/");
+  if (seguro !== "/") {
+    const ruta = normalizarRuta(seguro);
+    const esLogin = ruta === "/login" || ruta.startsWith("/login/");
+    if (!esLogin) return seguro;
+  }
+  const clave = moduloDe(modulo);
+  return clave ? MODULOS_INGRESO[clave] : "/";
+}
+
 /**
  * Destino de la raíz pública (Fase 12).
  *

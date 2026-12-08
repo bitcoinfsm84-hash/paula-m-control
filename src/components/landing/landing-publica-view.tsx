@@ -104,6 +104,49 @@ function BotonWhatsApp({
   );
 }
 
+/**
+ * Fase 109: CTA de reservas de GADU Turnos.
+ *
+ * Es un `<a>` normal (nunca un iframe: la CSP y `X-Frame-Options` lo bloquean,
+ * y además sumaría requests de terceros). Si el comercio no cargó el link, no
+ * renderiza nada y la landing queda exactamente igual que antes.
+ */
+function BotonReserva({
+  url,
+  preview,
+  compacto = false,
+  claro = false,
+  className,
+}: {
+  url: string;
+  preview: boolean;
+  compacto?: boolean;
+  claro?: boolean;
+  className?: string;
+}) {
+  if (!url) return null;
+
+  return (
+    <a
+      href={preview ? undefined : url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Reservar turno (se abre en una pestaña nueva)"
+      className={cn(
+        "focus-ring inline-flex items-center gap-2 rounded-md font-semibold transition-colors",
+        compacto ? "min-h-9 px-3 text-xs" : "min-h-10 px-4 text-sm",
+        claro
+          ? "border border-white/30 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20"
+          : "bg-accent text-surface hover:bg-accent-ink",
+        className,
+      )}
+    >
+      <CalendarDays className="h-4 w-4" aria-hidden="true" />
+      Reservar turno
+    </a>
+  );
+}
+
 function BotonCatalogo({
   href,
   preview,
@@ -895,12 +938,20 @@ function Turnos({
             {ctx.descripcion}
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            {reserva ? (
+            {/* Fase 109: la agenda es el CTA principal; si no hay link, el
+                hero cae al WhatsApp de siempre (comportamiento anterior). */}
+            <BotonReserva
+              url={landing.urlTurnos}
+              preview={preview}
+              claro
+              className="hidden sm:inline-flex"
+            />
+            {!landing.urlTurnos && reserva ? (
               <a
                 href={preview ? undefined : reserva}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-surface transition-colors hover:bg-accent-ink"
+                className="focus-ring hidden min-h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-surface transition-colors hover:bg-accent-ink sm:inline-flex"
               >
                 <CalendarDays className="h-4 w-4" aria-hidden="true" />
                 Reservar turno

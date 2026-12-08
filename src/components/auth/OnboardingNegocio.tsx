@@ -22,6 +22,7 @@ import {
   mensajeExitoAlta,
 } from "@/lib/onboarding";
 import { cerrarSesionCompleta } from "@/lib/sesionSalida";
+import { guardarPuente, leerPuente, limpiarPuente } from "@/lib/puenteTurnos";
 import { leerBorrador, limpiarBorrador } from "@/lib/solicitudAcceso";
 import { vincularSolicitudNube } from "@/lib/solicitudAccesoNube";
 import { useAcceso } from "./AccesoProvider";
@@ -52,6 +53,8 @@ export function OnboardingNegocio() {
   const [errorGeneral, setErrorGeneral] = React.useState<string | null>(null);
   const [enviando, setEnviando] = React.useState(false);
   const [saliendo, setSaliendo] = React.useState(false);
+  /** Fase 109: la persona llegó desde GADU Turnos con datos prellenados. */
+  const [desdeTurnos, setDesdeTurnos] = React.useState(false);
 
   const inputNombre = React.useRef<HTMLInputElement>(null);
   const inputSlug = React.useRef<HTMLInputElement>(null);
@@ -63,14 +66,23 @@ export function OnboardingNegocio() {
     ? "onboarding-slug-error"
     : "onboarding-slug-hint";
 
-  // Prellena con lo que la persona cargó en /registro (si existe en este
-  // dispositivo). El nombre del negocio se puede ajustar antes de crear.
+  // Prellena con lo que la persona cargó en /registro o con lo que trajo desde
+  // GADU Turnos (Fase 109). El puente manda; el borrador queda de respaldo.
+  // El nombre del negocio se puede ajustar antes de crear.
   React.useEffect(() => {
+    const puente = leerPuente();
     const borrador = leerBorrador();
-    if (!borrador) return;
-    setNombre((actual) => actual || borrador.negocioNombre);
-    setTelefono((actual) => actual || borrador.whatsapp);
-    setSlug((actual) => actual || sugerirSlug(borrador.negocioNombre));
+    if (!puente && !borrador) return;
+
+    const nombreSugerido = puente?.negocio || borrador?.negocioNombre || "";
+    const telefonoSugerido = puente?.tel || borrador?.whatsapp || "";
+
+    setNombre((actual) => actual || nombreSugerido);
+    setTelefono((actual) => actual || telefonoSugerido);
+    setSlug((actual) =>
+      actual || (nombreSugerido ? sugerirSlug(nombreSugerido) : ""),
+    );
+    if (puente?.negocio || puente?.tel) setDesdeTurnos(true);
   }, []);
 
   function cambiarNombre(valor: string) {
@@ -160,9 +172,24 @@ export function OnboardingNegocio() {
       });
 
       // La solicitud ya cumplió su función: se ata a la cuenta y se limpia.
+      const puente = leerPuente();
       const borrador = leerBorrador();
       limpiarBorrador();
       if (borrador?.idNube) void vincularSolicitudNube(borrador.idNube);
+
+      // Puente de Turnos: el prellenado ya se usó, así que se descarta la PII.
+      // Si venía a conectar la landing, se conserva sólo esa intención para el
+      // aviso de /mi-pagina (sin nombre ni teléfono).
+      if (puente?.modulo === "landing") {
+        guardarPuente({
+          origen: "turnos",
+          negocio: "",
+          tel: "",
+          modulo: "landing",
+        });
+      } else {
+        limpiarPuente();
+      }
 
       // Relee el acceso (el trigger ya creó la membresía admin) y recién ahí
       // recarga para abrir el dashboard con el negocio nuevo. Si la recarga
@@ -217,6 +244,16 @@ export function OnboardingNegocio() {
           </header>
 
           <hr className="rule" />
+
+          {desdeTurnos ? (
+            <p
+              role="status"
+              className="rounded-md border border-accent/30 bg-accent-soft/40 px-3 py-2 text-sm text-accent"
+            >
+              Vinimos de GADU Turnos: revisá el nombre y el teléfono antes de
+              crear tu negocio.
+            </p>
+          ) : null}
 
           <form
             noValidate

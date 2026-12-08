@@ -33,6 +33,7 @@ export type MotivoLanding =
   | "no_existe"
   | "slug_invalido"
   | "config_invalida"
+  | "url_invalida"
   | "sin_sql"
   | "error";
 
@@ -120,6 +121,7 @@ function motivoDe(valor: unknown): MotivoLanding {
     "no_existe",
     "slug_invalido",
     "config_invalida",
+    "url_invalida",
     "sin_sql",
     "error",
   ];
@@ -146,6 +148,7 @@ function configDesdeJson(valor: unknown): LandingConfig {
     portadaMovilUrl: texto(fila.portada_movil_url) ?? "",
     descripcion: texto(fila.descripcion) ?? "",
     horarios: texto(fila.horarios) ?? "",
+    urlTurnos: texto(fila.url_turnos) ?? "",
     direccion: texto(fila.direccion) ?? "",
     mapaUrl: texto(fila.mapa_url) ?? "",
     formasPago: texto(fila.formas_pago) ?? "",
@@ -256,6 +259,7 @@ export async function guardarMiLanding(
     portada_movil_url: limpia.portadaMovilUrl,
     descripcion: limpia.descripcion,
     horarios: limpia.horarios,
+    url_turnos: limpia.urlTurnos,
     direccion: limpia.direccion,
     mapa_url: limpia.mapaUrl,
     formas_pago: limpia.formasPago,

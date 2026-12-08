@@ -23,6 +23,7 @@ import {
   resumenHorarios,
   urlFacebook,
   urlInstagram,
+  urlReservasLanding,
   urlTikTok,
   urlMapaEmbedLanding,
   urlMapaLanding,
@@ -403,4 +404,69 @@ test("la muestra de tema cambia con el modo y trae los cuatro colores", () => {
   }
   assert.notEqual(dia.paper, noche.paper);
   assert.equal(muestraTemaLanding("inventado").paper.length > 0, true);
+});
+
+/* -------------------------------------------------------------------------- */
+/* Fase 109: link de reservas de GADU Turnos                                  */
+/* -------------------------------------------------------------------------- */
+
+test("el link de reservas sólo acepta https público", () => {
+  assert.equal(
+    urlReservasLanding("https://gaduturnos.vercel.app/boutique-sur"),
+    "https://gaduturnos.vercel.app/boutique-sur",
+  );
+  assert.equal(
+    urlReservasLanding("  https://gaduturnos.vercel.app/x?d=1  "),
+    "https://gaduturnos.vercel.app/x?d=1",
+  );
+  // Cualquier host público vale (dominios propios incluidos).
+  assert.equal(
+    urlReservasLanding("https://turnos.micomercito.com.ar/agenda"),
+    "https://turnos.micomercito.com.ar/agenda",
+  );
+
+  // http y esquemas peligrosos quedan afuera.
+  assert.equal(urlReservasLanding("http://gaduturnos.vercel.app/x"), "");
+  assert.equal(urlReservasLanding("javascript:alert(1)"), "");
+  assert.equal(urlReservasLanding("data:text/html,<b>x</b>"), "");
+  assert.equal(urlReservasLanding("gaduturnos.vercel.app"), "");
+
+  // Credenciales embebidas, espacios y hosts privados tampoco.
+  assert.equal(
+    urlReservasLanding("https://user:pass@gaduturnos.vercel.app/x"),
+    "",
+  );
+  assert.equal(urlReservasLanding("https://x.test/a b"), "");
+  assert.equal(urlReservasLanding('https://x.test/a"b'), "");
+  assert.equal(urlReservasLanding("https://localhost:3000/x"), "");
+  assert.equal(urlReservasLanding("https://127.0.0.1/x"), "");
+  assert.equal(urlReservasLanding("https://10.0.0.5/x"), "");
+  assert.equal(urlReservasLanding("https://192.168.0.10/x"), "");
+  assert.equal(urlReservasLanding("https://[::1]/x"), "");
+  assert.equal(urlReservasLanding("https://boutique.local/x"), "");
+
+  // Vacío y demasiado largo no se guardan (mejor vacío que un link roto).
+  assert.equal(urlReservasLanding(""), "");
+  assert.equal(urlReservasLanding(null), "");
+  assert.equal(
+    urlReservasLanding(`https://x.test/${"a".repeat(600)}`),
+    "",
+  );
+});
+
+test("la configuración normalizada incluye y sanea urlTurnos", () => {
+  assert.equal(LANDING_VACIA.urlTurnos, "");
+
+  const valido = normalizarLandingConfig({
+    urlTurnos: "https://gaduturnos.vercel.app/mi-negocio",
+  });
+  assert.equal(valido.urlTurnos, "https://gaduturnos.vercel.app/mi-negocio");
+
+  const invalido = normalizarLandingConfig({
+    urlTurnos: "http://gaduturnos.vercel.app/mi-negocio",
+  });
+  assert.equal(invalido.urlTurnos, "");
+
+  const vacio = normalizarLandingConfig({});
+  assert.equal(vacio.urlTurnos, "");
 });

@@ -2,8 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  MODULOS_INGRESO,
+  destinoDeIngreso,
   destinoRaizPublica,
   esRutaPublica,
+  moduloDe,
+  moduloDeNext,
   normalizarRuta,
   rutaDeIngreso,
   rutaSegura,
@@ -110,4 +114,66 @@ test("rutaDeIngreso conserva pathname y búsqueda", () => {
     rutaDeIngreso("/clientes", "?q=ana"),
     "/login?next=%2Fclientes%3Fq%3Dana",
   );
+});
+
+/* -------------------------------------------------------------------------- */
+/* Puente con GADU Turnos: `?modulo=landing|catalogo`                         */
+/* -------------------------------------------------------------------------- */
+
+test("los módulos de ingreso son una allowlist cerrada", () => {
+  assert.deepEqual(MODULOS_INGRESO, {
+    landing: "/mi-pagina",
+    catalogo: "/productos",
+  });
+
+  assert.equal(moduloDe("landing"), "landing");
+  assert.equal(moduloDe(" CATALOGO "), "catalogo");
+  assert.equal(moduloDe("landing\n"), "landing");
+
+  // Nunca una ruta libre: sólo claves conocidas.
+  assert.equal(moduloDe("admin"), null);
+  assert.equal(moduloDe("/mi-pagina"), null);
+  assert.equal(moduloDe("//evil.example"), null);
+  assert.equal(moduloDe(""), null);
+  assert.equal(moduloDe(null), null);
+  assert.equal(moduloDe(undefined), null);
+  assert.equal(moduloDe(42), null);
+});
+
+test("el módulo decide el destino cuando no hay next", () => {
+  assert.equal(destinoDeIngreso(null, "landing"), "/mi-pagina");
+  assert.equal(destinoDeIngreso("", "catalogo"), "/productos");
+  assert.equal(destinoDeIngreso(null, null), "/");
+  assert.equal(destinoDeIngreso(null, "superadmin"), "/");
+});
+
+test("un next explícito siempre gana sobre el módulo", () => {
+  assert.equal(destinoDeIngreso("/clientes", "landing"), "/clientes");
+  assert.equal(
+    destinoDeIngreso("/clientes?q=ana", "catalogo"),
+    "/clientes?q=ana",
+  );
+});
+
+test("next inseguro o que apunta al login no se usa", () => {
+  // Un `next` externo se descarta y manda el módulo.
+  assert.equal(destinoDeIngreso("https://evil.example", "landing"), "/mi-pagina");
+  assert.equal(destinoDeIngreso("//evil.example", "landing"), "/mi-pagina");
+
+  // Un next que vuelve al login se ignora para no hacer un bucle.
+  assert.equal(destinoDeIngreso("/login", "landing"), "/mi-pagina");
+  assert.equal(destinoDeIngreso("/login?salida=1", "landing"), "/mi-pagina");
+  assert.equal(destinoDeIngreso("/login", null), "/");
+});
+
+test("moduloDeNext lee el módulo embebido por el middleware", () => {
+  assert.equal(moduloDeNext("/mi-pagina?modulo=landing"), "landing");
+  assert.equal(
+    moduloDeNext("/mi-pagina?origen=turnos&modulo=catalogo"),
+    "catalogo",
+  );
+  assert.equal(moduloDeNext("/mi-pagina?modulo=%2Fadmin"), null);
+  assert.equal(moduloDeNext("/mi-pagina"), null);
+  assert.equal(moduloDeNext("?modulo=landing"), "landing");
+  assert.equal(moduloDeNext(null), null);
 });

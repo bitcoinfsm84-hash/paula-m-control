@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { Menu, X } from "lucide-react";
+import { CalendarDays, Menu, X } from "lucide-react";
 
 import { inicialesNegocio } from "@/lib/catalogo";
 import type { LandingPublica } from "@/lib/landing";
@@ -93,6 +93,21 @@ export function LandingNav({ landing }: { landing: LandingPublica }) {
               Catálogo
             </Link>
           ) : null}
+          {/* Fase 109: reserva de GADU Turnos como CTA persistente. Sólo en
+              escritorio ancho (lg) para no apretar la barra en tablet; en
+              pantallas chicas vive en el menú hamburguesa. */}
+          {landing.urlTurnos ? (
+            <a
+              href={landing.urlTurnos}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Reservar turno (se abre en una pestaña nueva)"
+              className="focus-ring ml-1 hidden items-center gap-1.5 rounded-md bg-accent px-2.5 py-2 text-xs font-semibold text-surface transition-colors hover:bg-accent-ink lg:inline-flex"
+            >
+              <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+              Reservar turno
+            </a>
+          ) : null}
         </nav>
 
         <button
@@ -118,6 +133,18 @@ export function LandingNav({ landing }: { landing: LandingPublica }) {
           className="border-t border-line bg-paper px-4 py-2 md:hidden"
         >
           <div className="flex flex-col">
+            {landing.urlTurnos ? (
+              <a
+                href={landing.urlTurnos}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setAbierto(false)}
+                className="focus-ring flex min-h-[44px] items-center gap-2 rounded-md px-2 text-sm font-semibold text-accent hover:bg-surface-2"
+              >
+                <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                Reservar turno
+              </a>
+            ) : null}
             {SECCIONES.map((seccion) => (
               <a
                 key={seccion.href}

@@ -22,7 +22,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import { sincronizarAhora } from "@/db/syncEngine";
-import { rutaSegura } from "@/lib/authRoutes";
+import { destinoDeIngreso, moduloDe, moduloDeNext } from "@/lib/authRoutes";
+import {
+  guardarPuente,
+  leerPuenteDesdeBusqueda,
+  limpiarAvisoTurnos,
+  limpiarPuente,
+} from "@/lib/puenteTurnos";
 import { cerrarSesionCompleta } from "@/lib/sesionSalida";
 import { redirigirUnaVez } from "@/lib/ingreso";
 import {
@@ -140,9 +146,19 @@ export default function LoginPage() {
   // Lee el destino y los errores que devuelve el callback de OAuth.
   useEffect(() => {
     const parametros = new URLSearchParams(window.location.search);
-    const next = rutaSegura(parametros.get("next"), "/");
-    setDestino(next.startsWith("/login") ? "/" : next);
+    const next = parametros.get("next");
+
+    // Puente con GADU Turnos: `modulo=landing|catalogo` (también embebido en
+    // `next`, cuando el middleware movió un deep link privado).
+    const modulo = moduloDe(parametros.get("modulo")) ?? moduloDeNext(next);
+    setDestino(destinoDeIngreso(next, modulo));
     setSalidaForzada(parametros.get("salida") === "1");
+
+    // El prellenado se guarda ANTES de ir a Google: el redirect es una
+    // navegación completa. Por `next` sólo viaja el destino; `negocio`/`tel`
+    // quedan en este dispositivo (nunca en la URL del callback).
+    const puente = leerPuenteDesdeBusqueda(window.location.search, next);
+    if (puente) guardarPuente({ ...puente, modulo: puente.modulo ?? modulo });
 
     const codigo = parametros.get("error");
     const detalle =
@@ -269,6 +285,9 @@ export default function LoginPage() {
 
   const salir = useCallback(async () => {
     setProcesando(true);
+    // Cambio de cuenta: la intención del puente de Turnos no debe heredarse.
+    limpiarPuente();
+    limpiarAvisoTurnos();
     // signOut remoto con tope + limpieza local + recarga en /login?salida=1.
     await cerrarSesionCompleta();
   }, []);

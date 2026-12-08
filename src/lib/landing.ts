@@ -56,6 +56,11 @@ export interface LandingConfig {
   descripcion: string;
   /** Horarios de atención en texto libre. */
   horarios: string;
+  /**
+   * Fase 109: link público de reservas de GADU Turnos (https).
+   * Vacío = la landing no muestra el botón "Reservar turno".
+   */
+  urlTurnos: string;
   /** Dirección física. */
   direccion: string;
   /** URL de Google Maps (u otro mapa) para "Cómo llegar". */
@@ -134,6 +139,7 @@ export const LANDING_VACIA: LandingConfig = {
   portadaMovilUrl: "",
   descripcion: "",
   horarios: "",
+  urlTurnos: "",
   direccion: "",
   mapaUrl: "",
   formasPago: "",
@@ -198,6 +204,83 @@ export function urlSegura(
   try {
     const url = new URL(texto);
     return url.protocol === "http:" || url.protocol === "https:" ? texto : "";
+  } catch {
+    return "";
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Fase 109: link de reservas de GADU Turnos                                  */
+/* -------------------------------------------------------------------------- */
+
+/** Largo máximo del link de reservas (coincide con el CHECK de la base). */
+export const URL_RESERVAS_MAX = 500;
+
+/**
+ * ¿El hostname apunta a la propia máquina o a una red privada?
+ *
+ * El link se publica en una página abierta: no queremos `localhost`, rangos
+ * privados ni `*.local` en un botón que ve cualquiera.
+ */
+function esHostNoPublico(hostname: string): boolean {
+  const host = hostname
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.$/, "");
+  if (!host) return true;
+
+  if (host === "localhost" || host.endsWith(".localhost")) return true;
+  if (
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".home.arpa")
+  ) {
+    return true;
+  }
+
+  // IPv6: loopback, link-local (fe80::/10) y rangos privados (fc00::/7).
+  if (host.includes(":")) {
+    if (host === "::" || host === "::1") return true;
+    if (/^fe80:/.test(host)) return true;
+    if (/^f[cd][0-9a-f]{2}:/.test(host)) return true;
+    return false;
+  }
+
+  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const primero = Number(ipv4[1]);
+    const segundo = Number(ipv4[2]);
+    if (primero === 0 || primero === 10 || primero === 127) return true;
+    if (primero === 169 && segundo === 254) return true;
+    if (primero === 172 && segundo >= 16 && segundo <= 31) return true;
+    if (primero === 192 && segundo === 168) return true;
+    if (primero === 100 && segundo >= 64 && segundo <= 127) return true;
+    if (primero >= 224) return true;
+    return false;
+  }
+
+  return false;
+}
+
+/**
+ * Normaliza el link de reservas de GADU Turnos.
+ *
+ * Sólo `https://` público, sin credenciales embebidas, sin espacios ni
+ * caracteres que puedan romper el atributo `href`. Devuelve "" si no sirve.
+ */
+export function urlReservasLanding(valor: unknown): string {
+  const texto = String(valor ?? "").trim();
+  // Un link recortado a la mitad queda roto: si no entra, no se guarda.
+  if (!texto || texto.length > URL_RESERVAS_MAX) return "";
+  if (!/^https:\/\//i.test(texto)) return "";
+  if (/[\s<>"'`]/.test(texto)) return "";
+
+  try {
+    const url = new URL(texto);
+    if (url.protocol !== "https:") return "";
+    if (url.username || url.password) return "";
+    if (esHostNoPublico(url.hostname)) return "";
+    return texto;
   } catch {
     return "";
   }
@@ -398,6 +481,7 @@ export function normalizarLandingConfig(
     portadaMovilUrl: urlSegura(valor?.portadaMovilUrl, 1_200_000),
     descripcion: textoSeguro(valor?.descripcion, 600),
     horarios: textoSeguro(valor?.horarios, 300),
+    urlTurnos: urlReservasLanding(valor?.urlTurnos),
     direccion: textoSeguro(valor?.direccion, 300),
     mapaUrl: urlSegura(valor?.mapaUrl),
     formasPago: textoSeguro(valor?.formasPago, 200),
