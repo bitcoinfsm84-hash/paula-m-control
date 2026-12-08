@@ -1,11 +1,18 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
-import { getSupabasePublico } from "@/lib/supabase/publico";
+import {
+  configuracionSupabasePublica,
+  getSupabasePublico,
+} from "@/lib/supabase/publico";
 import {
   parseTraficoAdmin,
+  parseTraficoGlobal,
+  parseTraficoNegocio,
   parseTraficoSuperadmin,
   type DiasTrafico,
   type EventoTrafico,
   type TraficoAdmin,
+  type TraficoGlobal,
+  type TraficoNegocio,
   type TraficoSuperadmin,
 } from "./trafico";
 import {
@@ -57,6 +64,7 @@ export async function registrarEventoCatalogo(
   slug: string | null | undefined,
   evento: EventoTrafico,
   productoId?: string | null,
+  segundos?: number | null,
 ): Promise<boolean> {
   if (typeof window === "undefined") return false;
 
@@ -83,11 +91,59 @@ export async function registrarEventoCatalogo(
     const { error } = await cliente.rpc("registrar_evento_catalogo", {
       p_slug: negocioSlug,
       p_evento: evento,
-      p_producto_id: evento === "vista" ? producto : UUID.test(producto) ? producto : null,
+      p_producto_id:
+        evento === "vista" || evento === "click_whatsapp" || evento === "click_compartir"
+          ? UUID.test(producto)
+            ? producto
+            : null
+          : null,
+      p_segundos: segundos == null ? null : Math.round(segundos),
     });
     if (error) return false;
     if (clave) marcarRegistrado(almacen, clave);
     return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Envía el tiempo visible de una sesión. Usa `fetch` con `keepalive` para
+ * sobrevivir al cierre/ocultamiento de la pestaña; si el navegador no lo
+ * soporta, el error se ignora. No identifica al visitante.
+ */
+export async function registrarTiempoCatalogo(
+  slug: string | null | undefined,
+  segundos: number,
+): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  const negocioSlug = String(slug ?? "").trim();
+  const total = Math.min(1800, Math.max(1, Math.round(Number(segundos))));
+  if (!negocioSlug || !Number.isFinite(total)) return false;
+
+  const config = configuracionSupabasePublica();
+  if (!config) return false;
+
+  try {
+    const respuesta = await fetch(
+      `${config.url}/rest/v1/rpc/registrar_evento_catalogo`,
+      {
+        method: "POST",
+        keepalive: true,
+        headers: {
+          "Content-Type": "application/json",
+          apikey: config.anonKey,
+          Authorization: `Bearer ${config.anonKey}`,
+        },
+        body: JSON.stringify({
+          p_slug: negocioSlug,
+          p_evento: "tiempo",
+          p_producto_id: null,
+          p_segundos: total,
+        }),
+      },
+    );
+    return respuesta.ok;
   } catch {
     return false;
   }
@@ -147,6 +203,75 @@ export async function consultarTraficoSuperadmin(
     const trafico = parseTraficoSuperadmin(data);
     if (!trafico) {
       return { ok: false, error: "No pudimos leer el tráfico global." };
+    }
+    return { ok: true, trafico };
+  } catch (fallo) {
+    return {
+      ok: false,
+      error: fallo instanceof Error ? fallo.message : "Error de red.",
+    };
+  }
+}
+
+export async function consultarTraficoGlobal(
+  dias: DiasTrafico | number = 30,
+): Promise<ResultadoTrafico<TraficoGlobal>> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, error: "Supabase no configurado." };
+
+  try {
+    const { data, error } = await cliente.rpc(
+      "admin_trafico_catalogo_global",
+      { p_dias: diasValidos(dias) },
+    );
+    if (error) {
+      return {
+        ok: false,
+        sinSql: esFaltaSql(error.message),
+        error: esFaltaSql(error.message)
+          ? "Falta aplicar la Fase 108 para ver la analítica del catálogo."
+          : error.message,
+      };
+    }
+    const trafico = parseTraficoGlobal(data);
+    if (!trafico) {
+      return { ok: false, error: "No pudimos leer la analítica global." };
+    }
+    return { ok: true, trafico };
+  } catch (fallo) {
+    return {
+      ok: false,
+      error: fallo instanceof Error ? fallo.message : "Error de red.",
+    };
+  }
+}
+
+export async function consultarTraficoNegocio(
+  negocioId: string,
+  dias: DiasTrafico | number = 30,
+): Promise<ResultadoTrafico<TraficoNegocio>> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, error: "Supabase no configurado." };
+  const id = String(negocioId ?? "").trim();
+  if (!UUID.test(id)) return { ok: false, error: "Negocio inválido." };
+
+  try {
+    const { data, error } = await cliente.rpc("admin_trafico_negocio", {
+      p_negocio_id: id,
+      p_dias: diasValidos(dias),
+    });
+    if (error) {
+      return {
+        ok: false,
+        sinSql: esFaltaSql(error.message),
+        error: esFaltaSql(error.message)
+          ? "Falta aplicar la Fase 108 para ver la analítica del negocio."
+          : error.message,
+      };
+    }
+    const trafico = parseTraficoNegocio(data);
+    if (!trafico) {
+      return { ok: false, error: "No pudimos leer la analítica del negocio." };
     }
     return { ok: true, trafico };
   } catch (fallo) {

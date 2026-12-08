@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import {
   BarChart3,
+  Clock,
   Eye,
+  Heart,
   MessageCircle,
   MousePointerClick,
   Share2,
@@ -18,6 +20,7 @@ import { formatDateShort, formatMoney } from "@/lib/format";
 import {
   DIAS_TRAFICO,
   etiquetaDia,
+  formatearDuracion,
   formatearTasa,
   maximoSerie,
   parseTraficoAdmin,
@@ -106,7 +109,9 @@ export function TraficoCatalogo() {
     totales.visitas === 0 &&
     totales.vistasProducto === 0 &&
     totales.clicsWhatsapp === 0 &&
-    totales.clicsCompartir === 0;
+    totales.clicsCompartir === 0 &&
+    totales.guardados === 0 &&
+    totales.sesionesTiempo === 0;
 
   return (
     <div className="space-y-4">
@@ -132,17 +137,35 @@ export function TraficoCatalogo() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <TarjetaKpi
           icono={Eye}
-          etiqueta="Visitas"
+          etiqueta="Visitas / sesiones"
           valor={totales.visitas}
           detalle={`${embudo.vistasPorVisita.toLocaleString("es-AR", {
             maximumFractionDigits: 1,
           })} vistas por visita`}
         />
         <TarjetaKpi
+          icono={Clock}
+          etiqueta="Tiempo promedio"
+          valor={formatearDuracion(totales.promedioSegundos)}
+          detalle={`${totales.sesionesTiempo.toLocaleString("es-AR")} sesiones medidas`}
+        />
+        <TarjetaKpi
           icono={BarChart3}
           etiqueta="Vistas de producto"
           valor={totales.vistasProducto}
           detalle={`${formatearTasa(embudo.clicsPorVista)} pasan a WhatsApp`}
+        />
+        <TarjetaKpi
+          icono={Heart}
+          etiqueta="Guardados"
+          valor={totales.guardados}
+          detalle="Corazones del catálogo en el período"
+        />
+        <TarjetaKpi
+          icono={Share2}
+          etiqueta="Compartidos"
+          valor={totales.compartidos}
+          detalle="Link o producto compartido"
         />
         <TarjetaKpi
           icono={MessageCircle}
@@ -213,6 +236,51 @@ export function TraficoCatalogo() {
                 <span>{etiquetaDia(serie[serie.length - 1]?.dia ?? "")}</span>
               </div>
             </>
+          )}
+        </div>
+      </Card>
+
+      <Card>
+        <div className="p-4 md:p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-h3 text-ink">Horas de mayor actividad</h3>
+              <p className="mt-1 text-sm text-ink-2">
+                Distribución horaria de las visitas del período.
+              </p>
+            </div>
+            <Clock aria-hidden="true" className="h-4 w-4 text-ink-3" />
+          </div>
+
+          {datos.topHoras.length === 0 ? (
+            <p className="mt-5 rounded-lg border border-dashed border-line px-4 py-6 text-center text-sm text-ink-2">
+              Todavía no hay visitas por hora.
+            </p>
+          ) : (
+            <ul className="mt-4 space-y-2">
+              {datos.topHoras.map((hora) => {
+                const tope = Math.max(
+                  1,
+                  ...datos.topHoras.map((fila) => fila.visitas),
+                );
+                return (
+                  <li key={hora.hora} className="flex items-center gap-3">
+                    <span className="w-10 shrink-0 text-xs font-semibold tabular text-ink-2">
+                      {String(hora.hora).padStart(2, "0")}:00
+                    </span>
+                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
+                      <span
+                        className="block h-full rounded-full bg-accent/75"
+                        style={{ width: `${(hora.visitas / tope) * 100}%` }}
+                      />
+                    </span>
+                    <span className="w-16 shrink-0 text-right text-xs tabular text-ink-3">
+                      {hora.visitas.toLocaleString("es-AR")} visitas
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
       </Card>
@@ -295,6 +363,11 @@ export function TraficoCatalogo() {
                         {producto.categoria ?? "Sin categoría"} ·{" "}
                         {formatMoney(producto.precioVenta)}
                       </p>
+                      <p className="mt-0.5 text-[11px] text-ink-3">
+                        {producto.guardados.toLocaleString("es-AR")} guardados ·{" "}
+                        {producto.compartidos.toLocaleString("es-AR")} compartidos ·{" "}
+                        {producto.clicsWhatsapp.toLocaleString("es-AR")} WhatsApp
+                      </p>
                     </div>
                     <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold tabular text-ink-2">
                       {producto.vistas.toLocaleString("es-AR")} vistas
@@ -318,7 +391,7 @@ function TarjetaKpi({
 }: {
   icono: typeof Eye;
   etiqueta: string;
-  valor: number;
+  valor: number | string;
   detalle: string;
 }) {
   return (
@@ -329,7 +402,9 @@ function TarjetaKpi({
         </span>
         <p className="text-sm text-ink-3">{etiqueta}</p>
         <p className="amount text-2xl font-bold text-ink tabular">
-          {valor.toLocaleString("es-AR")}
+          {typeof valor === "number"
+            ? valor.toLocaleString("es-AR")
+            : valor}
         </p>
         <p className="text-xs text-ink-3">{detalle}</p>
       </div>

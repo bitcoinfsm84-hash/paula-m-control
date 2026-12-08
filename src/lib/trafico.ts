@@ -28,6 +28,11 @@ export interface TotalesTrafico {
   vistasProducto: number;
   clicsWhatsapp: number;
   clicsCompartir: number;
+  compartidos: number;
+  guardados: number;
+  sesionesTiempo: number;
+  segundosTotal: number;
+  promedioSegundos: number;
   clics: number;
   ventas: number;
 }
@@ -38,6 +43,17 @@ export interface PuntoTrafico {
   vistasProducto: number;
   clicsWhatsapp: number;
   clicsCompartir: number;
+  compartidos: number;
+  guardados: number;
+  sesionesTiempo: number;
+  segundosTotal: number;
+  promedioSegundos: number;
+}
+
+export interface HoraTrafico {
+  hora: number;
+  visitas: number;
+  sesiones: number;
 }
 
 export interface ProductoVisto {
@@ -47,6 +63,9 @@ export interface ProductoVisto {
   imagenUrl: string | null;
   precioVenta: number;
   vistas: number;
+  guardados: number;
+  compartidos: number;
+  clicsWhatsapp: number;
 }
 
 export interface NegocioVisto {
@@ -62,6 +81,7 @@ export interface TraficoAdmin {
   totales: TotalesTrafico;
   serie: PuntoTrafico[];
   topProductos: ProductoVisto[];
+  topHoras: HoraTrafico[];
 }
 
 export interface TraficoSuperadmin {
@@ -70,6 +90,89 @@ export interface TraficoSuperadmin {
   totales: TotalesTrafico;
   serie: PuntoTrafico[];
   topNegocios: NegocioVisto[];
+  topHoras: HoraTrafico[];
+}
+
+export interface DuenoNegocio {
+  userId: string | null;
+  email: string | null;
+  nombre: string | null;
+  telefono: string | null;
+}
+
+export interface RedesNegocio {
+  instagram: string | null;
+  facebook: string | null;
+  tiktok: string | null;
+}
+
+export interface PlanNegocioAnalitica {
+  codigo: string | null;
+  nombre: string | null;
+  esLifetime: boolean;
+  estado: string | null;
+  fechaVisibleHasta: string | null;
+  fechaVencimiento: string | null;
+}
+
+export interface ProductosNegocio {
+  cargados: number;
+  publicados: number;
+}
+
+export interface MetricasNegocio {
+  visitas: number;
+  vistas: number;
+  guardados: number;
+  compartidos: number;
+  whatsapp: number;
+  segundos: number;
+  sesionesTiempo: number;
+  promedioSegundos: number;
+}
+
+export interface GaduNegocio {
+  codigo: string;
+  planCodigo: string | null;
+  planNombre: string | null;
+  activo: boolean;
+  expiraEn: string | null;
+  usosRestantes: number;
+  inicioCiclo: string | null;
+  visibleHasta: string | null;
+  corteReal: string | null;
+}
+
+export interface NegocioAnalitica {
+  negocioId: string;
+  nombre: string;
+  slug: string | null;
+  dueno: DuenoNegocio;
+  redes: RedesNegocio;
+  plan: PlanNegocioAnalitica;
+  productos: ProductosNegocio;
+  metricas: MetricasNegocio;
+  gadu: GaduNegocio | null;
+}
+
+export interface TraficoGlobal {
+  dias: number;
+  desde: string | null;
+  totalNegocios: number;
+  totales: TotalesTrafico;
+  serie: PuntoTrafico[];
+  topHoras: HoraTrafico[];
+  negocios: NegocioAnalitica[];
+}
+
+export interface TraficoNegocio {
+  dias: number;
+  desde: string | null;
+  negocio: NegocioAnalitica;
+  serie: PuntoTrafico[];
+  topProductos: ProductoVisto[];
+  topHoras: HoraTrafico[];
+  ventas: number;
 }
 
 export interface EmbudoTrafico {
@@ -125,12 +228,24 @@ function punto(valor: unknown): PuntoTrafico | null {
   if (!fila) return null;
   const fecha = dia(fila.dia);
   if (!fecha) return null;
+  const sesionesTiempo = numero(
+    fila.sesiones_tiempo ?? fila.sesionesTiempo,
+  );
+  const segundosTotal = numero(fila.segundos_total ?? fila.segundosTotal);
   return {
     dia: fecha,
     visitas: numero(fila.visitas),
     vistasProducto: numero(fila.vistas_producto ?? fila.vistasProducto),
     clicsWhatsapp: numero(fila.clics_whatsapp ?? fila.clicsWhatsapp),
     clicsCompartir: numero(fila.clics_compartir ?? fila.clicsCompartir),
+    compartidos: numero(fila.compartidos),
+    guardados: numero(fila.guardados),
+    sesionesTiempo,
+    segundosTotal,
+    promedioSegundos:
+      sesionesTiempo > 0
+        ? Math.round(segundosTotal / sesionesTiempo)
+        : numero(fila.promedio_segundos ?? fila.promedioSegundos),
   };
 }
 
@@ -146,6 +261,9 @@ function productoVisto(valor: unknown): ProductoVisto | null {
     imagenUrl: texto(fila.imagen_url ?? fila.imagenUrl),
     precioVenta: numero(fila.precio_venta ?? fila.precioVenta),
     vistas: numero(fila.vistas),
+    guardados: numero(fila.guardados),
+    compartidos: numero(fila.compartidos),
+    clicsWhatsapp: numero(fila.clics_whatsapp ?? fila.clicsWhatsapp),
   };
 }
 
@@ -168,11 +286,23 @@ function totales(valor: unknown): TotalesTrafico {
   const vistasProducto = numero(fila?.vistas_producto ?? fila?.vistasProducto);
   const clicsWhatsapp = numero(fila?.clics_whatsapp ?? fila?.clicsWhatsapp);
   const clicsCompartir = numero(fila?.clics_compartir ?? fila?.clicsCompartir);
+  const sesionesTiempo = numero(
+    fila?.sesiones_tiempo ?? fila?.sesionesTiempo,
+  );
+  const segundosTotal = numero(fila?.segundos_total ?? fila?.segundosTotal);
   return {
     visitas,
     vistasProducto,
     clicsWhatsapp,
     clicsCompartir,
+    compartidos: numero(fila?.compartidos ?? clicsCompartir),
+    guardados: numero(fila?.guardados),
+    sesionesTiempo,
+    segundosTotal,
+    promedioSegundos:
+      sesionesTiempo > 0
+        ? Math.round(segundosTotal / sesionesTiempo)
+        : numero(fila?.promedio_segundos ?? fila?.promedioSegundos),
     clics: clicsWhatsapp + clicsCompartir,
     ventas: numero(fila?.ventas),
   };
@@ -181,6 +311,104 @@ function totales(valor: unknown): TotalesTrafico {
 function lista<T>(valor: unknown, convertir: (item: unknown) => T | null): T[] {
   if (!Array.isArray(valor)) return [];
   return valor.map(convertir).filter((item): item is T => item !== null);
+}
+
+function booleano(valor: unknown): boolean {
+  return valor === true || valor === "true";
+}
+
+function horas(valor: unknown): HoraTrafico[] {
+  return lista(valor, (item) => {
+    const fila = objeto(item);
+    if (!fila) return null;
+    const hora = numero(fila.hora);
+    if (hora < 0 || hora > 23) return null;
+    return {
+      hora,
+      visitas: numero(fila.visitas),
+      sesiones: numero(fila.sesiones ?? fila.visitas),
+    };
+  });
+}
+
+function negocioAnalitica(valor: unknown): NegocioAnalitica | null {
+  const fila = objeto(valor);
+  if (!fila) return null;
+  const negocioId = texto(fila.negocio_id ?? fila.negocioId);
+  if (!negocioId) return null;
+
+  const dueno = objeto(fila.dueno);
+  const redes = objeto(fila.redes);
+  const plan = objeto(fila.plan);
+  const productos = objeto(fila.productos);
+  const metricas = objeto(fila.metricas);
+  const gadu = objeto(fila.gadu);
+  const sesionesTiempo = numero(
+    metricas?.sesiones_tiempo ?? metricas?.sesionesTiempo,
+  );
+  const segundos = numero(metricas?.segundos);
+  const promedio = numero(
+    metricas?.promedio_segundos ?? metricas?.promedioSegundos,
+  );
+
+  return {
+    negocioId,
+    nombre: texto(fila.nombre) ?? "Negocio",
+    slug: texto(fila.slug),
+    dueno: {
+      userId: texto(dueno?.user_id ?? dueno?.userId),
+      email: texto(dueno?.email),
+      nombre: texto(dueno?.nombre),
+      telefono: texto(dueno?.telefono),
+    },
+    redes: {
+      instagram: texto(redes?.instagram),
+      facebook: texto(redes?.facebook),
+      tiktok: texto(redes?.tiktok),
+    },
+    plan: {
+      codigo: texto(plan?.codigo),
+      nombre: texto(plan?.nombre),
+      esLifetime: booleano(plan?.es_lifetime ?? plan?.esLifetime),
+      estado: texto(plan?.estado),
+      fechaVisibleHasta: texto(
+        plan?.fecha_visible_hasta ?? plan?.fechaVisibleHasta,
+      ),
+      fechaVencimiento: texto(
+        plan?.fecha_vencimiento ?? plan?.fechaVencimiento,
+      ),
+    },
+    productos: {
+      cargados: numero(productos?.cargados),
+      publicados: numero(productos?.publicados),
+    },
+    metricas: {
+      visitas: numero(metricas?.visitas),
+      vistas: numero(metricas?.vistas),
+      guardados: numero(metricas?.guardados),
+      compartidos: numero(metricas?.compartidos),
+      whatsapp: numero(metricas?.whatsapp),
+      segundos,
+      sesionesTiempo,
+      promedioSegundos:
+        sesionesTiempo > 0
+          ? Math.round(segundos / sesionesTiempo)
+          : promedio,
+    },
+    gadu: gadu
+      ? {
+          codigo: texto(gadu.codigo) ?? "",
+          planCodigo: texto(gadu.plan_codigo ?? gadu.planCodigo),
+          planNombre: texto(gadu.plan_nombre ?? gadu.planNombre),
+          activo: booleano(gadu.activo),
+          expiraEn: texto(gadu.expira_en ?? gadu.expiraEn),
+          usosRestantes: numero(gadu.usos_restantes ?? gadu.usosRestantes),
+          inicioCiclo: texto(gadu.inicio_ciclo ?? gadu.inicioCiclo),
+          visibleHasta: texto(gadu.visible_hasta ?? gadu.visibleHasta),
+          corteReal: texto(gadu.corte_real ?? gadu.corteReal),
+        }
+      : null,
+  };
 }
 
 function base(valor: unknown): {
@@ -213,6 +441,7 @@ export function parseTraficoAdmin(valor: unknown): TraficoAdmin | null {
     totales: datos.totales,
     serie: datos.serie,
     topProductos: lista(datos.cuerpo.top_productos ?? datos.cuerpo.topProductos, productoVisto),
+    topHoras: horas(datos.cuerpo.top_horas ?? datos.cuerpo.topHoras),
   };
 }
 
@@ -225,6 +454,46 @@ export function parseTraficoSuperadmin(valor: unknown): TraficoSuperadmin | null
     totales: datos.totales,
     serie: datos.serie,
     topNegocios: lista(datos.cuerpo.top_negocios ?? datos.cuerpo.topNegocios, negocioVisto),
+    topHoras: horas(datos.cuerpo.top_horas ?? datos.cuerpo.topHoras),
+  };
+}
+
+export function parseTraficoGlobal(valor: unknown): TraficoGlobal | null {
+  const datos = base(valor);
+  if (!datos) return null;
+  return {
+    dias: datos.dias,
+    desde: datos.desde,
+    totalNegocios: numero(
+      datos.cuerpo.total_negocios ?? datos.cuerpo.totalNegocios,
+    ),
+    totales: datos.totales,
+    serie: datos.serie,
+    topHoras: horas(datos.cuerpo.top_horas ?? datos.cuerpo.topHoras),
+    negocios: lista(
+      datos.cuerpo.negocios,
+      negocioAnalitica,
+    ),
+  };
+}
+
+export function parseTraficoNegocio(valor: unknown): TraficoNegocio | null {
+  const cuerpo = raiz(valor);
+  if (!cuerpo || cuerpo.ok === false) return null;
+  const negocio = negocioAnalitica(cuerpo.negocio);
+  if (!negocio) return null;
+  const dias = numero(cuerpo.dias);
+  return {
+    dias: dias > 0 ? dias : 30,
+    desde: dia(cuerpo.desde),
+    negocio,
+    serie: lista(cuerpo.serie, punto).sort((a, b) => (a.dia < b.dia ? -1 : 1)),
+    topProductos: lista(
+      cuerpo.top_productos ?? cuerpo.topProductos,
+      productoVisto,
+    ),
+    topHoras: horas(cuerpo.top_horas ?? cuerpo.topHoras),
+    ventas: numero(cuerpo.ventas),
   };
 }
 
@@ -263,4 +532,22 @@ export function formatearTasa(valor: number | null): string {
 export function etiquetaDia(dia: string): string {
   const [, mes, fecha] = dia.split("-");
   return mes && fecha ? `${fecha}/${mes}` : dia;
+}
+
+/** Duración legible: `45 s`, `2 min 05 s`, `1 h 10 min`. */
+export function formatearDuracion(segundos: number | null | undefined): string {
+  const total = Number.isFinite(Number(segundos))
+    ? Math.max(0, Math.trunc(Number(segundos)))
+    : 0;
+  if (total < 60) return `${total} s`;
+  const minutos = Math.floor(total / 60);
+  const restantes = total % 60;
+  if (minutos < 60) {
+    return restantes > 0
+      ? `${minutos} min ${String(restantes).padStart(2, "0")} s`
+      : `${minutos} min`;
+  }
+  const horas = Math.floor(minutos / 60);
+  const min = minutos % 60;
+  return min > 0 ? `${horas} h ${min} min` : `${horas} h`;
 }

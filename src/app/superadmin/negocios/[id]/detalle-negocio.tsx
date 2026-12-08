@@ -30,6 +30,7 @@ import {
   CargarSaldoSheet,
 } from "@/components/superadmin/suscripciones/cargar-saldo-sheet";
 import { CodigoGaduCard } from "@/components/superadmin/codigo-gadu-card";
+import { CatalogoAnaliticaNegocio } from "@/components/superadmin/catalogo-analitica-negocio";
 import {
   ReciboSheet,
   type ReciboPago,
@@ -644,6 +645,8 @@ export function DetalleNegocio({ negocioId }: DetalleNegocioProps) {
             planCodigo={negocio.planCodigo}
             esFounder={negocio.suscripcion.esLifetime}
           />
+
+          <CatalogoAnaliticaNegocio negocioId={negocio.id} />
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>

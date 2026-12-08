@@ -537,6 +537,7 @@ export function DetalleProductoPublico({
               referido,
             )}
             negocioSlug={negocio.slug}
+            productoId={producto.id}
           />
 
           <div className="grid grid-cols-3 gap-2 rounded-lg border border-line bg-surface-2/50 px-2 py-3 text-center">

@@ -31,6 +31,15 @@ export function claveVista(productoId: string): string {
   return `${PREFIJO}vista:${productoId}`;
 }
 
+export function claveTiempo(slug: string): string {
+  return `${PREFIJO}tiempo:${slug}`;
+}
+
+/** Acumulador de milisegundos visibles entre montajes de la misma sesión. */
+export function claveTiempoAcumulado(slug: string): string {
+  return `${PREFIJO}tiempo-acumulado:${slug}`;
+}
+
 /** ¿Todavía no se registró esa clave dentro de la ventana? */
 export function permiteRegistrar(
   almacen: AlmacenDedupe | null,

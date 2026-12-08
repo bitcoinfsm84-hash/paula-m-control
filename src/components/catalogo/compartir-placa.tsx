@@ -55,6 +55,7 @@ export function CompartirPlaca({
   datos,
   rutaCompartir,
   negocioSlug,
+  productoId,
 }: {
   open: boolean;
   onClose: () => void;
@@ -63,6 +64,8 @@ export function CompartirPlaca({
   rutaCompartir: string;
   /** Slug del negocio para el contador anónimo de compartidos (Fase 83). */
   negocioSlug?: string | null;
+  /** Producto compartido, para atribuir el compartir (Fase 108). */
+  productoId?: string | null;
 }) {
   const { toast } = useToast();
   const [formato, setFormato] = useState<FormatoPlaca | null>(null);
@@ -127,7 +130,11 @@ export function CompartirPlaca({
           title: datos.nombre,
           text: datos.nombre,
         });
-        void registrarEventoCatalogo(negocioSlug, "click_compartir");
+        void registrarEventoCatalogo(
+          negocioSlug,
+          "click_compartir",
+          productoId,
+        );
         return;
       } catch {
         /* cancelado o no soportado: seguimos con el aviso */
@@ -148,7 +155,11 @@ export function CompartirPlaca({
     const ok = await copiarTexto(absoluta);
     if (ok) {
       setCopiado(true);
-      void registrarEventoCatalogo(negocioSlug, "click_compartir");
+      void registrarEventoCatalogo(
+        negocioSlug,
+        "click_compartir",
+        productoId,
+      );
       toast({ title: "Link copiado", tone: "success" });
     } else {
       toast({

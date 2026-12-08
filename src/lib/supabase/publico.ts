@@ -12,7 +12,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 const PLACEHOLDER =
   /placeholder|tu[-_]?proyecto|your[-_]?project|example|changeme|xxx+/i;
 
-interface ConfiguracionSupabase {
+export interface ConfiguracionSupabase {
   url: string;
   anonKey: string;
 }
@@ -40,10 +40,15 @@ function leerConfiguracion(): ConfiguracionSupabase | null {
   return { url, anonKey };
 }
 
+/** Credenciales públicas válidas, o `null` si faltan/están en placeholder. */
+export function configuracionSupabasePublica(): ConfiguracionSupabase | null {
+  if (configMemo === undefined) configMemo = leerConfiguracion();
+  return configMemo;
+}
+
 /** ¿Hay credenciales reales? (sin ellas el catálogo no puede leer nada). */
 export function isSupabasePublicoConfigurado(): boolean {
-  if (configMemo === undefined) configMemo = leerConfiguracion();
-  return configMemo !== null;
+  return configuracionSupabasePublica() !== null;
 }
 
 /**

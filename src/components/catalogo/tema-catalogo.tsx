@@ -18,6 +18,17 @@ import {
   resolverModoCatalogo,
   type ModoCatalogo,
 } from "@/lib/temaCatalogo";
+import {
+  registrarEventoCatalogo,
+  registrarTiempoCatalogo,
+} from "@/lib/traficoNube";
+import {
+  almacenSesion,
+  claveTiempo,
+  claveTiempoAcumulado,
+  marcarRegistrado,
+  permiteRegistrar,
+} from "@/lib/traficoLocal";
 import { cn } from "@/lib/utils";
 
 const CLAVE_MODO = "pm:catalogo:modo:";
@@ -85,6 +96,83 @@ export function TemaCatalogo({
       if (teniaNoche) html.classList.add("dark");
     };
   }, []);
+
+  // Fase 108: una visita por sesión y tiempo visible acumulado por sesión.
+  // El tiempo se guarda en sessionStorage entre montajes (catálogo → ficha) y
+  // se envía una sola vez al salir de la página.
+  useEffect(() => {
+    void registrarEventoCatalogo(slug, "visita");
+
+    const almacen = almacenSesion();
+    const clave = claveTiempo(slug);
+    const claveAcum = claveTiempoAcumulado(slug);
+    let inicio =
+      typeof document !== "undefined" && document.visibilityState === "visible"
+        ? Date.now()
+        : 0;
+    let acumulado = 0;
+    try {
+      const previo = Number(almacen?.getItem(claveAcum) ?? 0);
+      acumulado = Number.isFinite(previo) ? Math.max(0, previo) : 0;
+    } catch {
+      acumulado = 0;
+    }
+    let enviado = false;
+
+    const guardar = () => {
+      if (inicio > 0) {
+        acumulado += Date.now() - inicio;
+        inicio = 0;
+      }
+      try {
+        almacen?.setItem(claveAcum, String(acumulado));
+      } catch {
+        /* storage bloqueado */
+      }
+    };
+
+    const enviar = () => {
+      if (enviado) return;
+      guardar();
+      if (acumulado < 1000) return;
+      enviado = true;
+      if (!permiteRegistrar(almacen, clave)) {
+        try {
+          almacen?.setItem(claveAcum, "0");
+        } catch {
+          /* storage bloqueado */
+        }
+        return;
+      }
+      void registrarTiempoCatalogo(
+        slug,
+        Math.min(1800, Math.round(acumulado / 1000)),
+      );
+      marcarRegistrado(almacen, clave);
+      try {
+        almacen?.setItem(claveAcum, "0");
+      } catch {
+        /* storage bloqueado */
+      }
+    };
+
+    const alVisibilidad = () => {
+      if (document.visibilityState === "hidden") {
+        guardar();
+      } else if (!enviado && inicio === 0) {
+        inicio = Date.now();
+      }
+    };
+
+    window.addEventListener("pagehide", enviar);
+    document.addEventListener("visibilitychange", alVisibilidad);
+
+    return () => {
+      window.removeEventListener("pagehide", enviar);
+      document.removeEventListener("visibilitychange", alVisibilidad);
+      guardar();
+    };
+  }, [slug]);
 
   const alternar = useCallback(() => {
     setModo((actual) => {

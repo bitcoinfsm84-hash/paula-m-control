@@ -1,30 +1,41 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowUpRight, BarChart3, Eye, MessageCircle } from "lucide-react";
+import {
+  BarChart3,
+  Clock,
+  Eye,
+  Heart,
+  MessageCircle,
+  Share2,
+  Users,
+} from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import {
   DIAS_TRAFICO,
+  formatearDuracion,
   formatearTasa,
   maximoSerie,
   resumenEmbudo,
-  type TraficoSuperadmin,
+  type NegocioAnalitica,
+  type TraficoGlobal,
 } from "@/lib/trafico";
-import { consultarTraficoSuperadmin } from "@/lib/traficoNube";
+import { consultarTraficoGlobal } from "@/lib/traficoNube";
 import { cn } from "@/lib/utils";
 
 /**
- * Tráfico global del catálogo (Fase 83) para el Command Center.
+ * Analítica global del catálogo para el Command Center (Fase 108).
  *
- * Contadores agregados de todas las boutiques. Si la Fase 83 no está aplicada,
- * muestra una nota corta y no rompe el overview.
+ * Incluye cuenta, catálogo, plan, Founder, GADU y métricas anónimas en una
+ * sola RPC set-based. Si falta la migración, muestra una nota y no rompe.
  */
 export function TraficoGlobal() {
   const [dias, setDias] = useState<string>("30");
-  const [trafico, setTrafico] = useState<TraficoSuperadmin | null>(null);
+  const [trafico, setTrafico] = useState<TraficoGlobal | null>(null);
   const [cargando, setCargando] = useState(true);
   const [sinSql, setSinSql] = useState(false);
   const [error, setError] = useState("");
@@ -34,7 +45,7 @@ export function TraficoGlobal() {
     setCargando(true);
     setError("");
 
-    void consultarTraficoSuperadmin(Number(dias)).then((resultado) => {
+    void consultarTraficoGlobal(Number(dias)).then((resultado) => {
       if (!activo) return;
       setCargando(false);
       if (resultado.ok) {
@@ -53,22 +64,22 @@ export function TraficoGlobal() {
 
   return (
     <section
-      aria-label="Tráfico global del catálogo"
+      aria-label="Analítica global del catálogo"
       className="rounded-xl border border-line bg-surface p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">
-            Tráfico del catálogo · global
+            Catálogo · analítica global
           </p>
           <h2 className="mt-1 font-display text-lg text-ink">
-            Visitas y clics de todas las boutiques
+            Cuentas, catálogo y actividad anónima
           </h2>
         </div>
         <Segmented
           value={dias}
           onChange={setDias}
-          ariaLabel="Período de tráfico global"
+          ariaLabel="Período de analítica global"
           options={DIAS_TRAFICO.map((valor) => ({
             value: String(valor),
             label: `${valor} días`,
@@ -78,9 +89,9 @@ export function TraficoGlobal() {
 
       {sinSql ? (
         <p className="mt-4 rounded-md border border-amber/40 bg-amber-soft/50 px-3 py-2 text-sm text-ink-2">
-          Falta aplicar la Fase 83 (
+          Falta aplicar la Fase 108 (
           <code className="rounded bg-paper/60 px-1 text-xs">
-            supabase/sql/fase83-trafico-catalogo.sql
+            supabase/sql/fase108-analitica-catalogo.sql
           </code>
           ). Hasta entonces este bloque queda oculto.
         </p>
@@ -89,33 +100,44 @@ export function TraficoGlobal() {
           {error}
         </p>
       ) : cargando && !trafico ? (
-        <p className="mt-4 text-sm text-ink-3">Cargando tráfico…</p>
+        <p className="mt-4 text-sm text-ink-3">Cargando analítica…</p>
       ) : trafico ? (
         <TraficoContenido trafico={trafico} />
       ) : (
-        <p className="mt-4 text-sm text-ink-3">Todavía no hay datos de tráfico.</p>
+        <p className="mt-4 text-sm text-ink-3">Todavía no hay datos de catálogo.</p>
       )}
     </section>
   );
 }
 
-function TraficoContenido({ trafico }: { trafico: TraficoSuperadmin }) {
-  const { totales, serie, topNegocios } = trafico;
+function TraficoContenido({ trafico }: { trafico: TraficoGlobal }) {
+  const { totales, serie, topHoras, negocios } = trafico;
   const embudo = resumenEmbudo(totales);
   const tope = Math.max(1, maximoSerie(serie, "visitas"));
 
   return (
     <div className="mt-4 space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-6">
         <Kpi icono={Eye} etiqueta="Visitas" valor={totales.visitas} />
         <Kpi
+          icono={Clock}
+          etiqueta="Tiempo prom."
+          valor={formatearDuracion(totales.promedioSegundos)}
+        />
+        <Kpi
           icono={BarChart3}
-          etiqueta="Vistas de producto"
+          etiqueta="Vistas"
           valor={totales.vistasProducto}
+        />
+        <Kpi icono={Heart} etiqueta="Guardados" valor={totales.guardados} />
+        <Kpi
+          icono={Share2}
+          etiqueta="Compartidos"
+          valor={totales.compartidos}
         />
         <Kpi
           icono={MessageCircle}
-          etiqueta="Clics de WhatsApp"
+          etiqueta="WhatsApp"
           valor={totales.clicsWhatsapp}
           detalle={formatearTasa(embudo.clicsPorVista)}
         />
@@ -148,13 +170,28 @@ function TraficoContenido({ trafico }: { trafico: TraficoSuperadmin }) {
         ))}
       </div>
 
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-ink-2">
-          {topNegocios.length > 0
-            ? "Boutiques con más visitas"
-            : "Sin negocios con visitas en el período."}
+      {topHoras.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          <span className="mr-1 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-3">
+            <Clock aria-hidden="true" className="h-3 w-3" />
+            Horas pico
+          </span>
+          {topHoras.map((hora) => (
+            <Badge key={hora.hora} tone="neutral">
+              {String(hora.hora).padStart(2, "0")}:00 ·{" "}
+              {hora.visitas.toLocaleString("es-AR")}
+            </Badge>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="flex items-center gap-1.5 text-xs text-ink-2">
+          <Users aria-hidden="true" className="h-3.5 w-3.5" />
+          {trafico.totalNegocios.toLocaleString("es-AR")} cuentas ·{" "}
+          {negocios.length.toLocaleString("es-AR")} listadas
         </p>
-        <a
+        <Link
           href="/superadmin/negocios"
           className={cn(
             buttonVariants({ variant: "ghost", size: "sm" }),
@@ -162,28 +199,95 @@ function TraficoContenido({ trafico }: { trafico: TraficoSuperadmin }) {
           )}
         >
           Ver negocios
-          <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
-        </a>
+        </Link>
       </div>
 
-      {topNegocios.length > 0 ? (
-        <ul className="divide-y divide-line">
-          {topNegocios.slice(0, 5).map((negocio) => (
-            <li key={negocio.negocioId} className="flex items-center gap-3 py-2.5">
-              <span className="min-w-0 flex-1 truncate text-sm text-ink">
-                {negocio.nombre}
-              </span>
-              <Badge tone="neutral">
-                {negocio.visitas.toLocaleString("es-AR")} visitas
-              </Badge>
-              <span className="w-20 text-right text-xs tabular text-ink-2">
-                {negocio.clics.toLocaleString("es-AR")} clics
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[860px] text-left text-xs">
+          <thead className="border-b border-line text-[10px] uppercase tracking-[0.1em] text-ink-3">
+            <tr>
+              <th className="py-2 pr-3 font-semibold">Cuenta / negocio</th>
+              <th className="py-2 pr-3 font-semibold">Plan</th>
+              <th className="py-2 pr-3 font-semibold">Catálogo</th>
+              <th className="py-2 pr-3 text-right font-semibold">Visitas</th>
+              <th className="py-2 pr-3 text-right font-semibold">Tiempo</th>
+              <th className="py-2 pr-3 text-right font-semibold">Guardados</th>
+              <th className="py-2 pr-3 text-right font-semibold">Compartidos</th>
+              <th className="py-2 pr-3 font-semibold">GADU</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {negocios.map((negocio) => (
+              <FilaNegocio key={negocio.negocioId} negocio={negocio} />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
+  );
+}
+
+function FilaNegocio({ negocio }: { negocio: NegocioAnalitica }) {
+  const { dueno, plan, productos, metricas, gadu, redes } = negocio;
+  return (
+    <tr className="align-top">
+      <td className="py-2.5 pr-3">
+        <Link
+          href={`/superadmin/negocios/${negocio.negocioId}`}
+          className="font-semibold text-ink hover:text-accent"
+        >
+          {negocio.nombre}
+        </Link>
+        <p className="mt-0.5 max-w-[220px] truncate text-[11px] text-ink-3">
+          {dueno.email ?? "Sin email"} · {dueno.telefono ?? "Sin teléfono"}
+        </p>
+        {redes.instagram || redes.facebook || redes.tiktok ? (
+          <p className="mt-0.5 max-w-[220px] truncate text-[10px] text-ink-3">
+            {[redes.instagram, redes.facebook, redes.tiktok]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        ) : null}
+      </td>
+      <td className="py-2.5 pr-3">
+        <Badge tone={plan.esLifetime ? "accent" : "neutral"}>
+          {plan.esLifetime ? "Founder" : (plan.nombre ?? "Freemium")}
+        </Badge>
+        {plan.estado ? (
+          <p className="mt-0.5 text-[10px] text-ink-3">{plan.estado}</p>
+        ) : null}
+      </td>
+      <td className="py-2.5 pr-3 text-ink-2">
+        {productos.publicados.toLocaleString("es-AR")} publicados
+        <p className="text-[10px] text-ink-3">
+          {productos.cargados.toLocaleString("es-AR")} cargados
+        </p>
+      </td>
+      <td className="py-2.5 pr-3 text-right tabular text-ink">
+        {metricas.visitas.toLocaleString("es-AR")}
+      </td>
+      <td className="py-2.5 pr-3 text-right tabular text-ink-2">
+        {formatearDuracion(metricas.promedioSegundos)}
+      </td>
+      <td className="py-2.5 pr-3 text-right tabular text-ink-2">
+        {metricas.guardados.toLocaleString("es-AR")}
+      </td>
+      <td className="py-2.5 pr-3 text-right tabular text-ink-2">
+        {metricas.compartidos.toLocaleString("es-AR")}
+      </td>
+      <td className="py-2.5 pr-3">
+        {gadu ? (
+          <span className="font-mono text-[11px] text-ink-2">
+            {gadu.codigo}
+            <span className="ml-1 text-[10px] text-ink-3">
+              {gadu.activo ? "activo" : "consumido"}
+            </span>
+          </span>
+        ) : (
+          <span className="text-[11px] text-ink-3">—</span>
+        )}
+      </td>
+    </tr>
   );
 }
 
@@ -195,7 +299,7 @@ function Kpi({
 }: {
   icono: typeof Eye;
   etiqueta: string;
-  valor: number;
+  valor: number | string;
   detalle?: string;
 }) {
   return (
@@ -205,7 +309,7 @@ function Kpi({
         {etiqueta}
       </p>
       <p className="tabular mt-1 font-display text-xl text-ink">
-        {valor.toLocaleString("es-AR")}
+        {typeof valor === "number" ? valor.toLocaleString("es-AR") : valor}
       </p>
       {detalle ? <p className="text-xs text-ink-3">{detalle}</p> : null}
     </div>
