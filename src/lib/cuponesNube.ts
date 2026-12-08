@@ -75,6 +75,7 @@ export interface CodigoGadu {
   codigo: string;
   planNombre: string | null;
   planId: string | null;
+  planCodigo?: string | null;
   reutilizado: boolean;
   fechaVisibleHasta: string | null;
   fechaCorteReal: string | null;
@@ -90,6 +91,7 @@ function codigoGaduDe(data: unknown): CodigoGadu | null {
     codigo,
     planNombre: texto(fila.plan_nombre),
     planId: texto(fila.plan_id),
+    planCodigo: texto(fila.plan_codigo),
     reutilizado: fila.reutilizado === true,
     fechaVisibleHasta: texto(fila.fecha_visible_hasta),
     fechaCorteReal: texto(fila.fecha_corte_real),
@@ -160,6 +162,57 @@ export async function rehabilitarCodigoGadu(
   }
 }
 
+/**
+ * Lee el código GADU existente del negocio sin generarlo ni modificarlo.
+ * `noExiste` distingue "todavía no hay código" de un error real.
+ */
+export async function consultarCodigoGadu(
+  negocioId: string,
+): Promise<{
+  ok: boolean;
+  codigo?: CodigoGadu;
+  noExiste?: boolean;
+  error?: string;
+  sinSql?: boolean;
+}> {
+  const cliente = getSupabaseClient();
+  if (!cliente) return { ok: false, error: "Supabase no configurado." };
+  try {
+    const { data, error } = await cliente.rpc("admin_codigo_gadu", {
+      p_negocio_id: negocioId,
+    });
+    if (error) {
+      return {
+        ok: false,
+        sinSql: /PGRST202|does not exist|could not find the function/i.test(
+          error.message,
+        ),
+        error: error.message,
+      };
+    }
+    if (typeof data !== "object" || data === null) {
+      return { ok: false, error: "Respuesta inesperada." };
+    }
+    const fila = data as Record<string, unknown>;
+    if (fila.ok === false) {
+      return {
+        ok: false,
+        noExiste: texto(fila.motivo) === "no_existe",
+        error: texto(fila.motivo) ?? "No se pudo leer el código.",
+      };
+    }
+    const codigo = codigoGaduDe(data);
+    return codigo
+      ? { ok: true, codigo }
+      : { ok: false, error: "Respuesta inesperada." };
+  } catch (fallo) {
+    return {
+      ok: false,
+      error: fallo instanceof Error ? fallo.message : "Error al leer el código.",
+    };
+  }
+}
+
 export async function canjearCupon(
   codigo: string,
 ): Promise<{
@@ -193,7 +246,8 @@ export async function canjearCupon(
       saldoDisponible: numero(fila.saldo_disponible),
       planNombre: texto(fila.plan_nombre),
       fechaVisibleHasta: texto(fila.fecha_visible_hasta),
-      fechaCorteReal: texto(fila.fecha_vencimiento),
+      fechaCorteReal:
+        texto(fila.fecha_corte_real) ?? texto(fila.fecha_vencimiento),
       esLifetime: fila.es_lifetime === true || fila.motivo === "es_founder",
       error:
         fila.ok === false

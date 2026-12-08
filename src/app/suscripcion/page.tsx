@@ -145,13 +145,23 @@ export default function SuscripcionPage() {
       await Promise.all([refrescar(), refrescarAcceso()]);
       return;
     }
+    const fechaVisible = resultado.fechaVisibleHasta
+      ? formatDateShort(resultado.fechaVisibleHasta)
+      : null;
+    const detalle = [
+      fechaVisible
+        ? `Tu ciclo visible queda hasta el ${fechaVisible}`
+        : `Sumamos ${resultado.diasAgregados ?? 0} días`,
+      resultado.montoAgregado
+        ? `y ${formatearArs(resultado.montoAgregado)} de saldo`
+        : "",
+      resultado.planNombre ? `· plan ${resultado.planNombre}` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
     toast({
       title: "Código canjeado",
-      description: `Sumamos ${resultado.diasAgregados ?? 0} días${
-        resultado.montoAgregado
-          ? ` y ${formatearArs(resultado.montoAgregado)} de saldo`
-          : ""
-      }${resultado.planNombre ? ` · plan ${resultado.planNombre}` : ""}.`,
+      description: `${detalle}.`,
       tone: "success",
     });
     await refrescar();

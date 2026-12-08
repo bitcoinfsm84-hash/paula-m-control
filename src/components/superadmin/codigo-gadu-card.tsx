@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Copy, Gift, LoaderCircle, RotateCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Field, Select } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { useConfiguracionCobro } from "@/hooks/useConfiguracionCobro";
 import {
+  consultarCodigoGadu,
   generarCodigoGadu,
   rehabilitarCodigoGadu,
   type CodigoGadu,
@@ -34,6 +35,32 @@ export function CodigoGaduCard({
   );
   const [codigo, setCodigo] = useState<CodigoGadu | null>(null);
   const [cargando, setCargando] = useState(false);
+  const [cargandoInicial, setCargandoInicial] = useState(true);
+
+  useEffect(() => {
+    if (esFounder) {
+      setCargandoInicial(false);
+      return;
+    }
+    let activo = true;
+    setCargandoInicial(true);
+    void consultarCodigoGadu(negocioId).then((resultado) => {
+      if (!activo) return;
+      if (resultado.ok && resultado.codigo) {
+        setCodigo(resultado.codigo);
+        if (
+          resultado.codigo.planCodigo === "pro" ||
+          resultado.codigo.planCodigo === "premium"
+        ) {
+          setPlan(resultado.codigo.planCodigo);
+        }
+      }
+      setCargandoInicial(false);
+    });
+    return () => {
+      activo = false;
+    };
+  }, [negocioId, esFounder]);
 
   if (esFounder) {
     return (
@@ -67,6 +94,12 @@ export function CodigoGaduCard({
     }
 
     setCodigo(resultado.codigo);
+    if (
+      resultado.codigo.planCodigo === "pro" ||
+      resultado.codigo.planCodigo === "premium"
+    ) {
+      setPlan(resultado.codigo.planCodigo);
+    }
     toast({
       title: accion === "generar" ? "Código GADU listo" : "Ciclo rehabilitado",
       description:
@@ -147,7 +180,7 @@ export function CodigoGaduCard({
               )
             }
           >
-            Generar código
+            {codigo ? "Actualizar código" : "Generar código"}
           </Button>
           <Button
             type="button"
@@ -160,8 +193,13 @@ export function CodigoGaduCard({
           </Button>
         </div>
 
-        {codigo ? (
+        {cargandoInicial ? (
+          <p className="text-sm text-ink-3">Buscando el código existente…</p>
+        ) : codigo ? (
           <div className="space-y-3 rounded-md border border-accent/30 bg-accent-soft/40 p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-3">
+              Código del negocio
+            </p>
             <p className="font-mono text-lg font-semibold tracking-wide text-ink">
               {codigo.codigo}
             </p>
