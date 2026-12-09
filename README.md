@@ -1,4 +1,4 @@
-# Paula M control — libreta digital de ventas a crédito y cobranzas
+# GADU Control — libreta digital de ventas a crédito y cobranzas
 
 PWA mobile-first y **offline-first** para reemplazar el cuaderno de cobranzas:
 clientes, catálogo con stock, ventas en cuotas, radar de cobros del día,
