@@ -69,9 +69,14 @@ export function almacenLocal(): AlmacenPuente | null {
   return almacenDe("local");
 }
 
-/** Almacén de la pestaña actual (marca de "aviso ya visto"). */
+/** Almacén de la pestaña actual (usado para el puente y la marca de aviso). */
 export function almacenSesion(): AlmacenPuente | null {
   return almacenDe("session");
+}
+
+/** Almacén del puente: sessionStorage para no filtrar PII entre cuentas. */
+function almacenPuente(): AlmacenPuente | null {
+  return almacenSesion();
 }
 
 /** Texto recortado, sin controles ni HTML, con espacios simples. */
@@ -154,7 +159,7 @@ export function leerPuenteDesdeBusqueda(
  */
 export function guardarPuente(
   datos: DatosPuenteTurnos | null | undefined,
-  almacen: AlmacenPuente | null = almacenLocal(),
+  almacen: AlmacenPuente | null = almacenPuente(),
   ahora: number = Date.now(),
 ): void {
   if (!almacen) return;
@@ -189,7 +194,7 @@ export function guardarPuente(
  * Borra lo vencido, lo corrupto y lo que ya no reconoce como puente de Turnos.
  */
 export function leerPuente(
-  almacen: AlmacenPuente | null = almacenLocal(),
+  almacen: AlmacenPuente | null = almacenPuente(),
   ahora: number = Date.now(),
 ): PuenteTurnos | null {
   if (!almacen) return null;

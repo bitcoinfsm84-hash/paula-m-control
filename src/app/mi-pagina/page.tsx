@@ -193,6 +193,8 @@ export default function MiPaginaPage() {
   const [copiado, setCopiado] = useState(false);
   /** Fase 109: aviso "viniste de GADU Turnos" (una vez por sesión). */
   const [avisoTurnos, setAvisoTurnos] = useState(false);
+  /** Configuración original cargada del servidor para detectar cambios. */
+  const [configOriginal, setConfigOriginal] = useState<LandingConfig | null>(null);
   const portadasPendientes = useRef<string[]>([]);
   const [subiendoGaleria, setSubiendoGaleria] = useState<number | null>(null);
   const [busquedaDestacados, setBusquedaDestacados] = useState("");
@@ -205,6 +207,12 @@ export default function MiPaginaPage() {
   const [horarioApertura, setHorarioApertura] = useState("09:00");
   const [horarioCierre, setHorarioCierre] = useState("13:00");
   const [errorHorario, setErrorHorario] = useState("");
+
+  /** Indica si hay cambios sin guardar comparando config vs configOriginal. */
+  const hayCambios = useMemo(() => {
+    if (!configOriginal) return false;
+    return JSON.stringify(config) !== JSON.stringify(configOriginal);
+  }, [config, configOriginal]);
 
   const nombreComercio = negocio.nombre ?? null;
 
@@ -232,11 +240,13 @@ export default function MiPaginaPage() {
       }
 
       setPublicada(resultado.publicada === true);
-      setConfig({
+      const configInicial = {
         ...(resultado.config ?? LANDING_VACIA),
         logoUrl: resultado.logoUrl || resultado.config?.logoUrl || negocio.logoUrl || "",
         whatsapp: resultado.config?.whatsapp || telefono || "",
-      });
+      };
+      setConfig(configInicial);
+      setConfigOriginal(configInicial);
     })();
 
     return () => {
@@ -671,6 +681,8 @@ export default function MiPaginaPage() {
         }
 
         setPublicada(resultado.publicada === true);
+        // Actualizar configOriginal para reflejar que los cambios están guardados.
+        setConfigOriginal(configEfectiva);
         // El link de reservas ya quedó conectado: el puente de Turnos sobra.
         if (configEfectiva.urlTurnos) {
           setAvisoTurnos(false);
@@ -781,19 +793,18 @@ export default function MiPaginaPage() {
               variant="outline"
               size="sm"
               onClick={() => setVerPreview(true)}
-              className="md:hidden"
               iconLeft={<Eye className="h-4 w-4" />}
             >
-              Ver landing
+              Vista previa
             </Button>
             <Button
               variant="outline"
               onClick={() => void guardar(false)}
               loading={guardando}
               iconLeft={<Save className="h-4 w-4" />}
-              disabled={cargando || sinSql}
+              disabled={cargando || sinSql || !hayCambios}
             >
-              Guardar cambios
+              {hayCambios ? "Guardar cambios" : "Sin cambios"}
             </Button>
             <Button
               onClick={alPublicar}
@@ -2080,10 +2091,10 @@ export default function MiPaginaPage() {
                     variant="outline"
                     onClick={() => void guardar(false)}
                     loading={guardando}
-                    disabled={sinSql}
+                    disabled={sinSql || !hayCambios}
                     iconLeft={<Save className="h-4 w-4" />}
                   >
-                    Guardar cambios
+                    {hayCambios ? "Guardar cambios" : "Sin cambios"}
                   </Button>
                   <Button
                     onClick={alPublicar}
@@ -2121,7 +2132,7 @@ export default function MiPaginaPage() {
           <LandingPublicaView
             landing={vistaPrevia}
             preview
-            sinPublicar={mostrarAvisoNoPublicada}
+            sinPublicar={mostrarAvisoNoPublicada && !verPreview}
             onPublicar={() => setPlanProAbierto(true)}
             className="shadow-paper"
           />

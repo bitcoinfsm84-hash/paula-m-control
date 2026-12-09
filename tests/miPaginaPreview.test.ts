@@ -7,16 +7,16 @@ import { debeMostrarAvisoNoPublicada } from "../src/lib/landing.ts";
 const leer = (ruta: string) =>
   readFileSync(new URL(`../${ruta}`, import.meta.url), "utf8");
 
-test("botón 'Ver landing' visible solo en móvil en mi-pagina", () => {
+test("botón 'Vista previa' disponible en móvil y escritorio en mi-pagina", () => {
   const page = leer("src/app/mi-pagina/page.tsx");
 
-  // Botón con icono de ojo y visibilidad exclusiva de móvil.
-  assert.match(page, /Ver landing/);
+  // Botón con icono de ojo, visible en todas las pantallas (sin md:hidden).
+  assert.match(page, /Vista previa/);
   assert.match(page, /setVerPreview\(true\)/);
   assert.ok(
-    /className="md:hidden"[\s\S]{0,200}Ver landing/.test(page) ||
-      /Ver landing[\s\S]{0,200}className="md:hidden"/.test(page),
-    "el botón Ver landing debe llevar md:hidden",
+    !/className="md:hidden"[\s\S]{0,200}Vista previa/.test(page) &&
+      !/Vista previa[\s\S]{0,200}className="md:hidden"/.test(page),
+    "el botón Vista previa NO debe llevar md:hidden",
   );
   assert.match(page, /<Eye/);
 });
@@ -35,6 +35,7 @@ test("el Sheet reutiliza vistaPrevia sin consultas extra y respeta el gating", (
 
   // El aviso se decide con el helper puro y abre el modal de Plan Pro.
   assert.match(page, /sinPublicar=\{mostrarAvisoNoPublicada\}/);
+  assert.match(page, /sinPublicar=\{mostrarAvisoNoPublicada && !verPreview\}/);
   assert.match(page, /onPublicar=\{\(\) => setPlanProAbierto\(true\)\}/);
 });
 

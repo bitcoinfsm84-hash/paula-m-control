@@ -944,14 +944,13 @@ function Turnos({
               url={landing.urlTurnos}
               preview={preview}
               claro
-              className="hidden sm:inline-flex"
             />
             {!landing.urlTurnos && reserva ? (
               <a
                 href={preview ? undefined : reserva}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="focus-ring hidden min-h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-surface transition-colors hover:bg-accent-ink sm:inline-flex"
+                className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-surface transition-colors hover:bg-accent-ink"
               >
                 <CalendarDays className="h-4 w-4" aria-hidden="true" />
                 Reservar turno
@@ -997,27 +996,24 @@ function Inmobiliaria({
           <p className="max-w-prose text-base leading-relaxed text-white/90">
             {ctx.descripcion}
           </p>
-          <div className="pt-1">
-            <BotonCatalogo
-              href={landing.catalogoUrl}
-              preview={preview}
-              compacto
-              claro
-            />
-          </div>
         </div>
       </section>
 
-      {propiedades.length > 0 ? (
-        <section className="border-b border-line px-5 py-8 sm:px-6 sm:py-10">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="eyebrow">Propiedades</p>
-              <h2 className="mt-1 font-display text-2xl text-ink sm:text-3xl">
-                Propiedades destacadas
-              </h2>
-            </div>
+      <section className="border-b border-line px-5 py-8 sm:px-6 sm:py-10">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="eyebrow">Propiedades</p>
+            <h2 className="mt-1 font-display text-2xl text-ink sm:text-3xl">
+              Propiedades destacadas
+            </h2>
           </div>
+          <BotonCatalogo
+            href={landing.catalogoUrl}
+            preview={preview}
+            compacto
+          />
+        </div>
+        {propiedades.length > 0 ? (
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {propiedades.map((propiedad) => (
               <ProductoDestacado
@@ -1030,8 +1026,13 @@ function Inmobiliaria({
               />
             ))}
           </div>
-        </section>
-      ) : null}
+        ) : (
+          <p className="mt-4 max-w-xl text-sm text-ink-2">
+            Las propiedades destacadas aparecen acá cuando las cargues en tu
+            catálogo.
+          </p>
+        )}
+      </section>
     </>
   );
 }
@@ -1487,7 +1488,7 @@ export function ToastNoPublicada({
             <p className="font-semibold text-ink">Landing no publicada</p>
             <p className="mt-1 text-sm text-ink-2">
               Activa el Plan Pro para que tus clientes la vean en{" "}
-              <code>/{landing.nombreNegocio}</code>.
+              <code>/{landing.slug}</code>.
             </p>
           </div>
         </div>
@@ -1610,6 +1611,22 @@ export function LandingPublicaView({
 
       <LandingNav landing={landing} />
       <div className="relative z-10 h-1 w-full bg-accent" />
+      {landing.urlTurnos && !preview && (
+        <div className="relative z-10 mx-auto w-full max-w-content px-3 py-2 sm:px-5 sm:py-3">
+          <div className="landing-glass landing-glass--surface rounded-xl border border-accent/30">
+            <a
+              href={landing.urlTurnos}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="focus-ring flex items-center justify-center gap-2 min-h-[48px] px-4 text-sm font-semibold text-accent transition-colors hover:bg-accent/10"
+              aria-label="Reservar turno en GADU Turnos (se abre en una pestaña nueva)"
+            >
+              <CalendarDays className="h-4 w-4" aria-hidden="true" />
+              Reservar turno
+            </a>
+          </div>
+        </div>
+      )}
       <main className="relative z-10 mx-auto w-full max-w-content space-y-5 px-3 py-4 sm:space-y-6 sm:px-5 sm:py-6">
         <section
           id="inicio"

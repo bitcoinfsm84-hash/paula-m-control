@@ -15,7 +15,7 @@ import {
   rutaInicioPara,
   rutaPermitida,
 } from "@/lib/navAcceso";
-import { leerPuente, limpiarPuente } from "@/lib/puenteTurnos";
+import { leerPuente, limpiarPuente, guardarPuente } from "@/lib/puenteTurnos";
 
 /**
  * Guard de navegación por rol, montado dentro de `AccesoProvider`.
@@ -65,16 +65,30 @@ export function RutaPorRol({ children }: { children: React.ReactNode }) {
    * Puente con GADU Turnos (Fase 109).
    *
    * Cuando la cuenta ya tiene negocio, el prellenado del onboarding no sirve.
-   * Se conserva **sólo** la intención de landing (para el aviso de /mi-pagina)
-   * y se descarta lo demás: sin consultas, sin renders extra, sin dejar el
-   * nombre ni el teléfono colgados en el dispositivo.
+   * - Si es dueña (esAdmin) y quiere landing: conservamos la intención para el
+   *   aviso de /mi-pagina y limpiamos el resto (negocio/tel).
+   * - Si es staff (no esAdmin) y quiere landing: no tiene acceso a /mi-pagina,
+   *   así que limpiamos todo y lo redirigimos a su inicio.
+   * - Cualquier otro caso: limpiamos el puente.
    */
   useEffect(() => {
     if (estado !== "listo") return;
     const puente = leerPuente();
     if (!puente) return;
-    if (!esAdmin || puente.modulo !== "landing") limpiarPuente();
-  }, [estado, esAdmin]);
+
+    if (esAdmin && puente.modulo === "landing") {
+      // Dueña quiere landing: conservamos solo modulo para el aviso.
+      limpiarPuente();
+      guardarPuente({ origen: "turnos", negocio: "", tel: "", modulo: "landing" });
+    } else {
+      // Staff u otro caso: limpiamos completamente.
+      limpiarPuente();
+      // Si es staff y el módulo era landing, redirigir a su inicio.
+      if (!esAdmin && puente.modulo === "landing") {
+        router.replace(rutaInicioPara(rol));
+      }
+    }
+  }, [estado, esAdmin, rol, router]);
 
   if (sinNegocio) {
     // Mientras `AccesoProvider` intenta vincular una invitación pendiente no

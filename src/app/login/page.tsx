@@ -233,9 +233,20 @@ export default function LoginPage() {
     setProcesando(true);
     setError("");
 
+    // Calcular el destino síncronamente desde la URL actual para evitar race conditions
+    // con el estado `destino` (que se llena en un useEffect posterior).
+    const parametros = new URLSearchParams(window.location.search);
+    const next = parametros.get("next");
+    const modulo = moduloDe(parametros.get("modulo")) ?? moduloDeNext(next);
+    const destinoSync = destinoDeIngreso(next, modulo);
+
+    // Cambio de cuenta: limpiar el puente antes de ir a Google para no heredar
+    // datos de otro comercio entre cuentas distintas.
+    limpiarPuente();
+
     try {
       const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(
-        destino,
+        destinoSync,
       )}`;
 
       const { error: fallo } = await cliente.auth.signInWithOAuth({
@@ -259,7 +270,7 @@ export default function LoginPage() {
       setError(mensajeHumano(null, mensaje));
       setDetalleTecnico(mensaje);
     }
-  }, [destino, website]);
+  }, [website]);
 
   const sincronizar = useCallback(async () => {
     setProcesando(true);

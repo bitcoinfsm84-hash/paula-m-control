@@ -69,6 +69,28 @@ test("los diseños nuevos tienen render propio y no caen en Clásico", () => {
   assert.doesNotMatch(view, /function Minimal\(/);
   assert.doesNotMatch(view, /diseno === "minimal"/);
   assert.doesNotMatch(view, /"minimal"/);
+
+  // Inmobiliaria: el CTA de catálogo vive en la sección, no sobre la foto.
+  const inmobiliaria = view.slice(
+    view.indexOf("function Inmobiliaria"),
+    view.indexOf("function Servicios"),
+  );
+  assert.match(inmobiliaria, /Propiedades destacadas/);
+  assert.ok(
+    inmobiliaria.indexOf("Propiedades destacadas") <
+      inmobiliaria.indexOf("<BotonCatalogo"),
+    "el CTA de catálogo debe ir después del título de la sección",
+  );
+  // Turnos: el CTA de reservas es visible en todas las pantallas (sin hidden sm:inline-flex).
+  const turnos = view.slice(
+    view.indexOf("function Turnos"),
+    view.indexOf("function Inmobiliaria"),
+  );
+  assert.match(turnos, /BotonReserva/);
+  assert.ok(
+    !/hidden[^"]*sm:inline-flex/.test(turnos),
+    "el CTA de reservas NO debe llevar hidden sm:inline-flex",
+  );
 });
 
 test("CSS y opciones ya no hablan de minimal", () => {
@@ -105,4 +127,12 @@ test("la migración nueva actualiza planes y limpia minimal", () => {
   assert.match(sql, /landing_diseno = 'minimal'/);
   assert.match(sql, /notify pgrst, 'reload schema';/);
   assert.doesNotMatch(sql, /'minimal',/);
+
+  // El panel de suscripción también debe devolver los 8 diseños a Founder.
+  const panel = sql.slice(
+    sql.indexOf("create or replace function public.f4_panel_suscripcion_json"),
+  );
+  assert.match(panel, /"profesionales"/);
+  assert.match(panel, /"inmobiliaria"/);
+  assert.doesNotMatch(panel, /"minimal"/);
 });
