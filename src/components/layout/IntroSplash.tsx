@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { LogoGadu } from "./logo-gadu";
+import { MarcaApertura } from "./marca-apertura";
 
 const INTRO_DURATION = 1200; // 1.2s
 const FADE_DURATION = 300; // 300ms fade out
 const SESSION_KEY = "pm.intro.visto";
 
 /**
- * Intro de marca breve: solo el logo, sin texto.
+ * Intro de marca breve: logo + nombre de la app, centrados.
  * - Se muestra una sola vez por sesión (sessionStorage)
  * - Solo en rutas protegidas (después de login)
  * - Duración ~1.2s + 300ms fade out
@@ -73,10 +73,7 @@ export function IntroSplash() {
       )}
       style={{ transitionDuration: `${FADE_DURATION}ms` }}
     >
-      <LogoGadu
-        alt=""
-        className="h-16 w-auto px-4 sm:h-20 animate-pulse-subtle"
-      />
+      <MarcaApertura />
     </div>
   );
 }

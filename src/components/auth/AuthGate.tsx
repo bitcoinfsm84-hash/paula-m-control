@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 
 import { LogoGadu } from "@/components/layout/logo-gadu";
+import { MarcaApertura } from "@/components/layout/marca-apertura";
 import { rutaDeIngreso } from "@/lib/authRoutes";
 import { redirigirUnaVez } from "@/lib/ingreso";
 import {
@@ -84,7 +85,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (estado === "adentro") return <>{children}</>;
 
-  // Mientras se verifica la sesión, sólo el logo del tema activo (sin textos).
+  // Mientras se verifica la sesión, sólo la marca (logo + nombre) centrada.
   if (estado === "revisando") {
     return (
       <div
@@ -92,7 +93,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         aria-label="Verificando tu cuenta"
         className="grid min-h-dvh place-items-center bg-paper px-4"
       >
-        <LogoGadu alt="" className="h-16 w-auto px-4 sm:h-20 animate-pulse-subtle" />
+        <MarcaApertura />
       </div>
     );
   }

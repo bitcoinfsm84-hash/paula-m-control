@@ -1,7 +1,7 @@
-import { LogoGadu } from "@/components/layout/logo-gadu";
+import { MarcaApertura } from "@/components/layout/marca-apertura";
 
 /**
- * Pantalla de carga global: sólo el logo del tema activo, sin textos.
+ * Pantalla de carga global: logo del tema activo + nombre de la app.
  * El logo día/noche se resuelve por CSS con la clase `.dark` del `<html>`.
  */
 export default function Loading() {
@@ -11,7 +11,7 @@ export default function Loading() {
       aria-label="Cargando"
       className="grid min-h-dvh place-items-center bg-paper"
     >
-      <LogoGadu alt="" className="h-16 w-auto px-4 sm:h-20 animate-pulse-subtle" />
+      <MarcaApertura />
     </div>
   );
 }
