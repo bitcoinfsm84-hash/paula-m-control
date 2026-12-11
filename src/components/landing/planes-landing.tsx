@@ -11,7 +11,11 @@ import {
   etiquetaDuracion,
   type PlanComercial,
 } from "@/lib/planesComerciales";
+import { formatMoney } from "@/lib/format";
 import { precioLanding } from "@/lib/precioLanding";
+import { planConTramo, precioMensualPro } from "@/lib/planProLanding";
+import type { ContadorPro } from "@/lib/contadorPro";
+import { ContadorCupos } from "./contador-cupos";
 import {
   MONEDAS,
   etiquetaMoneda,
@@ -32,9 +36,12 @@ import { cn } from "@/lib/utils";
 export function PlanesLanding({
   planes,
   capacidades,
+  contador = null,
 }: {
   planes: readonly PlanComercial[];
   capacidades: readonly string[];
+  /** Contador público de cupos; `null` = se muestra el tarifario de lista. */
+  contador?: ContadorPro | null;
 }) {
   const plazos =
     planes[0]?.periodos.map((periodo) => periodo.dias) ?? [...DURACIONES_PLAN];
@@ -44,6 +51,7 @@ export function PlanesLanding({
 
   return (
     <div>
+      <ContadorCupos contador={contador} />
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-2">
           Plazo
@@ -137,13 +145,18 @@ export function PlanesLanding({
       >
         {planes.map((plan) => {
           const esGratis = plan.precioArs === 0;
+          const esPro = plan.id === "pro";
+          const precioTramo =
+            esPro && contador ? precioMensualPro(contador, plan) : null;
+          const planPrecio =
+            precioTramo !== null ? planConTramo(plan, precioTramo) : plan;
           // Fase 91: el ARS guardado manda para el cobro; el USD comercial sale
           // de `precioBaseUsd` (si está guardado) y, si no, del blue vivo.
           // Nunca se inventa USD con la referencia de $1.000.
           const precio = esGratis
             ? null
             : precioLanding({
-                plan,
+                plan: planPrecio,
                 duracion,
                 moneda,
                 cotizacion,
@@ -198,6 +211,16 @@ export function PlanesLanding({
                       )}% off`
                     : "Precio mensual por negocio"}
               </p>
+              {esPro && contador ? (
+                <p className="mt-1 text-xs font-medium text-accent">
+                  Cupo {contador.siguienteCupo} · {contador.tramoEtiqueta}
+                </p>
+              ) : null}
+              {precioTramo !== null && precioTramo < plan.precioArs ? (
+                <p className="mt-0.5 text-xs text-ink-3">
+                  Tarifa estándar {formatMoney(plan.precioArs)}/mes.
+                </p>
+              ) : null}
 
               <dl className="mt-4 grid gap-1.5 border-t border-line pt-4 text-sm md:text-xs lg:text-sm">
                 <div className="flex items-baseline justify-between gap-3">

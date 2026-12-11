@@ -18,6 +18,7 @@ export function tonoEstadoSuscripcion(
   if (estado === "trial") return "amber";
   if (estado === "activo") return "accent";
   if (estado === "vencido") return "danger";
+  if (estado === "cancelado") return "neutral";
   return "neutral";
 }
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  CreditCard,
   Inbox,
   LayoutDashboard,
   LifeBuoy,
@@ -39,6 +40,11 @@ const NAV = [
   { href: "/superadmin/overview", label: "Overview", icon: LayoutDashboard },
   { href: "/superadmin/negocios", label: "Negocios", icon: Store },
   { href: "/superadmin/ingresos", label: "Ingresos", icon: Wallet },
+  {
+    href: "/superadmin/suscripciones",
+    label: "Cobros Pro",
+    icon: CreditCard,
+  },
   { href: "/superadmin/cuentas", label: "Cuentas", icon: Users },
   { href: "/superadmin/solicitudes", label: "Solicitudes", icon: Inbox },
   { href: "/superadmin/auditoria", label: "Auditoría", icon: ScrollText },

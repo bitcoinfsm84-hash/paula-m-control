@@ -32,10 +32,13 @@ import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { ContratarPlan } from "@/components/suscripcion/contratar-plan";
+import { PlanProCard } from "@/components/suscripcion/PlanProCard";
 import { useConfiguracionCobro } from "@/hooks/useConfiguracionCobro";
+import { useContadorPro } from "@/hooks/useContadorPro";
+import { usePlanPro } from "@/hooks/usePlanPro";
 import { canjearCupon, mensajeCanjeCupon } from "@/lib/cuponesNube";
 import { formatDateShort } from "@/lib/format";
-import { linkComprobante } from "@/lib/pagosInfo";
+import { linkCobroPro } from "@/lib/mensajeCobro";
 import {
   esLicenciaFounder,
   etiquetaEstadoSuscripcion,
@@ -92,7 +95,14 @@ async function copiarTexto(texto: string): Promise<boolean> {
 }
 
 export default function SuscripcionPage() {
-  const { nombreNegocio, refrescar: refrescarAcceso } = useAcceso();
+  const {
+    acceso,
+    negocioId,
+    nombreNegocio,
+    slug,
+    refrescar: refrescarAcceso,
+  } = useAcceso();
+  const email = acceso?.email ?? null;
   const searchParams = useSearchParams();
   const {
     suscripcion,
@@ -112,6 +122,8 @@ export default function SuscripcionPage() {
   } = useSuscripcion();
   const { toast } = useToast();
   const cobro = useConfiguracionCobro();
+  const planPro = usePlanPro(negocioId, suscripcion?.consultadoEn);
+  const contadorPublico = useContadorPro();
   const [sheetAbierto, setSheetAbierto] = useState(false);
   const [codigoPrepago, setCodigoPrepago] = useState(
     () => searchParams.get("codigo")?.trim().toUpperCase() ?? "",
@@ -170,6 +182,12 @@ export default function SuscripcionPage() {
 
   const nombreDelNegocio = suscripcion?.nombreNegocio ?? nombreNegocio;
   const planActual = suscripcion?.plan ?? plan;
+  const precioPlan =
+    planPro.datos?.precioPactadoArs ?? planActual?.precioUsd ?? 0;
+  const precioContratar =
+    planPro.datos?.precioPactadoArs ??
+    contadorPublico.contador?.precioArs ??
+    null;
   const usoActual = uso ?? suscripcion?.uso ?? null;
   const limitesActuales = limites ?? suscripcion?.limites ?? null;
   const vencida = suscripcion?.vencida ?? motivo === "vencida";
@@ -186,11 +204,32 @@ export default function SuscripcionPage() {
     (enGraciaCiclo || diasCicloVisible <= 5);
   const limitesIlimitados =
     esFounder || suscripcion?.limitesIlimitados === true;
-  const whatsapp = linkComprobante(
-    cobro,
-    nombreDelNegocio,
-    planActual?.nombre,
-  );
+  const whatsapp = cobro.whatsapp?.trim()
+    ? linkCobroPro(cobro.whatsapp, {
+        comercio: nombreDelNegocio,
+        slug,
+        cuenta: email,
+        plan: planActual?.nombre ?? "Pro",
+        cupo: planPro.datos?.cupoNumero ?? null,
+        tramo: planPro.datos?.tramo ?? null,
+        monto:
+          planPro.datos?.precioPactadoArs ??
+          contadorPublico.contador?.precioArs ??
+          precioPlan,
+        alias: cobro.alias,
+        cbu: cobro.cbu,
+        vence: suscripcion?.fechaVisibleHasta
+          ? formatDateShort(suscripcion.fechaVisibleHasta)
+          : null,
+        referencia: planPro.datos?.cupoNumero
+          ? `CUPO-${planPro.datos.cupoNumero}`
+          : slug
+            ? `PRO-${slug}`
+            : null,
+        garantia: true,
+        sinPermanencia: true,
+      })
+    : null;
 
   async function copiar(etiqueta: string, valor: string) {
     const ok = await copiarTexto(valor);
@@ -271,7 +310,25 @@ export default function SuscripcionPage() {
         </Card>
       ) : null}
 
-      <ContratarPlan negocioNombre={nombreDelNegocio ?? null} cobro={cobro} />
+      <ContratarPlan
+        negocioNombre={nombreDelNegocio ?? null}
+        cobro={cobro}
+        slug={slug}
+        cuenta={email}
+        precioPro={precioContratar}
+        cupoPro={
+          planPro.datos?.cupoNumero ??
+          contadorPublico.contador?.siguienteCupo ??
+          null
+        }
+        tramoPro={planPro.datos?.tramo ?? contadorPublico.contador?.tramo ?? null}
+        cupoEsEstimado={
+          !planPro.datos?.cupoNumero &&
+          !planPro.datos?.precioPactadoArs &&
+          !planPro.datos?.garantiaEstado &&
+          !planPro.datos?.canceladoEn
+        }
+      />
 
       <Card id="codigo-prepago" className="scroll-mt-24">
         <div className="space-y-4 p-4 md:p-5">
@@ -494,12 +551,21 @@ export default function SuscripcionPage() {
                     <span className="amount text-[2.5rem] text-ink">
                       {suscripcion.esGratis
                         ? "Gratis"
-                        : formatearArs(planActual.precioUsd)}
+                        : formatearArs(precioPlan)}
                     </span>
                     {suscripcion.esGratis ? null : (
                       <span className="pb-1 text-sm text-ink-3">/mes</span>
                     )}
                   </div>
+                  {!suscripcion.esGratis &&
+                  planPro.datos?.precioPactadoArs &&
+                  planActual &&
+                  planPro.datos.precioPactadoArs < planActual.precioUsd ? (
+                    <p className="text-xs text-ink-3">
+                      Precio de tu cupo · tarifa estándar{" "}
+                      {formatearArs(planActual.precioUsd)}/mes
+                    </p>
+                  ) : null}
 
                   <div className="flex items-start gap-2 rounded-md border border-line bg-surface-2/50 px-3 py-2.5">
                     <CalendarClock
@@ -654,6 +720,18 @@ export default function SuscripcionPage() {
         </div>
       ) : null}
 
+      {planPro.datos || contadorPublico.contador ? (
+        <PlanProCard
+          datos={planPro.datos}
+          nombreNegocio={nombreDelNegocio ?? ""}
+          slug={slug}
+          cuenta={email}
+          cobro={cobro}
+          contador={contadorPublico.contador}
+          precioLista={planActual?.precioUsd ?? null}
+        />
+      ) : null}
+
       {!cobro.configurado ? (
         <Card tone="amber">
           <div className="flex items-start gap-2 p-4 md:p-5">
@@ -726,7 +804,7 @@ export default function SuscripcionPage() {
         <div className="space-y-4">
           {planActual ? (
             <p className="text-sm text-ink-2">
-              Plan {planActual.nombre} · {formatearArs(planActual.precioUsd)}
+              Plan {planActual.nombre} · {formatearArs(precioPlan)}
               /mes.
             </p>
           ) : null}

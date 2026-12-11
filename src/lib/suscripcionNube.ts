@@ -61,7 +61,10 @@ function booleano(valor: unknown): boolean {
 }
 
 function estadoDe(valor: unknown): EstadoSuscripcion {
-  return valor === "trial" || valor === "activo" || valor === "vencido"
+  return valor === "trial" ||
+    valor === "activo" ||
+    valor === "vencido" ||
+    valor === "cancelado"
     ? valor
     : "trial";
 }

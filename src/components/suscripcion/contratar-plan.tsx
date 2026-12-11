@@ -18,11 +18,9 @@ import {
 } from "@/lib/planesComerciales";
 import { formatMoney } from "@/lib/format";
 import { leerPlanesPublicosCliente } from "@/lib/planesPublicosCliente";
-import {
-  linkComprobante,
-  textoDatosCobro,
-  type DatosCobro,
-} from "@/lib/pagosInfo";
+import { precioTramoPeriodo } from "@/lib/contadorPro";
+import { linkCobroPro } from "@/lib/mensajeCobro";
+import { textoDatosCobro, type DatosCobro } from "@/lib/pagosInfo";
 import { cn } from "@/lib/utils";
 
 /**
@@ -37,9 +35,23 @@ import { cn } from "@/lib/utils";
 export function ContratarPlan({
   negocioNombre,
   cobro,
+  slug = null,
+  cuenta = null,
+  precioPro = null,
+  cupoPro = null,
+  tramoPro = null,
+  cupoEsEstimado = false,
 }: {
   negocioNombre: string | null;
   cobro: DatosCobro;
+  slug?: string | null;
+  cuenta?: string | null;
+  /** Precio mensual del cupo Pro vigente, si la persona ya lo tiene. */
+  precioPro?: number | null;
+  /** Cupo actual (Pro) o próximo cupo estimado (Freemium). */
+  cupoPro?: number | null;
+  tramoPro?: number | null;
+  cupoEsEstimado?: boolean;
 }) {
   const [planes, setPlanes] = useState<PlanComercial[]>(
     combinarPlanes(null),
@@ -74,11 +86,24 @@ export function ContratarPlan({
 
   if (!plan || plan.precioArs === 0) return null;
 
-  const precio = precioPeriodo(plan, dias);
-  const mensaje = `${plan.nombre} · ${etiquetaDuracion(dias)} · ${formatMoney(
-    precio,
-  )}`;
-  const whatsapp = linkComprobante(cobro, negocioNombre, mensaje);
+  const precio =
+    plan.id === "pro" && precioPro && precioPro > 0
+      ? precioTramoPeriodo(precioPro, dias, plan.descuentos)
+      : precioPeriodo(plan, dias);
+  const whatsapp = cobro.whatsapp?.trim()
+    ? linkCobroPro(cobro.whatsapp, {
+        comercio: negocioNombre,
+        slug,
+        cuenta,
+        plan: plan.nombre,
+        monto: precio,
+        alias: cobro.alias,
+        cbu: cobro.cbu,
+        referencia: plan.id === "pro" && slug ? `PRO-${slug}` : null,
+        garantia: true,
+        sinPermanencia: true,
+      })
+    : null;
   const datos = textoDatosCobro(cobro);
 
   return (
@@ -128,6 +153,24 @@ export function ContratarPlan({
           </p>
           <p className="mt-1 text-xs text-ink-2">
             Precio por negocio (una dueña), no por persona.
+          </p>
+          {cupoPro !== null || tramoPro !== null ? (
+            <p className="mt-1 text-xs text-ink-2">
+              {cupoEsEstimado ? "Próximo cupo" : "Cupo"}
+              {cupoPro !== null ? ` #${cupoPro}` : ""}
+              {tramoPro !== null ? ` · Tramo ${tramoPro}` : ""}
+              {cupoEsEstimado
+                ? " · estimado hasta confirmar el pago"
+                : ""}
+            </p>
+          ) : null}
+          <p className="mt-2 border-t border-accent/20 pt-2 text-xs text-ink-2">
+            Garantía de 20 días: si cancelás dentro de los primeros 20 días, te
+            devolvemos un mes prorrateado.
+          </p>
+          <p className="mt-1 text-xs text-ink-2">
+            Sin permanencia forzosa: podés cancelar cuando quieras; no se
+            renueva automáticamente.
           </p>
         </div>
 

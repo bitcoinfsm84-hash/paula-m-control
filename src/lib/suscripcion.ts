@@ -7,7 +7,7 @@
  * límites del plan).
  */
 
-export type EstadoSuscripcion = "trial" | "activo" | "vencido";
+export type EstadoSuscripcion = "trial" | "activo" | "vencido" | "cancelado";
 
 /** Por qué está bloqueada la cuenta (o "ok" si puede operar). */
 export type MotivoBloqueo = "ok" | "vencida" | "sin_saldo" | "sin_suscripcion";
@@ -270,6 +270,7 @@ export function etiquetaEstadoSuscripcion(
   if (estado === "trial") return "Prueba gratis";
   if (estado === "activo") return "Activa";
   if (estado === "vencido") return "Vencida";
+  if (estado === "cancelado") return "Cancelada";
   return "Sin plan";
 }
 

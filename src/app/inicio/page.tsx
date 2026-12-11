@@ -28,6 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
 import { cargarPlanesLanding, cargarVideosLanding } from "@/lib/landingCache";
+import { cargarContadorPro } from "@/lib/contadorProServidor";
 import { combinarPlanes } from "@/lib/planesComerciales";
 import { cn } from "@/lib/utils";
 
@@ -400,9 +401,10 @@ function PilaDelMostrador() {
 /* -------------------------------------------------------------------------- */
 
 export default async function InicioPage() {
-  const [planesNube, videos] = await Promise.all([
+  const [planesNube, videos, contador] = await Promise.all([
     cargarPlanesLanding(),
     cargarVideosLanding(),
+    cargarContadorPro(),
   ]);
   const planes = combinarPlanes(planesNube);
 
@@ -1093,6 +1095,7 @@ export default async function InicioPage() {
           <PlanesLanding
             planes={planes}
             capacidades={CAPACIDADES_INCLUIDAS}
+            contador={contador}
           />
 
           <p className="mt-3 text-sm text-ink-2">
