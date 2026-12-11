@@ -9,7 +9,7 @@ import { imagenParaCompartir } from "@/components/catalogo/helpers";
 import { descripcionLanding } from "@/lib/landing";
 import { consultarLandingPublica } from "@/lib/landingNube";
 import { MARCA, urlLandingComercio, urlPublica } from "@/lib/marca";
-import { normalizarOrigenGadu } from "@/lib/turnosContexto";
+import { normalizarOrigenGadu, rutaConOrigen } from "@/lib/turnosContexto";
 import { cn } from "@/lib/utils";
 
 /**
@@ -131,7 +131,14 @@ export default async function LandingPage({
     return <NoDisponible motivo={estado.motivo} />;
   }
 
-  const landing = estado.landing;
+  const landing = origen
+    ? {
+        ...estado.landing,
+        catalogoUrl:
+          rutaConOrigen(estado.landing.catalogoUrl, origen) ??
+          estado.landing.catalogoUrl,
+      }
+    : estado.landing;
 
   return (
     <div className="py-4 sm:py-6">

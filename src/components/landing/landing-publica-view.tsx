@@ -52,6 +52,7 @@ import { cn } from "@/lib/utils";
 import { MARCA } from "@/lib/marca";
 import {
   etiquetaOrigen,
+  rutaConOrigen,
   type OrigenGadu,
   urlTurnosDesdeControl,
 } from "@/lib/turnosContexto";
@@ -1537,6 +1538,9 @@ export function LandingPublicaView({
   origen = null,
 }: LandingPublicaViewProps) {
   const urlTurnos = urlTurnosDesdeControl(landing.urlTurnos);
+  const catalogoUrl = origen
+    ? rutaConOrigen(landing.catalogoUrl, origen) ?? landing.catalogoUrl
+    : landing.catalogoUrl;
   const textoOrigen = etiquetaOrigen(origen);
   const whatsapp = linkWhatsappLanding(
     landing.whatsapp || landing.telefono,
@@ -1638,6 +1642,7 @@ export function LandingPublicaView({
       <LandingNav
         landing={landing}
         preview={preview}
+        catalogoUrl={catalogoUrl}
         urlTurnos={urlTurnos}
       />
       <div className="relative z-10 h-1 w-full bg-accent" />

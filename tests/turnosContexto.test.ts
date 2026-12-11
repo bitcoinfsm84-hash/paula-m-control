@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  destinoConOrigenTurnos,
   etiquetaOrigen,
   normalizarOrigenGadu,
   origenDeBusqueda,
@@ -61,4 +62,38 @@ test("etiqueta visible del origen", () => {
   assert.equal(etiquetaOrigen("turnos"), "Llegaste desde GADU Turnos");
   assert.equal(etiquetaOrigen("control"), "Llegaste desde GADU Control");
   assert.equal(etiquetaOrigen(null), null);
+});
+
+test("el destino post-login conserva origen solo en la landing", () => {
+  assert.equal(
+    destinoConOrigenTurnos("/mi-pagina", "turnos"),
+    "/mi-pagina?origen=turnos",
+  );
+  assert.equal(
+    destinoConOrigenTurnos("/mi-pagina?publicar=1#qr", "turnos"),
+    "/mi-pagina?publicar=1&origen=turnos#qr",
+  );
+  // Ya venía con el origen: no lo duplica.
+  assert.equal(
+    destinoConOrigenTurnos("/mi-pagina?origen=turnos", "turnos"),
+    "/mi-pagina?origen=turnos",
+  );
+  // Fuera de la landing no ensucia la URL.
+  assert.equal(destinoConOrigenTurnos("/productos", "turnos"), "/productos");
+  assert.equal(destinoConOrigenTurnos("/", "turnos"), "/");
+  assert.equal(
+    destinoConOrigenTurnos("/superadmin", "turnos"),
+    "/superadmin",
+  );
+  // Sin origen, o con origen control, no agrega nada.
+  assert.equal(destinoConOrigenTurnos("/mi-pagina", null), "/mi-pagina");
+  assert.equal(
+    destinoConOrigenTurnos("/mi-pagina", "control"),
+    "/mi-pagina",
+  );
+  // No devuelve URLs absolutas aunque el llamador se equivoque.
+  assert.equal(
+    destinoConOrigenTurnos("https://evil.test/mi-pagina", "turnos"),
+    "/",
+  );
 });

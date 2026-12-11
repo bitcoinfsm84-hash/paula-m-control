@@ -10,6 +10,24 @@
  *  - noche: `logo blanco gadu para fondo oscuro.png`
  */
 
+/**
+ * Normaliza una URL pública https. Devuelve `null` si falta, no es https o no
+ * es una URL válida. No inventa dominios ni acepta protocolos peligrosos.
+ */
+export function urlHttpsSegura(valor: string | null | undefined): string | null {
+  const limpio = String(valor ?? "").trim();
+  if (!limpio) return null;
+
+  try {
+    const url = new URL(limpio);
+    if (url.protocol !== "https:") return null;
+    if (url.username || url.password) return null;
+    return limpio.replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
 export const MARCA = {
   /** Nombre comercial visible. */
   nombre: "GADU Control",
@@ -26,11 +44,14 @@ export const MARCA = {
    * URL pública del ecosistema GADU Turnos.
    * Sin variable configurada queda null: no se inventa un dominio.
    */
-  turnosUrl: (() => {
-    const valor = process.env.NEXT_PUBLIC_GADU_TURNOS_URL?.trim();
-    if (!valor || !/^https:\/\//i.test(valor)) return null;
-    return valor.replace(/\/+$/, "");
-  })(),
+  turnosUrl: urlHttpsSegura(process.env.NEXT_PUBLIC_GADU_TURNOS_URL),
+  /**
+   * SuperAdmin de GADU Turnos. Se usa solo para el salto entre paneles; si no
+   * está configurada, el enlace se oculta (nunca se deriva una ruta).
+   */
+  turnosSuperadminUrl: urlHttpsSegura(
+    process.env.NEXT_PUBLIC_GADU_TURNOS_SUPERADMIN_URL,
+  ),
   /** Logo para fondo claro (modo día). */
   logoDia: "/logo%20azul%20gadu%20para%20fondo%20blanco.png",
   /** Logo para fondo oscuro (modo noche). */

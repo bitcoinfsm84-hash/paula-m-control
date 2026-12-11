@@ -34,6 +34,7 @@ import { combinarPlanes } from "@/lib/planesComerciales";
 import {
   etiquetaOrigen,
   normalizarOrigenGadu,
+  rutaConOrigen,
   urlTurnosDesdeControl,
 } from "@/lib/turnosContexto";
 import { cn } from "@/lib/utils";
@@ -413,6 +414,10 @@ export default async function InicioPage({
 }) {
   const consulta = (await searchParams) ?? {};
   const origen = normalizarOrigenGadu(consulta.origen);
+  // Conserva el origen en los accesos internos, sin agregar datos del negocio.
+  const loginHref = (origen && rutaConOrigen("/login", origen)) || "/login";
+  const registroHref =
+    (origen && rutaConOrigen("/registro", origen)) || "/registro";
   const [planesNube, videos, contador] = await Promise.all([
     cargarPlanesLanding(),
     cargarVideosLanding(),
@@ -463,13 +468,13 @@ export default async function InicioPage({
               Precios
             </a>
             <Link
-              href="/login"
+              href={loginHref}
               className="focus-ring inline-flex min-h-[44px] items-center rounded-md px-3 text-sm font-semibold text-ink-2 hover:text-ink"
             >
               Iniciar sesión
             </Link>
             <Link
-              href="/registro"
+              href={registroHref}
               className="focus-ring hidden min-h-[44px] items-center rounded-md bg-accent px-3 text-sm font-semibold text-surface hover:bg-accent-ink sm:inline-flex"
             >
               Empezar gratis
@@ -516,7 +521,7 @@ export default async function InicioPage({
             </p>
 
             <div className="mt-7 flex flex-col gap-2 sm:flex-row">
-              <BotonPrincipal href="/registro">
+              <BotonPrincipal href={registroHref}>
                 Empezar gratis
               </BotonPrincipal>
               <Link
@@ -552,6 +557,60 @@ export default async function InicioPage({
             <PilaDelMostrador />
           </div>
         </section>
+
+        {/* ECOSISTEMA GADU ------------------------------------------------ */}
+        {MARCA.turnosUrl ? (
+          <section
+            aria-labelledby="ecosistema-titulo"
+            className="mt-10 border-t border-line pt-7 sm:mt-14 lg:mt-20"
+          >
+            <div className="rounded-lg border border-line bg-surface/70 px-4 py-4 sm:px-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="eyebrow">Ecosistema GADU</p>
+                  <h2
+                    id="ecosistema-titulo"
+                    className="mt-1 font-display text-xl text-ink"
+                  >
+                    Control y Turnos, conectados.
+                  </h2>
+                  <p className="mt-1 max-w-prose text-sm text-ink-2">
+                    Gestioná catálogo, ventas y caja en Control; tomá reservas y
+                    turnos en Turnos. Cada herramienta conserva sus propios
+                    datos y accesos.
+                  </p>
+                </div>
+                <a
+                  href={urlTurnosDesdeControl(MARCA.turnosUrl) ?? undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "shrink-0 gap-1.5",
+                  )}
+                >
+                  <CalendarCheck
+                    aria-hidden="true"
+                    className="h-4 w-4"
+                    strokeWidth={1.75}
+                  />
+                  Conocer GADU Turnos
+                  <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                </a>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-3">
+                <span className="inline-flex items-center gap-1.5">
+                  <Store aria-hidden="true" className="h-3.5 w-3.5" />
+                  GADU Control · catálogo, ventas y caja
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CalendarCheck aria-hidden="true" className="h-3.5 w-3.5" />
+                  GADU Turnos · agenda y reservas
+                </span>
+              </div>
+            </div>
+          </section>
+        ) : null}
 
         {/* EL PROBLEMA ---------------------------------------------------- */}
         <section
@@ -1081,7 +1140,7 @@ export default async function InicioPage({
 
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:flex-col lg:items-stretch">
                 <Link
-                  href="/registro"
+                  href={registroHref}
                   className={cn(
                     buttonVariants({ variant: "primary", size: "lg" }),
                     "w-full gap-2 sm:w-auto lg:w-full",
@@ -1215,7 +1274,7 @@ export default async function InicioPage({
                   subtítulos.
                 </p>
                 <Link
-                  href="/registro"
+                  href={registroHref}
                   className={cn(
                     buttonVariants({ variant: "outline", size: "md" }),
                     "mt-5 gap-2",
@@ -1320,7 +1379,7 @@ export default async function InicioPage({
                 </a>
               ) : null}
               <Link
-                href="/login"
+                href={loginHref}
                 className="focus-ring inline-flex min-h-[44px] items-center rounded-md font-semibold text-accent hover:underline"
               >
                 Iniciar sesión

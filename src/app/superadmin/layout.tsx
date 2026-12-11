@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CreditCard,
+  ExternalLink,
   Inbox,
   LayoutDashboard,
   LifeBuoy,
@@ -33,7 +34,12 @@ import {
 import { DemoEditor } from "@/components/superadmin/demo-editor";
 import { SuperadminThemeProvider, SuperadminThemeToggle } from "@/components/superadmin/theme";
 import { useNovedadesSuperadmin } from "@/hooks/useNovedadesSuperadmin";
+import { MARCA } from "@/lib/marca";
 import { cerrarSesionCompleta } from "@/lib/sesionSalida";
+import {
+  origenDeBusqueda,
+  urlConOrigen,
+} from "@/lib/turnosContexto";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -62,6 +68,28 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
   const { openEditor, demo } = useSuperadminDemo();
   const novedades = useNovedadesSuperadmin(!demo);
+  const [desdeTurnos, setDesdeTurnos] = useState(false);
+
+  // El layout es cliente: leemos el query después de montar para no romper la
+  // prerenderización ni mostrar el banner en el HTML inicial.
+  useEffect(() => {
+    setDesdeTurnos(origenDeBusqueda(window.location.search) === "turnos");
+  }, [pathname]);
+
+  // Salto Control → Turnos: solo origen, sin identidad ni tokens.
+  const saltoTurnos = MARCA.turnosSuperadminUrl
+    ? (urlConOrigen(MARCA.turnosSuperadminUrl, "control", null) ??
+      MARCA.turnosSuperadminUrl)
+    : null;
+  // Vuelta Turnos → Control: preferimos el panel de Turnos; si no está
+  // configurado, caemos a la home de Turnos.
+  const volverUrl = MARCA.turnosSuperadminUrl ?? MARCA.turnosUrl;
+  const volverTurnos = volverUrl
+    ? (urlConOrigen(volverUrl, "control", null) ?? volverUrl)
+    : null;
+  const volverLabel = MARCA.turnosSuperadminUrl
+    ? "Volver al SuperAdmin de GADU Turnos"
+    : "Volver a GADU Turnos";
 
   const abrirPitch = () => {
     setPitch(true);
@@ -125,6 +153,25 @@ function Shell({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
+
+          {saltoTurnos ? (
+            <a
+              href={saltoTurnos}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 flex min-h-[44px] items-center gap-3 rounded-lg border border-white/10 px-3 text-sm text-zinc-400 transition hover:bg-white/[0.06] hover:text-zinc-100"
+            >
+              <ExternalLink
+                aria-hidden="true"
+                className="h-4 w-4 shrink-0 text-zinc-500"
+                strokeWidth={1.8}
+              />
+              <span className="min-w-0 flex-1 truncate">GADU Turnos</span>
+              <span className="shrink-0 rounded-full bg-white/[0.08] px-2 py-0.5 text-[10px] font-semibold text-zinc-400">
+                SuperAdmin
+              </span>
+            </a>
+          ) : null}
         </nav>
 
         <div className="space-y-3 border-t border-white/10 p-4">
@@ -215,6 +262,18 @@ function Shell({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
+
+          {saltoTurnos ? (
+            <a
+              href={saltoTurnos}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-semibold text-ink-2 transition hover:bg-surface-2 hover:text-ink"
+            >
+              <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+              Turnos
+            </a>
+          ) : null}
         </nav>
       </header>
 
@@ -246,6 +305,22 @@ function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <main className="mx-auto w-full max-w-[1440px] px-4 pb-12 pt-6 sm:px-6 lg:px-10 lg:pt-8">
+          {desdeTurnos ? (
+            <div
+              role="status"
+              className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink-2"
+            >
+              <span>Llegaste desde el SuperAdmin de GADU Turnos.</span>
+              {volverTurnos ? (
+                <a
+                  href={volverTurnos}
+                  className="font-semibold text-accent underline-offset-4 hover:underline"
+                >
+                  {volverLabel}
+                </a>
+              ) : null}
+            </div>
+          ) : null}
           {children}
         </main>
       </div>

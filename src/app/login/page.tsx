@@ -23,12 +23,18 @@ import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import { sincronizarAhora } from "@/db/syncEngine";
 import { destinoDeIngreso, moduloDe, moduloDeNext } from "@/lib/authRoutes";
+import { MARCA } from "@/lib/marca";
 import {
   guardarPuente,
   leerPuenteDesdeBusqueda,
   limpiarAvisoTurnos,
   limpiarPuenteTodo,
 } from "@/lib/puenteTurnos";
+import {
+  destinoConOrigenTurnos,
+  origenDeBusqueda,
+  urlTurnosDesdeControl,
+} from "@/lib/turnosContexto";
 import { cerrarSesionCompleta } from "@/lib/sesionSalida";
 import { redirigirUnaVez } from "@/lib/ingreso";
 import {
@@ -144,6 +150,8 @@ export default function LoginPage() {
   const [salidaForzada, setSalidaForzada] = useState(false);
   /** `true` si la URL trae un puente válido de GADU Turnos. */
   const [desdeTurnos, setDesdeTurnos] = useState(false);
+  /** `true` solo si el puente trae datos concretos para prellenar el alta. */
+  const [prellenadoTurnos, setPrellenadoTurnos] = useState(false);
 
   // Lee el destino y los errores que devuelve el callback de OAuth.
   useEffect(() => {
@@ -153,7 +161,19 @@ export default function LoginPage() {
     // Puente con GADU Turnos: `modulo=landing|catalogo` (también embebido en
     // `next`, cuando el middleware movió un deep link privado).
     const modulo = moduloDe(parametros.get("modulo")) ?? moduloDeNext(next);
-    setDestino(destinoDeIngreso(next, modulo));
+    const origen =
+      origenDeBusqueda(window.location.search) ?? origenDeBusqueda(next);
+    const puente = leerPuenteDesdeBusqueda(window.location.search, next);
+    const esTurnos = origen === "turnos" || Boolean(puente);
+
+    // El destino conserva `origen=turnos` solo para la landing (/mi-pagina).
+    // Nunca agrega negocio/tel: el puente sigue viviendo en sessionStorage.
+    setDestino(
+      destinoConOrigenTurnos(
+        destinoDeIngreso(next, modulo),
+        esTurnos ? "turnos" : null,
+      ),
+    );
     setSalidaForzada(parametros.get("salida") === "1");
 
     // El prellenado se guarda ANTES de ir a Google: el redirect es una
@@ -162,12 +182,12 @@ export default function LoginPage() {
     //
     // Limpiamos restos viejos antes de guardar el nuevo puente. No se limpia
     // al iniciar OAuth: eso borraría justo el prellenado que acabamos de leer.
-    const puente = leerPuenteDesdeBusqueda(window.location.search, next);
     limpiarPuenteTodo();
     if (puente) {
       guardarPuente({ ...puente, modulo: puente.modulo ?? modulo });
-      setDesdeTurnos(true);
     }
+    setPrellenadoTurnos(Boolean(puente?.negocio || puente?.tel));
+    setDesdeTurnos(esTurnos);
 
     const codigo = parametros.get("error");
     const detalle =
@@ -247,7 +267,14 @@ export default function LoginPage() {
     const parametros = new URLSearchParams(window.location.search);
     const next = parametros.get("next");
     const modulo = moduloDe(parametros.get("modulo")) ?? moduloDeNext(next);
-    const destinoSync = destinoDeIngreso(next, modulo);
+    const origen =
+      origenDeBusqueda(window.location.search) ?? origenDeBusqueda(next);
+    const puente = leerPuenteDesdeBusqueda(window.location.search, next);
+    const esTurnos = origen === "turnos" || Boolean(puente);
+    const destinoSync = destinoConOrigenTurnos(
+      destinoDeIngreso(next, modulo),
+      esTurnos ? "turnos" : null,
+    );
 
     try {
       const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(
@@ -351,8 +378,20 @@ export default function LoginPage() {
           role="status"
           className="max-w-prose rounded-md border border-accent/30 bg-accent-soft/40 px-3 py-2 text-sm text-accent"
         >
-          Llegaste desde GADU Turnos. Vamos a prellenar los datos de tu comercio
-          para que no tengas que escribirlos de nuevo.
+          {prellenadoTurnos
+            ? "Llegaste desde GADU Turnos. Vamos a prellenar los datos de tu comercio para que no tengas que escribirlos de nuevo."
+            : "Llegaste desde GADU Turnos. Entrá con tu cuenta de Google para seguir en GADU Control."}
+          {MARCA.turnosUrl ? (
+            <>
+              {" "}
+              <a
+                href={urlTurnosDesdeControl(MARCA.turnosUrl) ?? undefined}
+                className="font-semibold underline underline-offset-4"
+              >
+                Volver a GADU Turnos
+              </a>
+            </>
+          ) : null}
         </p>
       ) : null}
 

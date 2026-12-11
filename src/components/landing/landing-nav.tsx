@@ -22,10 +22,13 @@ const SECCIONES = [
 export function LandingNav({
   landing,
   preview = false,
+  catalogoUrl,
   urlTurnos,
 }: {
   landing: LandingPublica;
   preview?: boolean;
+  /** Catálogo interno ya marcado con el origen de la visita. */
+  catalogoUrl?: string | null;
   /** URL de GADU Turnos ya marcada con origen; undefined = usar la del landing. */
   urlTurnos?: string | null;
 }) {
@@ -34,6 +37,7 @@ export function LandingNav({
   // ya marcada con `origen=control` (null si no hay agenda válida).
   const hrefTurnos =
     urlTurnos === undefined ? landing.urlTurnos : urlTurnos;
+  const hrefCatalogo = catalogoUrl ?? landing.catalogoUrl;
 
   useEffect(() => {
     if (!abierto) return;
@@ -100,7 +104,7 @@ export function LandingNav({
           ))}
           {landing.productos.length > 0 ? (
             <Link
-              href={landing.catalogoUrl}
+              href={hrefCatalogo}
               className="focus-ring ml-1 rounded-md border border-line px-2.5 py-2 text-xs font-semibold text-accent transition-colors hover:bg-surface-2"
             >
               Catálogo
@@ -186,7 +190,7 @@ export function LandingNav({
             ))}
             {landing.productos.length > 0 ? (
               <Link
-                href={landing.catalogoUrl}
+                href={hrefCatalogo}
                 onClick={() => setAbierto(false)}
                 className="focus-ring flex min-h-[44px] items-center rounded-md px-2 text-sm font-semibold text-accent hover:bg-surface-2"
               >

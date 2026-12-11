@@ -1,0 +1,44 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+/**
+ * C2 — propagación de `origen` en públicas y ecosistema de /inicio.
+ *
+ * El repo no tiene runner DOM: se protege el cableado de los enlaces. La
+ * lógica pura de `rutaConOrigen` ya está cubierta en `turnosContexto.test.ts`.
+ */
+
+const leer = (ruta: string) =>
+  readFileSync(new URL(`../${ruta}`, import.meta.url), "utf8");
+
+const inicio = leer("src/app/inicio/page.tsx");
+const landingPage = leer("src/app/[slug]/page.tsx");
+const landingView = leer("src/components/landing/landing-publica-view.tsx");
+const landingNav = leer("src/components/landing/landing-nav.tsx");
+
+test("/inicio conserva el origen en login y registro", () => {
+  assert.match(inicio, /rutaConOrigen\("\/login", origen\)/);
+  assert.match(inicio, /rutaConOrigen\("\/registro", origen\)/);
+  assert.match(inicio, /href=\{loginHref\}/);
+  assert.match(inicio, /href=\{registroHref\}/);
+  assert.doesNotMatch(inicio, /href="\/login"/);
+  assert.doesNotMatch(inicio, /href="\/registro"/);
+});
+
+test("/inicio muestra el ecosistema solo si hay URL de Turnos", () => {
+  assert.match(inicio, /id="ecosistema-titulo"/);
+  assert.match(inicio, /MARCA\.turnosUrl \? \(/);
+  assert.match(inicio, /Conocer GADU Turnos/);
+  assert.match(inicio, /urlTurnosDesdeControl\(MARCA\.turnosUrl\)/);
+});
+
+test("la landing del comercio propaga el origen al catálogo", () => {
+  assert.match(
+    landingPage,
+    /rutaConOrigen\(estado\.landing\.catalogoUrl, origen\)/,
+  );
+  assert.match(landingView, /rutaConOrigen\(landing\.catalogoUrl, origen\)/);
+  assert.match(landingView, /catalogoUrl=\{catalogoUrl\}/);
+  assert.match(landingNav, /href=\{hrefCatalogo\}/);
+});

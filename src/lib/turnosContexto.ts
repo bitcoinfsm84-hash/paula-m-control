@@ -101,3 +101,30 @@ export function rutaConOrigen(
     return null;
   }
 }
+
+/**
+ * Destino interno después del login cuando la persona llegó desde GADU Turnos.
+ *
+ * Conserva `origen=turnos` **solo en `/mi-pagina`**, que es donde el contexto
+ * aporta (editor de la landing). En el resto de las rutas no agrega query: no
+ * hay banner ahí y no queremos ensuciar la URL ni arrastrar datos del puente.
+ * El helper no acepta URLs absolutas ni agrega PII: solo reutiliza
+ * `rutaConOrigen`, que valida paths internos.
+ */
+export function destinoConOrigenTurnos(
+  destino: string,
+  origen: OrigenGadu | null,
+): string {
+  const ruta = String(destino ?? "").trim();
+  if (origen !== "turnos" || !ruta) return destino;
+
+  // Solo paths internos: nunca devolvemos una URL absoluta como destino.
+  if (!ruta.startsWith("/") || ruta.startsWith("//")) return "/";
+
+  const path = ruta.split("?")[0]?.split("#")[0] ?? "";
+  if (path !== "/mi-pagina" && !path.startsWith("/mi-pagina/")) {
+    return destino;
+  }
+
+  return rutaConOrigen(ruta, "turnos") ?? "/";
+}
