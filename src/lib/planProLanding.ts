@@ -17,16 +17,23 @@ import type { ContadorPro } from "./contadorPro.ts";
 export function planConTramo(
   plan: PlanComercial,
   precioMensual: number,
+  precioUsd?: number | null,
 ): PlanComercial {
   const precio =
     Number.isFinite(precioMensual) && precioMensual > 0
       ? Math.round(precioMensual)
       : plan.precioArs;
+  const usd =
+    typeof precioUsd === "number" &&
+    Number.isFinite(precioUsd) &&
+    precioUsd > 0
+      ? Math.round(precioUsd * 100) / 100
+      : null;
 
   return {
     ...plan,
     precioArs: precio,
-    precioBaseUsd: null,
+    precioBaseUsd: usd,
     periodos: calcularPeriodos(precio, plan.descuentos),
   };
 }

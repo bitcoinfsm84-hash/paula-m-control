@@ -26,6 +26,11 @@ export function ContadorCupos({
         <div className="min-w-0">
           <p className="text-sm font-semibold text-ink">{presentacion.titulo}</p>
           <p className="mt-0.5 text-xs text-ink-2">{presentacion.detalle}</p>
+          {presentacion.precioUsd ? (
+            <p className="mt-0.5 text-xs text-ink-3">
+              Referencia: USD {presentacion.precioUsd.toLocaleString("es-AR")}/mes
+            </p>
+          ) : null}
         </div>
         {tieneEtiquetas ? (
           <div className="flex flex-wrap gap-1.5">

@@ -41,6 +41,7 @@ export function ContratarPlan({
   cupoPro = null,
   tramoPro = null,
   cupoEsEstimado = false,
+  precioUsdPro = null,
 }: {
   negocioNombre: string | null;
   cobro: DatosCobro;
@@ -52,6 +53,8 @@ export function ContratarPlan({
   cupoPro?: number | null;
   tramoPro?: number | null;
   cupoEsEstimado?: boolean;
+  /** Referencia USD del precio Pro, si está configurada. */
+  precioUsdPro?: number | null;
 }) {
   const [planes, setPlanes] = useState<PlanComercial[]>(
     combinarPlanes(null),
@@ -162,6 +165,11 @@ export function ContratarPlan({
               {cupoEsEstimado
                 ? " · estimado hasta confirmar el pago"
                 : ""}
+            </p>
+          ) : null}
+          {precioUsdPro ? (
+            <p className="mt-0.5 text-xs text-ink-3">
+              Referencia: USD {precioUsdPro.toLocaleString("es-AR")}/mes
             </p>
           ) : null}
           <p className="mt-2 border-t border-accent/20 pt-2 text-xs text-ink-2">

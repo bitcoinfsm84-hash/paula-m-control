@@ -604,6 +604,15 @@ export function PlanesCard({
                     </p>
                   </Field>
 
+                  <p className="rounded-md border border-line bg-surface-2/50 px-3 py-2 text-xs text-ink-2">
+                    Este precio es la lista/fallback del plan. El precio real de
+                    cada cupo Pro se edita en{" "}
+                    <strong className="font-semibold text-ink">
+                      Cobros Pro → Precios por tramo
+                    </strong>
+                    ; no se sincroniza automáticamente.
+                  </p>
+
                   <Field label="Duración (días)" htmlFor="plan-dias">
                     <Input
                       id="plan-dias"

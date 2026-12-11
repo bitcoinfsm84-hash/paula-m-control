@@ -104,6 +104,11 @@ function OfertaPlanPro({
           <p className="mt-1 text-sm text-ink-2">
             {tramo ? `Tramo ${tramo}` : "Tarifa Pro"} · precio estimado de hoy
           </p>
+          {contador?.precioUsd ? (
+            <p className="mt-0.5 text-xs text-ink-3">
+              Referencia: USD {contador.precioUsd.toLocaleString("es-AR")}/mes
+            </p>
+          ) : null}
         </div>
 
         <div className="space-y-1.5 text-sm text-ink-2">

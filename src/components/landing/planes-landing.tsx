@@ -149,7 +149,9 @@ export function PlanesLanding({
           const precioTramo =
             esPro && contador ? precioMensualPro(contador, plan) : null;
           const planPrecio =
-            precioTramo !== null ? planConTramo(plan, precioTramo) : plan;
+            precioTramo !== null
+              ? planConTramo(plan, precioTramo, contador?.precioUsd ?? null)
+              : plan;
           // Fase 91: el ARS guardado manda para el cobro; el USD comercial sale
           // de `precioBaseUsd` (si está guardado) y, si no, del blue vivo.
           // Nunca se inventa USD con la referencia de $1.000.

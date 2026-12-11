@@ -8,12 +8,16 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { mensajeErrorPro, type ModoAccionPro } from "@/lib/proCupos";
-import { consultarResumenPro } from "@/lib/proCuposNube";
-import type { NegocioPro, ResumenPro } from "@/lib/resumenPro";
+import {
+  consultarResumenPro,
+  consultarTramosPro,
+} from "@/lib/proCuposNube";
+import type { NegocioPro, ResumenPro, TramoPro } from "@/lib/resumenPro";
 import { AccionProSheet } from "./accion-pro-sheet";
 import { BloquesPro } from "./bloques-pro";
 import { NegociosPro } from "./negocios-pro";
 import { RegistrarPagoProSheet } from "./registrar-pago-pro-sheet";
+import { TramosPro } from "./tramos-pro";
 
 /**
  * Panel de cobros Pro del SuperAdmin.
@@ -25,6 +29,7 @@ export function PanelPro() {
   const { esSuperadmin } = useAcceso();
 
   const [resumen, setResumen] = useState<ResumenPro | null>(null);
+  const [tramos, setTramos] = useState<TramoPro[]>([]);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sinSql, setSinSql] = useState(false);
@@ -38,7 +43,10 @@ export function PanelPro() {
     setCargando(true);
     setError(null);
 
-    const resultado = await consultarResumenPro();
+    const [resultado, resultadoTramos] = await Promise.all([
+      consultarResumenPro(),
+      consultarTramosPro(),
+    ]);
     setCargando(false);
 
     if (!resultado.ok) {
@@ -54,6 +62,7 @@ export function PanelPro() {
 
     setSinSql(false);
     setResumen(resultado.resumen ?? null);
+    setTramos(resultadoTramos.ok ? (resultadoTramos.tramos ?? []) : []);
   }, []);
 
   useEffect(() => {
@@ -143,7 +152,10 @@ export function PanelPro() {
 
       {resumen ? (
         <>
-          <BloquesPro bloques={resumen.bloques} />
+          {tramos.length > 0 ? (
+            <TramosPro tramos={tramos} onSaved={refrescarTrasAccion} />
+          ) : null}
+          <BloquesPro bloques={resumen.bloques} tramos={tramos} />
           <NegociosPro
             negocios={resumen.negocios}
             onPago={setPagoPara}

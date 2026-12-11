@@ -21,6 +21,10 @@ export interface ContadorPro {
   tramoEtiqueta: string;
   topeTramo: number | null;
   precioArs: number;
+  /** Fase 114: precio comercial en USD del tramo; null si no está configurado. */
+  precioUsd?: number | null;
+  /** Fase 114: tasa ARS/USD usada al guardar; null si no está configurada. */
+  arsPorUsd?: number | null;
   altas7d: number;
   altasTotal: number;
 }
@@ -36,6 +40,8 @@ export interface PresentacionContador {
   cupoSiguiente: number | null;
   tramoEtiqueta: string | null;
   precioArs: number | null;
+  /** Fase 114: referencia USD del mismo tramo, si está configurada. */
+  precioUsd?: number | null;
   restantesTramo: number | null;
 }
 
@@ -102,6 +108,13 @@ export function normalizarContador(valor: unknown): ContadorPro | null {
       ? null
       : enteroNoNegativo(topeCrudo);
 
+  const precioUsdCrudo = numero(fila.precio_usd ?? fila.precioUsd);
+  const precioUsd =
+    precioUsdCrudo !== null && precioUsdCrudo > 0 ? precioUsdCrudo : null;
+  const arsPorUsdCrudo = numero(fila.ars_por_usd ?? fila.arsPorUsd);
+  const arsPorUsd =
+    arsPorUsdCrudo !== null && arsPorUsdCrudo > 0 ? arsPorUsdCrudo : null;
+
   const altas7d =
     enteroNoNegativo(fila.altas_7d ?? fila.altas7d) ?? 0;
   const altasTotal =
@@ -116,6 +129,8 @@ export function normalizarContador(valor: unknown): ContadorPro | null {
       etiquetaTramo(tramo),
     topeTramo,
     precioArs,
+    precioUsd,
+    arsPorUsd,
     altas7d,
     altasTotal,
   };
@@ -138,6 +153,7 @@ export function presentacionContador(
     cupoSiguiente: null,
     tramoEtiqueta: null,
     precioArs: null,
+    precioUsd: null,
     restantesTramo: null,
   };
 
@@ -154,6 +170,7 @@ export function presentacionContador(
     cupoSiguiente: contador.siguienteCupo,
     tramoEtiqueta: contador.tramoEtiqueta,
     precioArs: contador.precioArs,
+    precioUsd: contador.precioUsd ?? null,
     restantesTramo,
   };
 

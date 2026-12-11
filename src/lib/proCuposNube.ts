@@ -1,6 +1,14 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
-import { validarPagoPro } from "@/lib/proCupos";
-import { parseResumenPro, type ResumenPro } from "@/lib/resumenPro";
+import {
+  validarPagoPro,
+  validarTramoPro,
+} from "@/lib/proCupos";
+import {
+  parseResumenPro,
+  parseTramosPro,
+  type ResumenPro,
+  type TramoPro,
+} from "@/lib/resumenPro";
 
 /**
  * Capa Supabase del panel de cobros Pro (Tramo 2D).
@@ -48,6 +56,32 @@ export interface RegistrarPagoProInput {
   alias?: string | null;
   comprobanteUrl?: string | null;
   referencia?: string | null;
+}
+
+export interface ResultadoTramosPro {
+  ok: boolean;
+  tramos?: TramoPro[];
+  motivo?: "sin_sql" | "no_superadmin" | "error";
+  error?: string;
+}
+
+export interface GuardarTramoProInput {
+  tramo: number;
+  precioUsd: number;
+  arsPorUsd: number;
+  etiqueta?: string | null;
+  motivo?: string | null;
+}
+
+export interface ResultadoGuardarTramoPro {
+  ok: boolean;
+  motivo?: string;
+  error?: string;
+  tramo?: number;
+  precioArs?: number | null;
+  precioUsd?: number | null;
+  arsPorUsd?: number | null;
+  etiqueta?: string | null;
 }
 
 const UUID =
@@ -128,6 +162,112 @@ export async function consultarResumenPro(): Promise<ResultadoResumenPro> {
     }
 
     return { ok: true, resumen };
+  } catch (fallo) {
+    return {
+      ok: false,
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
+/** Lee los 4 tramos con USD/tasa (solo superadmin). */
+export async function consultarTramosPro(): Promise<ResultadoTramosPro> {
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return { ok: false, motivo: "sin_sql", error: "Supabase no configurado." };
+  }
+
+  try {
+    const { data, error } = await cliente.rpc("admin_tramos_pro");
+    if (error) {
+      return {
+        ok: false,
+        motivo: esFuncionInexistente(error) ? "sin_sql" : "error",
+        error: error.message,
+      };
+    }
+    const cuerpo = comoObjeto(data);
+    if (!cuerpo) {
+      return { ok: false, motivo: "error", error: "Respuesta inesperada." };
+    }
+    if (cuerpo.ok === false) {
+      const motivo = texto(cuerpo.motivo);
+      return {
+        ok: false,
+        motivo: motivo === "no_superadmin" ? "no_superadmin" : "error",
+        error: motivo ?? "No pudimos leer los tramos Pro.",
+      };
+    }
+    const tramos = parseTramosPro(cuerpo);
+    if (!tramos) {
+      return { ok: false, motivo: "error", error: "Respuesta inesperada." };
+    }
+    return { ok: true, tramos };
+  } catch (fallo) {
+    return {
+      ok: false,
+      motivo: "error",
+      error: fallo instanceof Error ? fallo.message : "Error inesperado.",
+    };
+  }
+}
+
+/** Guarda USD/tasa/etiqueta de un tramo (solo superadmin). */
+export async function guardarTramoPro(
+  input: GuardarTramoProInput,
+): Promise<ResultadoGuardarTramoPro> {
+  const errorDatos = validarTramoPro(
+    input.tramo,
+    input.precioUsd,
+    input.arsPorUsd,
+  );
+  if (errorDatos) {
+    return { ok: false, motivo: errorDatos, error: errorDatos };
+  }
+
+  const cliente = getSupabaseClient();
+  if (!cliente) {
+    return { ok: false, motivo: "sin_sql", error: "Supabase no configurado." };
+  }
+
+  try {
+    const { data, error } = await cliente.rpc("admin_guardar_tramo_pro", {
+      p_tramo: Math.trunc(input.tramo),
+      p_precio_usd: input.precioUsd,
+      p_ars_por_usd: input.arsPorUsd,
+      p_etiqueta: texto(input.etiqueta),
+      p_motivo: texto(input.motivo),
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        motivo: esFuncionInexistente(error) ? "sin_sql" : "error",
+        error: error.message,
+      };
+    }
+
+    const cuerpo = comoObjeto(data);
+    if (!cuerpo) {
+      return { ok: false, motivo: "error", error: "Respuesta inesperada." };
+    }
+    if (cuerpo.ok === false) {
+      return {
+        ok: false,
+        motivo: texto(cuerpo.motivo) ?? "error",
+        error: texto(cuerpo.detalle) ?? undefined,
+      };
+    }
+
+    return {
+      ok: true,
+      tramo: numero(cuerpo.tramo) ?? undefined,
+      precioArs: numero(cuerpo.precio_ars),
+      precioUsd: numero(cuerpo.precio_usd),
+      arsPorUsd: numero(cuerpo.ars_por_usd),
+      etiqueta: texto(cuerpo.etiqueta),
+    };
   } catch (fallo) {
     return {
       ok: false,
