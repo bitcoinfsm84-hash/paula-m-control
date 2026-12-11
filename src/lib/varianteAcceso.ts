@@ -13,6 +13,7 @@ import { almacenDispositivo, type Almacen } from "./almacenDispositivo.ts";
 
 export const VARIANTES_ACCESO = [
   "completo",
+  "sin_prueba_pro",
   "sin_plan_codigo",
   "sin_plan_pro",
   "sin_confirmacion",

@@ -237,11 +237,18 @@ function parseSuscripcion(valor: unknown): Suscripcion | null {
 
   const estado = estadoDe(sus.estado);
   const esLifetime = booleano(sus.es_lifetime);
+  const esPruebaPro =
+    booleano(fila.es_prueba_pro) || booleano(sus.es_prueba_pro);
+  const proTrialHasta =
+    texto(fila.pro_trial_hasta) ?? texto(sus.pro_trial_hasta);
+  const proTrialUsado =
+    booleano(fila.pro_trial_usado) || booleano(sus.pro_trial_usado);
   const esGratis =
-    booleano(fila.es_gratis) ||
-    plan.esGratis === true ||
-    plan.codigo === "freemium" ||
-    plan.nombre.trim().toLowerCase() === "freemium";
+    !esPruebaPro &&
+    (booleano(fila.es_gratis) ||
+      plan.esGratis === true ||
+      plan.codigo === "freemium" ||
+      plan.nombre.trim().toLowerCase() === "freemium");
   const lifetimeOtorgadoEn = texto(sus.lifetime_otorgado_en);
   const lifetimeMotivo = texto(sus.lifetime_motivo);
   // El SQL manda el flag; si la base todavía no tiene la Fase A, un Founder
@@ -261,6 +268,8 @@ function parseSuscripcion(valor: unknown): Suscripcion | null {
     saldoDisponible,
     esLifetime,
     esGratis,
+    esPruebaPro,
+    proTrialHasta,
   });
 
   const uso = usoDe(fila.uso);
@@ -276,6 +285,9 @@ function parseSuscripcion(valor: unknown): Suscripcion | null {
     limitesIlimitados,
     estado,
     esGratis,
+    esPruebaPro,
+    proTrialHasta,
+    proTrialUsado,
     estadoEfectivo: estadoDe(fila.estado_efectivo) ?? evaluado.estadoEfectivo,
     fechaInicio: texto(sus.fecha_inicio),
     fechaVencimiento: fechaVencimiento ?? new Date(0).toISOString(),

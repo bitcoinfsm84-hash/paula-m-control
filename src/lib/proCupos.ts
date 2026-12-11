@@ -18,7 +18,7 @@ type NegocioGarantia = Pick<
 type NegocioCancelacion = Pick<
   NegocioPro,
   "esLifetime" | "estadoCobro" | "planCodigo"
->;
+> & { esPruebaPro?: boolean };
 
 /** Etiqueta del plan que se está cobrando (Freemium se convierte en Pro). */
 export function planLabelPro(planCodigo: string | null | undefined): string {
@@ -67,6 +67,31 @@ export function sugerirMontoPro(
     : 0;
 
   return Math.round(base * meses * (1 - desc));
+}
+
+/** Valida la edición de un tramo antes de llamar a la RPC. */
+export function validarTramoPro(
+  tramo: number,
+  precioUsd: number,
+  arsPorUsd: number,
+): "tramo_invalido" | "precio_usd_invalido" | "tasa_invalida" | "precio_ars_invalido" | null {
+  const numeroTramo = Number(tramo);
+  if (!Number.isInteger(numeroTramo) || numeroTramo < 1 || numeroTramo > 4) {
+    return "tramo_invalido";
+  }
+  const usd = Number(precioUsd);
+  if (!Number.isFinite(usd) || usd <= 0 || usd > 100000) {
+    return "precio_usd_invalido";
+  }
+  const tasa = Number(arsPorUsd);
+  if (!Number.isFinite(tasa) || tasa <= 0 || tasa > 1000000) {
+    return "tasa_invalida";
+  }
+  const ars = Math.round(usd * tasa * 100) / 100;
+  if (ars < 1000 || ars > 5000000) {
+    return "precio_ars_invalido";
+  }
+  return null;
 }
 
 /** Valida el pago antes de llamar a la RPC; devuelve el motivo o `null`. */
@@ -119,6 +144,7 @@ export function puedeReembolsar(
 /** Se puede cancelar un plan pago activo; Founder y Freemium no. */
 export function puedeCancelar(negocio: NegocioCancelacion): boolean {
   if (negocio.esLifetime) return false;
+  if (negocio.esPruebaPro === true) return false;
   if (negocio.estadoCobro === "cancelado") return false;
   return negocio.planCodigo === "pro" || negocio.planCodigo === "premium";
 }

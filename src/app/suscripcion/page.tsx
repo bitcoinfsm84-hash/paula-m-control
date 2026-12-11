@@ -33,12 +33,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { ContratarPlan } from "@/components/suscripcion/contratar-plan";
 import { PlanProCard } from "@/components/suscripcion/PlanProCard";
+import { TrialProCard } from "@/components/suscripcion/TrialProCard";
 import { useConfiguracionCobro } from "@/hooks/useConfiguracionCobro";
 import { useContadorPro } from "@/hooks/useContadorPro";
 import { usePlanPro } from "@/hooks/usePlanPro";
 import { canjearCupon, mensajeCanjeCupon } from "@/lib/cuponesNube";
 import { formatDateShort } from "@/lib/format";
 import { linkCobroPro } from "@/lib/mensajeCobro";
+import {
+  iniciarPruebaPro,
+  mensajeErrorPrueba,
+} from "@/lib/pruebaProNube";
 import {
   esLicenciaFounder,
   etiquetaEstadoSuscripcion,
@@ -129,6 +134,33 @@ export default function SuscripcionPage() {
     () => searchParams.get("codigo")?.trim().toUpperCase() ?? "",
   );
   const [canjeando, setCanjeando] = useState(false);
+  const [iniciandoPrueba, setIniciandoPrueba] = useState(false);
+
+  async function iniciarPrueba() {
+    setIniciandoPrueba(true);
+    const resultado = await iniciarPruebaPro();
+    setIniciandoPrueba(false);
+
+    if (!resultado.ok) {
+      toast({
+        title: "No pudimos iniciar la prueba",
+        description: mensajeErrorPrueba(resultado.motivo),
+        tone: "error",
+      });
+      return;
+    }
+
+    toast({
+      title: "Prueba Pro activada",
+      description: resultado.proTrialHasta
+        ? `Tenés Pro hasta el ${formatDateShort(resultado.proTrialHasta)}.`
+        : "Tenés 15 días de Pro.",
+      tone: "success",
+    });
+
+    await refrescar();
+    await refrescarAcceso();
+  }
 
   const abrirCobro = () => setSheetAbierto(true);
   const cerrarCobro = () => setSheetAbierto(false);
@@ -310,25 +342,36 @@ export default function SuscripcionPage() {
         </Card>
       ) : null}
 
-      <ContratarPlan
-        negocioNombre={nombreDelNegocio ?? null}
-        cobro={cobro}
-        slug={slug}
-        cuenta={email}
-        precioPro={precioContratar}
-        cupoPro={
-          planPro.datos?.cupoNumero ??
-          contadorPublico.contador?.siguienteCupo ??
-          null
-        }
-        tramoPro={planPro.datos?.tramo ?? contadorPublico.contador?.tramo ?? null}
-        cupoEsEstimado={
-          !planPro.datos?.cupoNumero &&
-          !planPro.datos?.precioPactadoArs &&
-          !planPro.datos?.garantiaEstado &&
-          !planPro.datos?.canceladoEn
-        }
-      />
+      {suscripcion && !esFounder ? (
+        <TrialProCard
+          suscripcion={suscripcion}
+          iniciando={iniciandoPrueba}
+          onIniciar={() => void iniciarPrueba()}
+        />
+      ) : null}
+
+      <div id="contratar-plan" className="scroll-mt-24">
+        <ContratarPlan
+          negocioNombre={nombreDelNegocio ?? null}
+          cobro={cobro}
+          slug={slug}
+          cuenta={email}
+          precioPro={precioContratar}
+          cupoPro={
+            planPro.datos?.cupoNumero ??
+            contadorPublico.contador?.siguienteCupo ??
+            null
+          }
+          tramoPro={planPro.datos?.tramo ?? contadorPublico.contador?.tramo ?? null}
+          cupoEsEstimado={
+            !planPro.datos?.cupoNumero &&
+            !planPro.datos?.precioPactadoArs &&
+            !planPro.datos?.garantiaEstado &&
+            !planPro.datos?.canceladoEn
+          }
+          precioUsdPro={contadorPublico.contador?.precioUsd ?? null}
+        />
+      </div>
 
       <Card id="codigo-prepago" className="scroll-mt-24">
         <div className="space-y-4 p-4 md:p-5">
@@ -539,8 +582,17 @@ export default function SuscripcionPage() {
                     </p>
                   ) : null}
                 </div>
-                <Badge tone={tonoEstadoSuscripcion(suscripcion.estadoEfectivo)}>
-                  {etiquetaEstadoSuscripcion(suscripcion.estadoEfectivo)}
+                <Badge
+                  tone={
+                    suscripcion.esPruebaPro
+                      ? "accent"
+                      : tonoEstadoSuscripcion(suscripcion.estadoEfectivo)
+                  }
+                >
+                  {etiquetaEstadoSuscripcion(
+                    suscripcion.estadoEfectivo,
+                    suscripcion.esPruebaPro,
+                  )}
                 </Badge>
               </div>
 
@@ -549,11 +601,13 @@ export default function SuscripcionPage() {
                 <>
                   <div className="flex flex-wrap items-end gap-x-1.5 gap-y-0.5">
                     <span className="amount text-[2.5rem] text-ink">
-                      {suscripcion.esGratis
-                        ? "Gratis"
-                        : formatearArs(precioPlan)}
+                      {suscripcion.esPruebaPro
+                        ? "Prueba gratis"
+                        : suscripcion.esGratis
+                          ? "Gratis"
+                          : formatearArs(precioPlan)}
                     </span>
-                    {suscripcion.esGratis ? null : (
+                    {suscripcion.esGratis || suscripcion.esPruebaPro ? null : (
                       <span className="pb-1 text-sm text-ink-3">/mes</span>
                     )}
                   </div>
@@ -578,13 +632,17 @@ export default function SuscripcionPage() {
                         {textoVigenciaSuscripcion(suscripcion)}
                       </p>
                       <p className="text-ink-3">
-                        {suscripcion.esGratis
-                          ? "No vence"
-                          : suscripcion.fechaVisibleHasta
-                            ? `Vence el ${formatDateShort(suscripcion.fechaVisibleHasta)}`
-                            : suscripcion.fechaVencimiento
-                              ? `Vence el ${formatDateShort(suscripcion.fechaVencimiento)}`
-                              : "Sin fecha de vencimiento"}
+                        {suscripcion.esPruebaPro
+                          ? suscripcion.proTrialHasta
+                            ? `Prueba hasta el ${formatDateShort(suscripcion.proTrialHasta)}`
+                            : "15 días de prueba"
+                          : suscripcion.esGratis
+                            ? "No vence"
+                            : suscripcion.fechaVisibleHasta
+                              ? `Vence el ${formatDateShort(suscripcion.fechaVisibleHasta)}`
+                              : suscripcion.fechaVencimiento
+                                ? `Vence el ${formatDateShort(suscripcion.fechaVencimiento)}`
+                                : "Sin fecha de vencimiento"}
                       </p>
                     </div>
                   </div>

@@ -195,11 +195,17 @@ export function NegociosPro({
 
                       <td className="px-2 py-3 text-ink-2">
                         <p className="font-medium text-ink">
-                          {negocio.cupoNumero !== null
-                            ? `#${negocio.cupoNumero}`
-                            : "—"}
+                          {negocio.esPruebaPro
+                            ? "Prueba Pro"
+                            : negocio.cupoNumero !== null
+                              ? `#${negocio.cupoNumero}`
+                              : "—"}
                         </p>
-                        <p className="text-xs text-ink-3">{negocio.tramoEtiqueta}</p>
+                        <p className="text-xs text-ink-3">
+                          {negocio.esPruebaPro
+                            ? "15 días, sin cupo"
+                            : negocio.tramoEtiqueta}
+                        </p>
                       </td>
 
                       <td className="px-2 py-3 text-ink-2">
@@ -209,13 +215,20 @@ export function NegociosPro({
                       </td>
 
                       <td className="px-2 py-3 text-ink-2">
-                        {negocio.planCodigo !== "freemium" &&
-                        negocio.fechaVisibleHasta
-                          ? formatDateShort(negocio.fechaVisibleHasta)
-                          : "—"}
+                        {negocio.esPruebaPro && negocio.proTrialHasta
+                          ? formatDateShort(negocio.proTrialHasta)
+                          : negocio.planCodigo !== "freemium" &&
+                              negocio.fechaVisibleHasta
+                            ? formatDateShort(negocio.fechaVisibleHasta)
+                            : "—"}
                         {negocio.enGracia ? (
                           <Badge tone="amber" className="ml-1">
                             Gracia
+                          </Badge>
+                        ) : null}
+                        {negocio.esPruebaPro ? (
+                          <Badge tone="accent" className="ml-1">
+                            Prueba
                           </Badge>
                         ) : null}
                       </td>
@@ -268,7 +281,7 @@ export function NegociosPro({
                               size="sm"
                               onClick={() => onPago(negocio)}
                             >
-                              Pago
+                              {negocio.esPruebaPro ? "Convertir a Pro" : "Pago"}
                             </Button>
                           ) : negocio.planCodigo === "premium" &&
                             !negocio.esLifetime ? (

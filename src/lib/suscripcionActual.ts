@@ -106,7 +106,10 @@ function texto(valor: unknown): string | null {
 }
 
 function estadoDe(valor: unknown): EstadoSuscripcion {
-  return valor === "trial" || valor === "activo" || valor === "vencido"
+  return valor === "trial" ||
+    valor === "activo" ||
+    valor === "vencido" ||
+    valor === "cancelado"
     ? valor
     : "trial";
 }
@@ -175,7 +178,11 @@ export function deserializarSuscripcion(
     const estado = estadoDe(datos.estado);
     const saldoDisponible = Math.max(0, numero(datos.saldoDisponible));
     const esLifetime = datos.esLifetime === true;
-    const esGratis = datos.esGratis === true || plan.esGratis === true;
+    const esPruebaPro = datos.esPruebaPro === true;
+    const esGratis =
+      !esPruebaPro && (datos.esGratis === true || plan.esGratis === true);
+    const proTrialHasta = texto(datos.proTrialHasta);
+    const proTrialUsado = datos.proTrialUsado === true;
     const fechaVisibleHasta = texto(datos.fechaVisibleHasta) ?? fechaVencimiento;
     const evaluado = evaluarSuscripcion({
       estado,
@@ -183,6 +190,8 @@ export function deserializarSuscripcion(
       saldoDisponible,
       esLifetime,
       esGratis,
+      esPruebaPro,
+      proTrialHasta,
     });
 
     return {
@@ -196,6 +205,9 @@ export function deserializarSuscripcion(
       limitesIlimitados: datos.limitesIlimitados === true || esLifetime,
       estado,
       esGratis,
+      esPruebaPro,
+      proTrialHasta,
+      proTrialUsado,
       estadoEfectivo: evaluado.estadoEfectivo,
       fechaInicio: texto(datos.fechaInicio),
       fechaVencimiento,

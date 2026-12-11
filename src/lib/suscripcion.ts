@@ -63,6 +63,12 @@ export interface Suscripcion {
   estado: EstadoSuscripcion;
   /** `true` = plan Freemium: no vence ni se bloquea por saldo. */
   esGratis?: boolean;
+  /** `true` = prueba Pro de 15 días activa (overlay sobre Freemium). */
+  esPruebaPro?: boolean;
+  /** Fin exacto de la prueba Pro, si existe. */
+  proTrialHasta?: string | null;
+  /** `true` = la prueba ya se usó alguna vez; no se puede repetir. */
+  proTrialUsado?: boolean;
   /** Estado real (si la fecha ya pasó, `vencido`). */
   estadoEfectivo: EstadoSuscripcion;
   fechaInicio: string | null;
@@ -162,11 +168,27 @@ export function estaVencida(
 }
 
 /**
+ * ¿La prueba Pro está activa? Es un overlay sobre Freemium: no cambia el plan
+ * guardado, el cupo ni el precio. Se usa también en `accesoNube`.
+ */
+export function esPruebaProActiva(
+  proTrialHasta: string | null | undefined,
+  proTrialUsado: boolean | null | undefined = true,
+  ahora: Date = new Date(),
+): boolean {
+  if (proTrialUsado !== true) return false;
+  const hasta = fechaValida(proTrialHasta);
+  if (!hasta) return false;
+  return hasta.getTime() > ahora.getTime();
+}
+
+/**
  * Calcula el estado real y el bloqueo a partir de los datos de la suscripción.
  *
  * Regla (igual que el SQL): una suscripción vencida bloquea; una `activa` con
  * saldo 0 también (hay que recargar). El **Plan Freemium** no se bloquea: no
- * tiene vencimiento ni saldo; solo aplican sus topes.
+ * tiene vencimiento ni saldo; solo aplican sus topes. La **prueba Pro** es un
+ * overlay: no bloquea y al vencer vuelve a Freemium, no a "vencido".
  */
 export function evaluarSuscripcion(
   datos: {
@@ -175,6 +197,8 @@ export function evaluarSuscripcion(
     saldoDisponible: number;
     esLifetime?: boolean;
     esGratis?: boolean;
+    esPruebaPro?: boolean;
+    proTrialHasta?: string | null;
   },
   ahora: Date = new Date(),
 ): {
@@ -186,19 +210,23 @@ export function evaluarSuscripcion(
 } {
   const esLifetime = datos.esLifetime === true;
   const esGratis = datos.esGratis === true;
+  const esPrueba = datos.esPruebaPro === true;
   const vencida =
-    esLifetime || esGratis
+    esLifetime || esGratis || esPrueba
       ? false
       : estaVencida(datos.fechaVencimiento, ahora);
   const estadoEfectivo: EstadoSuscripcion =
     esLifetime || esGratis
       ? "activo"
-      : vencida
-        ? "vencido"
-        : datos.estado;
+      : esPrueba
+        ? "trial"
+        : vencida
+          ? "vencido"
+          : datos.estado;
   const sinSaldo =
     !esLifetime &&
     !esGratis &&
+    !esPrueba &&
     estadoEfectivo === "activo" &&
     Number(datos.saldoDisponible) <= TOLERANCIA_SALDO;
 
@@ -210,7 +238,9 @@ export function evaluarSuscripcion(
     estadoEfectivo,
     diasRestantes: esGratis
       ? 0
-      : diasRestantesHasta(datos.fechaVencimiento, ahora),
+      : esPrueba
+        ? diasRestantesHasta(datos.proTrialHasta, ahora)
+        : diasRestantesHasta(datos.fechaVencimiento, ahora),
     vencida,
     bloqueada: motivo !== "ok",
     motivo,
@@ -266,7 +296,9 @@ export function mensajeLimitePlan(rol: RolLimitado, limite: number): string {
 /** Etiqueta visible del estado. */
 export function etiquetaEstadoSuscripcion(
   estado: EstadoSuscripcion | null | undefined,
+  esPruebaPro = false,
 ): string {
+  if (esPruebaPro) return "Prueba Pro";
   if (estado === "trial") return "Prueba gratis";
   if (estado === "activo") return "Activa";
   if (estado === "vencido") return "Vencida";
@@ -293,12 +325,14 @@ export function textoDiasRestantes(
 export function textoVigenciaSuscripcion(s: {
   esGratis?: boolean | null;
   esLifetime?: boolean | null;
+  esPruebaPro?: boolean | null;
   vencida?: boolean | null;
   diasRestantes?: number | null;
   diasVisiblesRestantes?: number | null;
   enGracia?: boolean | null;
 }): string {
   if (s.esLifetime) return "Licencia de por vida · sin vencimiento";
+  if (s.esPruebaPro) return `Prueba Pro · ${textoDiasRestantes(s.diasRestantes)}`;
   if (s.esGratis) return "Plan gratis · sin vencimiento";
   if (s.enGracia) return "En período de gracia";
   return textoDiasRestantes(

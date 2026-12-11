@@ -26,6 +26,19 @@ export interface BloquePro {
   mrrArs: number;
 }
 
+export interface TramoPro {
+  tramo: number;
+  desdeCupo: number;
+  hastaCupo: number | null;
+  precioArs: number;
+  /** Fase 114: null = todavía no configurado en USD. */
+  precioUsd: number | null;
+  arsPorUsd: number | null;
+  etiqueta: string;
+  actualizadoEn: string | null;
+  actualizadoPor: string | null;
+}
+
 export interface UltimoPagoPro {
   fecha: string | null;
   montoArs: number;
@@ -57,6 +70,9 @@ export interface NegocioPro {
   garantiaEstado: GarantiaEstado | null;
   estadoCobro: EstadoCobroPro;
   ultimoPago: UltimoPagoPro | null;
+  /** Fase 114: prueba Pro activa/vencida y su fecha de fin. */
+  esPruebaPro: boolean;
+  proTrialHasta: string | null;
 }
 
 export interface ResumenPro {
@@ -207,7 +223,74 @@ function parseNegocio(valor: unknown): NegocioPro | null {
     ),
     estadoCobro,
     ultimoPago: parseUltimoPago(fila.ultimo_pago ?? fila.ultimoPago),
+    esPruebaPro: booleano(fila.es_prueba_pro ?? fila.esPruebaPro),
+    proTrialHasta: texto(fila.pro_trial_hasta ?? fila.proTrialHasta),
   };
+}
+
+/**
+ * Parsea `admin_tramos_pro()`. Devuelve `null` si la respuesta no es válida;
+ * un array vacío es válido (base sin tramos, no debería pasar).
+ */
+export function parseTramosPro(valor: unknown): TramoPro[] | null {
+  const fila = objeto(valor);
+  if (!fila || fila.ok === false) return null;
+  if (!Array.isArray(fila.tramos)) return null;
+
+  const tramos: TramoPro[] = [];
+  for (const item of fila.tramos) {
+    const tramo = objeto(item);
+    if (!tramo) continue;
+    const numeroTramo = numero(tramo.tramo);
+    if (
+      numeroTramo === null ||
+      !Number.isInteger(numeroTramo) ||
+      numeroTramo < 1 ||
+      numeroTramo > 4
+    ) {
+      continue;
+    }
+
+    const precioArs = numero(tramo.precio_ars ?? tramo.precioArs);
+    if (precioArs === null || precioArs <= 0) continue;
+
+    const hastaCrudo = tramo.hasta_cupo ?? tramo.hastaCupo;
+    const hastaCupo =
+      hastaCrudo === null || hastaCrudo === undefined
+        ? null
+        : numero(hastaCrudo);
+
+    const precioUsd = numero(tramo.precio_usd ?? tramo.precioUsd);
+    const arsPorUsd = numero(tramo.ars_por_usd ?? tramo.arsPorUsd);
+
+    tramos.push({
+      tramo: numeroTramo,
+      desdeCupo: Math.max(
+        0,
+        Math.trunc(numero(tramo.desde_cupo ?? tramo.desdeCupo) ?? 0),
+      ),
+      hastaCupo:
+        hastaCupo !== null ? Math.max(0, Math.trunc(hastaCupo)) : null,
+      precioArs: Math.max(0, precioArs),
+      precioUsd:
+        precioUsd !== null && precioUsd > 0
+          ? Math.round(precioUsd * 100) / 100
+          : null,
+      arsPorUsd:
+        arsPorUsd !== null && arsPorUsd > 0
+          ? Math.round(arsPorUsd * 10000) / 10000
+          : null,
+      etiqueta: texto(tramo.etiqueta) ?? etiquetaTramo(numeroTramo),
+      actualizadoEn: texto(
+        tramo.actualizado_en ?? tramo.actualizadoEn,
+      ),
+      actualizadoPor: texto(
+        tramo.actualizado_por ?? tramo.actualizadoPor,
+      ),
+    });
+  }
+
+  return tramos;
 }
 
 /**

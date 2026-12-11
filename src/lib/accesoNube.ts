@@ -20,6 +20,7 @@ import {
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
 import type { RolUsuario } from "@/types/models";
+import { esPruebaProActiva } from "@/lib/suscripcion";
 import {
   guardarVarianteAcceso,
   leerVarianteAcceso,
@@ -79,6 +80,15 @@ interface RelacionNegocio {
   plan_pro?: boolean | null;
   /** Plan vigente (Fase 98): freemium | pro | premium. */
   plan_codigo?: string | null;
+  /** Fase 114: prueba Pro (overlay sobre Freemium). */
+  suscripciones?: SuscripcionAcceso | SuscripcionAcceso[] | null;
+}
+
+interface SuscripcionAcceso {
+  pro_trial_hasta?: string | null;
+  pro_trial_usado?: boolean | null;
+  estado?: string | null;
+  plan_id?: string | null;
 }
 
 interface FilaMembresia {
@@ -214,6 +224,8 @@ async function leerMembresia(
   // Fase 87: `moneda_confirmada_en` tiene su propio nivel para no perder el
   // resto del negocio cuando la migración todavía no está aplicada.
   const completo =
+    "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modo_catalogo, modulos, instagram_url, moneda, moneda_confirmada_en, plan_pro, plan_codigo, suscripciones(pro_trial_hasta, pro_trial_usado, estado, plan_id))";
+  const sinPruebaPro =
     "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modo_catalogo, modulos, instagram_url, moneda, moneda_confirmada_en, plan_pro, plan_codigo)";
   const sinPlanCodigo =
     "id, negocio_id, rol, activo, creado_en, negocios(nombre_negocio, slug, telefono, logo_url, tema_catalogo, modo_catalogo, modulos, instagram_url, moneda, moneda_confirmada_en, plan_pro)";
@@ -239,6 +251,7 @@ async function leerMembresia(
    */
   const variantes: ReadonlyArray<{ id: VarianteAcceso; campos: string }> = [
     { id: "completo", campos: completo },
+    { id: "sin_prueba_pro", campos: sinPruebaPro },
     { id: "sin_plan_codigo", campos: sinPlanCodigo },
     { id: "sin_plan_pro", campos: sinPlanPro },
     { id: "sin_confirmacion", campos: sinConfirmacion },
@@ -373,6 +386,13 @@ function accesoDesdeMembresia(
   if (!rol) return null;
 
   const negocio = negocioDeFila(fila);
+  const suscripcion = Array.isArray(negocio?.suscripciones)
+    ? (negocio.suscripciones[0] ?? null)
+    : (negocio?.suscripciones ?? null);
+  const pruebaProActiva = esPruebaProActiva(
+    suscripcion?.pro_trial_hasta,
+    suscripcion?.pro_trial_usado,
+  );
 
   return {
     userId: usuarioId,
@@ -410,9 +430,10 @@ function accesoDesdeMembresia(
           : null
         : undefined,
     modulos: normalizarModulos(negocio?.modulos),
-    planPro: negocio?.plan_pro === true,
-    planCodigo:
-      typeof negocio?.plan_codigo === "string" && negocio.plan_codigo.trim()
+    planPro: negocio?.plan_pro === true || pruebaProActiva,
+    planCodigo: pruebaProActiva
+      ? "pro"
+      : typeof negocio?.plan_codigo === "string" && negocio.plan_codigo.trim()
         ? negocio.plan_codigo.trim()
         : null,
     activo: fila.activo !== false,
