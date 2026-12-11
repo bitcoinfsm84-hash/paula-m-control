@@ -245,9 +245,9 @@ export function leerPuente(
   }
 }
 
-/** Borra el puente (al crear el negocio, al guardar el link o al descartar). */
+/** Borra el puente de la pestaña (al crear el negocio, guardar o descartar). */
 export function limpiarPuente(
-  almacen: AlmacenPuente | null = almacenLocal(),
+  almacen: AlmacenPuente | null = almacenSesion(),
 ): void {
   if (!almacen) return;
   try {
@@ -255,6 +255,22 @@ export function limpiarPuente(
   } catch {
     // ignorado
   }
+}
+
+/**
+ * Borra el puente de todos los almacenes.
+ *
+ * `limpiarPuente()` limpia la pestaña (sessionStorage). Este barrido extra
+ * elimina restos de versiones anteriores que hayan quedado en localStorage y
+ * se usa al cerrar sesión, cambiar de cuenta, crear el negocio o descartar el
+ * aviso de Turnos.
+ */
+export function limpiarPuenteTodo(
+  sesion: AlmacenPuente | null = almacenSesion(),
+  local: AlmacenPuente | null = almacenLocal(),
+): void {
+  limpiarPuente(sesion);
+  limpiarPuente(local);
 }
 
 /* -------------------------------------------------------------------------- */

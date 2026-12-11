@@ -10,6 +10,7 @@ import {
   leerPuenteDesdeBusqueda,
   limpiarAvisoTurnos,
   limpiarPuente,
+  limpiarPuenteTodo,
   marcarAvisoTurnosVisto,
   normalizarNegocioPuente,
   normalizarTelPuente,
@@ -191,4 +192,29 @@ test("el aviso de /mi-pagina se muestra una vez por sesión", () => {
   assert.equal(avisoTurnosYaVisto(sesion), true);
   limpiarAvisoTurnos(sesion);
   assert.equal(avisoTurnosYaVisto(sesion), false);
+});
+
+test("limpiarPuenteTodo borra sessionStorage y el resto legacy de localStorage", () => {
+  const sesion = almacenFalso();
+  const local = almacenFalso();
+  guardarPuente(
+    { origen: "turnos", negocio: "Boutique", tel: "", modulo: "landing" },
+    sesion,
+  );
+  local.setItem(
+    PUENTE_STORAGE_KEY,
+    JSON.stringify({
+      origen: "turnos",
+      negocio: "Vieja",
+      tel: "5493515551234",
+      modulo: null,
+      guardadoEn: Date.now(),
+    }),
+  );
+
+  limpiarPuenteTodo(sesion, local);
+
+  assert.equal(sesion.getItem(PUENTE_STORAGE_KEY), null);
+  assert.equal(local.getItem(PUENTE_STORAGE_KEY), null);
+  assert.doesNotThrow(() => limpiarPuenteTodo(null, null));
 });

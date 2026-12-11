@@ -22,6 +22,15 @@ export const MARCA = {
   siteUrl:
     process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ||
     "https://gaducontrol.vercel.app",
+  /**
+   * URL pública del ecosistema GADU Turnos.
+   * Sin variable configurada queda null: no se inventa un dominio.
+   */
+  turnosUrl: (() => {
+    const valor = process.env.NEXT_PUBLIC_GADU_TURNOS_URL?.trim();
+    if (!valor || !/^https:\/\//i.test(valor)) return null;
+    return valor.replace(/\/+$/, "");
+  })(),
   /** Logo para fondo claro (modo día). */
   logoDia: "/logo%20azul%20gadu%20para%20fondo%20blanco.png",
   /** Logo para fondo oscuro (modo noche). */

@@ -1,0 +1,64 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  etiquetaOrigen,
+  normalizarOrigenGadu,
+  origenDeBusqueda,
+  rutaConOrigen,
+  urlConOrigen,
+  urlTurnosDesdeControl,
+} from "../src/lib/turnosContexto.ts";
+
+test("sólo acepta los orígenes de la allowlist", () => {
+  assert.equal(normalizarOrigenGadu("turnos"), "turnos");
+  assert.equal(normalizarOrigenGadu(" CONTROL "), "control");
+  assert.equal(normalizarOrigenGadu("instagram"), null);
+  assert.equal(normalizarOrigenGadu("https://evil.test"), null);
+  assert.equal(normalizarOrigenGadu(null), null);
+  assert.equal(normalizarOrigenGadu("/superadmin"), null);
+});
+
+test("lee el origen de un query string sin aceptar texto libre", () => {
+  assert.equal(origenDeBusqueda("?origen=turnos"), "turnos");
+  assert.equal(origenDeBusqueda("?origen=control&ref=x"), "control");
+  assert.equal(origenDeBusqueda("?origen=otro"), null);
+  assert.equal(origenDeBusqueda(null), null);
+});
+
+test("agrega origen y UTM sin romper query ni hash", () => {
+  const salida = urlConOrigen(
+    "https://turnos.gadu.test/reservar?negocio=sur#horarios",
+    "control",
+  );
+  assert.ok(salida);
+  const url = new URL(salida ?? "");
+  assert.equal(url.searchParams.get("negocio"), "sur");
+  assert.equal(url.searchParams.get("origen"), "control");
+  assert.equal(url.searchParams.get("utm_source"), "gadu-control");
+  assert.equal(url.hash, "#horarios");
+
+  assert.equal(
+    urlTurnosDesdeControl("https://turnos.gadu.test/"),
+    "https://turnos.gadu.test/?origen=control&utm_source=gadu-control&utm_medium=referral",
+  );
+});
+
+test("rechaza protocolos y URLs inválidas al salir a Turnos", () => {
+  assert.equal(urlConOrigen("javascript:alert(1)", "control"), null);
+  assert.equal(urlConOrigen("data:text/html,x", "control"), null);
+  assert.equal(urlConOrigen("", "control"), null);
+  assert.equal(urlTurnosDesdeControl("no-es-url"), null);
+});
+
+test("rutas internas con origen sólo aceptan paths relativos", () => {
+  assert.equal(rutaConOrigen("/inicio?x=1", "turnos"), "/inicio?x=1&origen=turnos");
+  assert.equal(rutaConOrigen("//evil.test", "turnos"), null);
+  assert.equal(rutaConOrigen("https://evil.test", "turnos"), null);
+});
+
+test("etiqueta visible del origen", () => {
+  assert.equal(etiquetaOrigen("turnos"), "Llegaste desde GADU Turnos");
+  assert.equal(etiquetaOrigen("control"), "Llegaste desde GADU Control");
+  assert.equal(etiquetaOrigen(null), null);
+});

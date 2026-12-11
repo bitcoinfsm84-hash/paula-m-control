@@ -19,8 +19,21 @@ const SECCIONES = [
  * Cabecera fija de la landing con navegación por secciones.
  * No hace consultas: todo sale de `landing`.
  */
-export function LandingNav({ landing }: { landing: LandingPublica }) {
+export function LandingNav({
+  landing,
+  preview = false,
+  urlTurnos,
+}: {
+  landing: LandingPublica;
+  preview?: boolean;
+  /** URL de GADU Turnos ya marcada con origen; undefined = usar la del landing. */
+  urlTurnos?: string | null;
+}) {
   const [abierto, setAbierto] = useState(false);
+  // Fallback para previews/uso directo; la landing pública siempre pasa la URL
+  // ya marcada con `origen=control` (null si no hay agenda válida).
+  const hrefTurnos =
+    urlTurnos === undefined ? landing.urlTurnos : urlTurnos;
 
   useEffect(() => {
     if (!abierto) return;
@@ -96,17 +109,24 @@ export function LandingNav({ landing }: { landing: LandingPublica }) {
           {/* Fase 109: reserva de GADU Turnos como CTA persistente. Sólo en
               escritorio ancho (lg) para no apretar la barra en tablet; en
               pantallas chicas vive en el menú hamburguesa. */}
-          {landing.urlTurnos ? (
-            <a
-              href={landing.urlTurnos}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Reservar turno (se abre en una pestaña nueva)"
-              className="focus-ring ml-1 hidden items-center gap-1.5 rounded-md bg-accent px-2.5 py-2 text-xs font-semibold text-surface transition-colors hover:bg-accent-ink lg:inline-flex"
-            >
-              <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-              Reservar turno
-            </a>
+          {hrefTurnos ? (
+            preview ? (
+              <span className="ml-1 hidden cursor-not-allowed items-center gap-1.5 rounded-md border border-line px-2.5 py-2 text-xs font-semibold text-ink-3 lg:inline-flex">
+                <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                Reservar turno
+              </span>
+            ) : (
+              <a
+                href={hrefTurnos}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Reservar turno (se abre en una pestaña nueva)"
+                className="focus-ring ml-1 hidden items-center gap-1.5 rounded-md bg-accent px-2.5 py-2 text-xs font-semibold text-surface transition-colors hover:bg-accent-ink lg:inline-flex"
+              >
+                <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                Reservar turno
+              </a>
+            )
           ) : null}
         </nav>
 
@@ -133,17 +153,24 @@ export function LandingNav({ landing }: { landing: LandingPublica }) {
           className="border-t border-line bg-paper px-4 py-2 md:hidden"
         >
           <div className="flex flex-col">
-            {landing.urlTurnos ? (
-              <a
-                href={landing.urlTurnos}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setAbierto(false)}
-                className="focus-ring flex min-h-[44px] items-center gap-2 rounded-md px-2 text-sm font-semibold text-accent hover:bg-surface-2"
-              >
-                <CalendarDays className="h-4 w-4" aria-hidden="true" />
-                Reservar turno
-              </a>
+            {hrefTurnos ? (
+              preview ? (
+                <span className="flex min-h-[44px] items-center gap-2 rounded-md px-2 text-sm font-semibold text-ink-3">
+                  <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                  Reservar turno
+                </span>
+              ) : (
+                <a
+                  href={hrefTurnos}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setAbierto(false)}
+                  className="focus-ring flex min-h-[44px] items-center gap-2 rounded-md px-2 text-sm font-semibold text-accent hover:bg-surface-2"
+                >
+                  <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                  Reservar turno
+                </a>
+              )
             ) : null}
             {SECCIONES.map((seccion) => (
               <a

@@ -27,7 +27,7 @@ import {
   guardarPuente,
   leerPuenteDesdeBusqueda,
   limpiarAvisoTurnos,
-  limpiarPuente,
+  limpiarPuenteTodo,
 } from "@/lib/puenteTurnos";
 import { cerrarSesionCompleta } from "@/lib/sesionSalida";
 import { redirigirUnaVez } from "@/lib/ingreso";
@@ -142,6 +142,8 @@ export default function LoginPage() {
    * formulario y elige con qué cuenta entrar.
    */
   const [salidaForzada, setSalidaForzada] = useState(false);
+  /** `true` si la URL trae un puente válido de GADU Turnos. */
+  const [desdeTurnos, setDesdeTurnos] = useState(false);
 
   // Lee el destino y los errores que devuelve el callback de OAuth.
   useEffect(() => {
@@ -157,8 +159,15 @@ export default function LoginPage() {
     // El prellenado se guarda ANTES de ir a Google: el redirect es una
     // navegación completa. Por `next` sólo viaja el destino; `negocio`/`tel`
     // quedan en este dispositivo (nunca en la URL del callback).
+    //
+    // Limpiamos restos viejos antes de guardar el nuevo puente. No se limpia
+    // al iniciar OAuth: eso borraría justo el prellenado que acabamos de leer.
     const puente = leerPuenteDesdeBusqueda(window.location.search, next);
-    if (puente) guardarPuente({ ...puente, modulo: puente.modulo ?? modulo });
+    limpiarPuenteTodo();
+    if (puente) {
+      guardarPuente({ ...puente, modulo: puente.modulo ?? modulo });
+      setDesdeTurnos(true);
+    }
 
     const codigo = parametros.get("error");
     const detalle =
@@ -240,10 +249,6 @@ export default function LoginPage() {
     const modulo = moduloDe(parametros.get("modulo")) ?? moduloDeNext(next);
     const destinoSync = destinoDeIngreso(next, modulo);
 
-    // Cambio de cuenta: limpiar el puente antes de ir a Google para no heredar
-    // datos de otro comercio entre cuentas distintas.
-    limpiarPuente();
-
     try {
       const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(
         destinoSync,
@@ -297,7 +302,7 @@ export default function LoginPage() {
   const salir = useCallback(async () => {
     setProcesando(true);
     // Cambio de cuenta: la intención del puente de Turnos no debe heredarse.
-    limpiarPuente();
+    limpiarPuenteTodo();
     limpiarAvisoTurnos();
     // signOut remoto con tope + limpieza local + recarga en /login?salida=1.
     await cerrarSesionCompleta();
@@ -340,6 +345,16 @@ export default function LoginPage() {
           </p>
         </div>
       </header>
+
+      {desdeTurnos ? (
+        <p
+          role="status"
+          className="max-w-prose rounded-md border border-accent/30 bg-accent-soft/40 px-3 py-2 text-sm text-accent"
+        >
+          Llegaste desde GADU Turnos. Vamos a prellenar los datos de tu comercio
+          para que no tengas que escribirlos de nuevo.
+        </p>
+      ) : null}
 
       {salidaForzada ? (
         <p

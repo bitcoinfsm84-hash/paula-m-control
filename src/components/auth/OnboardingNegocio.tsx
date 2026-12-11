@@ -22,7 +22,11 @@ import {
   mensajeExitoAlta,
 } from "@/lib/onboarding";
 import { cerrarSesionCompleta } from "@/lib/sesionSalida";
-import { guardarPuente, leerPuente, limpiarPuente } from "@/lib/puenteTurnos";
+import {
+  guardarPuente,
+  leerPuente,
+  limpiarPuenteTodo,
+} from "@/lib/puenteTurnos";
 import { leerBorrador, limpiarBorrador } from "@/lib/solicitudAcceso";
 import { vincularSolicitudNube } from "@/lib/solicitudAccesoNube";
 import { useAcceso } from "./AccesoProvider";
@@ -181,6 +185,7 @@ export function OnboardingNegocio() {
       // Si venía a conectar la landing, se conserva sólo esa intención para el
       // aviso de /mi-pagina (sin nombre ni teléfono).
       if (puente?.modulo === "landing") {
+        limpiarPuenteTodo();
         guardarPuente({
           origen: "turnos",
           negocio: "",
@@ -188,7 +193,7 @@ export function OnboardingNegocio() {
           modulo: "landing",
         });
       } else {
-        limpiarPuente();
+        limpiarPuenteTodo();
       }
 
       // Relee el acceso (el trigger ya creó la membresía admin) y recién ahí

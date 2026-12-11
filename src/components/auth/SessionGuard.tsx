@@ -19,6 +19,10 @@ import { migrarDatosInvitadoAUsuario } from "@/lib/migracionLocal";
 import { finalizarSalida, recargarUnaVez, redirigirUnaVez } from "@/lib/ingreso";
 import { limpiarSesionBoveda } from "@/lib/bovedaSesion";
 import {
+  limpiarAvisoTurnos,
+  limpiarPuenteTodo,
+} from "@/lib/puenteTurnos";
+import {
   getSupabaseClient,
   getSupabaseSessionConTiempo,
   isSupabaseConfigured,
@@ -68,7 +72,12 @@ export function SessionGuard() {
     const cliente = getSupabaseClient();
 
     const alCambiarStorage = (evento: StorageEvent) => {
-      if (evento.key === ACTIVE_USER_STORAGE_KEY) recargarUnaVez();
+      if (evento.key === ACTIVE_USER_STORAGE_KEY) {
+        // Otra pestaña cambió de cuenta: no heredamos el prellenado de Turnos.
+        limpiarPuenteTodo();
+        limpiarAvisoTurnos();
+        recargarUnaVez();
+      }
     };
     window.addEventListener("storage", alCambiarStorage);
 
@@ -76,6 +85,8 @@ export function SessionGuard() {
       if (cancelado) return;
 
       if (evento === "SIGNED_OUT") {
+        limpiarPuenteTodo();
+        limpiarAvisoTurnos();
         finalizarSalida();
         return;
       }
@@ -102,6 +113,8 @@ export function SessionGuard() {
         // Una cookie vencida o una sesión no verificable no debe conservar
         // desbloqueos, hasPin ni credenciales WebAuthn de la cuenta anterior.
         limpiarSesionBoveda();
+        limpiarPuenteTodo();
+        limpiarAvisoTurnos();
         if (getActiveUserId() !== GUEST_USER_ID) clearActiveUser();
         irAlLogin();
         return;

@@ -29,7 +29,13 @@ import { buttonVariants } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
 import { cargarPlanesLanding, cargarVideosLanding } from "@/lib/landingCache";
 import { cargarContadorPro } from "@/lib/contadorProServidor";
+import { MARCA } from "@/lib/marca";
 import { combinarPlanes } from "@/lib/planesComerciales";
+import {
+  etiquetaOrigen,
+  normalizarOrigenGadu,
+  urlTurnosDesdeControl,
+} from "@/lib/turnosContexto";
 import { cn } from "@/lib/utils";
 
 /**
@@ -400,7 +406,13 @@ function PilaDelMostrador() {
 /* Página                                                                    */
 /* -------------------------------------------------------------------------- */
 
-export default async function InicioPage() {
+export default async function InicioPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const consulta = (await searchParams) ?? {};
+  const origen = normalizarOrigenGadu(consulta.origen);
   const [planesNube, videos, contador] = await Promise.all([
     cargarPlanesLanding(),
     cargarVideosLanding(),
@@ -464,6 +476,26 @@ export default async function InicioPage() {
             </Link>
           </nav>
         </header>
+
+        {etiquetaOrigen(origen) ? (
+          <p
+            role="status"
+            className="mt-4 rounded-md border border-accent/30 bg-accent-soft/40 px-3 py-2 text-sm text-accent"
+          >
+            {etiquetaOrigen(origen)}
+            {origen === "turnos" && MARCA.turnosUrl ? (
+              <>
+                {" · "}
+                <a
+                  href={urlTurnosDesdeControl(MARCA.turnosUrl) ?? undefined}
+                  className="font-semibold underline underline-offset-4"
+                >
+                  Volver a GADU Turnos
+                </a>
+              </>
+            ) : null}
+          </p>
+        ) : null}
 
         {/* HERO ------------------------------------------------------------ */}
         <section
@@ -1277,6 +1309,16 @@ export default async function InicioPage() {
               >
                 Aviso legal
               </Link>
+              {MARCA.turnosUrl ? (
+                <a
+                  href={urlTurnosDesdeControl(MARCA.turnosUrl) ?? undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="focus-ring inline-flex min-h-[44px] items-center rounded-md text-ink-2 hover:text-ink"
+                >
+                  GADU Turnos
+                </a>
+              ) : null}
               <Link
                 href="/login"
                 className="focus-ring inline-flex min-h-[44px] items-center rounded-md font-semibold text-accent hover:underline"

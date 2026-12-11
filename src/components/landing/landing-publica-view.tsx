@@ -49,6 +49,12 @@ import {
   type DisenoLanding,
 } from "@/lib/landingTemas";
 import { cn } from "@/lib/utils";
+import { MARCA } from "@/lib/marca";
+import {
+  etiquetaOrigen,
+  type OrigenGadu,
+  urlTurnosDesdeControl,
+} from "@/lib/turnosContexto";
 
 export interface LandingPublicaViewProps {
   landing: LandingPublica;
@@ -61,6 +67,8 @@ export interface LandingPublicaViewProps {
   sinPublicar?: boolean;
   /** Callback al tocar "Publicar" en el aviso (abre PlanProModal). */
   onPublicar?: () => void;
+  /** Origen de navegación (`?origen=turnos|control`), ya validado. */
+  origen?: OrigenGadu | null;
 }
 
 interface ContextoLanding {
@@ -941,7 +949,7 @@ function Turnos({
             {/* Fase 109: la agenda es el CTA principal; si no hay link, el
                 hero cae al WhatsApp de siempre (comportamiento anterior). */}
             <BotonReserva
-              url={landing.urlTurnos}
+              url={urlTurnosDesdeControl(landing.urlTurnos) ?? ""}
               preview={preview}
               claro
             />
@@ -1435,6 +1443,21 @@ function FooterLanding({
         >
           creado por Jacinto Cards
         </a>
+        {MARCA.turnosUrl && !preview ? (
+          <>
+            <span aria-hidden="true" className="text-ink-3/70">
+              ·
+            </span>
+            <a
+              href={urlTurnosDesdeControl(MARCA.turnosUrl) ?? undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="focus-ring text-[11px] text-ink-3 underline-offset-4 transition-colors hover:text-ink hover:underline"
+            >
+              GADU Turnos
+            </a>
+          </>
+        ) : null}
         <span aria-hidden="true" className="text-ink-3/70">
           ·
         </span>
@@ -1511,7 +1534,10 @@ export function LandingPublicaView({
   className,
   sinPublicar = false,
   onPublicar,
+  origen = null,
 }: LandingPublicaViewProps) {
+  const urlTurnos = urlTurnosDesdeControl(landing.urlTurnos);
+  const textoOrigen = etiquetaOrigen(origen);
   const whatsapp = linkWhatsappLanding(
     landing.whatsapp || landing.telefono,
     landing.nombreNegocio,
@@ -1609,13 +1635,35 @@ export function LandingPublicaView({
         </svg>
       </div>
 
-      <LandingNav landing={landing} />
+      <LandingNav
+        landing={landing}
+        preview={preview}
+        urlTurnos={urlTurnos}
+      />
       <div className="relative z-10 h-1 w-full bg-accent" />
-      {landing.urlTurnos && !preview && (
+      {textoOrigen && !preview ? (
+        <div className="relative z-10 mx-auto w-full max-w-content px-3 pt-3 sm:px-5">
+          <p className="rounded-xl border border-line bg-surface/80 px-4 py-2 text-xs font-medium text-ink-2">
+            {textoOrigen}
+            {origen === "turnos" && MARCA.turnosUrl ? (
+              <>
+                {" · "}
+                <a
+                  href={urlTurnosDesdeControl(MARCA.turnosUrl) ?? undefined}
+                  className="font-semibold text-accent underline-offset-4 hover:underline"
+                >
+                  Volver a GADU Turnos
+                </a>
+              </>
+            ) : null}
+          </p>
+        </div>
+      ) : null}
+      {urlTurnos && !preview && (
         <div className="relative z-10 mx-auto w-full max-w-content px-3 py-2 sm:px-5 sm:py-3">
           <div className="landing-glass landing-glass--surface rounded-xl border border-accent/30">
             <a
-              href={landing.urlTurnos}
+              href={urlTurnos}
               target="_blank"
               rel="noopener noreferrer"
               className="focus-ring flex items-center justify-center gap-2 min-h-[48px] px-4 text-sm font-semibold text-accent transition-colors hover:bg-accent/10"

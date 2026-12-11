@@ -77,7 +77,7 @@ import {
 import {
   avisoTurnosYaVisto,
   leerPuente,
-  limpiarPuente,
+  limpiarPuenteTodo,
   marcarAvisoTurnosVisto,
 } from "@/lib/puenteTurnos";
 import { MARCA, urlLandingComercio } from "@/lib/marca";
@@ -265,6 +265,8 @@ export default function MiPaginaPage() {
     if (cargando || !esAdmin) return;
     if (config.urlTurnos.trim()) {
       setAvisoTurnos(false);
+      // La agenda ya está conectada: no hay nada que prellenar ni recordar.
+      limpiarPuenteTodo();
       return;
     }
     const puente = leerPuente();
@@ -686,7 +688,7 @@ export default function MiPaginaPage() {
         // El link de reservas ya quedó conectado: el puente de Turnos sobra.
         if (configEfectiva.urlTurnos) {
           setAvisoTurnos(false);
-          limpiarPuente();
+          limpiarPuenteTodo();
         }
         const porBorrar = portadasPendientes.current.splice(0);
         const portadasActivas = new Set(
@@ -754,7 +756,7 @@ export default function MiPaginaPage() {
   /** Fase 109: descarta el recordatorio y el puente de GADU Turnos. */
   const descartarAvisoTurnos = () => {
     setAvisoTurnos(false);
-    limpiarPuente();
+    limpiarPuenteTodo();
   };
 
   if (!esAdmin) {

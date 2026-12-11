@@ -15,7 +15,7 @@ import {
   rutaInicioPara,
   rutaPermitida,
 } from "@/lib/navAcceso";
-import { leerPuente, limpiarPuente, guardarPuente } from "@/lib/puenteTurnos";
+import { leerPuente, limpiarPuenteTodo, guardarPuente } from "@/lib/puenteTurnos";
 
 /**
  * Guard de navegación por rol, montado dentro de `AccesoProvider`.
@@ -78,11 +78,11 @@ export function RutaPorRol({ children }: { children: React.ReactNode }) {
 
     if (esAdmin && puente.modulo === "landing") {
       // Dueña quiere landing: conservamos solo modulo para el aviso.
-      limpiarPuente();
+      limpiarPuenteTodo();
       guardarPuente({ origen: "turnos", negocio: "", tel: "", modulo: "landing" });
     } else {
       // Staff u otro caso: limpiamos completamente.
-      limpiarPuente();
+      limpiarPuenteTodo();
       // Si es staff y el módulo era landing, redirigir a su inicio.
       if (!esAdmin && puente.modulo === "landing") {
         router.replace(rutaInicioPara(rol));

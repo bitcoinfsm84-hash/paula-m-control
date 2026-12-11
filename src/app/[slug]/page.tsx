@@ -9,6 +9,7 @@ import { imagenParaCompartir } from "@/components/catalogo/helpers";
 import { descripcionLanding } from "@/lib/landing";
 import { consultarLandingPublica } from "@/lib/landingNube";
 import { MARCA, urlLandingComercio, urlPublica } from "@/lib/marca";
+import { normalizarOrigenGadu } from "@/lib/turnosContexto";
 import { cn } from "@/lib/utils";
 
 /**
@@ -24,6 +25,7 @@ export const revalidate = 0;
 
 interface LandingPageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 const leerLanding = cache(consultarLandingPublica);
@@ -116,8 +118,13 @@ function NoDisponible({ motivo }: { motivo?: string }) {
   );
 }
 
-export default async function LandingPage({ params }: LandingPageProps) {
+export default async function LandingPage({
+  params,
+  searchParams,
+}: LandingPageProps) {
   const { slug } = await params;
+  const consulta = await searchParams;
+  const origen = normalizarOrigenGadu(consulta.origen);
   const estado = await leerLanding(slug);
 
   if (!estado.ok || !estado.landing) {
@@ -128,7 +135,7 @@ export default async function LandingPage({ params }: LandingPageProps) {
 
   return (
     <div className="py-4 sm:py-6">
-      <LandingConModo landing={landing} className="shadow-paper" />
+      <LandingConModo landing={landing} origen={origen} className="shadow-paper" />
     </div>
   );
 }
