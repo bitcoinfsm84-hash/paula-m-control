@@ -207,7 +207,7 @@ test("la campana sigue montada dos veces: por eso hace falta el dedupe", () => {
 test("F1: middleware y AuthGate siguen con los atajos", () => {
   assert.match(middleware, /MARGEN_SESION_MS\s*=\s*5\s*\*\s*60\s*\*\s*1000/);
   assert.match(middleware, /next-router-prefetch/);
-  assert.match(middleware, /function sesionVigente/);
+  assert.match(middleware, /const esRsc/);
   assert.match(authGate, /usuarioSesionDedupe\(/);
   assert.match(authGate, /olvidarUsuarioSesion\(\)/);
 });

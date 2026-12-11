@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { MarcaApertura } from "./marca-apertura";
 
@@ -15,48 +15,66 @@ const SESSION_KEY = "pm.intro.visto";
  * - Duración ~1.2s + 300ms fade out
  * - Omitible con click/tecla/touch
  * - Desacoplada de red: nunca bloquea ni muestra "cargando"
+ * - pointer-events-none: el clic que la omite también llega al destino
  */
 export function IntroSplash() {
   const [visible, setVisible] = useState(false);
   const [fading, setFading] = useState(false);
+  const visibleRef = useRef(false);
+  const fadingRef = useRef(false);
+  const fadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const yaVisto = sessionStorage.getItem(SESSION_KEY);
+    let yaVisto: string | null = null;
+    try {
+      yaVisto = sessionStorage.getItem(SESSION_KEY);
+    } catch {
+      /* sessionStorage bloqueado: mostramos la intro igual */
+    }
     if (yaVisto) return;
 
-    requestAnimationFrame(() => {
+    visibleRef.current = true;
+    const raf = requestAnimationFrame(() => {
       setVisible(true);
     });
 
-    const timer = setTimeout(() => {
+    const cerrar = () => {
+      if (!visibleRef.current || fadingRef.current) return;
+      fadingRef.current = true;
       setFading(true);
-      setTimeout(() => {
-        setVisible(false);
+      try {
         sessionStorage.setItem(SESSION_KEY, "1");
-      }, FADE_DURATION);
-    }, INTRO_DURATION);
-
-    const omitir = () => {
-      if (!visible || fading) return;
-      clearTimeout(timer);
-      setFading(true);
-      setTimeout(() => {
+      } catch {
+        /* almacenamiento bloqueado */
+      }
+      fadeTimerRef.current = setTimeout(() => {
+        visibleRef.current = false;
+        fadingRef.current = false;
         setVisible(false);
-        sessionStorage.setItem(SESSION_KEY, "1");
+        fadeTimerRef.current = null;
       }, FADE_DURATION);
     };
 
-    document.addEventListener("click", omitir, { once: true, passive: true });
-    document.addEventListener("keydown", omitir, { once: true, passive: true });
-    document.addEventListener("touchstart", omitir, { once: true, passive: true });
+    const timer = setTimeout(cerrar, INTRO_DURATION);
+
+    document.addEventListener("click", cerrar, { once: true, passive: true });
+    document.addEventListener("keydown", cerrar, { once: true, passive: true });
+    document.addEventListener("touchstart", cerrar, { once: true, passive: true });
 
     return () => {
       clearTimeout(timer);
-      document.removeEventListener("click", omitir);
-      document.removeEventListener("keydown", omitir);
-      document.removeEventListener("touchstart", omitir);
+      cancelAnimationFrame(raf);
+      if (fadeTimerRef.current) {
+        clearTimeout(fadeTimerRef.current);
+        fadeTimerRef.current = null;
+      }
+      visibleRef.current = false;
+      fadingRef.current = false;
+      document.removeEventListener("click", cerrar);
+      document.removeEventListener("keydown", cerrar);
+      document.removeEventListener("touchstart", cerrar);
     };
   }, []);
 
@@ -67,8 +85,8 @@ export function IntroSplash() {
       role="presentation"
       aria-hidden="true"
       className={cn(
-        "fixed inset-0 z-[100] grid place-items-center bg-paper transition-opacity ease-paper",
-        fading && "opacity-0 pointer-events-none",
+        "pointer-events-none fixed inset-0 z-[100] grid place-items-center bg-paper transition-opacity ease-paper",
+        fading && "opacity-0",
         !fading && "opacity-100"
       )}
       style={{ transitionDuration: `${FADE_DURATION}ms` }}

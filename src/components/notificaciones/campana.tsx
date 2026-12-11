@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Bell,
   CalendarClock,
@@ -80,6 +81,7 @@ export function CampanaNotificaciones({
   const avisos = useNotificaciones();
   const sinLeer = useNotificacionesSinLeer();
   const { cargando: cargandoAcceso, rol } = useAcceso();
+  const pathname = usePathname();
 
   const [abierto, setAbierto] = useState(false);
   const [solicitudes, setSolicitudes] = useState<SolicitudSoporte[]>([]);
@@ -88,6 +90,12 @@ export function CampanaNotificaciones({
   const panel = useRef<HTMLDivElement>(null);
 
   const cerrar = useCallback(() => setAbierto(false), []);
+
+  // El panel vive en un portal y sobrevive al cambio de ruta; si quedó abierto,
+  // su velo móvil (z-998) taparía el bottom nav. Lo cerramos al navegar.
+  useEffect(() => {
+    setAbierto(false);
+  }, [pathname]);
 
   useEffect(() => {
     if (!abierto) return;

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAcceso } from "./AccesoProvider";
@@ -120,6 +120,7 @@ export function SuscripcionProvider({
 }): React.ReactElement {
   const { negocioId, cargando: cargandoAcceso } = useAcceso();
   const router = useRouter();
+  const pathname = usePathname();
 
   const [suscripcion, setSuscripcion] = React.useState<Suscripcion | null>(
     () => getSuscripcionActual(),
@@ -129,6 +130,13 @@ export function SuscripcionProvider({
   const [sinSql, setSinSql] = React.useState(false);
   const [avisoAbierto, setAvisoAbierto] = React.useState(false);
   const [refrescando, setRefrescando] = React.useState(false);
+
+  // El aviso de suscripción es un Sheet global: si el usuario navega mientras
+  // está abierto, su overlay z-50 dejaría el menú inutilizable. Cerramos al
+  // cambiar de ruta.
+  React.useEffect(() => {
+    setAvisoAbierto(false);
+  }, [pathname]);
 
   const aplicar = React.useCallback((siguiente: Suscripcion | null) => {
     setSuscripcionActual(siguiente);

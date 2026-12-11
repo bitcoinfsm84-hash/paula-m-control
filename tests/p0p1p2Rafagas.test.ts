@@ -60,7 +60,7 @@ function almacenFalso(inicial: Record<string, string> = {}): Almacen {
 /* -------------------------------------------------------------------------- */
 
 test("P0: el SW sube de versión para invalidar cachés viejas", () => {
-  assert.match(sw, /const VERSION = "cc-v13"/);
+  assert.match(sw, /const VERSION = "cc-v14"/);
 });
 
 test("P0: los assets inmutables se sirven de caché sin revalidar", () => {
@@ -73,8 +73,23 @@ test("P0: los assets inmutables se sirven de caché sin revalidar", () => {
 test("P0: el catálogo no se guarda en caché", () => {
   assert.match(sw, /function esCatalogo\(url\)/);
   assert.match(sw, /usarCache = !esRutaSinCache && !esCatalogo\(url\)/);
-  // Las tres ramas usan la misma decisión, sin valores fijos que lo pisen.
-  assert.equal((sw.match(/networkFirst\(request, "\/offline\.html", usarCache\)/g) ?? []).length, 2);
+  // Sólo la navegación de documento usa el fallback offline con `usarCache`.
+  // Login/registro usan `false` literal y RSC no cachea ni cae a offline.html.
+  assert.equal((sw.match(/networkFirst\(request, "\/offline\.html", usarCache\)/g) ?? []).length, 1);
+});
+
+test("P0: RSC no se cachea y no devuelve offline.html", () => {
+  const desde = sw.indexOf("if (isRsc)");
+  const hasta = sw.indexOf("if (isNavigation)");
+  assert.ok(desde >= 0 && hasta > desde);
+  const bloqueRsc = sw.slice(desde, hasta);
+  assert.match(bloqueRsc, /networkFirst\(request, null, false\)/);
+  assert.doesNotMatch(
+    bloqueRsc,
+    /networkFirst\(request, "\/offline\.html"/,
+  );
+  assert.match(sw, /TIMEOUT_RED_MS = 8000/);
+  assert.match(sw, /fetchConTimeout/);
 });
 
 /* -------------------------------------------------------------------------- */

@@ -35,7 +35,18 @@ export function CargaInicialDatos() {
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
 
     let activo = true;
+    let cargaIniciada = false;
     let temporizador: ReturnType<typeof setTimeout> | undefined;
+
+    const detenerCarga = () => {
+      if (!cargaIniciada) return;
+      cargaIniciada = false;
+      if (temporizador) {
+        clearTimeout(temporizador);
+        temporizador = undefined;
+      }
+      stopLoading();
+    };
 
     const verificar = async () => {
       const clave = `${CLAVE_PULL}${acceso.userId}`;
@@ -65,11 +76,15 @@ export function CargaInicialDatos() {
         /* si no se puede marcar, igual intentamos una vez */
       }
 
+      // El componente pudo desmontarse mientras se contaba IndexedDB.
+      if (!activo) return;
+
       // Señalar carga global (solo logo)
       startLoading();
+      cargaIniciada = true;
       // La sincronización real sigue aunque el loader se oculte por timeout.
       temporizador = setTimeout(() => {
-        if (montado.current) stopLoading();
+        if (montado.current) detenerCarga();
       }, 12_000);
 
       try {
@@ -77,8 +92,7 @@ export function CargaInicialDatos() {
       } catch {
         // Sin red o error: la cola y el estado offline siguen funcionando.
       } finally {
-        if (temporizador) clearTimeout(temporizador);
-        if (activo && montado.current) stopLoading();
+        detenerCarga();
       }
     };
 
@@ -86,8 +100,7 @@ export function CargaInicialDatos() {
 
     return () => {
       activo = false;
-      if (temporizador) clearTimeout(temporizador);
-      stopLoading();
+      detenerCarga();
     };
   }, [acceso?.userId, cargando, startLoading, stopLoading]);
 

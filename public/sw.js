@@ -5,7 +5,8 @@
    - Resto (RSC/payloads): red primero con respaldo en caché.
    Los datos viven en IndexedDB; el SW sólo se ocupa del shell de la app. */
 
-const VERSION = "cc-v13";
+const VERSION = "cc-v14";
+const TIMEOUT_RED_MS = 8000;
 const SHELL_CACHE = `credi-shell-${VERSION}`;
 const RUNTIME_CACHE = `credi-runtime-${VERSION}`;
 
@@ -131,12 +132,22 @@ async function cacheFirst(request) {
   return response;
 }
 
+async function fetchConTimeout(request, ms = TIMEOUT_RED_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(request, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function networkFirst(request, fallbackUrl, usarCache = true) {
   const cache = await caches.open(RUNTIME_CACHE);
   try {
     const preload = await self.registration.navigationPreload?.getState?.();
     const preloaded = preload?.enabled ? await request.preloadResponse : undefined;
-    const response = preloaded || (await fetch(request));
+    const response = preloaded || (await fetchConTimeout(request));
     // No cachear la redirección a /login cuando no hay sesión: si no, `/`
     // quedaría guardada con el HTML del login.
     if (usarCache && response && response.ok && !response.redirected) {
@@ -190,6 +201,14 @@ self.addEventListener("fetch", (event) => {
 
   const usarCache = !esRutaSinCache && !esCatalogo(url);
 
+  if (isRsc) {
+    // Un payload RSC no es HTML: si la red falla, devolvemos 503 sin caché y
+    // sin offline.html para que Next pueda resolver el error (o hacer reload),
+    // en vez de dejar la pantalla anterior congelada.
+    event.respondWith(networkFirst(request, null, false));
+    return;
+  }
+
   if (isNavigation) {
     event.respondWith(networkFirst(request, "/offline.html", usarCache));
     return;
@@ -197,10 +216,5 @@ self.addEventListener("fetch", (event) => {
 
   if (esRutaSinCache) {
     event.respondWith(networkFirst(request, "/offline.html", false));
-    return;
-  }
-
-  if (isRsc) {
-    event.respondWith(networkFirst(request, "/offline.html", usarCache));
   }
 });

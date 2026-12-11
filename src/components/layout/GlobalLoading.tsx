@@ -112,8 +112,8 @@ export function GlobalLoadingIndicator() {
       className={cn(
         // Mismo material que modales y avisos (Fase 90), pero como velo:
         // alfa alto para tapar el contenido y blur suave para no costar GPU.
-        "fixed inset-0 z-[9999] grid place-items-center bg-paper/85 backdrop-blur-[var(--glass-blur-suave)] transition-opacity ease-paper",
-        fading && "opacity-0 pointer-events-none",
+        "pointer-events-none fixed inset-0 z-[9999] grid place-items-center bg-paper/85 backdrop-blur-[var(--glass-blur-suave)] transition-opacity ease-paper",
+        fading && "opacity-0",
         !fading && "opacity-100"
       )}
       style={{ transitionDuration: `${FADE_MS}ms` }}
@@ -137,5 +137,7 @@ export function GlobalLoadingIndicator() {
  */
 export function useLoadingTracker(id: string) {
   const { startLoading, stopLoading } = useLoading();
-  return { startLoading: () => startLoading(id), stopLoading: () => stopLoading(id) };
+  const start = useCallback(() => startLoading(id), [id, startLoading]);
+  const stop = useCallback(() => stopLoading(id), [id, stopLoading]);
+  return { startLoading: start, stopLoading: stop };
 }

@@ -119,14 +119,38 @@ function leerConfiguracion(): ConfigSupabase | null {
   return { url, anonKey };
 }
 
+/** Project ref del Supabase configurado (`https://<ref>.supabase.co`). */
+function refProyectoActual(): string | null {
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
+  if (!url) return null;
+  try {
+    const host = new URL(url).hostname;
+    return host.split(".")[0] || null;
+  } catch {
+    return null;
+  }
+}
+
+/** ¿La cookie pertenece al proyecto Supabase actual? Ignora restos de otros. */
+function esCookieDeSesionActual(name: string): boolean {
+  if (!name.startsWith("sb-")) return false;
+  const ref = refProyectoActual();
+  if (!ref) {
+    return name.endsWith("-auth-token") || name.includes("-auth-token.");
+  }
+  return (
+    name === `sb-${ref}-auth-token` ||
+    name.startsWith(`sb-${ref}-auth-token.`)
+  );
+}
+
 /** ¿Hay una cookie de sesión de Supabase? (incluye cookies trozadas `.0`, `.1`).
  *  Es una pista barata: con JWT vigente alcanza para no ir a la red; cuando
  *  está por vencer (o no se puede leer) se valida con `auth.getUser()`. */
 function hayCookieDeSesion(request: NextRequest): boolean {
-  return request.cookies.getAll().some(({ name }) => {
-    if (!name.startsWith("sb-")) return false;
-    return name.endsWith("-auth-token") || name.includes("-auth-token.");
-  });
+  return request.cookies.getAll().some(({ name }) =>
+    esCookieDeSesionActual(name),
+  );
 }
 
 /* -------------------------------------------------------------------------- */
@@ -140,10 +164,7 @@ const MARGEN_SESION_MS = 5 * 60 * 1000;
 function valorCookieSesion(request: NextRequest): string | null {
   const cookies = request.cookies
     .getAll()
-    .filter(
-      ({ name }) =>
-        name.endsWith("-auth-token") || name.includes("-auth-token."),
-    );
+    .filter(({ name }) => esCookieDeSesionActual(name));
   if (cookies.length === 0) return null;
 
   const entera = cookies.find(({ name }) => name.endsWith("-auth-token"));
@@ -221,13 +242,6 @@ function sesionConMargen(
   const expira = expiracionSesion(request);
   if (!expira) return false;
   return expira - Date.now() > margenMs;
-}
-
-/** ¿La cookie trae una sesión todavía no vencida (aunque esté por vencer)? */
-function sesionVigente(request: NextRequest): boolean {
-  const expira = expiracionSesion(request);
-  if (!expira) return false;
-  return expira > Date.now();
 }
 
 /**
@@ -348,21 +362,22 @@ export async function middleware(request: NextRequest) {
   // Las APIs conservan siempre la validación remota.
   if (!pathname.startsWith("/api/")) {
     const esPrefetch = request.headers.get("next-router-prefetch") === "1";
+    const esRsc = request.headers.get("RSC") === "1";
     const esDocumento =
+      !esRsc &&
       (request.headers.get("sec-fetch-dest") ?? "document") !== "empty";
     const margen = sesionConMargen(request);
-    const vigente = sesionVigente(request);
 
     // Navegación interna de la app (RSC/prefetch): no esperamos a Supabase.
     // Antes, si la cookie estaba por vencer, cada clic del menú podía quedar
     // hasta 4 s esperando `auth.getUser()` y la pantalla vieja seguía visible.
     // La sesión se valida en documentos y APIs; en el cliente siguen mandando
     // AuthGate y, sobre los datos, RLS.
-    if (esPrefetch || !esDocumento) {
+    if (esPrefetch || esRsc || !esDocumento) {
       return NextResponse.next();
     }
 
-    if (margen || (vigente && (esPrefetch || !esDocumento))) {
+    if (margen) {
       return NextResponse.next();
     }
   }

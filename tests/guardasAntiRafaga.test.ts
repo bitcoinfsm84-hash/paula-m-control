@@ -225,14 +225,23 @@ test("la guarda es por cuenta", () => {
 test("el middleware evita getUser con margen, prefetch y RSC vigente", () => {
   assert.match(middleware, /MARGEN_SESION_MS\s*=\s*5\s*\*\s*60\s*\*\s*1000/);
   assert.match(middleware, /function sesionConMargen/);
-  assert.match(middleware, /function sesionVigente/);
   assert.match(middleware, /next-router-prefetch/);
   assert.match(middleware, /sec-fetch-dest/);
-  // El atajo combina margen amplio con sesión vigente para prefetch/RSC.
+  // RSC se detecta por su header explícito, no sólo por sec-fetch-dest.
+  assert.match(middleware, /const esRsc = request\.headers\.get\("RSC"\) === "1"/);
   assert.match(
     middleware,
-    /if \(margen \|\| \(vigente && \(esPrefetch \|\| !esDocumento\)\)\) \{/,
+    /const esDocumento =\s*!esRsc &&\s*\(request\.headers\.get\("sec-fetch-dest"\) \?\? "document"\) !== "empty"/,
   );
+  // El atajo cubre prefetch y RSC aunque el navegador no mande sec-fetch-dest.
+  assert.match(
+    middleware,
+    /if \(esPrefetch \|\| esRsc \|\| !esDocumento\) \{/,
+  );
+  assert.match(middleware, /if \(margen\) \{/);
+  // Las cookies de un proyecto Supabase anterior no cuentan como sesión.
+  assert.match(middleware, /function esCookieDeSesionActual/);
+  assert.match(middleware, /sb-\$\{ref\}-auth-token/);
   // El atajo nunca aplica a APIs.
   assert.match(
     middleware,
