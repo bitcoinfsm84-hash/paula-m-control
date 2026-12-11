@@ -309,7 +309,30 @@ Requiere la Fase 24 aplicada antes. Resultado esperado:
   conteos de activos/trial; se reporta en `founders_total` / `founders_activos`.
   En la UI, “Sin límite” se apoya en el valor centinela `2147483647`.
 
-## 8. Revertir (entorno de prueba)
+## 8. Prueba Pro de 15 días (Fase 115)
+
+La prueba es un **overlay opt-in sobre Freemium**, no un plan pago:
+
+- Se habilita **una sola vez por negocio** (`pro_trial_usado`) y no aplica a
+  Founder, Pro/Premium ni a negocios con cupo o pagos previos.
+- **No** cambia `plan_id`, **no** consume `pro_cupos`, **no** escribe
+  `precio_pactado_ars` ni mueve la billetera.
+- Durante los 15 días: catálogo hasta **50 productos** y landing publicable con
+  los temas/diseños de Pro. El equipo sigue con los límites Freemium (1/1).
+- Al vencer, sin pago: vuelve a Freemium permanente sin bloquear la libreta. Los
+  productos por encima de **30** se pausan (`activo=false` +
+  `pausado_por_plan=true`, conservando stock, ventas y datos) y la landing se
+  despublica conservando toda la configuración (`landing_publicada_previa=true`).
+- Al pasar a Pro/Premium pago: se republica la landing automáticamente y se
+  reactivan los productos pausados por el plan hasta el tope nuevo (los que no
+  entran siguen pausados y se gestionan desde **Mi cuenta → Productos pausados**).
+- El cierre es **perezoso e idempotente**: se ejecuta al abrir la app / leer
+  `mi_suscripcion` (`pro_cerrar_prueba_pro`). No requiere cron externo.
+- SQL: [`supabase/sql/fase115-prueba-pro-15-dias.sql`](./supabase/sql/fase115-prueba-pro-15-dias.sql)
+  · migración [`20270141300000_prueba_pro_15_dias.sql`](./supabase/migrations/20270141300000_prueba_pro_15_dias.sql).
+  Verificación local: [`620_prueba_pro.sql`](./supabase/tests/local/620_prueba_pro.sql).
+
+## 9. Revertir (entorno de prueba)
 
 ```sql
 drop function if exists public.admin_negocios();

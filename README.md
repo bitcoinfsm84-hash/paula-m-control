@@ -125,11 +125,11 @@ entrar y las pantallas de la libreta quedan cerradas.
    activar/desactivar accesos) y habilita el onboarding de negocios nuevos. Ver
    [`ONBOARDING-Y-EQUIPO.md`](./ONBOARDING-Y-EQUIPO.md).
 6. Y para vender el producto, ejecutá
-   [`supabase/sql/fase4-suscripciones.sql`](./supabase/sql/fase4-suscripciones.sql):
-   planes, prueba gratis de 15 días, límites de equipo, saldo prepago y las RPC
-   del superadmin. Para que el trial nuevo sea de 15 días aplicá después
-   [`fase74-prueba-15-dias.sql`](./supabase/sql/fase74-prueba-15-dias.sql)
-   (la Fase 4 sola crea 45). Configurá además `NEXT_PUBLIC_ALIAS_COBRO`,
+   [`supabase/sql/fase98-planes-freemium-pro-premium.sql`](./supabase/sql/fase98-planes-freemium-pro-premium.sql):
+   planes Freemium/Pro/Premium, topes, landing y RPC del superadmin. La **prueba
+   Pro opt-in de 15 días** (sin consumir cupo ni precio pactado) es la
+   [`fase115-prueba-pro-15-dias.sql`](./supabase/sql/fase115-prueba-pro-15-dias.sql).
+   Configurá además `NEXT_PUBLIC_ALIAS_COBRO`,
    `NEXT_PUBLIC_CBU_COBRO` y `NEXT_PUBLIC_WHATSAPP_COBRO`. Ver
    [`SUSCRIPCIONES.md`](./SUSCRIPCIONES.md).
    Para la landing, el video y los códigos con plan, aplicá después, en este

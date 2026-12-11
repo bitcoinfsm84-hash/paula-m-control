@@ -34,8 +34,10 @@ export const PRECIO_MINIMO_USD = 25;
  * - Premium ($70.000 ARS): 1.000 productos, 10 empleados, 10 revendedores.
  *   Landing pública con QR y catálogo completo de temas/diseños.
  *
- * Ya no hay prueba de 15 días: el Freemium es permanente y los topes son los
- * que limitan el uso. El upgrade a Pro/Premium se coordina desde la app.
+ * El Freemium es permanente. Además existe una **prueba Pro opt-in de 15 días**
+ * (Fase 115) que se activa una vez por negocio: no cambia el plan, no consume
+ * cupo y no fija precio; solo habilita 50 productos y la landing temporalmente.
+ * El upgrade a Pro/Premium se coordina desde la app.
  */
 
 /** Plan gratuito permanente (fuente única de sus topes). */

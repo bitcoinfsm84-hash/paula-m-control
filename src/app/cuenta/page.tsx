@@ -9,6 +9,7 @@ import {
   CreditCard,
   Globe2,
   HardDrive,
+  Layers,
   LogOut,
   Mail,
   Palette,
@@ -288,12 +289,17 @@ export default function CuentaPage() {
             <Badge
               tone={
                 suscripcion
-                  ? tonoEstadoSuscripcion(suscripcion.estadoEfectivo)
+                  ? suscripcion.esPruebaPro
+                    ? "accent"
+                    : tonoEstadoSuscripcion(suscripcion.estadoEfectivo)
                   : "neutral"
               }
             >
               {suscripcion
-                ? etiquetaEstadoSuscripcion(suscripcion.estadoEfectivo)
+                ? etiquetaEstadoSuscripcion(
+                    suscripcion.estadoEfectivo,
+                    suscripcion.esPruebaPro,
+                  )
                 : cargandoSuscripcion
                   ? "Cargando"
                   : "Sin datos"}
@@ -315,8 +321,10 @@ export default function CuentaPage() {
               </div>
               <p className="text-sm text-ink-3">
                 Plan {plan?.nombre ?? suscripcion.plan.nombre} ·{" "}
-                {suscripcion.esGratis
-                  ? "Gratis"
+                {suscripcion.esGratis || suscripcion.esPruebaPro
+                  ? suscripcion.esPruebaPro
+                    ? "Prueba gratis"
+                    : "Gratis"
                   : `${formatearArs(plan?.precioUsd ?? suscripcion.plan.precioUsd)}/mes`}
               </p>
             </>
@@ -347,6 +355,35 @@ export default function CuentaPage() {
           </Link>
         </div>
       </Card>
+
+      {esAdmin ? (
+        <Card>
+          <div className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between md:p-5">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                <Layers className="h-5 w-5" aria-hidden="true" strokeWidth={1.75} />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-h2 text-ink">Productos pausados</h2>
+                <p className="mt-1 text-sm text-ink-2">
+                  Si la prueba Pro venció, los productos por encima de 30 quedan
+                  pausados. Elegí cuáles 30 siguen activos sin perder ninguno.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/cuenta/productos-pausados"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "shrink-0 gap-1.5",
+              )}
+            >
+              Gestionar
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </Card>
+      ) : null}
 
       <Card>
         <div className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between md:p-5">

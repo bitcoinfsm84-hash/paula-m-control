@@ -142,6 +142,8 @@ export interface Producto {
   oculto?: boolean;
   /** Fase 56: fecha hasta la que queda oculto (NULL = indefinido). */
   oculto_hasta?: string | null;
+  /** Fase 115: pausado por el límite del plan (se conserva y se puede reactivar). */
+  pausado_por_plan?: boolean;
   activo: boolean;
   created_at: string;
   updated_at?: string;

@@ -725,7 +725,10 @@ export function useProductos(): {
   }>(
     async () => {
       const productos = await db.productos
-        .filter((producto) => producto.activo !== false)
+        .filter(
+          (producto) =>
+            producto.activo !== false && producto.pausado_por_plan !== true,
+        )
         .toArray();
 
       productos.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
