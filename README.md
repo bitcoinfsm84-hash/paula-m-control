@@ -173,6 +173,9 @@ entrar y las pantallas de la libreta quedan cerradas.
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
+# Opcionales: puente con GADU Turnos (ver más abajo)
+NEXT_PUBLIC_GADU_TURNOS_URL=
+NEXT_PUBLIC_GADU_TURNOS_SUPERADMIN_URL=
 ```
 
 15. En **Authentication → URL Configuration** agregá la URL del sitio y
@@ -182,6 +185,26 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key
 Con esas variables, `/` redirige a `/login`: no hay forma de usar la libreta sin
 una sesión de Google. El middleware y `AuthGate` cierran la app; las políticas
 RLS de Supabase son la seguridad real de los datos.
+
+### Puente con GADU Turnos
+
+El link público de reservas de la landing se guarda en
+`negocios.landing_url_turnos`. Aplicá los scripts en este orden:
+
+1. [`fase109-puente-turnos-landing.sql`](./supabase/sql/fase109-puente-turnos-landing.sql):
+   columna, CHECK https y las RPC `mi_landing_propia`, `guardar_mi_landing` y
+   `landing_publica` con `url_turnos`.
+2. [`fase115-prueba-pro-15-dias.sql`](./supabase/sql/fase115-prueba-pro-15-dias.sql):
+   overlay de la prueba Pro; recrea esas RPC, conserva `url_turnos` y **requiere
+   la 109** porque no vuelve a crear la columna.
+
+La columna acepta entre **12 y 500 caracteres**; `guardar_mi_landing` recorta a
+500 y valida https, mientras que la longitud mínima la exige el CHECK.
+
+Configurá las variables **opcionales** `NEXT_PUBLIC_GADU_TURNOS_URL` y
+`NEXT_PUBLIC_GADU_TURNOS_SUPERADMIN_URL` (ambas `https://`). Si faltan, los
+enlaces de salida se ocultan; no se inventan dominios. Son de build: después de
+cambiarlas hay que redeployar.
 
 ### Cómo viajan los datos
 

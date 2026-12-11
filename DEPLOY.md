@@ -79,6 +79,22 @@ desplegar, no se suben. **Nunca** subas `.env.local`.
    - Copiá **anon / public**.
    - **No** copies `service_role` al frontend.
 
+### 1.4 Puente GADU Turnos (Fases 109 y 115)
+
+El link de reservas de la landing vive en `negocios.landing_url_turnos` y lo
+exponen las RPC `mi_landing_propia`, `guardar_mi_landing` y `landing_publica`.
+Aplicá los scripts en este orden:
+
+1. [`supabase/sql/fase109-puente-turnos-landing.sql`](supabase/sql/fase109-puente-turnos-landing.sql):
+   agrega la columna, el CHECK de https y las tres RPC con `url_turnos`.
+2. [`supabase/sql/fase115-prueba-pro-15-dias.sql`](supabase/sql/fase115-prueba-pro-15-dias.sql):
+   overlay de la prueba Pro. **No vuelve a crear la columna**; recrea las tres
+   RPC y conserva `url_turnos`, por eso requiere la 109 aplicada antes.
+
+El CHECK de `landing_url_turnos` exige entre **12 y 500 caracteres**.
+`guardar_mi_landing` recorta a 500 y valida que sea https, pero no repite la
+longitud mínima: una URL más corta la rechaza el CHECK de la tabla.
+
 ---
 
 ## 2. Variables de entorno
@@ -107,8 +123,22 @@ Development:
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | tu anon key pública |
 | `NEXT_PUBLIC_APP_NAME` | `Paula M control` (opcional) |
 | `NEXT_PUBLIC_DEFAULT_CURRENCY` | `ARS` (opcional) |
+| `NEXT_PUBLIC_GADU_TURNOS_URL` | `https://TU-TURNOS.vercel.app` (opcional) |
+| `NEXT_PUBLIC_GADU_TURNOS_SUPERADMIN_URL` | `https://TU-TURNOS.vercel.app/superadmin` (opcional) |
 
 Si cambiás una variable, hacé **Redeploy**.
+
+### 2.3 GADU Turnos (opcional)
+
+Ambas URLs se validan como `https://`; si faltan o son inválidas, la app las
+trata como `null` y **oculta** los enlaces correspondientes (no inventa rutas):
+
+- `NEXT_PUBLIC_GADU_TURNOS_URL`: link público de Turnos. Habilita “Reservar
+  turno”/“Volver a GADU Turnos” y el bloque de ecosistema de `/inicio`.
+- `NEXT_PUBLIC_GADU_TURNOS_SUPERADMIN_URL`: panel de SuperAdmin de Turnos.
+  Habilita el salto entre paneles; no comparte sesión ni tokens.
+
+El build las inlinea: después de cambiarlas hay que redeployar.
 
 ---
 

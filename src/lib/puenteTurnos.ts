@@ -8,8 +8,10 @@ import { normalizarWhatsapp, whatsappValido } from "./solicitudAcceso.ts";
  * (y opcionalmente `?modulo=landing|catalogo`). Esos datos son un **prellenado**
  * del alta de comercio, no credenciales:
  *
- * - Se guardan en `localStorage` porque el redirect de OAuth es una navegación
- *   completa: el estado de React no sobrevive, el storage sí.
+ * - Se guardan en `sessionStorage` (por defecto) porque el redirect de OAuth es
+ *   una navegación completa: el estado de React no sobrevive, el storage de la
+ *   pestaña sí. No se usa `localStorage` para no filtrar PII entre cuentas;
+ *   `limpiarPuenteTodo` solo barre restos legacy de versiones anteriores.
  * - Nunca se ponen en `next`: `rutaSegura` descarta cualquier cadena con `://`
  *   y el teléfono es un dato personal que no debe quedar en la URL del callback
  *   ni en logs de Auth.
