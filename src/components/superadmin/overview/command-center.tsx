@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -23,6 +23,7 @@ import {
 import { SelectorMonedaVista, useMonedaVista } from "@/components/superadmin/moneda-vista";
 import { useCotizacionBlue } from "@/components/cotizacion/use-cotizacion-blue";
 import { EstadoTasas } from "@/components/cotizacion/estado-tasas";
+import { NovedadesSuperadmin } from "./novedades";
 import { calcularUnitEconomics } from "@/lib/saasMetricas";
 import { ActividadEnVivo } from "./actividad-en-vivo";
 import { TraficoGlobal } from "./trafico-global";
@@ -64,7 +65,9 @@ function construirAlertas(negocios: readonly NegocioAdmin[]): Alerta[] {
 
     // Fase B: un Founder nunca "está en prueba" ni necesita cargar saldo.
     // Su licencia es vitalicia y gratuita: no genera alertas de cobro.
-    if (sus.esLifetime) continue;
+    // Un plan Freemium tampoco usa saldo prepago: sin este corte, todo negocio
+    // gratuito (saldo 0 por diseño) aparecía como "no tiene saldo".
+    if (sus.esLifetime || sus.esGratis) continue;
 
     if (sus.estadoEfectivo === "vencido") {
       alertas.push({
@@ -88,7 +91,10 @@ function construirAlertas(negocios: readonly NegocioAdmin[]): Alerta[] {
       continue;
     }
 
-    if (sus.saldoDisponible <= 0) {
+    // Solo alertamos cuando la falta de saldo realmente bloquea el negocio.
+    // Con `saldoDisponible <= 0` a secas se colaban Free/Founder y planes sin
+    // consumo prepago. La base ya calcula `motivo` y `bloqueada`.
+    if (sus.motivo === "sin_saldo" && sus.bloqueada) {
       alertas.push({
         id: `${negocio.id}-saldo`,
         tono: "neutral",
@@ -315,6 +321,7 @@ export function CommandCenter() {
     arsPorUsd: cotizacion.arsPorUsd,
     unidadesPorUsd: cotizacion.tasas,
   };
+  const cargaEnCurso = useRef(false);
 
   useEffect(() => {
     try {
@@ -325,16 +332,16 @@ export function CommandCenter() {
     }
   }, []);
 
-  useEffect(() => {
-    let activo = true;
+  const cargar = useCallback(async () => {
+    // Evita ráfagas cuando focus + visibilitychange disparan juntos.
+    if (cargaEnCurso.current) return;
+    cargaEnCurso.current = true;
 
-    void (async () => {
+    try {
       const [resultadoMetricas, resultadoNegocios] = await Promise.all([
         obtenerMetricasSaas(),
         listarNegociosAdmin(),
       ]);
-
-      if (!activo) return;
 
       if (resultadoMetricas.ok && resultadoMetricas.metricas) {
         setMetricas(resultadoMetricas.metricas);
@@ -347,14 +354,40 @@ export function CommandCenter() {
       }
 
       if (resultadoNegocios.ok) setNegocios(resultadoNegocios.negocios);
-
+    } catch (fallo) {
+      setError(
+        fallo instanceof Error
+          ? fallo.message
+          : "No pudimos actualizar el Command Center.",
+      );
+    } finally {
       setCargando(false);
-    })();
-
-    return () => {
-      activo = false;
-    };
+      cargaEnCurso.current = false;
+    }
   }, []);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+
+  // Al volver de otra pestaña (o de /superadmin/negocios) los datos pueden
+  // haber cambiado. Refrescamos sin bloquear la pantalla ni mostrar skeleton.
+  useEffect(() => {
+    const alVolver = () => {
+      if (document.visibilityState === "visible") void cargar();
+    };
+    const alFoco = () => void cargar();
+    const alActualizarNegocios = () => void cargar();
+
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("focus", alFoco);
+    window.addEventListener("gadu:negocios-actualizados", alActualizarNegocios);
+    return () => {
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("focus", alFoco);
+      window.removeEventListener("gadu:negocios-actualizados", alActualizarNegocios);
+    };
+  }, [cargar]);
 
   const mrr = metricas?.mrrUsd ?? 0;
   const activos = metricas?.negociosActivos ?? 0;
@@ -403,7 +436,7 @@ export function CommandCenter() {
             Command Center
           </h1>
           <p className="mt-2 max-w-xl text-sm text-ink-2">
-            El pulso de Paula M Control: ingresos recurrentes, cuentas y señales
+            El pulso de GADU Control: ingresos recurrentes, cuentas y señales
             para actuar antes de que un negocio se enfríe.
           </p>
         </div>
@@ -417,6 +450,8 @@ export function CommandCenter() {
           </div>
         </div>
       </header>
+
+      <NovedadesSuperadmin enabled={!demo} />
 
       {error ? (
         <div className="flex items-start gap-2 rounded-lg border border-amber/30 bg-amber-soft/40 px-3 py-2.5 text-sm text-amber">
