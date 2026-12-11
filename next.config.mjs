@@ -7,10 +7,12 @@ const scriptSrc = `'self' 'unsafe-inline'${esDesarrollo ? " 'unsafe-eval'" : ""}
 
 const nextConfig = {
   reactStrictMode: true,
-  devIndicators: false,
-  // La app es chica: un solo worker evita quedarnos sin RAM al compilar en
-  // máquinas de 8 GB (Vercel también lo acepta; solo tarda un poco más).
-  experimental: { cpus: 1 },
+  // Navegación en desarrollo: no limitamos la compilación a un solo worker.
+  // `experimental.cpus: 1` era un freno pensado para máquinas de 8 GB, pero en
+  // `next dev` hacía que al tocar un destino del menú la URL y el estado activo
+  // cambiaran mientras la pantalla nueva esperaba a que compilara la ruta.
+  // Dejamos el valor por defecto de Next y mostramos el indicador de desarrollo
+  // para que, si una ruta tarda, se vea que está compilando (no parece colgada).
   images: {
     remotePatterns: [
       {

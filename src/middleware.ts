@@ -353,6 +353,15 @@ export async function middleware(request: NextRequest) {
     const margen = sesionConMargen(request);
     const vigente = sesionVigente(request);
 
+    // Navegación interna de la app (RSC/prefetch): no esperamos a Supabase.
+    // Antes, si la cookie estaba por vencer, cada clic del menú podía quedar
+    // hasta 4 s esperando `auth.getUser()` y la pantalla vieja seguía visible.
+    // La sesión se valida en documentos y APIs; en el cliente siguen mandando
+    // AuthGate y, sobre los datos, RLS.
+    if (esPrefetch || !esDocumento) {
+      return NextResponse.next();
+    }
+
     if (margen || (vigente && (esPrefetch || !esDocumento))) {
       return NextResponse.next();
     }

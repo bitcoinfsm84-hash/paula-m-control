@@ -217,6 +217,9 @@ export default function NegociosPage() {
     setFounderPara(null);
     setMotivoFounder("");
     await cargar();
+    // Avisa al Command Center (si quedó montado en otra pestaña/vista) que
+    // Founder/saldo cambiaron, para que no muestre alertas viejas.
+    window.dispatchEvent(new Event("gadu:negocios-actualizados"));
   };
 
   const abrirModulos = (negocio: NegocioVista) => {
