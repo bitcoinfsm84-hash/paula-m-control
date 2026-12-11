@@ -1,7 +1,7 @@
 import { PLAN_FREEMIUM } from "./planesComerciales.ts";
 import { linkWhatsappCompartir } from "./catalogo.ts";
 import { datosDeCobro } from "./pagosInfo.ts";
-import { LIMITE_ILIMITADO } from "./suscripcion.ts";
+import { formatearArs, LIMITE_ILIMITADO } from "./suscripcion.ts";
 
 /**
  * Reglas de límites y upgrade del modelo Freemium / Pro / Premium.
@@ -34,6 +34,30 @@ export const PRECIOS_PLAN = {
   premium: 70_000,
   moneda: "ARS",
 } as const;
+
+/**
+ * Precio mensual de Pro a mostrar en el próximo tramo.
+ *
+ * Fase 111 reemplaza el precio único por tramos ($15k/$20k/$25k/$35k). El
+ * contador público trae el precio del próximo cupo; si todavía no llegó o no
+ * está disponible, se conserva la tarifa estándar histórica para no romper la
+ * landing ni los tests existentes.
+ */
+export function precioProDesde(
+  contador?: { precioArs?: number | null } | null,
+): number {
+  const valor = Number(contador?.precioArs);
+  return Number.isFinite(valor) && valor > 0
+    ? Math.round(valor)
+    : PRECIOS_PLAN.pro;
+}
+
+/** Texto corto: "desde $15.000/mes" o "desde $35.000/mes". */
+export function textoPrecioProDesde(
+  contador?: { precioArs?: number | null } | null,
+): string {
+  return `desde ${formatearArs(precioProDesde(contador))}/mes`;
+}
 
 export const BENEFICIOS_PRO: readonly BeneficioUpgrade[] = [
   {
@@ -171,6 +195,16 @@ export interface OpcionesMensajeUpgrade {
   linkSuperadmin?: string | null;
   /** Texto base editable desde Superadmin; vacío = mensaje estándar. */
   mensajeBase?: string | null;
+  /** Datos de conciliación de la Fase 2; se agregan solo si existen. */
+  cuenta?: string | null;
+  slug?: string | null;
+  cupo?: number | null;
+  tramo?: number | null;
+  monto?: number | null;
+  referencia?: string | null;
+  vence?: string | null;
+  garantia?: boolean;
+  sinPermanencia?: boolean;
 }
 
 export function mensajeUpgradeWhatsApp(
@@ -186,8 +220,42 @@ export function mensajeUpgradeWhatsApp(
   const partes = [base];
   if (comercio) partes.push(`Mi comercio es ${comercio}.`);
 
+  const cuenta = String(opciones.cuenta ?? "").trim();
+  if (cuenta) partes.push(`Cuenta: ${cuenta}.`);
+
+  const slug = String(opciones.slug ?? "").trim();
+  if (slug) partes.push(`Página: /${slug}.`);
+
+  const cupo = Number(opciones.cupo);
+  const tramo = Number(opciones.tramo);
+  if (Number.isFinite(cupo) && cupo > 0) {
+    partes.push(
+      `Cupo: #${Math.trunc(cupo)}${Number.isFinite(tramo) && tramo > 0 ? ` · Tramo ${Math.trunc(tramo)}` : ""}.`,
+    );
+  }
+
+  const monto = Number(opciones.monto);
+  if (Number.isFinite(monto) && monto > 0) {
+    partes.push(`Monto: ${formatearArs(monto)}.`);
+  }
+
   const alias = String(opciones.alias ?? "").trim();
   if (alias) partes.push(`Transferí el pago al alias ${alias}.`);
+
+  const referencia = String(opciones.referencia ?? "").trim();
+  if (referencia) partes.push(`Referencia: ${referencia}.`);
+
+  const vence = String(opciones.vence ?? "").trim();
+  if (vence) partes.push(`Vence: ${vence}.`);
+
+  if (opciones.garantia === true) {
+    partes.push(
+      "Garantía de 20 días desde la activación: si cancelo dentro de ese plazo, pido la devolución del primer mes.",
+    );
+  }
+  if (opciones.sinPermanencia === true) {
+    partes.push("Sin permanencia: puedo cancelar cuando quiera.");
+  }
 
   const link = String(opciones.linkSuperadmin ?? "").trim();
   if (link) partes.push(`Link de activación: ${link}`);

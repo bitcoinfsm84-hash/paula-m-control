@@ -12,12 +12,15 @@ import {
   bajadaUpgrade,
   linkActivacionSuperadmin,
   linkUpgradeWhatsApp,
+  precioProDesde,
   tituloUpgrade,
   type MotivoUpgrade,
   type PlanUpgrade,
 } from "@/lib/planPro";
 import { formatearArs } from "@/lib/suscripcion";
+import { useAcceso } from "@/components/auth/AccesoProvider";
 import { useConfiguracionCobro } from "@/hooks/useConfiguracionCobro";
+import { useContadorPro } from "@/hooks/useContadorPro";
 import { cn } from "@/lib/utils";
 
 export interface PlanUpgradeModalProps {
@@ -38,6 +41,11 @@ function TarjetaPlan({
   alias,
   whatsappCobro,
   mensajeBase,
+  precioPro,
+  cupoPro,
+  tramoPro,
+  cuenta,
+  slug,
   onClose,
 }: {
   plan: PlanUpgrade;
@@ -46,11 +54,18 @@ function TarjetaPlan({
   alias?: string | null;
   whatsappCobro?: string | null;
   mensajeBase?: string | null;
+  precioPro?: number | null;
+  cupoPro?: number | null;
+  tramoPro?: number | null;
+  cuenta?: string | null;
+  slug?: string | null;
   onClose: () => void;
 }) {
   const esPremium = plan === "premium";
   const beneficios = esPremium ? BENEFICIOS_PREMIUM : BENEFICIOS_PRO;
-  const precio = esPremium ? PRECIOS_PLAN.premium : PRECIOS_PLAN.pro;
+  const precio = esPremium
+    ? PRECIOS_PLAN.premium
+    : precioProDesde({ precioArs: precioPro });
   const linkSuperadmin = linkActivacionSuperadmin(
     negocioId,
     plan,
@@ -65,6 +80,14 @@ function TarjetaPlan({
       linkSuperadmin,
       whatsapp: whatsappCobro,
       mensajeBase,
+      cuenta,
+      slug,
+      cupo: esPremium ? null : cupoPro,
+      tramo: esPremium ? null : tramoPro,
+      monto: precio,
+      referencia: !esPremium && slug ? `PRO-${slug}` : null,
+      garantia: true,
+      sinPermanencia: true,
     },
   );
 
@@ -88,6 +111,17 @@ function TarjetaPlan({
           {formatearArs(precio)}
         </span>{" "}
         ARS/mes
+      </p>
+      {!esPremium && (cupoPro !== null || tramoPro !== null) ? (
+        <p className="mt-1 text-xs text-ink-3">
+          Próximo cupo
+          {cupoPro !== null ? ` #${cupoPro}` : ""}
+          {tramoPro !== null ? ` · Tramo ${tramoPro}` : ""} · estimado hasta
+          confirmar el pago
+        </p>
+      ) : null}
+      <p className="mt-1 text-xs text-ink-3">
+        Garantía de 20 días y sin permanencia forzosa.
       </p>
 
       <ul className="mt-3 flex-1 space-y-2">
@@ -142,8 +176,15 @@ export function PlanUpgradeModal({
   planActual = "freemium",
 }: PlanUpgradeModalProps) {
   const configCobro = useConfiguracionCobro();
+  const contador = useContadorPro(open);
+  const acceso = useAcceso();
   const mostrarPro = planActual !== "pro";
   const mostrarPremium = planActual !== "premium";
+  const cuenta = acceso.acceso?.email ?? null;
+  const slug = acceso.slug;
+  const precioPro = contador.contador?.precioArs ?? null;
+  const cupoPro = contador.contador?.siguienteCupo ?? null;
+  const tramoPro = contador.contador?.tramo ?? null;
 
   return (
     <Sheet
@@ -169,6 +210,11 @@ export function PlanUpgradeModal({
             alias={configCobro.alias}
             whatsappCobro={configCobro.whatsapp}
             mensajeBase={configCobro.mensaje}
+            precioPro={precioPro}
+            cupoPro={cupoPro}
+            tramoPro={tramoPro}
+            cuenta={cuenta}
+            slug={slug}
             onClose={onClose}
           />
         ) : null}
@@ -180,6 +226,8 @@ export function PlanUpgradeModal({
             alias={configCobro.alias}
             whatsappCobro={configCobro.whatsapp}
             mensajeBase={configCobro.mensaje}
+            cuenta={cuenta}
+            slug={slug}
             onClose={onClose}
           />
         ) : null}

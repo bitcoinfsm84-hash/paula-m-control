@@ -1,6 +1,10 @@
 // Import relativo con extensión `.ts` para que `node --test` también pueda
 // cargar este módulo (no resuelve el alias `@/`).
 import { linkWhatsapp } from "./catalogo.ts";
+import {
+  mensajeCobro,
+  type DatosMensajeCobro,
+} from "./cobroMensaje.ts";
 
 /**
  * Datos de cobro de la plataforma (Fase 4).
@@ -43,10 +47,26 @@ export function datosDeCobro(env: Entorno = process.env): DatosCobro {
 }
 
 /** Texto pre-armado para mandar el comprobante de la transferencia. */
+export type ContextoMensajeCobro = Omit<
+  DatosMensajeCobro,
+  "comercio" | "plan"
+>;
+
 export function mensajeComprobante(
   negocioNombre: string | null | undefined,
   planNombre?: string | null,
+  contexto?: ContextoMensajeCobro | null,
 ): string {
+  // Fase 2: si la pantalla trae cupo/tramo/alias/referencia, usa el mensaje
+  // unificado. Sin contexto se conserva el texto histórico (retrocompatible).
+  if (contexto) {
+    return mensajeCobro({
+      ...contexto,
+      comercio: negocioNombre,
+      plan: planNombre,
+    });
+  }
+
   const negocio = (negocioNombre ?? "").trim() || "mi negocio";
   const plan = (planNombre ?? "").trim();
   return plan
@@ -59,8 +79,12 @@ export function linkComprobante(
   cobro: DatosCobro,
   negocioNombre: string | null | undefined,
   planNombre?: string | null,
+  contexto?: ContextoMensajeCobro | null,
 ): string | null {
-  return linkWhatsapp(cobro.whatsapp, mensajeComprobante(negocioNombre, planNombre));
+  return linkWhatsapp(
+    cobro.whatsapp,
+    mensajeComprobante(negocioNombre, planNombre, contexto),
+  );
 }
 
 /** "Alias: x · CBU: y" (sólo lo que esté configurado). */
