@@ -16,6 +16,10 @@ const carrito = readFileSync(
   new URL("../src/components/catalogo/carrito-consulta.tsx", import.meta.url),
   "utf8",
 );
+const banner = readFileSync(
+  new URL("../src/components/catalogo/banner-intencion-venta.tsx", import.meta.url),
+  "utf8",
+);
 
 const ID = "11111111-1111-4111-8111-111111111111";
 
@@ -54,21 +58,19 @@ test("Nueva venta detecta la promo y permite alternar el precio", () => {
   assert.match(venta, /precioUnitario/);
 });
 
-test("WhatsApp y consulta conservan la marca de promo en el link", () => {
-  assert.match(acciones, /promo: Boolean\(preciosProducto\(producto\)\.oferta\)/);
+test("WhatsApp usa la ficha pública y la consulta conserva la promo", () => {
+  // El mensaje usa la ficha pública con `vender=1`; la promo vigente se
+  // resuelve al abrir Nueva venta, no se escribe como ruta interna.
+  assert.match(acciones, /vender=1/);
+  assert.match(acciones, /mensajeCompraProducto\(/);
   assert.match(carrito, /promo: items\.some/);
 });
 
 test("la atribución de venta usa el UUID y no el nombre visible", () => {
-  assert.match(
-    acciones,
-    /const referidoVenta = esRefVendedor\(referido\) \? referido : null;/,
-  );
-  assert.match(acciones, /referido: referidoVenta/);
-  assert.doesNotMatch(
-    acciones,
-    /urlVenta\(\{[\s\S]*?referido: referidoVisible/,
-  );
+  assert.match(acciones, /esRefVendedor\(referido\)/);
+  assert.match(banner, /esRefVendedor\(referido\)/);
+  assert.match(banner, /producto_id/);
+  assert.doesNotMatch(acciones, /urlVenta\(/);
 });
 
 test("la compra por WhatsApp pide confirmación antes de abrir", () => {

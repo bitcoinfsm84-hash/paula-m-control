@@ -73,8 +73,8 @@ export function TarjetaProducto({
       !etiqueta.startsWith("ocasion:"),
   );
   // Fase 41: una sola regla para los dos precios (contado con oferta + cuotas).
-  const { oferta } = preciosProducto(producto);
-  const resumenCuotas = resumenCuotasCoherente(producto);
+  const { oferta } = preciosProducto(producto, negocio.moneda);
+  const resumenCuotas = resumenCuotasCoherente(producto, negocio.moneda);
   const href = urlProducto(
     negocio.slug,
     producto.slug ?? producto.id,
@@ -247,7 +247,8 @@ export function TarjetaProducto({
 
         {resumenCuotas ? (
           <p className="mt-1 text-[0.7rem] font-medium leading-tight text-zinc-500">
-            En cuotas: {resumenCuotas}
+            En cuotas:{" "}
+            <span className="whitespace-nowrap tabular-nums">{resumenCuotas}</span>
           </p>
         ) : null}
 

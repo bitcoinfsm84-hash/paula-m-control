@@ -2,11 +2,11 @@ import Link from "next/link";
 import { Heart } from "lucide-react";
 
 import {
+  precioCatalogo,
   preciosProducto,
   urlProducto,
   type NegocioCatalogo,
 } from "@/lib/catalogo";
-import { formatMoney } from "@/lib/format";
 import type { ProductoFavorito } from "@/lib/favoritosNube";
 import { ImagenProducto } from "./imagen-producto";
 
@@ -46,7 +46,10 @@ export function TiraFavoritos({
 
       <ul className="flex gap-3 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {productos.map(({ producto, favoritos }) => {
-          const { contadoVigente, resumenCuotas } = preciosProducto(producto);
+          const { contadoVigente, resumenCuotas } = preciosProducto(
+            producto,
+            negocio.moneda,
+          );
           return (
             <li key={producto.id} className="w-[150px] shrink-0 sm:w-[170px]">
               <Link
@@ -76,11 +79,14 @@ export function TiraFavoritos({
                     {producto.nombre}
                   </p>
                   <p className="amount mt-auto text-base font-bold text-ink">
-                    {formatMoney(contadoVigente)}
+                    {precioCatalogo(contadoVigente, negocio.moneda)}
                   </p>
                   {resumenCuotas ? (
                     <p className="text-[10px] leading-tight text-ink-3">
-                      En cuotas: {resumenCuotas}
+                      En cuotas:{" "}
+                      <span className="whitespace-nowrap tabular-nums">
+                        {resumenCuotas}
+                      </span>
                     </p>
                   ) : null}
                 </div>

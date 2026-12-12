@@ -591,13 +591,14 @@ export function mensajeCompraProducto(
   nombreProducto: string,
   codigo: string | null | undefined,
   precio: number,
-  _url: string,
+  urlPublica: string,
   referido?: string | null,
   color?: string | null,
   vendedorNombre?: string | null,
   resumenCuotas?: string | null,
   referenciaInterna?: string | null,
-  urlVentaLink?: string | null,
+  /** @deprecated La ruta interna /ventas/nueva no se expone en WhatsApp. */
+  _urlVentaLink?: string | null,
   moneda: Moneda | null | undefined = "ARS",
 ): string {
   const nombre = nombreProducto.trim();
@@ -626,7 +627,16 @@ export function mensajeCompraProducto(
   const interna = limpiarNombreVendedor(referenciaInterna);
   const conInterna = interna ? `${atribuido} Link de: ${interna}.` : atribuido;
 
-  return conInterna;
+  // Fase 119: para que la dueña/revendedora pueda volver a cargar la venta,
+  // el mensaje lleva la ficha pública con `vender=1` (nunca la ruta interna
+  // `/ventas/nueva`). El banner de la ficha resuelve sesión y abre Nueva venta.
+  const urlCarga = String(urlPublica ?? "").trim();
+  const esFichaParaVender =
+    /(?:^|\/)catalogo\//i.test(urlCarga) &&
+    /[?&]vender=1(?:&|$)/.test(urlCarga);
+  if (!esFichaParaVender) return conInterna;
+
+  return `${conInterna}\n\nPara cargar la venta: ${urlCarga}`;
 }
 
 /** Link de WhatsApp para cerrar la compra desde la ficha pública. */
@@ -1066,6 +1076,7 @@ export function preciosProducto(
     ProductoCatalogo,
     "precio_venta" | "precio_oferta" | "precio_cuotas" | "cantidad_cuotas"
   >,
+  moneda: Moneda | null | undefined = "ARS",
 ): PreciosProducto {
   const contado = precioPositivo(producto?.precio_venta);
   const ofertaCruda = producto?.precio_oferta;
@@ -1102,8 +1113,8 @@ export function preciosProducto(
     cuotas == null
       ? null
       : cantidadCuotas != null && valorCuota > 0
-        ? textoCuotas(cuotas, cantidadCuotas)
-        : precioCatalogo(cuotas);
+        ? textoCuotas(cuotas, cantidadCuotas, moneda)
+        : precioCatalogo(cuotas, moneda);
 
   return {
     contado,
@@ -1122,8 +1133,9 @@ export function preciosProducto(
  */
 export function resumenCuotasCoherente(
   producto: Parameters<typeof preciosProducto>[0],
+  moneda: Moneda | null | undefined = "ARS",
 ): string | null {
-  const precios = preciosProducto(producto);
+  const precios = preciosProducto(producto, moneda);
   if (
     precios.contado <= 0 ||
     precios.cuotas == null ||

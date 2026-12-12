@@ -618,6 +618,20 @@ test("textoCuotas arma la leyenda N x $M y devuelve vacío sin cuotas", () => {
   assert.equal(textoCuotas(undefined), "");
 });
 
+test("preciosProducto formatea las cuotas en la moneda del negocio", () => {
+  const producto = {
+    precio_venta: 300000,
+    precio_cuotas: 300000,
+    cantidad_cuotas: 3,
+  };
+  const ars = preciosProducto(producto);
+  const usd = preciosProducto(producto, "USD");
+
+  assert.match(ars.resumenCuotas!, /^\d+ x \$[\s\u00a0]100\.000$/);
+  assert.match(usd.resumenCuotas!, /^\d+ x US\$[\s\u00a0]100\.000,00$/);
+  assert.equal(resumenCuotasCoherente(producto, "USD"), usd.resumenCuotas);
+});
+
 test("preciosProducto normaliza contado, oferta y plan N x $M", () => {
   const conPlan = preciosProducto({
     precio_venta: 280000,

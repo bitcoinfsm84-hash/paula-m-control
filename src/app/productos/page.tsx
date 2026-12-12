@@ -613,20 +613,22 @@ export default function ProductosPage() {
         <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:items-center">
           {editarProductos ? (
             <>
-              <Button
-                variant="outline"
-                onClick={() => setRevisarAbierto(true)}
-                className="w-full justify-center gap-2 md:w-auto"
-                iconLeft={
-                  <AlertTriangle
-                    className="h-4 w-4 text-amber"
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  />
-                }
-              >
-                Revisar catálogo ({problemasCatalogo})
-              </Button>
+              {!isLoading ? (
+                <Button
+                  variant="outline"
+                  onClick={() => setRevisarAbierto(true)}
+                  className="w-full justify-center gap-2 md:w-auto"
+                  iconLeft={
+                    <AlertTriangle
+                      className="h-4 w-4 text-amber"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  }
+                >
+                  Revisar catálogo ({problemasCatalogo})
+                </Button>
+              ) : null}
               <Link
                 href="/combos"
                 className={cn(

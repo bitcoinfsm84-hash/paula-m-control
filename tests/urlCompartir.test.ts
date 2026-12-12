@@ -42,7 +42,7 @@ test("la URL de compartir coincide con la canónica de la ficha", () => {
   );
 });
 
-test("el mensaje de compra ya no expone el link del catálogo", () => {
+test("el mensaje de compra incluye la ficha pública para cargar la venta", () => {
   const url = `${urlCompartirProducto("paula-m-control", "aritos", REF)}&vender=1`;
   const mensaje = mensajeCompraProducto(
     "Aritos",
@@ -51,8 +51,11 @@ test("el mensaje de compra ya no expone el link del catálogo", () => {
     url,
   );
 
-  assert.doesNotMatch(mensaje, /vender=1/);
-  assert.doesNotMatch(mensaje, /Link:/);
+  // La ficha pública con `vender=1` es la que reabre el banner de venta.
+  assert.match(mensaje, /vender=1/);
+  assert.match(mensaje, /Para cargar la venta:/);
+  // Nunca se expone la ruta interna.
+  assert.doesNotMatch(mensaje, /\/ventas\/nueva/);
   assert.match(mensaje, /Aritos/);
 });
 

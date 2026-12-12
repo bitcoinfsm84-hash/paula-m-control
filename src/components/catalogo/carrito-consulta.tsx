@@ -229,6 +229,7 @@ export function CarritoConsulta({
             {items.map((item) => {
               const { contadoVigente, cuotas, resumenCuotas } = preciosProducto(
                 item.producto,
+                negocio.moneda,
               );
               const unitario =
                 modalidad === "cuotas" && cuotas ? cuotas : contadoVigente;

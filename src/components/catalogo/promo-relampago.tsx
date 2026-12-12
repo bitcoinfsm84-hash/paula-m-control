@@ -67,7 +67,7 @@ export function PromoRelampago({
   if (!promo || !producto || (producto.stock_actual ?? 0) <= 0) return null;
   if (cuenta?.vencida) return null;
 
-  const precios = preciosProducto(producto);
+  const precios = preciosProducto(producto, negocio.moneda);
   const descuento = calcularDescuentoPromo(
     producto.precio_venta,
     promo.descuentoPorcentaje,
@@ -123,12 +123,12 @@ export function PromoRelampago({
             {producto.nombre}
           </h2>
           <p className="mt-1 text-base font-bold leading-none text-danger">
-            {precioCatalogo(precioPromo)}
+            {precioCatalogo(precioPromo, negocio.moneda)}
           </p>
           {descuento ? (
             <p className="mt-1 flex items-baseline gap-1 text-[10px]">
               <span className="text-ink-3 line-through">
-                {precioCatalogo(descuento.normal)}
+                {precioCatalogo(descuento.normal, negocio.moneda)}
               </span>
               <span className="rounded-full bg-danger-soft px-1 py-0.5 text-[8px] font-bold text-danger">
                 -{descuento.porcentaje}% OFF
@@ -164,7 +164,7 @@ export function PromoRelampago({
           </div>
           {promo.cuotasCantidad && promo.montoCuota ? (
             <p className="mt-1 text-[9px] font-medium text-ink-2">
-              {promo.cuotasCantidad} cuotas de {precioCatalogo(promo.montoCuota)}
+              {promo.cuotasCantidad} cuotas de {precioCatalogo(promo.montoCuota, negocio.moneda)}
             </p>
           ) : null}
           <Link
@@ -249,11 +249,12 @@ export function PromoRelampago({
                 {precioCatalogo(
                   descuento?.normal ??
                     precios.contado,
+                  negocio.moneda,
                 )}
               </span>
             ) : null}
             <span className="amount text-xl font-bold text-danger">
-              {precioCatalogo(precioPromo)}
+              {precioCatalogo(precioPromo, negocio.moneda)}
             </span>
             {descuento ? (
               <span className="rounded-full bg-danger-soft px-1.5 py-0.5 text-[10px] font-bold text-danger">
@@ -262,7 +263,10 @@ export function PromoRelampago({
             ) : null}
             {!compacto && precios.resumenCuotas ? (
               <span className="text-xs text-ink-2">
-                En cuotas: {precios.resumenCuotas}
+                En cuotas:{" "}
+                <span className="whitespace-nowrap tabular-nums">
+                  {precios.resumenCuotas}
+                </span>
               </span>
             ) : null}
           </div>
@@ -272,7 +276,7 @@ export function PromoRelampago({
           {promo.cuotasCantidad && promo.montoCuota ? (
             <p className={compacto ? "hidden" : "mt-1 text-xs font-medium text-ink-2"}>
               Plan de la oferta: {promo.cuotasCantidad} cuotas de{" "}
-              {precioCatalogo(promo.montoCuota)}.
+              {precioCatalogo(promo.montoCuota, negocio.moneda)}.
             </p>
           ) : null}
 
