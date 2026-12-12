@@ -14,7 +14,6 @@ import { NegocioAvatar } from "./negocio-avatar";
 import { isNavActive, navItemsVisibles } from "./nav-items";
 import { RailLogoutButton, RailProfileLink } from "./profile-link";
 import { RolBadge } from "./rol-badge";
-import { SyncBadge } from "./sync-badge";
 import { useOverdueCount } from "./use-overdue-count";
 
 export interface RailNavProps {
@@ -135,8 +134,7 @@ export function RailNav({ overdueCount }: RailNavProps) {
         <RailProfileLink />
         <RailLogoutButton />
 
-        <div className="flex items-center justify-between gap-2 px-1">
-          <SyncBadge />
+        <div className="flex items-center justify-end gap-2 px-1">
           <BotonSincronizar />
         </div>
         <div className="relative z-50 flex items-center justify-end gap-1.5 px-1">

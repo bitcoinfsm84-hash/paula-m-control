@@ -100,7 +100,6 @@ export function AppHeader({
               Mi suscripción
             </Link>
           ) : null}
-          {title ? null : <BotonSincronizar />}
           <CampanaNotificaciones />
           <ProfileButton />
           <ThemeToggle />

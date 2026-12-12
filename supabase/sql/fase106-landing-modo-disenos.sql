@@ -469,6 +469,127 @@ begin
 end;
 $fn$;
 
+-- ----------------------------------------------------------------------------
+-- f4_panel_suscripcion_json: Founder recibe los 8 diseños vigentes.
+-- ----------------------------------------------------------------------------
+create or replace function public.f4_panel_suscripcion_json(p_negocio_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+    v_susc      public.suscripciones%rowtype;
+    v_plan      public.planes%rowtype;
+    v_efectivo  text;
+    v_dias      integer;
+    v_vencida   boolean;
+    v_bloqueada boolean;
+    v_motivo    text;
+    v_es_gratis boolean;
+    v_es_lifetime boolean;
+    v_admin     bigint;
+    v_emp       bigint;
+    v_rev       bigint;
+begin
+    v_susc := public.f4_asegurar_suscripcion(p_negocio_id);
+
+    select * into v_plan from public.planes p where p.id = v_susc.plan_id;
+
+    v_es_lifetime := coalesce(v_susc.es_lifetime, false);
+    v_es_gratis := (not v_es_lifetime)
+                   and (coalesce(v_plan.codigo = 'freemium', false)
+                        or coalesce(v_plan.precio_usd <= 0, false));
+
+    v_efectivo := case
+        when v_es_lifetime then 'activo'
+        when v_es_gratis then 'activo'
+        when v_susc.fecha_vencimiento < timezone('utc'::text, now()) then 'vencido'
+        else v_susc.estado
+    end;
+    v_dias := case when v_es_lifetime or v_es_gratis then 0
+                   else greatest(0, (v_susc.fecha_vencimiento::date - current_date))
+              end;
+    v_vencida := (v_efectivo = 'vencido');
+
+    if v_es_lifetime then
+        v_bloqueada := false;
+        v_motivo := 'ok';
+    elsif v_es_gratis then
+        v_bloqueada := false;
+        v_motivo := 'ok';
+    elsif v_vencida then
+        v_bloqueada := true;
+        v_motivo := 'vencida';
+    elsif v_efectivo = 'activo' and v_susc.saldo_disponible <= 0 then
+        v_bloqueada := true;
+        v_motivo := 'sin_saldo';
+    else
+        v_bloqueada := false;
+        v_motivo := 'ok';
+    end if;
+
+    select count(*) filter (where m.rol = 'admin'),
+           count(*) filter (where m.rol = 'empleado'),
+           count(*) filter (where m.rol = 'revendedor')
+      into v_admin, v_emp, v_rev
+      from public.miembros_negocio m
+     where m.negocio_id = p_negocio_id
+       and m.activo;
+
+    return jsonb_build_object(
+        'plan', jsonb_build_object(
+            'id', v_plan.id,
+            'codigo', case when v_es_lifetime then 'premium' else v_plan.codigo end,
+            'nombre', case when v_es_lifetime then 'Founder' else v_plan.nombre end,
+            'precio_usd', v_plan.precio_usd,
+            'limite_empleados', case when v_es_lifetime then 2147483647 else v_plan.limite_empleados end,
+            'limite_revendedores', case when v_es_lifetime then 2147483647 else v_plan.limite_revendedores end,
+            'limite_productos', case when v_es_lifetime then 1000 else v_plan.limite_productos end,
+            'libera_landing', (v_es_lifetime or coalesce(v_plan.libera_landing, false)),
+            'temas_landing', case
+                                 when v_es_lifetime then
+                                     '["libreta","noir","tinta","rose","bosque","pizarra","cobalto","lavanda","violeta","durazno","fucsia","turquesa"]'::jsonb
+                                 else coalesce(v_plan.temas_landing, '[]'::jsonb)
+                             end,
+            'disenos_landing', case
+                                   when v_es_lifetime then
+                                       '["clasico","editorial","vidriera","tienda","web","profesionales","turnos","inmobiliaria"]'::jsonb
+                                   else coalesce(v_plan.disenos_landing, '[]'::jsonb)
+                               end,
+            'dias_duracion', v_plan.dias_duracion,
+            'es_gratis', v_es_gratis,
+            'es_lifetime', v_es_lifetime
+        ),
+        'suscripcion', jsonb_build_object(
+            'estado', v_susc.estado,
+            'fecha_inicio', v_susc.fecha_inicio,
+            'fecha_vencimiento', v_susc.fecha_vencimiento,
+            'saldo_disponible', v_susc.saldo_disponible,
+            'es_lifetime', v_es_lifetime
+        ),
+        'estado_efectivo', v_efectivo,
+        'dias_restantes', v_dias,
+        'vencida', v_vencida,
+        'bloqueada', v_bloqueada,
+        'motivo', v_motivo,
+        'es_gratis', v_es_gratis,
+        'es_lifetime', v_es_lifetime,
+        'uso', jsonb_build_object(
+            'administradores', v_admin,
+            'empleados', v_emp,
+            'revendedores', v_rev
+        ),
+        'limites', jsonb_build_object(
+            'empleados', case when v_es_lifetime then 2147483647 else v_plan.limite_empleados end,
+            'revendedores', case when v_es_lifetime then 2147483647 else v_plan.limite_revendedores end,
+            'productos', case when v_es_lifetime then 1000 else v_plan.limite_productos end
+        ),
+        'sin_suscripcion', false
+    );
+end;
+$fn$;
+
 revoke all on function public.mi_landing_propia() from public;
 revoke all on function public.mi_landing_propia() from anon;
 grant execute on function public.mi_landing_propia() to authenticated;
