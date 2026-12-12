@@ -101,6 +101,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return json({ error: "Solo un superadmin puede impersonar" }, 403);
   }
 
+  // 2FA: además del rol, la sesión tiene que estar en aal2.
+  const { data: aal, error: aalError } =
+    await comoUsuario.auth.mfa.getAuthenticatorAssuranceLevel(jwt);
+  if (aalError || aal?.currentLevel !== "aal2") {
+    return json(
+      { error: "Necesitás verificar el segundo factor para impersonar" },
+      403,
+    );
+  }
+
   const cuerpo = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const accion = texto(cuerpo.accion) || "iniciar";
 

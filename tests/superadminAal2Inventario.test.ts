@@ -74,6 +74,10 @@ test("la base altera las políticas de superadmin y saltea las ausentes", () => 
     "cp_select_superadmin",
     "ss_select_dueno_o_super",
     "lr_select_admin_o_rev",
+    "apps_insert_super",
+    "apps_update_super",
+    "apps_delete_super",
+    "impersonaciones_select_super",
     "usuarios_select_super",
     "usuarios_update_super",
   ]) {
@@ -119,4 +123,17 @@ test("las RPC clave están cubiertas", () => {
   ]) {
     assert.match(rpc, new RegExp(`create or replace function public\\.${nombre}`));
   }
+});
+
+test("las APIs y la Edge Function de SuperAdmin exigen AAL2", () => {
+  const demo = leer("src/app/api/superadmin/demo/route.ts");
+  const publish = leer("src/app/api/superadmin/demo/publish/route.ts");
+  const impersonar = leer("supabase/functions/impersonar/index.ts");
+
+  for (const fuente of [demo, publish, impersonar]) {
+    assert.match(fuente, /getAuthenticatorAssuranceLevel/);
+    assert.match(fuente, /currentLevel/);
+    assert.match(fuente, /aal2/);
+  }
+  assert.match(impersonar, /Necesitás verificar el segundo factor/);
 });

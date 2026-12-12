@@ -79,6 +79,15 @@ async function esSuperadmin(cliente: SupabaseClient<any, any, any>, userId: stri
   return (usuario?.rol as string) === "superadmin";
 }
 
+/** La sesión del superadmin debe tener el segundo factor verificado. */
+async function esAal2(
+  cliente: SupabaseClient<any, any, any>,
+  token: string,
+): Promise<boolean> {
+  const { data, error } = await cliente.auth.mfa.getAuthenticatorAssuranceLevel(token);
+  return !error && data?.currentLevel === "aal2";
+}
+
 // POST: Publish the demo catalog (sets publicada=true and increments version)
 export async function POST(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
@@ -110,6 +119,12 @@ export async function POST(request: NextRequest) {
   // Verificar que sea superadmin
   if (!(await esSuperadmin(supabase.cliente, supabase.userId))) {
     return NextResponse.json({ error: "No tenés permiso de superadmin" }, { status: 403 });
+  }
+  if (!(await esAal2(supabase.cliente, token))) {
+    return NextResponse.json(
+      { error: "Necesitás verificar el segundo factor para publicar la demo" },
+      { status: 403 },
+    );
   }
 
   // First, deactivate all currently published versions

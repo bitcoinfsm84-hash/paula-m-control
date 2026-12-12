@@ -26,6 +26,7 @@ import { useAcceso } from "@/components/auth/AccesoProvider";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { PitchMode } from "@/components/superadmin/pitch-mode";
+import { SuperadminMfaGate } from "@/components/superadmin/seguridad/SuperadminMfaGate";
 import {
   SuperadminDemoProvider,
   SuperadminDemoToggle,
@@ -374,11 +375,13 @@ export default function SuperadminLayout({
   }
 
   return (
-    <SuperadminDemoProvider>
-      <SuperadminThemeProvider>
-        <Shell>{children}</Shell>
-        <DemoEditor />
-      </SuperadminThemeProvider>
-    </SuperadminDemoProvider>
+    <SuperadminMfaGate>
+      <SuperadminDemoProvider>
+        <SuperadminThemeProvider>
+          <Shell>{children}</Shell>
+          <DemoEditor />
+        </SuperadminThemeProvider>
+      </SuperadminDemoProvider>
+    </SuperadminMfaGate>
   );
 }

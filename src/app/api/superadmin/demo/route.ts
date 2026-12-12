@@ -103,6 +103,15 @@ async function esSuperadmin(cliente: SupabaseClient<any, any, any>, userId: stri
   return (usuario?.rol as string) === "superadmin";
 }
 
+/** La sesión del superadmin debe tener el segundo factor verificado. */
+async function esAal2(
+  cliente: SupabaseClient<any, any, any>,
+  token: string,
+): Promise<boolean> {
+  const { data, error } = await cliente.auth.mfa.getAuthenticatorAssuranceLevel(token);
+  return !error && data?.currentLevel === "aal2";
+}
+
 // GET: Fetch demo catalog (draft mode for Superadmin editing)
 // GET with ?public=true: Fetch public demo catalog for /demo
 export async function GET(request: NextRequest) {
@@ -130,14 +139,28 @@ export async function GET(request: NextRequest) {
   }
 
   // **RUTA PROTEGIDA** - requiere superadmin:
+  const authHeader = request.headers.get("authorization");
+  const token = authHeader?.startsWith("Bearer ")
+    ? authHeader.slice("Bearer ".length).trim()
+    : "";
+  if (!token) {
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+
   const supabase = await crearSupabaseAdmin(request);
   if (!supabase || !supabase.userId) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
-  // Verificar que sea superadmin
+  // Verificar que sea superadmin y que tenga 2FA (aal2).
   if (!(await esSuperadmin(supabase.cliente, supabase.userId))) {
     return NextResponse.json({ error: "No tenés permiso de superadmin" }, { status: 403 });
+  }
+  if (!(await esAal2(supabase.cliente, token))) {
+    return NextResponse.json(
+      { error: "Necesitás verificar el segundo factor para usar el panel" },
+      { status: 403 },
+    );
   }
 
   // Para Superadmin: fetch draft (latest version, not necessarily published)
@@ -187,6 +210,12 @@ export async function PUT(request: NextRequest) {
   // Verificar que sea superadmin
   if (!(await esSuperadmin(supabase.cliente, supabase.userId))) {
     return NextResponse.json({ error: "No tenés permiso de superadmin" }, { status: 403 });
+  }
+  if (!(await esAal2(supabase.cliente, token))) {
+    return NextResponse.json(
+      { error: "Necesitás verificar el segundo factor para editar la demo" },
+      { status: 403 },
+    );
   }
 
   const body = await request.json();

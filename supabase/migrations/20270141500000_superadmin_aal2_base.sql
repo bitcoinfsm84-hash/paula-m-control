@@ -109,6 +109,16 @@ begin
              'public.es_admin_negocio(negocio_id) or public.es_superadmin_aal2()',
              'public.es_admin_negocio(negocio_id) or public.es_superadmin_aal2()'),
 
+            -- Apps y registro de impersonaciones
+            ('apps_insert_super', 'apps',
+             null, 'public.es_superadmin_aal2()'),
+            ('apps_update_super', 'apps',
+             'public.es_superadmin_aal2()', 'public.es_superadmin_aal2()'),
+            ('apps_delete_super', 'apps',
+             'public.es_superadmin_aal2()', null),
+            ('impersonaciones_select_super', 'impersonaciones',
+             'public.es_superadmin_aal2()', null),
+
             -- Usuarios: lectura/alta propia NO cambian
             ('usuarios_select_super', 'usuarios',
              'public.es_superadmin_aal2()', null),
