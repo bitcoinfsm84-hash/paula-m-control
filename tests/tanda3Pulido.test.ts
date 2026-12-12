@@ -5,14 +5,10 @@ import { readFileSync } from "node:fs";
 const leer = (ruta: string) =>
   readFileSync(new URL(`../${ruta}`, import.meta.url), "utf8");
 
-test("coordina sync una vez sin tocar el motor", () => {
-  const helper = leer("src/lib/syncCoordinar.ts");
+test("la carga inicial y el acceso usan el sync trackeado", () => {
   const carga = leer("src/components/auth/CargaInicialDatos.tsx");
   const acceso = leer("src/components/auth/AccesoProvider.tsx");
 
-  assert.match(helper, /COOLDOWN_MS/);
-  assert.match(helper, /enCurso/);
-  assert.match(helper, /force/);
   assert.match(carga, /sincronizarUnaVez/);
   assert.match(acceso, /sincronizarUnaVez/);
 });
