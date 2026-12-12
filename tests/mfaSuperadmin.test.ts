@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   codigoTotpValido,
   factorTotpVerificado,
+  factoresTotpSinVerificar,
   mensajeErrorMfa,
   normalizarCodigoTotp,
   normalizarNivel,
@@ -79,6 +80,18 @@ test("solo un factor TOTP verificado cuenta como segundo factor", () => {
     factorTotpVerificado([PHONE_VERIFICADO, TOTP_VERIFICADO])?.id,
     "factor-totp",
   );
+});
+
+test("solo detecta TOTP sin verificar para limpiar abandonados", () => {
+  assert.deepEqual(
+    factoresTotpSinVerificar([
+      TOTP_SIN_VERIFICAR,
+      TOTP_VERIFICADO,
+      PHONE_VERIFICADO,
+    ]).map((factor) => factor.id),
+    ["factor-pendiente"],
+  );
+  assert.deepEqual(factoresTotpSinVerificar([]), []);
 });
 
 test("normaliza el nivel de Supabase", () => {

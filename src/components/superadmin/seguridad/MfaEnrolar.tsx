@@ -19,6 +19,7 @@ import {
   cerrarSesionMfa,
   crearChallengeTotp,
   iniciarEnrolamientoTotp,
+  limpiarFactoresTotpSinVerificar,
   normalizarCodigoTotp,
   qrParaSrc,
   verificarCodigoTotp,
@@ -51,6 +52,9 @@ export function MfaEnrolar({
   const comenzar = async () => {
     setError("");
     setCargando(true);
+    // Best-effort: evita acumular factores TOTP abandonados. Nunca toca un
+    // factor verificado.
+    await limpiarFactoresTotpSinVerificar();
     const resultado = await iniciarEnrolamientoTotp();
     setCargando(false);
 

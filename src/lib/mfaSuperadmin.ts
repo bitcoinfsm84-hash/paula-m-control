@@ -60,6 +60,15 @@ export function factorTotpVerificado(
   );
 }
 
+/** Factores TOTP abandonados que nunca se verificaron. */
+export function factoresTotpSinVerificar(
+  factores: readonly FactorMfa[],
+): FactorMfa[] {
+  return factores.filter(
+    (factor) => factor.tipo === "totp" && factor.estado === "unverified",
+  );
+}
+
 /**
  * Decide qué pantalla mostrar.
  *
@@ -283,6 +292,48 @@ export async function desenrolarFactor(
     const { error } = await cliente.auth.mfa.unenroll({ factorId });
     if (error) return { ok: false, error: mensajeErrorMfa(error) };
     return { ok: true, data: true };
+  } catch (error) {
+    return { ok: false, error: mensajeErrorMfa(error) };
+  }
+}
+
+/**
+ * Limpia factores TOTP abandonados antes de enrolar uno nuevo.
+ *
+ * Best-effort: nunca desenrola un factor `verified`. Si Supabase no responde,
+ * el enrolamiento sigue su curso normal.
+ */
+export async function limpiarFactoresTotpSinVerificar(): Promise<
+  ResultadoMfa<number>
+> {
+  const cliente = await obtenerCliente();
+  if (!cliente) {
+    return { ok: false, error: "Supabase Auth no está configurado." };
+  }
+
+  try {
+    const lista = await cliente.auth.mfa.listFactors();
+    if (lista.error) {
+      return { ok: false, error: mensajeErrorMfa(lista.error) };
+    }
+
+    const factores: FactorMfa[] = (lista.data?.all ?? []).map((factor) => ({
+      id: factor.id,
+      tipo: factor.factor_type,
+      estado: factor.status,
+      nombre: factor.friendly_name ?? null,
+    }));
+    const pendientes = factoresTotpSinVerificar(factores);
+
+    let eliminados = 0;
+    for (const factor of pendientes) {
+      const { error } = await cliente.auth.mfa.unenroll({
+        factorId: factor.id,
+      });
+      if (!error) eliminados += 1;
+    }
+
+    return { ok: true, data: eliminados };
   } catch (error) {
     return { ok: false, error: mensajeErrorMfa(error) };
   }

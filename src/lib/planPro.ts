@@ -102,6 +102,23 @@ export function limiteProductosDe(
 }
 
 /**
+ * Tope conservador para cuando `useSuscripcion()` todavía no cargó.
+ *
+ * `accesoNube` marca `planPro: true` también durante la Prueba Pro (overlay).
+ * Si usáramos 100 para cualquier `planPro`, la prueba tendría un instante de
+ * 100 cuando su tope real es 50. Se usa 50 para Pro/prueba y 30 para Freemium;
+ * al llegar la suscripción, el tope real manda.
+ */
+export function limiteProductosFallback(
+  planCodigo?: string | null,
+  planPro?: boolean,
+): number {
+  if (planCodigo === "premium") return 1_000;
+  if (planPro) return 50;
+  return LIMITE_PRODUCTOS_FREEMIUM;
+}
+
+/**
  * Tope de productos a partir de la suscripción completa.
  *
  * Founder/Lifetime y los límites ilimitados tienen prioridad absoluta: se les

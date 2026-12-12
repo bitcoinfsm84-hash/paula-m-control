@@ -286,6 +286,43 @@ export function urlReservasLanding(valor: unknown): string {
   }
 }
 
+/** Host de producción de GADU Turnos usado como referencia. */
+const HOST_TURNOS = "gaduturnos.vercel.app";
+
+/**
+ * ¿El link apunta a un host conocido de GADU Turnos?
+ *
+ * No bloquea el guardado: los comercios pueden usar dominios propios. Sirve
+ * para mostrar una advertencia no bloqueante en `/mi-pagina` cuando el link
+ * no coincide con GADU Turnos ni con `NEXT_PUBLIC_GADU_TURNOS_URL`.
+ */
+export function esHostTurnosConocido(valor: unknown): boolean {
+  const texto = String(valor ?? "").trim();
+  if (!texto) return false;
+
+  try {
+    const url = new URL(texto);
+    if (url.protocol !== "https:") return false;
+
+    const hosts = new Set([HOST_TURNOS]);
+    const configurado = (process.env.NEXT_PUBLIC_GADU_TURNOS_URL ?? "").trim();
+    if (configurado) {
+      try {
+        const configUrl = new URL(configurado);
+        if (configUrl.protocol === "https:") {
+          hosts.add(configUrl.hostname.toLowerCase());
+        }
+      } catch {
+        /* variable inválida: queda solo el host de producción */
+      }
+    }
+
+    return hosts.has(url.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 /** Convierte un usuario de Instagram en URL (acepta @usuario o URL completa). */
 export function urlInstagram(valor: unknown): string {
   const texto = textoSeguro(valor, 200);

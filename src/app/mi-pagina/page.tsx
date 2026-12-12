@@ -55,6 +55,7 @@ import {
   agregarTurnoHorario,
   aplicarAtajoHorario,
   debeMostrarAvisoNoPublicada,
+  esHostTurnosConocido,
   normalizarLandingConfig,
   resumenHorarios,
   urlReservasLanding,
@@ -174,6 +175,8 @@ export default function MiPaginaPage() {
   const videoValido = urlVideoLanding(config.videoUrl);
   /** Fase 109: link de reservas de GADU Turnos (sólo https público). */
   const urlTurnosValido = urlReservasLanding(config.urlTurnos);
+  const urlTurnosFueraDeGadu =
+    Boolean(urlTurnosValido) && !esHostTurnosConocido(urlTurnosValido);
   const errorUrlTurnos =
     config.urlTurnos.trim() && !urlTurnosValido
       ? "El link tiene que empezar con https:// y ser una dirección pública válida."
@@ -1488,6 +1491,15 @@ export default function MiPaginaPage() {
                     placeholder="https://gaduturnos.vercel.app/mi-negocio"
                     aria-invalid={errorUrlTurnos ? true : undefined}
                   />
+                  {urlTurnosFueraDeGadu ? (
+                    <p
+                      role="status"
+                      className="mt-1 text-xs font-medium text-amber"
+                    >
+                      Este link no parece ser de GADU Turnos. Si usás un dominio
+                      propio, verificá que sea el correcto antes de publicarlo.
+                    </p>
+                  ) : null}
                 </Field>
 
                 <Field

@@ -68,7 +68,6 @@ import type { CuotaCalculada } from "@/lib/cuotasCalculator";
 import { codigoAutomatico, codigoEnUso, normalizarCodigo } from "@/lib/producto";
 import { esUuid } from "@/lib/catalogo";
 import { aplicarReprogramacion, sanitizarNotaPromesa } from "@/lib/reprogramacion";
-import { obtenerDatosVendedor } from "@/lib/vendedoresNube";
 import type {
   Cliente,
   ClienteConDeuda,
@@ -1388,22 +1387,14 @@ export async function crearVentaACreditoLocal(params: {
 
   const userId = userIdDeEscritura(params.userId);
   const total = params.cuotas.reduce((sum, c) => sum + c.monto, 0);
-  // Fase 55/59 (A2): sólo un uuid válido y de un miembro ACTIVO se guarda como
-  // origen. Si el link es viejo (miembro desactivado) o no hay red, se degrada
-  // a null para que el trigger de `ventas.origen_ref` no deje la venta `failed`
-  // en el sync.
-  let origenRef = esUuid(params.origenRef) ? params.origenRef!.trim() : null;
-  if (origenRef) {
-    const slug = getAccesoActual()?.slug ?? null;
-    if (!slug) {
-      origenRef = null;
-    } else {
-      const vendedor = await obtenerDatosVendedor(slug, origenRef).catch(
-        () => null,
-      );
-      if (!vendedor) origenRef = null;
-    }
-  }
+  // Fase 55/59 (A2/P1): el UUID del link se conserva aunque no haya red.
+  // La validación de que sea un miembro activo queda del lado SQL: si el ref
+  // es viejo o inválido, `ventas_validar_origen_ref()` lo degrada a NULL para
+  // que la venta no quede `failed` en el sync. No se pierde la atribución de
+  // un link válido cargado offline.
+  const origenRef = esUuid(params.origenRef)
+    ? params.origenRef!.trim()
+    : null;
   if (params.items.length === 0) {
     throw new Error("La operación necesita al menos un concepto.");
   }

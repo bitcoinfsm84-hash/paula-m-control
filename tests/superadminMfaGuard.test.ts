@@ -46,6 +46,7 @@ test("el enrolamiento muestra QR, clave manual, código y salida", () => {
   );
 
   assert.match(enrolar, /iniciarEnrolamientoTotp/);
+  assert.match(enrolar, /limpiarFactoresTotpSinVerificar/);
   assert.match(enrolar, /qrParaSrc/);
   assert.match(enrolar, /datos\.secret/);
   assert.match(enrolar, /normalizarCodigoTotp/);
@@ -73,6 +74,7 @@ test("la lógica MFA no guarda secretos en storage", () => {
   assert.match(lib, /mfa\.enroll/);
   assert.match(lib, /mfa\.challenge/);
   assert.match(lib, /mfa\.verify/);
+  assert.match(lib, /limpiarFactoresTotpSinVerificar/);
   assert.match(lib, /cerrarSesionCompleta/);
   assert.doesNotMatch(lib, /localStorage|sessionStorage/);
 });

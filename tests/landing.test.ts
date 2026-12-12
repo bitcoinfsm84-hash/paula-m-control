@@ -8,6 +8,7 @@ import {
   agregarTurnoHorario,
   aplicarAtajoHorario,
   descripcionLanding,
+  esHostTurnosConocido,
   landingCompleta,
   linkWhatsappLanding,
   linkWhatsappProductoLanding,
@@ -452,6 +453,19 @@ test("el link de reservas sólo acepta https público", () => {
     urlReservasLanding(`https://x.test/${"a".repeat(600)}`),
     "",
   );
+});
+
+test("detecta si el link de reservas pertenece a un host conocido de Turnos", () => {
+  assert.equal(
+    esHostTurnosConocido("https://gaduturnos.vercel.app/reservar.html?slug=x"),
+    true,
+  );
+  assert.equal(
+    esHostTurnosConocido("https://turnos.micomercito.com.ar/agenda"),
+    false,
+  );
+  assert.equal(esHostTurnosConocido("http://gaduturnos.vercel.app/x"), false);
+  assert.equal(esHostTurnosConocido(""), false);
 });
 
 test("la configuración normalizada incluye y sanea urlTurnos", () => {

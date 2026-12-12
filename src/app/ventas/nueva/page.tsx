@@ -37,6 +37,7 @@ import { ProductoRapidoModal } from "@/components/productos/ProductoRapidoModal"
 import { PlanUpgradeModal } from "@/components/suscripcion/PlanProModal";
 import {
   limiteProductosDeSuscripcion,
+  limiteProductosFallback,
   puedeAgregarProducto,
 } from "@/lib/planPro";
 import {
@@ -136,8 +137,7 @@ export default function NuevaVentaPage() {
   const { suscripcion } = useSuscripcion();
   const esFounder =
     suscripcion?.esLifetime === true || suscripcion?.limitesIlimitados === true;
-  const limiteFallback =
-    planCodigo === "premium" ? 1_000 : planCodigo === "pro" || planPro ? 100 : 30;
+  const limiteFallback = limiteProductosFallback(planCodigo, planPro);
   const limiteProductos = suscripcion
     ? limiteProductosDeSuscripcion(suscripcion)
     : limiteFallback;
