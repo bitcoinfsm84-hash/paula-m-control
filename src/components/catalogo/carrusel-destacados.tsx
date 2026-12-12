@@ -143,7 +143,7 @@ export function CarruselDestacados({
                 <Link
                   href={href}
                   className={cn(
-                    "marco-foto-vertical focus-ring relative block overflow-hidden rounded-xl border border-line bg-surface",
+                    "marco-foto-vertical focus-ring relative block overflow-hidden rounded-2xl border border-line bg-surface",
                     cantidad === 1 ? "h-full" : "aspect-[4/5]",
                   )}
                   aria-label={`Ver ${producto.nombre}`}

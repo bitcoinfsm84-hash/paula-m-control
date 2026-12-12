@@ -98,7 +98,7 @@ set search_path = public, pg_temp
 as $fn$
     select coalesce(
                nullif(btrim(current_setting('app.public_url', true)), ''),
-               'https://paula-m-control-app.vercel.app'
+               'https://gaducontrol.vercel.app'
            ) || '/invitacion/' || p_token::text;
 $fn$;
 

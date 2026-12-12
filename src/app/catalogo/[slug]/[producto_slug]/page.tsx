@@ -23,6 +23,7 @@ import {
 } from "@/lib/catalogo";
 import { consultarCatalogoPublico, consultarProductoPublico } from "@/lib/catalogoNube";
 import { consultarFavoritosTop } from "@/lib/favoritosNube";
+import { MARCA, urlPublica } from "@/lib/marca";
 import { consultarPromoActiva, consultarPromosActivas } from "@/lib/promoNube";
 import { obtenerDatosVendedor } from "@/lib/vendedoresNube";
 import { ideasParaRegalar, relacionadosAmpliadosDe } from "@/lib/descubrimiento";
@@ -67,10 +68,11 @@ export async function generateMetadata({
   const descripcion = `${precioCatalogo(producto.precio_venta)}${
     codigo ? ` · Código ${codigo}` : ""
   } · ${descripcionProducto(producto)}`;
-  const imagen = imagenParaCompartir(
-    [producto.imagen_url, producto.imagenes?.[0], negocio.logo_url],
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://gaducontrol.vercel.app",
-  );
+  const imagen =
+    imagenParaCompartir(
+      [negocio.logo_url, producto.imagen_url, producto.imagenes?.[0]],
+      MARCA.siteUrl,
+    ) ?? urlPublica(MARCA.logoDia);
 
   return {
     title: titulo,
@@ -84,15 +86,13 @@ export async function generateMetadata({
       type: "website",
       siteName: negocio.nombre_negocio,
       locale: "es_AR",
-      images: imagen
-        ? [{ url: imagen, alt: producto.nombre }]
-        : undefined,
+      images: [{ url: imagen, alt: producto.nombre }],
     },
     twitter: {
-      card: imagen ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title: titulo,
       description: descripcion,
-      images: imagen ? [imagen] : undefined,
+      images: [imagen],
     },
   };
 }

@@ -49,13 +49,13 @@ test("tarjetas, destacados y promo usan marco vertical redondeado", () => {
   assert.match(css, /\.marco-foto-vertical\s*\{[\s\S]*?border-radius:\s*0\.75rem/);
   assert.match(tarjeta, /aspecto="4\/5"/);
   assert.match(tarjeta, /encuadre="cover"/);
-  assert.match(tarjeta, /rounded-xl/);
+  assert.match(tarjeta, /rounded-2xl/);
   assert.match(carrusel, /aspect-\[4\/5\]/);
   assert.match(carrusel, /object-cover/);
-  assert.match(carrusel, /rounded-xl/);
+  assert.match(carrusel, /rounded-2xl/);
   assert.match(promo, /aspecto="4\/5"/);
   assert.match(promo, /encuadre="cover"/);
-  assert.match(zoom, /rounded-xl/);
+  assert.match(zoom, /rounded-2xl/);
   assert.match(zoom, /marco-foto-vertical/);
 });
 

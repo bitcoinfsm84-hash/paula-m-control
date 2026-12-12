@@ -22,6 +22,7 @@ import {
 } from "@/lib/catalogo";
 import { consultarCatalogoPublico } from "@/lib/catalogoNube";
 import { consultarCombosPublicos } from "@/lib/combosNube";
+import { MARCA, urlPublica } from "@/lib/marca";
 import { consultarFavoritosTop } from "@/lib/favoritosNube";
 import { consultarSondeoActivo } from "@/lib/sondeosNube";
 import { consultarPromoActiva, consultarPromosActivas } from "@/lib/promoNube";
@@ -76,10 +77,11 @@ export async function generateMetadata({
     // Si no hay un WhatsApp válido, la metadata no promete ese canal.
     linkWhatsappNegocio(negocio.telefono, negocio.nombre_negocio) !== null,
   );
-  const imagen = imagenParaCompartir(
-    [negocio.logo_url, ...visibles.map((producto) => producto.imagen_url)],
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://gaducontrol.vercel.app",
-  );
+  const imagen =
+    imagenParaCompartir(
+      [negocio.logo_url, ...visibles.map((producto) => producto.imagen_url)],
+      MARCA.siteUrl,
+    ) ?? urlPublica(MARCA.logoDia);
 
   return {
     title: titulo,
@@ -91,15 +93,13 @@ export async function generateMetadata({
       type: "website",
       siteName: negocio.nombre_negocio,
       locale: "es_AR",
-      images: imagen
-        ? [{ url: imagen, alt: `Catálogo de ${negocio.nombre_negocio}` }]
-        : undefined,
+      images: [{ url: imagen, alt: `Catálogo de ${negocio.nombre_negocio}` }],
     },
     twitter: {
-      card: imagen ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title: titulo,
       description: descripcion,
-      images: imagen ? [imagen] : undefined,
+      images: [imagen],
     },
   };
 }
